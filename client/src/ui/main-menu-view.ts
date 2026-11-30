@@ -194,6 +194,8 @@ export interface MainMenuOptions {
   onRanking?(): void;
   /** 回放 on the single-play page: a 我的回放 card plays its record. */
   onReplay?(entry: ReplayMenuEntry): void;
+  onReplayExport?(entry: ReplayMenuEntry): void | Promise<void>;
+  onReplayImport?(): void;
   /** 回放: a card's 删除 button. */
   onReplayDelete?(entry: ReplayMenuEntry): void;
   /** 回放: a page tab (我的 / 联赛 / 其他) was chosen; the page's cards reload. */
@@ -529,6 +531,7 @@ export class MainMenuView {
   private replayPages: Record<ReplayTab, number> = { my: 0, league: 0, other: 0 };
   private replayTab: ReplayTab = "my";
   private replayHeader?: ReplayBrowseHeader;
+  private replayLoading = false;
   private storyFocus?: string;
   private storyListRect?: Rect;
   private license?: LicenseMenu;
@@ -658,7 +661,15 @@ export class MainMenuView {
 
   /** 其他回放 keeps a settings card in its first slot. */
   private replayPerPage(tab: ReplayTab): number {
-    return tab === "other" ? REPLAY_CARD.perPage - 1 : REPLAY_CARD.perPage;
+    return REPLAY_CARD.perPage - (this.options.onReplayImport ? 1 : 0) - (tab === "other" ? 1 : 0);
+  }
+
+  private async exportReplay(entry: ReplayMenuEntry): Promise<void> {
+    if (this.replayLoading) return;
+    this.replayLoading = true; this.render();
+    try { await this.options.onReplayExport?.(entry); }
+    catch (error) { this.showNotice(tr("导出失败：{value}", { value: error instanceof Error ? error.message : String(error) })); }
+    finally { this.replayLoading = false; if (!this.disposed) this.render(); }
   }
 
   private maxReplayPage(tab: ReplayTab): number {
@@ -1109,10 +1120,17 @@ export class MainMenuView {
   private drawReplayList(rect: Rect, tab: ReplayTab): void {
     const context = this.context;
     const art = this.assets.replay;
-    const label = (text: string, box: Rect, size: number, color: string, align: "left" | "center") =>
+    const label = (text: string, box: Rect, size: number, color: string, align: "left" | "center") => {
+      context.save();
+      context.beginPath();
+      context.rect(box.x, box.y, box.width, box.height);
+      context.clip();
       m9(context, text, box, { family: FONT_FAMILY, size, kind: "label", color, align,
         verticalAlign: "center", stroke: 0, strokeColor: "black" });
-    const slot = (index: number): Rect => ({ x: rect.x - 1, y: rect.y + index * (REPLAY_CARD.height + REPLAY_CARD.gap),
+      context.restore();
+    };
+    const toolbarHeight = this.options.onReplayImport ? 40 : 0;
+    const slot = (index: number): Rect => ({ x: rect.x - 1, y: rect.y + toolbarHeight + index * (REPLAY_CARD.height + REPLAY_CARD.gap),
       width: REPLAY_CARD.width, height: REPLAY_CARD.height });
     const face = (key: string | undefined, box: Rect): void => {
       const image = (key ? art?.card[st(key, this.hovered, this.pressed)] : undefined) ?? art?.card[0];
@@ -1135,7 +1153,29 @@ export class MainMenuView {
         label(value, { x: box.x + left + 95, y: y - 2, width: 270, height: 18 }, 14, "rgb(42,55,80)", "left");
       });
     };
-    let listTop = rect.y;
+    const button = (key: string, text: string, box: Rect, action?: () => void): void => {
+      const enabled = !!action && !this.replayLoading;
+      context.save();
+      context.fillStyle = !enabled ? "rgba(160,170,185,.6)" : this.pressed === key ? "rgb(16,110,180)"
+        : this.hovered === key ? "rgb(52,150,230)" : "rgb(36,129,255)";
+      context.beginPath();
+      context.roundRect(box.x, box.y, box.width, box.height, 6);
+      context.fill();
+      context.restore();
+      label(text, box, 15, "white", "center");
+      if (enabled) this.regions.push({ key, rect: box, label: text, activate: () => {
+        this.options.onActivate?.();
+        action!();
+      } });
+    };
+    if (this.options.onReplayImport)
+      button("replay-import", tr("导入录像 .ksv"), { x: rect.x + 576, y: rect.y + 2, width: 164, height: 30 }, this.options.onReplayImport);
+    if (this.options.onReplayImport)
+      button("replay-ai-lab", tr("AI 训练台"), { x: rect.x + 392, y: rect.y + 2, width: 164, height: 30 }, () => {
+        const local = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+        window.open(local ? "http://127.0.0.1:8790/" : "/ai-lab/", "_blank", "noopener");
+      });
+    let listTop = rect.y + toolbarHeight;
     if (tab === "other") {
       // The settings card: the track and settings, with 选择赛道 / 切换速度 / 切换模式.
       const box = slot(0);
@@ -1185,7 +1225,7 @@ export class MainMenuView {
       const key = `replay:${entry.key}`;
       const removeKey = `replay-delete:${entry.key}`;
       face(key, box);
-      label(entry.title, { x: box.x, y: box.y, width: 722, height: 31 }, 20, "white", "center");
+      label(entry.title, { x: box.x + 8, y: box.y, width: this.options.onReplayExport ? 584 : 714, height: 31 }, 20, "white", "center");
       column(box, 18, [[tr("车手"), entry.displayRiderName ?? entry.riderName], [tr("日期 / 时间"), entry.dateText], [tr("赛道"), entry.trackTitle]]);
       column(box, 400, [[tr("卡丁车"), entry.kartName || "—"], [tr("记录"), formatCardTime(entry.elapsedMs)], [tr("设置"), entry.settings]]);
       if (entry.note)
@@ -1194,6 +1234,9 @@ export class MainMenuView {
         this.options.onActivate?.();
         this.options.onReplay?.(entry);
       } });
+      if (this.options.onReplayExport)
+        button(`replay-export:${entry.key}`, tr("导出 .ksv"),
+          { x: box.x + 602, y: box.y + 3, width: 108, height: 25 }, () => { void this.exportReplay(entry); });
       if (entry.deletable && this.options.onReplayDelete) {
         const remove = { x: box.x + box.width - 26 - 3, y: box.y + 2, width: 26, height: 26 };
         const state = art?.remove[st(removeKey, this.hovered, this.pressed)];

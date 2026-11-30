@@ -1,0 +1,15 @@
+{
+  "name": "kart-ai-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local KartSim PPO training lab and configurable AI coach",
+  "engines": { "node": ">=22.15.0" },
+  "scripts": {
+    "start": "node --import ./src/bootstrap.mjs src/server.mjs",
+    "test": "node --import ./src/bootstrap.mjs --test tests/*.test.mjs",
+    "check": "node --import ./src/bootstrap.mjs scripts/check.mjs",
+    "evaluate": "node --import ./src/bootstrap.mjs scripts/evaluate.mjs"
+  },
+  "dependencies": { "@tensorflow/tfjs": "4.22.0", "tsx": "4.23.15" }
+}

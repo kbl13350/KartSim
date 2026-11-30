@@ -18,7 +18,7 @@ import type { ReadyFlowController } from "./ready-flow";
 import { currentRoomSubject, localRiderName, type ReadyHouseController,
   type ReadyHouseLibrary } from "./ready-house";
 import { leaveStory, loadStoryMenu, openStoryChapter } from "./ready-story";
-import { deleteLocalReplay, loadFeaturedMenu, loadOtherMenu, loadReplayMenu, openReplayEntry, pickReplayTrack,
+import { chooseReplayFile, exportReplayEntry, deleteLocalReplay, loadFeaturedMenu, loadOtherMenu, loadReplayMenu, openReplayEntry, pickReplayTrack,
   toggleReplaySetting, type ReadyReplayController } from "./ready-replays";
 import { claimProEmblem, leaveLicense, openLicenseStep, refreshLicenseMenu, startLicenseQualify,
   takeLicenseLevel, type ReadyLicenseController } from "./ready-license";
@@ -245,6 +245,8 @@ export async function openReadyHome(controller: ReadyHomeController,
         void openReplayEntry(replays, entry).catch(error =>
           controller.activeHome?.single.showNotice(tr("回放：{error}", { error: error instanceof Error ? error.message : String(error) })));
       },
+      onReplayExport: entry => exportReplayEntry(replays, entry),
+      onReplayImport: () => chooseReplayFile(replays),
       onReplayDelete: entry => {
         void deleteLocalReplay(replays, entry).then(deleted => {
           if (deleted && controller.activeHome === view) refreshReplays("my");

@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>KSV 录像导出界面验证</title>
+<style>html,body,#app{margin:0;width:100%;height:100%;overflow:hidden;background:#172238}#status{position:fixed;bottom:0;left:8px;color:white;font:14px sans-serif}</style>
+<div id="app"></div><div id="status">正在加载回放菜单资源…</div>
+<script type="module">
+import { Sw } from '/src/generated/library.js';
+import { loadLegacyResourceBundle } from '/src/resources/legacy-adapter.ts';
+import { MainMenuView, loadMainMenuAssets } from '/src/ui/main-menu-view.ts';
+import { downloadReplayFile, replayFilename } from '/src/timeattack/replay-file.ts';
+import { encodeRunReplay } from '/src/timeattack/ranked-race.ts';
+const bundle = await loadLegacyResourceBundle('p3553');
+const library = await Sw.load(bundle.sources, undefined, bundle.archiveIndexes);
+const assets = await loadMainMenuAssets(library);
+const status = document.getElementById('status');
+const equipment = { character:1, kart:1, plate:0, goggle:0, balloon:0, headBand:0, handGearL:0, plateText:'', playerName:'导出功能测试', startSlot:0 };
+const bytes = encodeRunReplay({record:{stamps:Array.from({length:81},(_,i)=>({time:i,x:1436,y:5206+i,z:-28157,w:0,qx:0,qy:0,qz:10000,status:0}))}}, equipment, 'village_R01', 1000, 7);
+const row = (source, index) => ({ key:source+index, source, trackId:'village_R01', trackTitle:'城镇 高速公路',
+  riderName:`测试车手 ${index}`, kartName:'练习车', elapsedMs:1000, title:`测试录像 ${index} · 00:01:00`,
+  dateText:'2026-11-30', settings:'标准速度 / 个人赛', deletable:source==='local', speed:7, booster:0 });
+const view = new MainMenuView(document.getElementById('app'), assets, { onTimeAttack(){},
+  onReplay(entry){ status.textContent='播放入口：'+entry.riderName; }, onMultiReplay(){},
+  onReplayExport(entry){ downloadReplayFile(bytes,replayFilename(entry.trackId,entry.riderName,1000)); status.textContent='已下载 .ksv：'+entry.riderName; },
+  onReplayImport(){ status.textContent='导入入口已触发；生产入口将解析所选 .ksv 并进入观看器。'; },
+  onReplayDelete(){}, onReplayPickTrack(){}, onReplaySetting(){},
+});
+view.setPage('single'); view.selectCategory('cat_replay');
+view.setReplays('my',[row('local',1)]);view.setReplays('league',[row('featured',2)]);view.setReplays('other',[row('ranked',3),row('ranked',4)]);
+view.setReplayHeader({trackTitle:'城镇 高速公路',settings:'标准速度 / 个人赛'}); view.showReplayTab('other');
+status.textContent='本页使用测试车手，只验证导入/导出按钮，不访问线上玩家资料。';
+</script>

@@ -2,6 +2,10 @@ import { raceInterfaceTranslations } from "./race-interface";
 /** Single-player menu flows and notices; placeholders keep rider and track data intact. */
 export const singlePlayerTranslations: Record<string, readonly [string, string]> = {
   ...raceInterfaceTranslations,
+  "AI 训练台": ["AI Training Lab", "AI 트레이닝 랩"],
+  "导出 .ksv": ["Export .ksv", ".ksv 내보내기"],
+  "导入录像 .ksv": ["Import replay .ksv", "리플레이 .ksv 가져오기"],
+  "录像文件不能超过 8 MB。": ["Replay files must not exceed 8 MB.", "리플레이 파일은 8 MB 이하여야 합니다."],
   "驾驶技巧资源读取失败，请重新进入游戏。": ["Driving lesson resources could not be loaded. Please reopen the game.", "주행 기술 리소스를 불러오지 못했습니다. 게임에 다시 접속하세요."],
   "选择课程查看操作说明和教学图，再进入赛道练习。": ["Select a lesson to view its instructions and illustrations, then practice on the track.", "강좌를 선택해 조작법과 설명 그림을 확인한 후 트랙에서 연습하세요."],
   "选择课程学习驾驶技巧，可随时进入自由练习。": ["Select a driving lesson. Free practice is available at any time.", "강좌를 선택해 주행 기술을 배우고 언제든 자유 연습을 시작하세요."],

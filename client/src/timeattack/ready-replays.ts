@@ -20,6 +20,7 @@ import type { ReadyTrack, TrackChoice } from "./ready-flow";
 import { openReadyHome, type ReadyHomeController } from "./ready-home";
 import { recordSpeedChannel } from "./ranked-race";
 import { startReplaySession } from "./replay-session";
+import { decodeReplayFile, downloadReplayFile, MAX_REPLAY_FILE_BYTES, replayFilename } from "./replay-file";
 import { fetchFeaturedReplayFile, fetchFeaturedReplays, fetchTimeAttackRanking, fetchTimeAttackReplay,
   formatRecordTime, timeAttackErrorMessage } from "./timeattack-api";
 
@@ -283,6 +284,81 @@ function returnToReplays(controller: ReadyReplayController, tab: ReplayTab): voi
     controller.activeHome?.selectCategory("cat_replay");
     if (tab !== "my") controller.activeHome?.showReplayTab(tab);
   });
+}
+
+async function loadReplayRecording(controller: ReadyReplayController, entry: ReplayMenuEntry,
+  trackId: string): Promise<{ ksv: Uint8Array; riderName: string; kartName: string; recordMs: number }> {
+  let bytes: Uint8Array;
+  let riderName = entry.riderName;
+  if (entry.source === "local") {
+    const library = replayLibrary(controller);
+    if (!library) throw new Error(tr("缺少资源库。"));
+    const stored = await library.store.get(entry.key).catch(() => undefined) as
+      { participants?: Array<{ equipment?: { playerName?: unknown } }> } | undefined;
+    const playerName = stored?.participants?.[0]?.equipment?.playerName;
+    if (typeof playerName === "string" && playerName) riderName = playerName;
+    ({ bytes } = await library.exportKsv(entry.key));
+  } else {
+    const session = activeBrowserSession();
+    if (!session) throw new Error(tr("请先登录后再观看录像。"));
+    try {
+      bytes = entry.source === "featured"
+        ? await fetchFeaturedReplayFile(session, entry.featuredId ?? 0)
+        : await fetchTimeAttackReplay(session, trackId, entry.speed, entry.booster, entry.accountId ?? "");
+    } catch (error) {
+      throw new Error(timeAttackErrorMessage(error));
+    }
+  }
+  return { ksv: bytes, riderName, kartName: entry.kartName, recordMs: entry.elapsedMs };
+}
+
+/** Download the exact bytes the viewer uses, including other riders and league entries. */
+export async function exportReplayEntry(controller: ReadyReplayController, entry: ReplayMenuEntry,
+  download = downloadReplayFile): Promise<void> {
+  if (controller.replayBusy || controller.disposed) return;
+  controller.replayBusy = true;
+  const home = controller.activeHome;
+  try {
+    const tracks = await resourceLibrary(controller)?.timeAttackTrackCatalog();
+    const trackId = tracks && findTrackChoice(tracks, entry.trackId)?.id || entry.trackId;
+    const replay = await loadReplayRecording(controller, entry, trackId);
+    if (controller.disposed || (home && controller.activeHome !== home)) return;
+    download(replay.ksv, replayFilename(trackId, replay.riderName, replay.recordMs));
+  } finally { controller.replayBusy = false; }
+}
+
+/** Imported files play in a temporary viewer session; personal records are preserved. */
+export async function openImportedReplay(controller: ReadyReplayController, bytes: Uint8Array): Promise<void> {
+  if (controller.replayBusy || controller.disposed) return;
+  controller.replayBusy = true;
+  const home = controller.activeHome;
+  const tab = controller.replayTab ?? "my";
+  try {
+    const { recording } = decodeReplayFile(bytes);
+    const tracks = await resourceLibrary(controller)?.timeAttackTrackCatalog();
+    const track = tracks && findTrackChoice(tracks, recording.trackName);
+    if (!track) throw new Error(tr("赛道 {track} 不在当前目录。", { track: recording.trackName }));
+    if (controller.disposed || (home && controller.activeHome !== home)) return;
+    await startReplaySession(controller, { ksv: bytes, riderName: recording.players[0]!.playerName || "Replay",
+      kartName: String(recording.players[0]!.equipment.kart), recordMs: Math.max(0, recording.bestTimeMs),
+      trackId: track.id, trackPath: track.path, trackTitle: trackDisplayTitle(track.id, track.id),
+      speed: recording.speed ?? 7, booster: 0, onReturn: () => returnToReplays(controller, tab) });
+  } finally { controller.replayBusy = false; }
+}
+
+export function chooseReplayFile(controller: ReadyReplayController): void {
+  if (controller.replayBusy || controller.disposed) return;
+  const input = document.createElement("input");
+  input.type = "file"; input.accept = ".ksv";
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    void (async () => {
+      if (file.size > MAX_REPLAY_FILE_BYTES) throw new Error(tr("录像文件不能超过 8 MB。"));
+      await openImportedReplay(controller, new Uint8Array(await file.arrayBuffer()));
+    })().catch(error => notice(controller, tr("导入失败：{value}", { value: error instanceof Error ? error.message : String(error) })));
+  }, { once: true });
+  input.click();
 }
 
 /** Play a card in the OB viewer; the 回放 page reopens when it ends. */
