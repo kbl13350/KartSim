@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -94,6 +94,18 @@ test('本地 HTTP 服务、密钥、模型调用与训练生命周期端到端�
     const model = await request(`/api/tasks/${created.id}/model`); assert.equal(model.data.format, 'kart-ai-checkpoint-v1');
     const replay = await request(`/api/tasks/${created.id}/replay`); assert.equal(replay.data.format, 'kart-ai-replay-v1');
     assert.ok(replay.data.frames.length > 10); assert.equal(replay.data.result.completed, false);
+    assert.match(replay.data.artifactId, /^[a-f0-9]{64}$/);
+    assert.equal((await fetch(`${base}/api/tasks/${created.id}/ksv?version=stale`)).status, 409);
+    assert.equal((await fetch(`${base}/api/tasks/${created.id}/ksv?version=${replay.data.artifactId}`)).status, 200);
+    const actions = await request(`/api/tasks/${created.id}/actions`);
+    assert.equal(actions.status, 200); assert.equal(actions.data.format, 'kart-ai-actions-v1');
+    assert.equal(actions.data.operations.length, replay.data.result.steps);
+    assert.equal(actions.data.durationMs, replay.data.result.timeMs);
+    const csv = await fetch(`${base}/api/tasks/${created.id}/actions?format=csv`);
+    assert.equal(csv.status, 200); assert.match(csv.headers.get('content-type'), /text\/csv/);
+    assert.match(csv.headers.get('content-disposition'), /-actions.csv/);
+    assert.equal((await csv.text()).split('\r\n').length, actions.data.operations.length + 2);
+    assert.equal((await request(`/api/tasks/${created.id}/actions?kind=best`)).status, 404);
     const exported = await fetch(`${base}/api/tasks/${created.id}/ksv`);
     assert.equal(exported.status, 200); assert.match(exported.headers.get('content-disposition'), /\.ksv/);
     const bytes = new Uint8Array(await exported.arrayBuffer());
@@ -122,6 +134,26 @@ test('本地 HTTP 服务、密钥、模型调用与训练生命周期端到端�
     assert.equal(imported.status, 201); assert.equal(imported.data.status, 'paused'); assert.equal(imported.data.bestMs, null);
     model.data.signature.rules = 'wrong';
     assert.equal((await request('/api/models/import', { checkpoint: model.data })).status, 400);
+  });
+  await t.test('旧记录明确拒绝按键导出；模型试跑生成新记录，权重与训练计数不变', async () => {
+    const replayFile = path.join(dir, 'tasks', completed.id, 'latest-replay.json');
+    const old = JSON.parse(readFileSync(replayFile)); delete old.controls;
+    writeFileSync(replayFile, JSON.stringify(old));
+    assert.equal((await request(`/api/tasks/${completed.id}/actions`)).status, 409);
+    const modelFile = path.join(dir, 'tasks', completed.id, 'latest.json');
+    const modelBytes = readFileSync(modelFile);
+    assert.equal((await request(`/api/tasks/${completed.id}/evaluate`, { kind: 'best' })).status, 404);
+    assert.equal((await request(`/api/tasks/${completed.id}/evaluate`, {})).status, 200);
+    assert.equal((await request(`/api/tasks/${completed.id}/evaluate`, {})).status, 400, '不能并发覆盖同一任务的结果');
+    const after = await waitTask(completed.id, task => task.status === 'completed' && task.lastRun);
+    assert.equal(after.steps, completed.steps); assert.equal(after.iteration, completed.iteration);
+    assert.equal(after.bestMs, completed.bestMs); assert.deepEqual(readFileSync(modelFile), modelBytes);
+    assert.equal(after.pendingEvaluation, null);
+    const actions = await request(`/api/tasks/${completed.id}/actions`);
+    assert.equal(actions.status, 200); assert.equal(actions.data.run.phase, 'model-run');
+    assert.equal(actions.data.run.checkpoint, 'latest');
+    assert.equal(actions.data.operations.length, after.lastRun.result.steps);
+    assert.equal(actions.data.operations.at(-1).endMs, after.lastRun.result.timeMs);
   });
   await t.test('重启恢复任务与模型；密钥可独立清除', async () => {
     await request('/api/settings', { clearKey: true }); assert.equal((await request('/api/settings')).data.hasKey, false);

@@ -90,6 +90,10 @@ test('线上登录、账号隔离、全局训练队列、录像导出和会话�
   stream.destroy();
   assert.equal((await request(`/api/tasks/${second.id}/ksv`, b)).status, 200);
   assert.equal((await request(`/api/tasks/${second.id}/ksv`, a)).status, 404);
+  assert.equal((await request(`/api/tasks/${second.id}/actions`, b)).status, 200);
+  assert.equal((await request(`/api/tasks/${second.id}/actions`, a)).status, 404);
+  assert.equal((await request(`/api/tasks/${second.id}/evaluate`, a, {})).status, 404);
+  assert.equal((await request(`/api/tasks/${second.id}/actions`)).status, 401);
   const userDirs = readdirSync(path.join(dir, 'users')); assert.equal(userDirs.length, 2);
   assert.ok(userDirs.some(id => { try { return readFileSync(path.join(dir, 'users', id, 'settings.json'), 'utf8').includes('user-a-key'); } catch { return false; } }));
   valid.delete('a'.repeat(43));

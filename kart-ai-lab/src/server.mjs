@@ -2,7 +2,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { readFileSync, existsSync, createReadStream } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { createAuth } from './auth.mjs';
 import { currentUser, withUser, dataDirectory } from './user-context.mjs';
 import { Worker } from 'node:worker_threads';
@@ -12,6 +12,7 @@ import { catalog, KartEnvironment } from './simulator.mjs';
 import { atomicJson, readJson, taskDir, loadTasks, publicSettings, saveSettings } from './storage.mjs';
 import { callModel, analyzeTask } from './coach.mjs';
 import { importReplay, replayList, replayDir, getReplay, repackReplay, exportSimulationKsv, REPLAY_LIMIT } from './replays.mjs';
+import { controlDocument, controlsCsv } from '../public/controls.js';
 
 const activeStates = new Set(['running', 'loading', 'evaluating', 'pausing', 'stopping']);
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -37,6 +38,7 @@ export async function createLabServer(options = {}) {
   const resources = await catalog();
   const publicTask = t => ({ ...t, hasModel: existsSync(path.join(taskDir(t.id), 'latest.json')),
     hasBest: existsSync(path.join(taskDir(t.id), 'best.json')),
+    hasBestReplay: existsSync(path.join(taskDir(t.id), 'best-replay.json')),
     hasReplay: ['best-replay.json', 'latest-replay.json', 'live-replay.json'].some(f => existsSync(path.join(taskDir(t.id), f))) });
   const persist = task => { task.updatedAt = new Date().toISOString(); atomicJson(path.join(taskDir(task.id), 'task.json'), task); };
   function broadcast(task) {
@@ -56,11 +58,12 @@ export async function createLabServer(options = {}) {
       withUser(task.owner, () => {
       patch(task, { status: 'loading', message: '正在加载赛道、车辆和训练模型' });
       const own = path.join(taskDir(task.id), 'latest.json');
-      const checkpointFile = existsSync(own) ? own : task.parentId
+      const checkpointFile = task.pendingEvaluation ? path.join(taskDir(task.id), `${task.pendingEvaluation.checkpoint}.json`) : existsSync(own) ? own : task.parentId
         ? path.join(taskDir(task.parentId), task.parentCheckpoint === 'best' ? 'best.json' : 'latest.json') : null;
       let worker;
+      live.delete(task.id);
       try {
-        worker = new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { task, checkpointFile },
+        worker = new Worker(new URL(task.pendingEvaluation ? './evaluation-worker.mjs' : './worker.mjs', import.meta.url), { workerData: { task, checkpointFile },
           env: { ...process.env, KART_AI_DATA: dataDirectory() },
           execArgv: ['--import', fileURLToPath(new URL('./bootstrap.mjs', import.meta.url))] });
       } catch (e) { patch(task, { status: 'failed', message: e.message }); return; }
@@ -81,7 +84,7 @@ export async function createLabServer(options = {}) {
         workers.delete(task.id);
         // Publish paused/completed only after the old worker releases its slot.
         // A resume request may arrive immediately after the browser sees paused.
-        patch(task, terminalPatch || { status: 'failed', message: `训练进程意外退出（${code}），最近检查点已保留` });
+        patch(task, { ...(terminalPatch || { status: 'failed', message: `训练进程意外退出（${code}），最近检查点已保留` }), pendingEvaluation: null });
         pump();
       });
       });
@@ -113,7 +116,7 @@ export async function createLabServer(options = {}) {
       const route = new URL(req.url, 'http://localhost').pathname;
       if (req.method === 'GET' && route === '/api/health') return json(res, { ok: true, online: auth.online });
       if (req.method === 'POST' && route === '/api/session' && auth.online) return json(res, await auth.exchange(req, res));
-      if (req.method === 'GET' && ['/', '/index.html', '/app.js', '/style.css'].includes(route)) {
+      if (req.method === 'GET' && ['/', '/index.html', '/app.js', '/controls.js', '/style.css'].includes(route)) {
         const file = path.join(ROOT, 'public', route === '/' ? 'index.html' : route.slice(1));
         res.setHeader('Content-Type', MIME[path.extname(file)]); res.end(readFileSync(file)); return;
       }
@@ -197,12 +200,29 @@ export async function createLabServer(options = {}) {
         const task = getTask(match[1]), action = match[2];
         if (req.method === 'GET' && !action) return json(res, publicTask(task));
         if (req.method === 'GET' && action === 'live') return json(res, live.get(task.id) || null);
+        if (req.method === 'GET' && action === 'actions') {
+          const kind = url.searchParams.get('kind') === 'best' ? 'best' : 'latest';
+          let file = path.join(taskDir(task.id), `${kind}-replay.json`);
+          if (kind === 'latest' && !existsSync(file)) file = path.join(taskDir(task.id), 'live-replay.json');
+          if (!existsSync(file)) return json(res, { error: '尚无按键记录，请先训练或运行模型试跑' }, 404);
+          let document;
+          try { document = controlDocument(readJson(file), { taskId: task.id, replayKind: kind }); }
+          catch (e) { return json(res, { error: e.message }, 409); }
+          const csv = url.searchParams.get('format') === 'csv';
+          res.setHeader('Content-Disposition', `attachment; filename="AI-${task.id}-${kind}-actions.${csv ? 'csv' : 'json'}"`);
+          if (!csv) return json(res, document);
+          res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+          return res.end(controlsCsv(document));
+        }
         if (req.method === 'GET' && action === 'ksv') {
           const kind = url.searchParams.get('kind') === 'best' ? 'best' : 'latest';
           let file = path.join(taskDir(task.id), `${kind}-replay.json`);
           if (kind === 'latest' && !existsSync(file)) file = path.join(taskDir(task.id), 'live-replay.json');
           if (!existsSync(file)) return json(res, { error: '尚无可导出的实际轨迹，请先完成一轮训练或评估' }, 404);
-          const bytes = exportSimulationKsv(readJson(file));
+          const source = readFileSync(file), version = createHash('sha256').update(source).digest('hex');
+          if (url.searchParams.has('version') && url.searchParams.get('version') !== version)
+            return json(res, { error: '这局记录已被新的试跑替换，请重新打开任务结果再导出录像。当前按键 JSON / CSV 仍对应页面里的这局。' }, 409);
+          const bytes = exportSimulationKsv(JSON.parse(source));
           res.writeHead(200, { 'Content-Type': 'application/octet-stream',
             'Content-Disposition': `attachment; filename="AI-${task.config.trackId}-${task.id}-${kind}.ksv"` });
           return res.end(bytes);
@@ -215,12 +235,26 @@ export async function createLabServer(options = {}) {
           if (!existsSync(file)) return json(res, { error: kind === 'best' ? '尚无完整完赛的最佳记录' : '尚未生成文件，请等待一轮训练或评估' }, 404);
           res.setHeader('Content-Type', action === 'log' ? 'application/x-ndjson' : 'application/json');
           if (action !== 'replay' || url.searchParams.get('download')) res.setHeader('Content-Disposition', `attachment; filename="${task.id}-${name}"`);
+          if (action === 'replay') {
+            const bytes = readFileSync(file);
+            return json(res, { ...JSON.parse(bytes), artifactId: createHash('sha256').update(bytes).digest('hex') });
+          }
           createReadStream(file).on('error', () => res.destroy()).pipe(res); return;
         }
         if (req.method === 'POST' && action === 'coach') {
           const input = await body(req); const result = await analyzeTask(task, String(input.question || ''));
           atomicJson(path.join(taskDir(task.id), 'coach.json'), { ...result, createdAt: new Date().toISOString(), steps: task.steps });
           return json(res, result);
+        }
+        if (req.method === 'POST' && action === 'evaluate') {
+          const input = await body(req);
+          if (workers.has(task.id) || task.status === 'queued') throw new Error('请先暂停当前任务，再运行模型试跑');
+          checkQuota(false);
+          const checkpoint = input.kind === 'best' ? 'best' : 'latest';
+          if (!existsSync(path.join(taskDir(task.id), `${checkpoint}.json`))) return json(res, { error: '尚无这个模型，请先完成一轮训练' }, 404);
+          patch(task, { pendingEvaluation: { checkpoint, returnStatus: task.status === 'completed' ? 'completed' : 'paused' },
+            status: 'queued', message: '等待模型试跑；不会更新权重或增加训练步数' });
+          pump(); return json(res, publicTask(task));
         }
         if (req.method === 'POST' && action === 'control') {
           const input = await body(req), worker = workers.get(task.id);
@@ -234,7 +268,7 @@ export async function createLabServer(options = {}) {
             checkQuota(false);
             if (worker || task.status === 'queued') throw new Error('任务已经在运行或排队');
             if (task.steps >= task.config.totalSteps) task.config = validateConfig({ ...task.config, totalSteps: task.config.totalSteps + (input.extraSteps || 50000) });
-            patch(task, { status: 'queued', message: '等待训练槽位' }); pump();
+            patch(task, { status: 'queued', pendingEvaluation: null, message: '等待训练槽位' }); pump();
           } else throw new Error('不支持的任务操作');
           return json(res, publicTask(task));
         }

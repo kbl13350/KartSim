@@ -2,7 +2,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import path from 'node:path';
 import { appendFileSync } from 'node:fs';
 import { setImmediate as yieldLoop } from 'node:timers/promises';
-import { KartEnvironment } from './simulator.mjs';
+import { createRecordedEnvironment } from './recording.mjs';
 import { Policy, assertCompatible, summarizeEvaluation } from './policy.mjs';
 import { atomicJson, readJson, taskDir } from './storage.mjs';
 
@@ -13,7 +13,7 @@ const { task, checkpointFile } = workerData;
 const dir = taskDir(task.id), c = task.config;
 let policy;
 try {
-  const env = await KartEnvironment.create(c);
+  const env = await createRecordedEnvironment(c);
   const checkpoint = checkpointFile ? readJson(checkpointFile) : null;
   if (checkpoint) assertCompatible(checkpoint, env.signature);
   policy = new Policy(c, checkpoint?.policy);
@@ -26,6 +26,8 @@ try {
   let observation = env.reset();
   let lastResult = progress.lastResult || null;
   const stats = () => ({ steps, iteration, episodes, bestMs, history, evaluation, trainedMs, lastResult });
+  const recorded = (environment, phase) => ({ ...environment.replay(), run: {
+    phase, checkpoint: 'latest', trainingSteps: steps, iteration, recordedAt: new Date().toISOString() } });
   const elapsedTick = () => { const now = Date.now(); trainedMs += now - lastTick; lastTick = now; };
   async function save(kind = 'latest') {
     elapsedTick();
@@ -51,7 +53,7 @@ try {
       if (transition.done) {
         episodes++; lastResult = transition.result;
         appendFileSync(path.join(dir, 'episodes.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'train', steps, ...lastResult }) + '\n');
-        atomicJson(path.join(dir, 'latest-replay.json'), env.replay());
+        atomicJson(path.join(dir, 'latest-replay.json'), recorded(env, 'training'));
         observation = env.reset((policy.rng.next() - 0.5) * 0.8);
       }
       if (Date.now() - lastEmit > 800) await emit();
@@ -65,7 +67,7 @@ try {
       await save(); await emit('running', 'PPO 参数已更新，检查点已保存');
     }
     if (!command && (iteration % c.evaluationEvery === 0 || steps >= c.totalSteps)) {
-      const results = [], evalEnv = await KartEnvironment.create(c);
+      const results = [], evalEnv = await createRecordedEnvironment(c);
       let fastestReplay = null;
       await emit('evaluating', `正在整场评估：共 ${c.evaluationEpisodes} 局`);
       for (let n = 0; n < c.evaluationEpisodes && !command; n++) {
@@ -80,8 +82,9 @@ try {
         }
         if (command) break;
         const result = evalEnv.result(); results.push(result);
-        if (result.completed && (!fastestReplay || result.timeMs < fastestReplay.result.timeMs)) fastestReplay = evalEnv.replay();
-        atomicJson(path.join(dir, 'latest-replay.json'), evalEnv.replay());
+        const evaluationReplay = recorded(evalEnv, 'evaluation');
+        if (result.completed && (!fastestReplay || result.timeMs < fastestReplay.result.timeMs)) fastestReplay = evaluationReplay;
+        atomicJson(path.join(dir, 'latest-replay.json'), evaluationReplay);
         appendFileSync(path.join(dir, 'episodes.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'evaluation', steps, index: n, ...result }) + '\n');
       }
       // Interrupted evaluation never updates the leaderboard from a partial batch.
@@ -89,6 +92,7 @@ try {
         evaluation = { ...summarizeEvaluation(results), atSteps: steps, episodes: results, startOffsets: '固定 -0.4m 至 +0.4m；确定性策略' };
         if (fastestReplay && (bestMs === null || fastestReplay.result.timeMs < bestMs)) {
           bestMs = fastestReplay.result.timeMs;
+          fastestReplay.run.checkpoint = 'best';
           atomicJson(path.join(dir, 'best-replay.json'), fastestReplay); await save('best');
         }
         Object.assign(history[history.length - 1], { bestMs, completionRate: evaluation.completionRate,
@@ -97,7 +101,7 @@ try {
       }
     }
   }
-  atomicJson(path.join(dir, 'live-replay.json'), env.replay());
+  atomicJson(path.join(dir, 'live-replay.json'), recorded(env, 'training'));
   await save();
   const status = command === 'pause' ? 'paused' : command === 'stop' ? 'stopped' : 'completed';
   send({ type: 'done', patch: { ...stats(), status, message: status === 'completed' ? '训练预算已完成' : '检查点已保存，可继续训练' } });

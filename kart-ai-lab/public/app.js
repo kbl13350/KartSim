@@ -1,3 +1,4 @@
+import { actionKeys, actionIndexAt, controlDocument, controlsCsv, KEY_LABELS } from './controls.js';
 const APP_BASE = location.pathname.startsWith('/ai-lab/') ? '/ai-lab' : '';
 const apiPath = url => APP_BASE + url;
 document.getElementById('login-refresh').addEventListener('click', () => location.reload());
@@ -6,6 +7,8 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&a
 let state, selectedTrack = 'village_R01', selectedTask = null, trackFilter = 'all', taskFilter = 'all';
 let replay = null, replayFrame = 0, playing = false, liveMode = false, replayClock = 0, lastAnimation = 0;
 let toastTimer, livePending = false;
+let replayTaskId = null, replayKind = 'latest', replayRequest = 0, controlsPage = 0, activeControl = -2;
+const CONTROLS_PAGE_SIZE = 100;
 const running = t => ['queued', 'loading', 'running', 'evaluating', 'pausing', 'stopping'].includes(t.status);
 const labels = { queued: '排队中', loading: '加载中', running: '训练中', evaluating: '评估中', pausing: '保存中', stopping: '保存中', paused: '已暂停', stopped: '已停止', completed: '已完成', failed: '发生错误' };
 const count = n => Number(n || 0).toLocaleString('zh-CN');
@@ -111,7 +114,7 @@ function renderTasks() {
   const all = state.tasks.filter(t => t.config.trackId === selectedTrack), tasks = all.filter(t => taskFilter === 'all' || (taskFilter === 'running' ? running(t) : !running(t)));
   $('task-count').textContent = all.length; $('tasks-empty').hidden = tasks.length > 0;
   if (!tasks.length) $('tasks-empty').querySelector('strong').textContent = all.length ? '此筛选下暂无任务' : '还没有训练任务';
-  $('tasks-body').innerHTML = tasks.map(t => `<tr data-task="${t.id}" class="${t.id === selectedTask ? 'selected' : ''}"><td><strong>${escape(t.name)}</strong><small>车型 ${t.config.vehicleId} · ${t.config.laps} 圈 · seed ${t.config.seed}</small></td><td><span class="badge ${t.status === 'failed' ? 'failed' : t.status === 'evaluating' ? 'evaluating' : running(t) ? '' : 'muted'}" title="${escape(t.message)}">${labels[t.status] || escape(t.status)}</span>${t.status === 'failed' ? `<small title="${escape(t.message)}">${escape(t.message.slice(0, 25))}</small>` : ''}</td><td>${count(t.steps)} <span style="color:#647d87">/ ${count(t.config.totalSteps)}</span><div class="progress"><i style="width:${Math.min(100, t.steps / t.config.totalSteps * 100)}%"></i></div></td><td class="best-value">${time(t.bestMs)}<small>${t.bestMs == null ? '等待完整完赛' : '网页版模拟成绩'}</small></td><td>${percentage(t.evaluation?.completionRate)}<small>${t.evaluation ? `平均碰撞 ${t.evaluation.collisions.toFixed(1)} 次` : '尚未评估'}</small></td><td><div class="task-actions">${running(t) ? `<button class="button small" data-action="pause" ${['pausing', 'stopping'].includes(t.status) ? 'disabled' : ''}>暂停</button><button class="button small danger" data-action="stop" ${['pausing', 'stopping'].includes(t.status) ? 'disabled' : ''}>停止</button>` : '<button class="button small" data-action="resume">接着练</button>'}<button class="button small" data-action="replay" ${!t.hasReplay ? 'disabled' : ''}>回放</button><button class="button small" data-action="model" ${!t.hasModel ? 'disabled' : ''}>导出</button></div></td></tr>`).join('');
+  $('tasks-body').innerHTML = tasks.map(t => `<tr data-task="${t.id}" class="${t.id === selectedTask ? 'selected' : ''}"><td><strong>${escape(t.name)}</strong><small>车型 ${t.config.vehicleId} · ${t.config.laps} 圈 · seed ${t.config.seed}</small></td><td><span class="badge ${t.status === 'failed' ? 'failed' : t.status === 'evaluating' ? 'evaluating' : running(t) ? '' : 'muted'}" title="${escape(t.message)}">${labels[t.status] || escape(t.status)}</span>${t.status === 'failed' ? `<small title="${escape(t.message)}">${escape(t.message.slice(0, 25))}</small>` : ''}</td><td>${count(t.steps)} <span style="color:#647d87">/ ${count(t.config.totalSteps)}</span><div class="progress"><i style="width:${Math.min(100, t.steps / t.config.totalSteps * 100)}%"></i></div></td><td class="best-value">${time(t.bestMs)}<small>${t.bestMs == null ? '等待完整完赛' : '网页版模拟成绩'}</small></td><td>${percentage(t.evaluation?.completionRate)}<small>${t.evaluation ? `平均碰撞 ${t.evaluation.collisions.toFixed(1)} 次` : '尚未评估'}</small></td><td><div class="task-actions">${running(t) ? `<button class="button small" data-action="pause" ${['pausing', 'stopping'].includes(t.status) ? 'disabled' : ''}>暂停</button><button class="button small danger" data-action="stop" ${['pausing', 'stopping'].includes(t.status) ? 'disabled' : ''}>停止</button>` : '<button class="button small" data-action="resume">接着练</button>'}<button class="button small" data-action="replay" ${!t.hasReplay ? 'disabled' : ''}>查看结果</button><button class="button small" data-action="model" ${!t.hasModel ? 'disabled' : ''}>导出</button></div></td></tr>`).join('');
 }
 function renderModels() {
   const tasks = state.tasks.filter(t => t.hasModel);
@@ -124,6 +127,9 @@ function renderSettings() {
 }
 function render() {
   renderTracks(); renderTrack(); renderReferences(); renderParents(); renderMetrics(); renderChart(); renderTasks(); renderModels(); renderSettings(); renderReplays();
+  const task = currentTask();
+  $('evaluate-model').disabled = !task?.hasModel || running(task);
+  $('replay-kind').options[1].disabled = !task?.hasBestReplay;
 }
 
 function renderReferences() {
@@ -143,21 +149,33 @@ function renderReplays() {
 }
 function updateTask(task) {
   const index = state.tasks.findIndex(t => t.id === task.id);
+  const previous = state.tasks[index];
   if (index < 0) state.tasks.unshift(task); else state.tasks[index] = task;
   if (!selectedTask && task.config.trackId === selectedTrack) selectedTask = task.id;
   render();
+  if (selectedTask === task.id && previous && running(previous) && !running(task) && task.hasReplay) {
+    loadReplay(task, 'latest', { autoplay: task.status === 'completed', scroll: false }).catch(e => toast(e.message, true));
+  }
+}
+function clearReplay() {
+  replayRequest++; replay = null; replayTaskId = null; liveMode = false; playing = false;
+  replayClock = 0; replayFrame = 0; controlsPage = 0; activeControl = -2;
+  $('replay-label').textContent = '实际轨迹'; $('live-toggle').textContent = '看实时训练';
+  $('play-pause').textContent = '▶'; renderReplayDetails();
 }
 function chooseTrack(id) {
   selectedTrack = id; selectedTask = state.tasks.find(t => t.config.trackId === id)?.id || null;
-  replay = null; liveMode = false; playing = false; $('replay-label').textContent = '实际轨迹'; $('live-toggle').textContent = '◉ 看实时训练';
+  clearReplay();
   render(); drawReplay();
 }
 function chooseTask(id) {
   const task = state.tasks.find(t => t.id === id); if (!task) return;
+  const changed = selectedTask !== id;
   if (selectedTrack !== task.config.trackId) chooseTrack(task.config.trackId);
-  if (selectedTask !== id) { replay = null; playing = false; drawReplay(); }
+  if (changed) { clearReplay(); drawReplay(); }
   selectedTask = id; $('vehicle').value = task.config.vehicleId; $('laps').value = task.config.laps;
   render();
+  if (changed && task.hasReplay) loadReplay(task, 'latest', { autoplay: false, scroll: false }).catch(e => toast(e.message, true));
 }
 function showPage(page) {
   for (const key of ['dashboard', 'models', 'guide', 'replays']) $(`${key}-page`).hidden = key !== page;
@@ -167,15 +185,98 @@ function showPage(page) {
 function download(task, kind = 'latest', action = 'model') {
   const a = document.createElement('a'); a.href = `${APP_BASE}/api/tasks/${task.id}/${action}?kind=${kind}&download=1`; a.download = ''; a.click();
 }
-async function loadReplay(task) {
-  const kind = task.hasBest ? 'best' : 'latest';
-  replay = await api(`/api/tasks/${task.id}/replay?kind=${kind}`); replayFrame = 0; replayClock = 0;
-  playing = true; liveMode = false; $('live-toggle').textContent = '◉ 看实时训练';
-  $('replay-label').textContent = `${task.hasBest ? '最佳完赛' : '最近轨迹'} · ${replay.result.completed ? time(replay.result.timeMs) : reasonLabel(replay.result.reason)}`;
-  $('play-pause').textContent = 'Ⅱ'; drawReplay();
-  document.querySelector('.replay-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+async function loadReplay(task, kind = 'latest', { autoplay = true, scroll = true } = {}) {
+  const request = ++replayRequest;
+  const data = await api(`/api/tasks/${task.id}/replay?kind=${kind}`);
+  if (request !== replayRequest || selectedTask !== task.id) return;
+  replay = data; replayTaskId = task.id; replayKind = kind; replayFrame = 0; replayClock = 0;
+  controlsPage = 0; activeControl = -2; $('follow-controls').checked = true;
+  playing = autoplay; liveMode = false; $('live-toggle').textContent = '看实时训练';
+  $('replay-kind').value = kind;
+  $('replay-label').textContent = `${kind === 'best' ? '最佳完赛' : '最近一次'} · ${replay.result.completed ? time(replay.result.timeMs) : reasonLabel(replay.result.reason)}`;
+  $('play-pause').textContent = playing ? 'Ⅱ' : '▶';
+  renderReplayDetails(); seekReplay(autoplay ? 0 : replay.result.timeMs);
+  if (scroll) document.querySelector('.replay-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function reasonLabel(reason) { return { finished: '完整完赛', 'off-track': '偏离赛道', stuck: '停止推进', timeout: '达到时限', 'invalid-state': '状态异常' }[reason] || '未完成'; }
+function renderReplayDetails() {
+  const result = replay?.result, trace = replay?.controls;
+  $('run-summary').hidden = !result;
+  $('run-outcome').textContent = result?.completed ? '完整完赛' : liveMode ? '试跑中' : reasonLabel(result?.reason);
+  $('run-outcome').classList.toggle('complete', !!result?.completed);
+  $('run-time').textContent = time(result?.timeMs);
+  $('run-progress').textContent = percentage(result?.progress);
+  $('run-collisions').textContent = result ? `${result.collisions} 次` : '—';
+  const task = state?.tasks.find(t => t.id === replayTaskId);
+  const phases = { training: '训练采样', evaluation: '整场评估', 'model-run': '模型试跑' };
+  $('replay-task-name').textContent = task ? `${task.name} · ${phases[replay?.run?.phase] || (liveMode ? '训练现场' : '历史回放')}${replay?.run ? ` · ${count(replay.run.trainingSteps)} 训练步` : ''}` : '训练完成后，在这里直接查看试跑结果。';
+  const available = !!trace?.complete && !!trace.samples.length && !liveMode;
+  $('actions-json').disabled = !available; $('actions-csv').disabled = !available;
+  $('replay-download').disabled = !replayTaskId || liveMode || !replay?.poses?.length;
+  $('controls-note').textContent = trace ? (liveMode ? '实时片段；打开任务结果可导出完整记录。' : '完整记录每次实际决策。默认键位映射；Ctrl 表示尝试用氮气，不保证成功。') : replay ? '这份历史录像只有抽样动作，无法还原完整按键。点击「模型试跑」生成完整记录。' : '尚未载入按键记录。';
+  $('controls-count').textContent = `${count(trace?.samples.length)} 条${liveMode ? ' · 实时片段' : ''}`;
+  renderControlsTable(); updateControls();
+}
+function renderControlsTable() {
+  const trace = replay?.controls, samples = trace?.samples || [], pages = Math.ceil(samples.length / CONTROLS_PAGE_SIZE);
+  controlsPage = Math.max(0, Math.min(controlsPage, pages - 1));
+  $('controls-empty').hidden = samples.length > 0;
+  $('controls-page').textContent = `${pages ? controlsPage + 1 : 0} / ${pages}`;
+  $('controls-prev').disabled = controlsPage === 0;
+  $('controls-next').disabled = controlsPage >= pages - 1;
+  const offset = controlsPage * CONTROLS_PAGE_SIZE;
+  $('controls-body').innerHTML = samples.slice(offset, offset + CONTROLS_PAGE_SIZE).map(([start, end, id], i) => {
+    const action = trace.definitions[id], keys = actionKeys(action);
+    return `<tr data-control-index="${i + offset}"><td>${time(start)}<small>${start} ms</small></td><td>${end - start} ms</td><td><strong>${escape(action.name)}</strong><small>${escape(keys.map(k => KEY_LABELS[k]).join(' + ') || '全部松开')}</small></td><td><button class="button small" data-control-seek="${start}" aria-label="定位到 ${start} 毫秒">定位</button></td></tr>`;
+  }).join('');
+  activeControl = -2;
+}
+function updateControls() {
+  const trace = replay?.controls;
+  const index = trace ? actionIndexAt(trace.samples, replayClock) : -1;
+  const action = index >= 0 ? trace.definitions[trace.samples[index][2]] : null;
+  const keys = actionKeys(action);
+  document.querySelectorAll('[data-key]').forEach(key => {
+    const active = keys.includes(key.dataset.key);
+    key.classList.toggle('pressed', active); key.setAttribute('aria-label', `${KEY_LABELS[key.dataset.key]}：${active ? '按下' : '松开'}`);
+  });
+  $('playback-time').textContent = `${time(replayClock)} / ${time(replay?.result.timeMs || 0)}`;
+  const f = replay?.frames?.[replayFrame];
+  $('replay-action').textContent = `${trace ? action?.name || '按键已松开' : f ? `${replay.actions?.[f[5]] || '—'}（抽样）` : '—'}${f ? ` · 碰撞 ${f[8]}` : ''}`;
+  if (index === activeControl) return;
+  if (index >= 0 && $('follow-controls').checked && Math.floor(index / CONTROLS_PAGE_SIZE) !== controlsPage) {
+    controlsPage = Math.floor(index / CONTROLS_PAGE_SIZE); renderControlsTable();
+  }
+  $('controls-body').querySelector('.current')?.classList.remove('current');
+  const row = $('controls-body').querySelector(`[data-control-index="${index}"]`);
+  if (row) {
+    row.classList.add('current');
+    const wrap = $('control-table-wrap');
+    if ($('follow-controls').checked) {
+      const y = row.getBoundingClientRect().top - wrap.getBoundingClientRect().top;
+      if (y < 42 || y + row.offsetHeight > wrap.clientHeight) wrap.scrollTop += y - 60;
+    }
+  }
+  activeControl = index;
+}
+function seekReplay(ms) {
+  if (!replay?.frames?.length) return;
+  replayClock = Math.max(0, Math.min(ms, replay.result.timeMs));
+  let lo = 0, hi = replay.frames.length;
+  while (lo < hi) { const mid = (lo + hi) >>> 1; if (replay.frames[mid][0] <= replayClock) lo = mid + 1; else hi = mid; }
+  replayFrame = Math.max(0, lo - 1); drawReplay();
+}
+function exportControls(csv) {
+  try {
+    if (liveMode || !replayTaskId) throw new Error('请先打开任务结果，再导出按键。');
+    const document = controlDocument(replay, { taskId: replayTaskId, replayKind, artifactId: replay.artifactId });
+    const blob = new Blob([csv ? controlsCsv(document) : JSON.stringify(document, null, 2)], { type: csv ? 'text/csv;charset=utf-8' : 'application/json' });
+    const link = window.document.createElement('a'), url = URL.createObjectURL(blob);
+    link.href = url; link.download = `AI-${replayTaskId}-${replayKind}-actions.${csv ? 'csv' : 'json'}`;
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast(`已导出当前回放的 ${count(document.operations.length)} 条操作记录`);
+  } catch (e) { toast(e.message, true); }
+}
 function drawReplay() {
   const canvas = $('replay-canvas'), rect = canvas.getBoundingClientRect(); if (!rect.width) return;
   const dpr = Math.min(devicePixelRatio || 1, 2), w = rect.width, h = rect.height;
@@ -192,7 +293,7 @@ function drawReplay() {
   function pathLine(points, color, width) { if (!points.length) return; ctx.beginPath(); points.forEach(([x, z], i) => { const [a, b] = point(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
   pathLine(route, '#314149', 11); pathLine(route, '#1b292f', 8); pathLine(route, '#4b625c', 1);
   const [sx, sz] = point(...route[0]); ctx.fillStyle = '#d5f778'; ctx.fillRect(sx - 3, sz - 3, 6, 6);
-  if (!hasFrames) return;
+  if (!hasFrames) { updateControls(); return; }
   replayFrame = Math.max(0, Math.min(replayFrame, replay.frames.length - 1));
   const frames = replay.frames.slice(0, replayFrame + 1), f = frames.at(-1);
   pathLine(frames.map(f => [f[1], f[2]]), '#d5f77899', 2);
@@ -200,16 +301,14 @@ function drawReplay() {
   ctx.beginPath(); ctx.arc(cx, cz, 10, 0, Math.PI * 2); ctx.fillStyle = '#d5f77825'; ctx.fill();
   ctx.beginPath(); ctx.arc(cx, cz, 4, 0, Math.PI * 2); ctx.fillStyle = '#d5f778'; ctx.fill(); ctx.strokeStyle = '#122016'; ctx.lineWidth = 1; ctx.stroke();
   $('replay-speed').innerHTML = `${Math.round(f[4])} <small>km/h</small>`;
-  $('replay-action').textContent = `${replay.actions?.[f[5]] || '—'} · 碰撞 ${f[8]}`;
-  $('replay-time').textContent = time(f[0]);
-  $('replay-seek').value = replay.frames.length > 1 ? replayFrame / (replay.frames.length - 1) * 1000 : 0;
+  $('replay-time').textContent = time(replayClock);
+  $('replay-seek').value = replay.result.timeMs ? replayClock / replay.result.timeMs * 1000 : 0;
+  updateControls();
 }
 function animate(now) {
   if (playing && replay?.frames?.length && !liveMode) {
-    replayClock += Math.min(now - (lastAnimation || now), 200) * Number($('playback-speed').value);
-    while (replayFrame + 1 < replay.frames.length && replay.frames[replayFrame + 1][0] <= replayClock) replayFrame++;
-    if (replayFrame === replay.frames.length - 1) { playing = false; $('play-pause').textContent = '▶'; }
-    drawReplay();
+    seekReplay(replayClock + Math.min(now - (lastAnimation || now), 200) * Number($('playback-speed').value));
+    if (replayClock >= replay.result.timeMs) { playing = false; $('play-pause').textContent = '▶'; }
   }
   lastAnimation = now; requestAnimationFrame(animate);
 }
@@ -252,22 +351,52 @@ $('model-file').addEventListener('change', async () => {
 });
 $('live-toggle').addEventListener('click', () => {
   if (!currentTask()) return toast('请先选择或创建一个训练任务');
+  if (!liveMode && !running(currentTask())) return loadReplay(currentTask(), 'latest').catch(e => toast(e.message, true));
+  replayRequest++;
   liveMode = !liveMode; playing = false; $('play-pause').textContent = '▶';
-  $('live-toggle').textContent = liveMode ? '● 实时中' : '◉ 看实时训练';
+  $('live-toggle').textContent = liveMode ? '实时中' : '看实时训练';
   if (liveMode) $('replay-label').textContent = '实时训练 · 最近轨迹';
+  renderReplayDetails();
 });
 $('play-pause').addEventListener('click', () => {
   if (!replay?.frames?.length) return toast('请先打开任务回放');
-  liveMode = false; $('live-toggle').textContent = '◉ 看实时训练';
-  if (replayFrame === replay.frames.length - 1) { replayFrame = 0; replayClock = replay.frames[0][0]; }
+  if (liveMode) return loadReplay(currentTask(), 'latest').catch(e => toast(e.message, true));
+  if (replayClock >= replay.result.timeMs) seekReplay(0);
   playing = !playing; $('play-pause').textContent = playing ? 'Ⅱ' : '▶';
 });
 $('replay-seek').addEventListener('input', () => {
   if (!replay?.frames?.length) return;
-  liveMode = false; playing = false; $('live-toggle').textContent = '◉ 看实时训练'; $('play-pause').textContent = '▶';
-  replayFrame = Math.round(Number($('replay-seek').value) / 1000 * (replay.frames.length - 1)); replayClock = replay.frames[replayFrame][0]; drawReplay();
+  playing = false; $('play-pause').textContent = '▶';
+  if (liveMode) return toast('实时训练只显示现场片段；点击「查看结果」后可拖动完整时间轴');
+  seekReplay(Number($('replay-seek').value) / 1000 * replay.result.timeMs);
 });
-$('replay-download').addEventListener('click', () => { const task = currentTask(); if (!task?.hasReplay) return toast('任务尚未生成回放'); download(task, task.hasBest ? 'best' : 'latest', 'ksv'); });
+$('replay-download').addEventListener('click', () => busy($('replay-download'), async () => {
+  if (!replayTaskId || !replay?.artifactId || liveMode) throw new Error('请重新打开任务结果再导出录像');
+  const id = replayTaskId, kind = replayKind, version = replay.artifactId;
+  const response = await fetch(apiPath(`/api/tasks/${id}/ksv?kind=${kind}&version=${version}`));
+  if (!response.ok) throw new Error((await response.json()).error);
+  const url = URL.createObjectURL(await response.blob()), link = document.createElement('a');
+  link.href = url; link.download = `AI-${id}-${kind}.ksv`; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}));
+$('actions-json').addEventListener('click', () => exportControls(false));
+$('actions-csv').addEventListener('click', () => exportControls(true));
+$('replay-kind').addEventListener('change', () => { if (currentTask()?.hasReplay) loadReplay(currentTask(), $('replay-kind').value).catch(e => toast(e.message, true)); });
+$('evaluate-model').addEventListener('click', () => busy($('evaluate-model'), async () => {
+  const task = currentTask(); if (!task) return;
+  updateTask(await api(`/api/tasks/${task.id}/evaluate`, { kind: $('replay-kind').value }));
+  clearReplay(); liveMode = true; $('live-toggle').textContent = '实时中';
+  toast('开始模型试跑，完成后自动显示结果与完整操作记录');
+}));
+$('controls-body').addEventListener('click', e => {
+  const button = e.target.closest('[data-control-seek]'); if (!button) return;
+  if (liveMode) return toast('请打开任务结果后定位完整操作');
+  playing = false; $('play-pause').textContent = '▶'; seekReplay(Number(button.dataset.controlSeek));
+});
+for (const [id, delta] of [['controls-prev', -1], ['controls-next', 1]]) $(id).addEventListener('click', () => {
+  $('follow-controls').checked = false; controlsPage += delta; renderControlsTable(); updateControls(); $('control-table-wrap').scrollTop = 0;
+});
+$('follow-controls').addEventListener('change', () => { activeControl = -2; updateControls(); });
 $('reference').addEventListener('change', renderParents);
 $('import-replay').addEventListener('click', () => $('replay-file').click());
 $('replay-file').addEventListener('change', async () => {
@@ -292,7 +421,7 @@ $('replays-list').addEventListener('click', e => {
 setInterval(async () => {
   if (!liveMode || !currentTask() || livePending) return;
   livePending = true; const id = selectedTask;
-  try { const data = await api(`/api/tasks/${id}/live`); if (data && id === selectedTask && liveMode) { replay = { ...data, route: currentTrack().route }; replayFrame = replay.frames.length - 1; drawReplay(); } }
+  try { const data = await api(`/api/tasks/${id}/live`); if (data && id === selectedTask && liveMode) { replay = { ...data, route: currentTrack().route }; replayTaskId = id; replayFrame = replay.frames.length - 1; replayClock = replay.frames.at(-1)?.[0] || 0; renderReplayDetails(); drawReplay(); } }
   catch { /* Connection state is reported by the SSE channel. */ } finally { livePending = false; }
 }, 1000);
 new ResizeObserver(drawReplay).observe($('replay-canvas'));
@@ -359,6 +488,7 @@ try {
   $('vehicle').innerHTML = state.resources.vehicles.map(v => `<option value="${v.id}">${escape(v.name)}</option>`).join('');
   selectedTask = state.tasks.find(t => t.config.trackId === selectedTrack)?.id || null;
   render(); drawReplay(); setConnection(true);
+  if (currentTask()?.hasReplay) loadReplay(currentTask(), 'latest', { autoplay: false, scroll: false }).catch(e => toast(e.message, true));
   const events = new EventSource(apiPath('/api/events'));
   events.onopen = async () => { setConnection(true); try { const fresh = await api('/api/state'); state.tasks = fresh.tasks; state.settings = fresh.settings; state.replays = fresh.replays; render(); } catch {} };
   events.onerror = () => setConnection(false);
