@@ -146,6 +146,10 @@ export function createGarageSelectionViewClass(ops: GarageSelectionViewOps) {
     constructor(options: any, assets: any) {
       this.options = options;
       this.assets = assets;
+      if (options.stockKartSelection) {
+        this.category = "kart";
+        this.topTabs = [{ key: "kartBody", category: "kart" }];
+      }
       this.drawing = new ops.CanvasDrawing(this.canvas);
       this.context = this.drawing.context;
       this.windows = ops.buildWindows(assets.definition, assets.frames);
@@ -473,6 +477,7 @@ export function createGarageSelectionViewClass(ops: GarageSelectionViewOps) {
       drawOwnershipBadge(this.context, item, rect, GARAGE_FONT);
     }
     drawFavoriteCheck(item: any, rect: GarageHit["rect"]): void {
+      if (this.options.stockKartSelection) return;
       const key = this.favoriteKey(item);
       if (key === undefined) return;
       const check = ops.layoutRect(ops.child(this.assets.cardDefinition, "favoriteItemCheck"), rect);
@@ -555,7 +560,7 @@ export function createGarageSelectionViewClass(ops: GarageSelectionViewOps) {
         ops.frameContent(frame, this.rect("captionDlgFrame")));
       const state = ops.hoverState("close", this.hovered, this.pressed);
       ops.drawIcon(this.context, this.assets.close[state], rect);
-      this.addHit({ id: "close", kind: "confirm", rect });
+      this.addHit({ id: "close", kind: this.options.stockKartSelection ? "cancel" : "confirm", rect });
     }
     drawButtons(): void {
       this.drawTextButton("confirm", this.text("ok"), this.rect("ok"));
@@ -611,6 +616,11 @@ export function createGarageSelectionViewClass(ops: GarageSelectionViewOps) {
     }
 
     text(key: string): string {
+      if (this.options.stockKartSelection) {
+        if (key === "itemTitle") return tr("选择车辆（原厂）");
+        if (key === "kartBody") return tr("全部车辆");
+        if (key === "searchTooltip") return tr("搜索车辆名称或编号");
+      }
       if (key === "legacyMuseum") return tr("经典测试");
       if (key === "pet") return this.assets.strings.get(key) ?? tr("宠物");
       const value = this.assets.strings.get(key);

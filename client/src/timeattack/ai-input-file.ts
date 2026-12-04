@@ -33,7 +33,7 @@ export function parseAIInput(bytes: Uint8Array): AIInputRecording {
   if (typeof trackId !== "string" || !/^[a-z0-9_]{1,64}$/i.test(trackId) ||
       typeof source.track !== "string" || source.track.toLowerCase() !== trackId.toLowerCase())
     throw new Error("指法中的赛道设置不一致。");
-  const kartId = integer(source.kart, 0, 32767);
+  const kartId = integer(source.kart, 0, 65535);
   if (object(race.kart).itemId !== kartId || typeof source.personalNitro !== "boolean")
     throw new Error("指法中的车辆或比赛模式无效。");
   const laps = integer(race.laps, 1, 9), speed = integer(source.speed, 0, 9);

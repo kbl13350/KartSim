@@ -133,7 +133,7 @@ func ValidateReplay(file []byte, config Config, elapsedMs, runMs int) error {
 	r.str()
 	r.str()
 	for i := 0; i < 14; i++ {
-		v := int(int16(r.u16()))
+		v := int(r.u16())
 		if i == 3 && v != config.KartID {
 			return ErrReplay
 		}

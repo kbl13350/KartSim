@@ -187,9 +187,17 @@ async function chooseTrack(controller: ReadyHomeController, state: State, select
 }
 async function chooseKart(controller: ReadyHomeController, state: State): Promise<AIKart | undefined> {
   const library = controller.host.getLibrary(); if (!library) return;
-  const garage = await library.timeAttackGarageCatalog(), window = state.window;
+  const selection = controller.host.getSelection(); if (!selection?.characterItemId) return;
+  const [garage, environment] = await Promise.all([library.timeAttackGarageCatalog(), controller.acquireReadyToonEnvironment(library)]);
+  const window = state.window; if (!environment || !window || window.closed) return;
   return new Promise((resolve, reject) => {
-    void AIKartPicker.open(library as unknown as BmlLibrary, controller.host.root, garage.karts as AIKart[], state.kart.itemId, kart => {
+    void AIKartPicker.open({ library, root: controller.host.root, catalog: garage as never, environment,
+      stageBinding: controller.host.toonStageBinding, selectedKartItemId: state.kart.itemId,
+      selectedCharacterItemId: selection.characterItemId!,
+      onHover: () => controller.host.getInterfaceAudio()?.playHover(),
+      onActivate: () => controller.host.getInterfaceAudio()?.playClick(),
+      onInteraction: () => { void controller.host.getAudioContext()?.resume(); },
+    }, kart => {
       state.choice = undefined; if (window) window.selectionDialog = undefined; resolve(kart);
     }).then(picker => {
       if (!window || window.closed) picker.dispose();

@@ -4,7 +4,7 @@ export interface AIKart {
 }
 
 export function aiKartAllowed(kart: AIKart): boolean {
-  return Number.isInteger(kart.itemId) && kart.itemId > 0 && kart.itemId <= 32767 && !kart.systemKey &&
+  return Number.isInteger(kart.itemId) && kart.itemId > 0 && kart.itemId <= 65535 && !kart.systemKey &&
     !/dummybox/i.test(kart.internalId) && !/[纸紙]箱/.test(kart.title);
 }
 

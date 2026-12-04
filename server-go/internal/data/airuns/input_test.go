@@ -13,8 +13,24 @@ func TestAIRunKartPolicy(t *testing.T) {
 		}
 	}
 	if KartAllowed(123, "renamed", "纸箱车") || KartAllowed(123, "renamed", "紙箱 X") ||
-		KartAllowed(40000, "kart", "vehicle") || !KartAllowed(1228, "boxterX", "雷霆 X") {
+		KartAllowed(65536, "kart", "vehicle") || !KartAllowed(1228, "boxterX", "雷霆 X") ||
+		!KartAllowed(50119, "tw50119_pig1", "緞帶肥肥 R4(台服)") {
 		t.Fatal("incorrect stock kart policy")
+	}
+}
+
+func TestAITaiwanKartReplay(t *testing.T) {
+	raw := bytes.ReplaceAll(fixture(t, "input.json"), []byte("1587"), []byte("50119"))
+	c, err := Parse(raw)
+	if err != nil || c.KartID != 50119 {
+		t.Fatalf("Taiwan input: %+v %v", c, err)
+	}
+	if err := ValidateReplay(fixture(t, "taiwan.ksv"), c, 0, 32); err != nil {
+		t.Fatalf("Taiwan replay: %v", err)
+	}
+	c.KartID = 1587
+	if ValidateReplay(fixture(t, "taiwan.ksv"), c, 0, 32) == nil {
+		t.Fatal("accepted different kart identity")
 	}
 }
 

@@ -58,17 +58,36 @@ async function pickTrack(page,id) {
   await page.waitForFunction(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow?.options.trackId===id &&
     !window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.busy,id);
 }
-async function pickKart(page,id) {
+async function garageHit(page,kind,id) {
+  const r=await page.evaluate(({kind,id})=>{
+    const view=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.view;
+    const hit=view.hits.find(h=>h.kind===kind&&(id===undefined||h.value?.itemId===id));
+    if(!hit)throw Error('Missing garage hit '+kind+' '+id);return hit.rect;
+  },{kind,id});
+  await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
+}
+async function openKart(page) {
   await click(page,'选择车辆（原厂）');
-  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog?.view);
-  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.filtered()
-    .some(k=>/dummybox/i.test(k.internalId)||/[纸紙]箱/.test(k.title))),false,'paper kart offered');
-  await page.getByRole('textbox',{name:'搜索车辆名称或编号'}).fill(String(id));
-  const r=await page.evaluate(()=>{
-    const picker=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog;
-    return picker.view.buttons.find(b=>b.key.attributes.some(a=>a.name==='name'&&a.value==='kart0')).rect;
+  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog?.view?.livePanels);
+  const info=await page.evaluate(()=>{
+    const v=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.view;
+    return {paper:v.options.catalog.karts.some(k=>/dummybox/i.test(k.internalId)||/[纸紙]箱/.test(k.title)),
+      stock:v.options.stockKartSelection, count:v.options.catalog.karts.length, taiwan:v.options.catalog.karts.some(k=>k.itemId===50119),
+      categories:v.topTabs.map(t=>t.category), gear:v.options.catalog.equipment.length,
+      selected:v.draftProfile.equipment.itemIds[3]};
   });
-  await page.mouse.click(r.x+r.width/2,r.y+r.height/2);await click(page,'确认车辆');
+  assert.equal(info.paper,false,'paper kart offered');assert.equal(info.stock,true);
+  assert.ok(info.count>1000,'AI garage did not include the full catalog');assert.equal(info.taiwan,true);
+  assert.deepEqual(info.categories,['kart']);assert.equal(info.gear,0);
+  return info;
+}
+async function searchKart(page,id) {
+  const input=page.getByRole('textbox',{name:'搜索车辆名称或编号'});
+  await input.fill(String(id));await input.press('Enter');
+  await garageHit(page,'item',id);
+}
+async function pickKart(page,id) {
+  await openKart(page);await searchKart(page,id);await garageHit(page,'confirm');
   await page.waitForFunction(()=>!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.busy);
 }
 async function records(page,mine=false) {
@@ -139,6 +158,28 @@ try {
   await click(page,'标准速度');await click(page,'个人赛');
   await page.waitForFunction(()=>{const r=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking;return r?.speed===7&&r?.booster===0});
   console.log('PASS: native ranked layout, track/lap/speed/mode rankings, stock vehicle preview');
+  const profileBefore=await page.evaluate(()=>window.__kartRenderQaApp.userProfile);
+  const previousKart=await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.kartTitle);
+  const catalog=await openKart(page);
+  await page.waitForFunction(()=>{
+    const v=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.view,p=v.livePanels;
+    return p.isPreviewReady&&p.kartLoading.size===0&&p.karts.size>=v.liveCards().length;
+  },null,{timeout:45000});
+  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.view.livePanels.kartFailed.size),0);
+  await page.screenshot({path:output+'native-kart-picker.png'});
+  await searchKart(page,50119);await garageHit(page,'cancel');
+  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.kartTitle),previousKart);
+  await pickKart(page,50119);
+  assert.deepEqual(await page.evaluate(()=>window.__kartRenderQaApp.userProfile),profileBefore,'AI selection changed account equipment');
+  const twChooser=page.waitForEvent('filechooser');await click(page,'开始 (F5)');await (await twChooser).setFiles(fixture);
+  await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started,null,{timeout:30000});
+  const taiwanId=await page.evaluate(()=>{window.qaAI=window.__kartRenderQaApp.session.selection.aiRace;return window.qaAI.id});
+  assert.equal(await page.evaluate(()=>window.qaAI.input.kartId),50119);
+  await cadence(page,60);const taiwanRun=await finished(page);assert.equal(taiwanRun.error,undefined);
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.message?.includes('已保存'));
+  assert.deepEqual(await download(owner.token,taiwanId,'replay'),Buffer.from(taiwanRun.replay));
+  console.log('PASS: native full garage, cancel/stock profile isolation, Taiwan run and KSV',catalog.count,taiwanId);
+
   const id30=await start(page,source);await cadence(page,30);const run30=await finished(page);assert.equal(run30.error,undefined);
   const id144=await start(page,source);await cadence(page,144);const run144=await finished(page);assert.equal(run144.error,undefined);
   assert.deepEqual(run30.result,run144.result);assert.deepEqual(run30.replay,run144.replay,'actual physics/KSV differs across frame schedules');
@@ -196,9 +237,21 @@ try {
   await viewer.page.screenshot({path:output+'viewer.png'});
   await viewer.page.evaluate(()=>window.__kartRenderQaApp.returnToReady());await openAI(viewer.page);
   await viewer.page.screenshot({path:output+'ranking.png'});
+  await records(viewer.page);
+  while(!await viewer.page.evaluate(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.rows.some(r=>r.id===id),taiwanId)) {
+    const current=await viewer.page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data.page);
+    await click(viewer.page,'下一页');
+    await viewer.page.waitForFunction(page=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.page===page+1,current);
+  }
+  await viewer.page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog;w.selected=id;w.render()},taiwanId);
+  await click(viewer.page,'观看录像');
+  await viewer.page.waitForFunction(()=>!!window.__kartRenderQaApp.session.selection?.story?.observe?.console,null,{timeout:15000});
+  assert.equal(await viewer.page.evaluate(()=>window.__kartRenderQaApp.session.selection.story.ghosts[0].equipment.kart),50119);
+  await viewer.page.screenshot({path:output+'taiwan-viewer.png'});
+
   assert.equal(rankedCharges,0,'AI must never call the paid ranked entry');
   assert.deepEqual(await balance(),walletBefore,'AI changed account currency');
   assert.deepEqual(errors,[]);
-  writeFileSync(output+'verification.json',JSON.stringify({id30,id144,failedId,cancelId,result:run30.result,errors},null,2));
+  writeFileSync(output+'verification.json',JSON.stringify({id30,id144,failedId,cancelId,taiwanId,catalogCount:catalog.count,result:run30.result,errors},null,2));
   console.log('PASS: other account downloads and replay viewer');
 } finally {await browser.close()}

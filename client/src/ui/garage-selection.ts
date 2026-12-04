@@ -45,6 +45,8 @@ export interface GarageSelectionDependencies<Item extends GarageCatalogItem = Ga
 
 export interface GarageSelectionHost<Item extends GarageCatalogItem = GarageCatalogItem> {
   options: {
+    /** AI selection uses the native garage without account equipment or tuning. */
+    stockKartSelection?: boolean;
     catalog: { karts: Item[]; characters: Item[]; equipment: Item[];
       /** Counted items without a model (精品道具: boxes, materials). */
       stuff?: Item[] };
@@ -177,7 +179,7 @@ export function garageSubTabs(host: GarageSelectionHost): Array<{
     { key: "whole", value: "whole" },
     { key: "itemKart", value: "itemKart" },
     { key: "speedkart", value: "speedkart" },
-    { key: "legacyMuseum", value: "legacyMuseum" },
+    ...(!host.options.stockKartSelection ? [{ key: "legacyMuseum", value: "legacyMuseum" }] : []),
   ];
   if (host.category === "character") return [
     { key: "whole", value: "whole" },
@@ -201,7 +203,8 @@ export function filteredGarageItems<Item extends GarageCatalogItem>(
   const items = host.categoryItems().filter(item => garageItemDisplayEnabled(item));
   const terms = host.searchQuery.split(" ").filter(Boolean).map(normalizeSearch);
   return terms.length === 0 ? items : items.filter(item => {
-    const title = normalizeSearch(item.title);
+    const title = normalizeSearch(host.options.stockKartSelection
+      ? `${item.title} ${item.internalId ?? ""} ${item.itemId}` : item.title);
     return terms.every(term => title.includes(term));
   });
 }

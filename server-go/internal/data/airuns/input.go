@@ -20,7 +20,7 @@ var trackID = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
 // Check resource identity, not just a display title: some cardboard karts are
 // labelled "神秘车辆". KSV v12 equipment uses signed 16-bit IDs.
 func KartAllowed(id int, internalID, title string) bool {
-	return id > 0 && id <= 32767 && !strings.Contains(strings.ToLower(internalID), "dummybox") &&
+	return id > 0 && id <= 65535 && !strings.Contains(strings.ToLower(internalID), "dummybox") &&
 		!strings.Contains(title, "纸箱") && !strings.Contains(title, "紙箱")
 }
 
@@ -74,7 +74,7 @@ func Parse(raw []byte) (Config, error) {
 	c := file.Conversion.Configuration
 	if file.Format != "kart-ai-live-trajectory-v1" || file.Timing.TickMs != TickMs ||
 		!trackID.MatchString(file.Race.TrackID) || !strings.EqualFold(file.Race.TrackID, c.Track) ||
-		c.Kart == nil || file.Race.Kart.ItemID == nil || *c.Kart != *file.Race.Kart.ItemID || *c.Kart < 0 || *c.Kart > 32767 ||
+		c.Kart == nil || file.Race.Kart.ItemID == nil || *c.Kart != *file.Race.Kart.ItemID || *c.Kart < 0 || *c.Kart > 65535 ||
 		c.Speed == nil || *c.Speed < 0 || *c.Speed > 9 || c.PersonalNitro == nil ||
 		c.StartSlot == nil || *c.StartSlot < 0 || *c.StartSlot > 8 ||
 		c.Region != "国服" || c.ResourceVersion != "p3553" ||
