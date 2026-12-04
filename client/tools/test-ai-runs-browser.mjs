@@ -96,7 +96,7 @@ try {
   pendingBody.set('selection',JSON.stringify({trackId:'village_R02',kartId:1228}));
   const pendingResponse=await fetch(backend+'/api/ai-runs',{method:'POST',headers:{Authorization:`Bearer ${owner.token}`},body:pendingBody});
   assert.equal(pendingResponse.status,200);const pending=await pendingResponse.json();
-  await page.reload();await openAI(page);await click(page,'我的上传');
+  await page.reload();await openAI(page);await click(page,'我的上传');await click(page,'全部地图');
   await page.waitForFunction(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data?.rows.some(r=>r.id===id),pending.id);
   await page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow;w.selected=id;w.render()},pending.id);
   await click(page,'重新跑图');await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started);
