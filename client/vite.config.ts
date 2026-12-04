@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 // Reuse the downloaded assets during development without copying 3.49 GiB
@@ -61,6 +62,7 @@ function mirrorCheck(): Plugin {
 }
 
 export default defineConfig({
+  define: { __AI_RUNTIME_VERSION__: JSON.stringify(aiRuntimeVersion()) },
   plugins: [mirrorCheck()],
   publicDir: mirrorDir,
   build: {
@@ -76,3 +78,20 @@ export default defineConfig({
     ...lan,
   },
 });
+
+/** Stamp the physics/data actually bundled, including uncommitted local rule changes. */
+function aiRuntimeVersion(): string {
+  const hash = createHash("sha256");
+  for (const folder of ["app", "driving", "physics", "input", "world", "vehicle", "timeattack", "game/ghost", "resources", "generated"]) {
+    const walk = (relative: string): void => {
+      for (const entry of readdirSync(new URL(`./src/${relative}/`, import.meta.url), { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name))) {
+        const name = `${relative}/${entry.name}`;
+        if (entry.isDirectory()) walk(name);
+        else if (!/\.test\./.test(name) && /\.(ts|js|json|csv)$/.test(name)) hash.update(name).update(readFileSync(new URL(`./src/${name}`, import.meta.url)));
+      }
+    };
+    walk(folder);
+  }
+  hash.update(readFileSync(new URL("../mirror/__p3553/resources", import.meta.url)));
+  return `p3553-ai1-${hash.digest("hex").slice(0,16)}`;
+}

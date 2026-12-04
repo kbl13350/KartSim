@@ -957,6 +957,30 @@ var migrations = []migration{
 	{version: 24, columns: []tableColumn{
 		{table: "accounts", name: "gm", definition: "TINYINT NOT NULL DEFAULT 0"},
 	}},
+	{version: 27, statements: []string{
+		`CREATE TABLE IF NOT EXISTS ai_runs (
+ id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ account_id CHAR(36) ` + idColumn + ` NOT NULL,
+ request_id VARCHAR(100) ` + idColumn + ` NOT NULL,
+ filename VARCHAR(255) NOT NULL,
+ track_id VARCHAR(64) NOT NULL,
+ kart_id INT NOT NULL,
+ kart_name VARCHAR(128) NOT NULL,
+ laps INT NOT NULL, speed INT NOT NULL, booster INT NOT NULL, start_slot INT NOT NULL,
+ duration_ms INT NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'pending',
+ elapsed_ms INT NOT NULL DEFAULT 0, run_ms INT NOT NULL DEFAULT 0,
+ runtime_version VARCHAR(128) NOT NULL DEFAULT '',
+ source_hash CHAR(64) ` + idColumn + ` NOT NULL,
+ result_hash CHAR(64) ` + idColumn + ` NOT NULL DEFAULT '',
+ source MEDIUMBLOB NOT NULL, ksv MEDIUMBLOB NULL,
+ created_at BIGINT NOT NULL,
+ UNIQUE KEY uq_ai_run_request(account_id,request_id),
+ KEY idx_ai_run_rank(track_id,laps,speed,booster,status,elapsed_ms,created_at),
+ KEY idx_ai_run_owner(account_id,created_at),
+ CONSTRAINT fk_ai_run_account FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+ ) ` + tableTail,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

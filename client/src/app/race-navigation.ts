@@ -1,5 +1,6 @@
 import { storyRaceOf, storyRaceOutcome } from "../story/story-race";
 import { rankedRaceOf } from "../timeattack/ranked-race";
+import { aiRaceOf, captureAIResult, type AIRaceResultHost } from "../timeattack/ai-race";
 import type { ReadySelection } from "../timeattack/ready-flow";
 
 interface Disposable {
@@ -116,13 +117,21 @@ export async function returnToReady(
     // underneath with the player's own kart and rider.
     const session = application.session as { selection?: unknown } | undefined;
     const story = storyRaceOf(session?.selection);
+    const ai = aiRaceOf(session?.selection);
+    if (ai && !ai.result) {
+      const app = application as RaceApplication & AIRaceResultHost & { records?: { currentEquipment(): Record<string, unknown> } };
+      captureAIResult({ session: app.session, ghostRecorder: app.ghostRecorder,
+        currentGhostEquipment: () => app.records?.currentEquipment() ?? {} }, true);
+    }
     // A 排位计时赛 run likewise returns to the ranking window (TIMEATTACK.md).
     const ranked = story ? undefined : rankedRaceOf(session?.selection);
     const outcome = story || ranked ? storyRaceOutcome(session) : undefined;
     story?.restore();
     ranked?.restore();
+    ai?.restore();
     await application.enterTimeAttackReady();
-    if (story && outcome) story.onReturn(outcome);
+    if (ai) ai.onReturn();
+    else if (story && outcome) story.onReturn(outcome);
     else if (ranked && outcome) ranked.onReturn(outcome, await ranked.settlement);
   } catch (error) {
     application.hud.showDebugText(

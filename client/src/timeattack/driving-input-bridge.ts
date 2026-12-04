@@ -2,6 +2,8 @@
 
 import { activeLicenseItems } from "../license/license-item-race";
 import { activeHazardTraps } from "../item/hazard-traps";
+import { aiRaceForLifecycle } from "./ai-race";
+import { AI_TICK_MS } from "./ai-input-file";
 
 export interface DrivingCommand {
   kind: string;
@@ -26,6 +28,7 @@ interface PhysicsInputOwner {
 
 interface LifecycleInputOwner {
   phase: unknown;
+  startAtMs?: number;
   isStartBoosterWindow(nowMs: number): boolean;
 }
 
@@ -92,6 +95,16 @@ export function drainTimeAttackDrivingInput(bridge: DrivingInputBridgeHost,
   dependencies: DrivingInputBridgeDependencies): void {
   const host = bridge.host;
   const drained = host.input.drain();
+  const ai = aiRaceForLifecycle(host.getLifecycle());
+  if (ai) {
+    // Always discard human input; replay the ordered edges exactly once before this physics step.
+    if (!ai.result && host.getLifecycle().phase === dependencies.racingPhase &&
+        nowMs > (host.getLifecycle().startAtMs ?? nowMs) && ai.cursor < ai.input.ticks.length) {
+      host.drivingInput.dispatch(ai.input.ticks[ai.cursor]!, (command) =>
+        bridge.handleDrivingCommand(command as DrivingCommand, nowMs - AI_TICK_MS, inputTime));
+    }
+    return;
+  }
   // 驾照考试 item steps: the race's item race (license-item-race.ts).
   const items = activeLicenseItems();
   if (drained.cancelled) {
@@ -137,6 +150,7 @@ export function routeTimeAttackDrivingCommand(bridge: DrivingInputBridgeHost,
 
 export function setTimeAttackAutoForward(bridge: DrivingInputBridgeHost,
   enabled: boolean): void {
+  if (aiRaceForLifecycle(bridge.host.getLifecycle())) return;
   const active = bridge.host.autoForward.isActive(
     bridge.host.drivingInput.snapshot());
   bridge.host.autoForward.setEnabled(enabled);
@@ -151,6 +165,7 @@ export function setTimeAttackNitroSeamlessMode(bridge: DrivingInputBridgeHost,
 }
 
 export function timeAttackDrivingSnapshot(bridge: DrivingInputBridgeHost): DrivingSnapshot {
+  if (aiRaceForLifecycle(bridge.host.getLifecycle())) return bridge.host.drivingInput.snapshot();
   return bridge.host.autoForward.apply(bridge.host.drivingInput.snapshot());
 }
 
@@ -214,7 +229,7 @@ export function routeTimeAttackRaceCommand(bridge: DrivingInputBridgeHost,
     case "use-item-or-booster": {
       const physics = host.getPhysics();
       const snapshot = bridge.getDrivingSnapshot();
-      if (!host.nitroSeamless.press(physics, snapshot, nowMs)) {
+      if (aiRaceForLifecycle(host.getLifecycle()) || !host.nitroSeamless.press(physics, snapshot, nowMs)) {
         physics.handleDrivingCommand(command, snapshot);
       }
       return;

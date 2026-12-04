@@ -78,6 +78,7 @@ export class GhostPlayback<Sample = unknown> {
 }
 
 export interface GhostSampleStream<Frame = unknown, Recording = unknown> {
+  setMaxDuration?(durationMs: number): void;
   begin(frame: Frame): unknown;
   update(frame: Frame): unknown;
   finish(): Recording;
@@ -105,6 +106,7 @@ export class GhostPoseRecorder<Pose extends GhostRuntimePose, Stamp> {
   nextGrid = 0;
   previousTime = 0;
   previous?: Pose;
+  private maxDurationMs = 600_000;
 
   constructor(zCeiling: number,
     private readonly dependencies: GhostPoseRecorderDependencies<Pose, Stamp>) {
@@ -113,6 +115,13 @@ export class GhostPoseRecorder<Pose extends GhostRuntimePose, Stamp> {
 
   begin(pose: Pose): void {
     this.runtimeStamps.push({ ...pose, timeMs: 0, status: 0 });
+  }
+
+  /** AI inputs allow ten minutes after GO, in addition to the recorded countdown. */
+  setMaxDuration(durationMs: number): void {
+    if (!Number.isSafeInteger(durationMs) || durationMs < 1 || durationMs > 607_100)
+      throw new Error("KSV recording duration is invalid");
+    this.maxDurationMs = durationMs;
   }
 
   update(pose: Pose): boolean {
@@ -126,7 +135,7 @@ export class GhostPoseRecorder<Pose extends GhostRuntimePose, Stamp> {
       this.runtimeStamps.push({ ...pose, timeMs: 0 });
       return true;
     }
-    if (pose.timeMs - this.baseTime >= 600_000) {
+    if (pose.timeMs - this.baseTime >= this.maxDurationMs) {
       this.stopped = true;
       return false;
     }
@@ -165,6 +174,7 @@ export class GhostParticipantStream<Pose, Recording> implements GhostSampleStrea
   constructor(readonly sampler: GhostSampleStream<Pose, Recording>) {}
 
   begin(pose: Pose): void { this.sampler.begin(pose); }
+  setMaxDuration(durationMs: number): void { this.sampler.setMaxDuration?.(durationMs); }
   update(pose: Pose): unknown { return this.sampler.update(pose); }
   finish(): Recording { return this.sampler.finish(); }
   finishRuntime(): unknown { return this.sampler.finishRuntime(); }
@@ -173,6 +183,7 @@ export class GhostParticipantStream<Pose, Recording> implements GhostSampleStrea
 export interface GhostParticipant<Frame = unknown> {
   equipment: unknown;
   startSlot: unknown;
+  recordingDurationMs?: number;
   sample(elapsedMs: number): Frame;
   [key: string]: unknown;
 }
@@ -194,6 +205,7 @@ export class GhostRecorder<Frame = unknown, Recording = unknown> {
 
   addParticipant(participant: GhostParticipant<Frame>): void {
     const stream = this.createStream(this.zCeiling);
+    if (participant.recordingDurationMs !== undefined) stream.setMaxDuration?.(participant.recordingDurationMs);
     stream.begin(participant.sample(0));
     this.participants.push({ ...participant, stream });
   }

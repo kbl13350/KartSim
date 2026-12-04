@@ -17,6 +17,7 @@ import { AutopilotPrank, isAutopilotKart, loadAutopilotPrompts } from "../ui/aut
 import type { StoryRaceRequest } from "../story/story-race";
 import { racePlaylistReady } from "./race-bgm-loading";
 import { FormulaRuntime } from "../formula/formula-runtime";
+import { aiRaceOf } from "./ai-race";
 
 /** The item presenter's model and sound ops (the multiplayer race's itemPresenterOps). */
 const hazardTrapOps = {
@@ -109,6 +110,7 @@ async function buildLoadedSoloRace(
 ): Promise<any> {
   const host = builder.host;
   const characterPath = selection.characterPath;
+  const ai = aiRaceOf(selection);
   const generation = host.generationValue();
   const classicHud = host.gameOptions.classicHud;
   // 冰河圣诞版 HUD only when the player ticked it in 设置.
@@ -142,12 +144,12 @@ async function buildLoadedSoloRace(
   const activeSerial = selection.vehicleItemId ===
     host.userProfile.equipment.itemIds[3]
     ? host.userProfile.equipment.kartSerial : 0;
-  const garageState = ops.garageState(host.userProfile.garage,
-    selection.vehicleItemId, activeSerial);
+  const garageState = ops.garageState(ai ? { builds: {} } : host.userProfile.garage,
+    selection.vehicleItemId, ai ? 0 : activeSerial);
   const tunedSpec = ops.tuneSpec(spec, kart.engineGrade ?? 0,
     garageState, speed);
   const library = host.getLibrary();
-  const flyingPetItem = await ops.flyingPetItem(library,
+  const flyingPetItem = ai ? undefined : await ops.flyingPetItem(library,
     host.userProfile.equipment.itemIds[52]);
   const timeAttackSpec = flyingPetItem
     ? ops.applyFlyingPetSpec(spec, kart.engineGrade ?? 0, garageState, speed,
@@ -190,6 +192,7 @@ async function buildLoadedSoloRace(
     let map: any;
     try {
       map = await builder.loadAssetMap(selection.mapPath, selection.trackId);
+      if (ai) map.data.lapTarget = ai.input.laps;
       if (selection.story?.laps) map.data.lapTarget = selection.story.laps;
       if (selection.story?.formula) map.metadata = { ...map.metadata, bgmTheme: 'f1' };
     } catch (error) {
@@ -293,7 +296,7 @@ async function buildLoadedSoloRace(
     try {
       const recordKey = host.timeAttackRecordKey(selection, raceOptions);
       // Story races bring their rival ghosts instead of the local record.
-      const ghostRecord = selection.story
+      const ghostRecord = ai ? undefined : selection.story
         ? { participants: selection.story.ghosts }
         : raceOptions.showGhost &&
           host.timeAttackRecords.get(recordKey)?.hasGhost === true
@@ -453,7 +456,7 @@ async function buildLoadedSoloRace(
         renderMount.clear();
         renderMount.add(rider.scene.object);
         // 创世 9 自动版 leaves its kart at the start (not in 驾照考试 or story races).
-        if (isAutopilotKart(vehicle.kartItem?.internalId ?? kart.internalId) && !selection.story) {
+        if (isAutopilotKart(vehicle.kartItem?.internalId ?? kart.internalId) && !selection.story && !ai) {
           autopilot = new AutopilotPrank(await loadAutopilotPrompts(library, message =>
             host.hud.showDebugText(message, "error")), renderMount);
         }

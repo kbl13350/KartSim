@@ -1,3 +1,5 @@
+import { aiRaceOf } from "../timeattack/ai-race";
+
 interface Track {
   group: {
     removeFromParent(): void;
@@ -12,6 +14,7 @@ interface Tachometer {
 export interface RaceConfigurationPresenter<TrackType extends Track, Scene> {
   host: {
     session: {
+      selection?: unknown;
       track?: TrackType;
       tachometer?: Tachometer;
     };
@@ -49,10 +52,11 @@ export function applyRaceOptions<TrackType extends Track, Scene>(
 ): void {
   const { host } = presenter;
   dependencies.setToonLinesEnabled(host.gameOptions.toonLine);
-  host.getPhysics().setDualBoostAuto(host.gameOptions.dualBoostAuto, kartItemId);
+  const dualBoostAuto = !aiRaceOf(host.session.selection) && host.gameOptions.dualBoostAuto;
+  host.getPhysics().setDualBoostAuto(dualBoostAuto, kartItemId);
   const tachometer = host.session.tachometer;
   if (dependencies.isManualBoostTachometer(tachometer)) {
-    let alarmEnabled = !host.gameOptions.dualBoostAuto;
+    let alarmEnabled = !dualBoostAuto;
     if (kartItemId === 1096 || kartItemId === 1106) alarmEnabled = false;
     if (kartItemId === 1097) alarmEnabled = true;
     tachometer.setManualBoostAlarm(alarmEnabled);

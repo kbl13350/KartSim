@@ -347,6 +347,12 @@ func (a *API) PublicHandler() http.Handler {
 	route("POST /api/timeattack/duel/settle", a.settleDuel)
 	route("GET /api/timeattack/featured", a.listFeaturedReplays)
 	route("GET /api/timeattack/featured/replay", a.featuredReplayFile)
+	route("POST /api/ai-runs", a.createAIRun)
+	route("GET /api/ai-runs", a.listAIRuns)
+	route("POST /api/ai-runs/{id}/result", a.completeAIRun)
+	route("GET /api/ai-runs/{id}/source", a.aiRunFile)
+	route("GET /api/ai-runs/{id}/replay", a.aiRunFile)
+	route("DELETE /api/ai-runs/{id}", a.deleteAIRun)
 	// Built-in map visibility is separate from the player-made map workshop.
 	route("GET /api/vehicle-settings", a.vehicleSettings)
 	route("GET /api/admin/vehicles", a.adminVehicles)

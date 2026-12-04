@@ -192,6 +192,7 @@ export interface MainMenuOptions {
   onPractice?(): void;
   /** 排位计时赛 on the single-play page: the ranking window (TIMEATTACK.md). */
   onRanking?(): void;
+  onAIRanking?(): void;
   /** 回放 on the single-play page: a 我的回放 card plays its record. */
   onReplay?(entry: ReplayMenuEntry): void;
   onReplayExport?(entry: ReplayMenuEntry): void | Promise<void>;
@@ -745,6 +746,7 @@ export class MainMenuView {
     if (this.currentPage === "single") {
       if (this.options.onCustomGame) this.drawSingleModeButton("customGame", "地图工坊", 540, this.options.onCustomGame);
       if (this.options.onFormula) this.drawSingleModeButton("formula", "极速方程", 400, this.options.onFormula);
+      if (this.options.onAIRanking) this.drawSingleModeButton("aiRanking", "AI 榜", 260, this.options.onAIRanking);
     }
     this.buttons.update(this.regions);
   }

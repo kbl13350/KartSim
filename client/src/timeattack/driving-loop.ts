@@ -1,5 +1,6 @@
 import { licenseItemsOf } from "../license/license-item-race";
 import { failLicenseCourseOut, type LicenseCourseOutStage } from "../license/license-mission";
+import { aiRaceOf, captureAIResult, type AIRaceResultHost } from "./ai-race";
 
 interface RouteProgress { lap: number }
 
@@ -22,6 +23,8 @@ interface DrivingTrack {
 
 interface DrivingLifecycle {
   phase: number;
+  startAtMs?: number;
+  forceFinish?(nowMs: number, result: { failed: boolean }): unknown;
   effectiveTime(rawNowMs: number): number;
   tick(input: {
     rawNowMs: number;
@@ -35,6 +38,7 @@ interface DrivingLifecycle {
 export interface TimeAttackDrivingStage {
   host: {
     session: {
+      selection?: unknown;
       lifecycle: DrivingLifecycle;
       coordinator?: {
         run(nowMs: number, snapshot: unknown): {
@@ -65,6 +69,7 @@ export interface TimeAttackDrivingStage {
     updateActiveRaceCamera(nowMs: number): void;
     updateTimeAttackRoute(rawNowMs: number, previousLap: number, nextLap: number): void;
     applyWarpNextActions(actions: unknown): void;
+    returnToReady?(): Promise<unknown>;
   };
   ui?: {
     gameplayUi?: {
@@ -94,6 +99,7 @@ export function updateTimeAttackDriving(
   dependencies: DrivingLoopDependencies,
 ): void {
   const { host } = stage;
+  const ai = aiRaceOf(host.session.selection);
   const effectiveNowMs = host.session.lifecycle.effectiveTime(rawNowMs);
   host.advanceResetCompletion(effectiveNowMs);
   stage.checkLowHeightReset(effectiveNowMs);
@@ -112,6 +118,12 @@ export function updateTimeAttackDriving(
   if (!host.shell.started) return;
 
   host.drainDrivingInput(effectiveNowMs, rawNowMs);
+  // GO establishes the physics anchor; input tick zero advances the following 16 ms.
+  if (ai && host.session.lifecycle.phase === 2 && effectiveNowMs === host.session.lifecycle.startAtMs) {
+    host.getPhysics().synchronizeClock(effectiveNowMs);
+    host.ghostRecorder?.update(effectiveNowMs);
+    return;
+  }
   if (!dependencies.isDrivingPhase(host.session.lifecycle.phase)) {
     host.getPhysics().synchronizeClock(effectiveNowMs);
     host.getTrack().updateObstacles(effectiveNowMs, host.getPhysics().body.position);
@@ -135,10 +147,18 @@ export function updateTimeAttackDriving(
   licenseItems?.update(host as never, rawNowMs);
   if (licenseItems?.consumeSlotChangerSound()) host.audio.interfaceAudio?.playSlotChanger();
   const { schedule, route } = host.session.coordinator.run(effectiveNowMs, drivingSnapshot);
+  if (ai && host.session.lifecycle.phase === 2) ai.cursor++;
   host.updateTimeAttackRoute(rawNowMs, previousRoute.lap, route.lap);
   if (host.session.lifecycle.phase >= dependencies.countdownPhase &&
       host.session.lifecycle.phase <= dependencies.finishAcceptedPhase) {
     host.ghostRecorder?.update(effectiveNowMs);
+  }
+  if (ai && !ai.result && (host.session.lifecycle.phase === 3 || ai.cursor >= ai.input.ticks.length)) {
+    if (host.session.lifecycle.phase === 2) host.handleTimeAttackActions(
+      host.session.lifecycle.forceFinish?.(rawNowMs, { failed: true }), rawNowMs);
+    captureAIResult(host as unknown as AIRaceResultHost);
+    void host.returnToReady?.();
+    return;
   }
   // 驾照考试: off the course onto its retire/리셋 ground the step fails instead of resetting.
   const resetRequested = host.getPhysics().consumeRailResetRequest();

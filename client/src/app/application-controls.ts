@@ -1,4 +1,5 @@
 /** Keyboard, pause, retry, failure, and viewport behavior of the game shell. */
+import { aiRaceOf } from "../timeattack/ai-race";
 
 export interface AppControlEvent {
   code: string;
@@ -97,15 +98,20 @@ export function toggleRacePause(host: ApplicationControlHost,
     host.hud.showDebugText("运行时已 fail-closed；请重新开始或返回菜单。", "error");
     return;
   }
-  const now = nowMs();
-  const actions = host.session.lifecycle.togglePause(now);
+  const ai = aiRaceOf(host.session.selection);
+  const now = ai?.clock.now ?? nowMs();
+  // AI also permits pausing its countdown, without advancing the lifecycle clock.
+  const aiCountdown = !!ai && host.session.lifecycle.phase === 1;
+  const actions = aiCountdown ? [{ kind: host.paused ? "resume-race" : "pause-race" }]
+    : host.session.lifecycle.togglePause(now);
   if (actions.length === 0) return;
-  host.paused = host.session.lifecycle.phase === pausedPhase;
+  ai?.clock.suspend();
+  host.paused = aiCountdown ? !host.paused : host.session.lifecycle.phase === pausedPhase;
   host.session.pause?.setVisible(host.paused);
   host.audio.kartAudio?.setPaused(host.paused);
   host.handleTimeAttackActions(actions, now);
   host.session.physics?.synchronizeClock(host.session.lifecycle.effectiveTime(now));
-  host.previousRenderTime = now / 1_000;
+  host.previousRenderTime = nowMs() / 1_000;
 }
 
 /** Retry the current selected track behind a one-frame curtain. */

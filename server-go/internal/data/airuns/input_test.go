@@ -1,0 +1,92 @@
+package airuns
+
+import (
+	"bytes"
+	"os"
+	"testing"
+)
+
+func fixture(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("../../../../testdata/ai-runs/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestAIRunInput(t *testing.T) {
+	raw := fixture(t, "input.json")
+	c, err := Parse(raw)
+	if err != nil || c != (Config{"village_R01", 1587, 2, 7, 0, 0, 32}) {
+		t.Fatalf("%+v %v", c, err)
+	}
+	for _, pair := range [][2]string{
+		{`"timeMs":16`, `"timeMs":17`}, {`"tick":1`, `"tick":2`},
+		{`"action":5`, `"action":999`}, {`"down":true`, `"down":1`},
+		{`"edges":`, `"ignored":`}, {`"tickMs":16`, `"tickMs":32`},
+		{`"laps":2`, `"laps":0`}, {`"startSlot":0`, `"startSlot":9`},
+		{`"speed":7`, `"speed":10`}, {`"p3553"`, `"unknown"`},
+	} {
+		bad := bytes.ReplaceAll(raw, []byte(pair[0]), []byte(pair[1]))
+		if bytes.Equal(raw, bad) {
+			t.Fatalf("fixture missing %s", pair[0])
+		}
+		if _, err := Parse(bad); err == nil {
+			t.Errorf("accepted %s", pair[1])
+		}
+	}
+	for _, raw := range [][]byte{nil, []byte("{broken"), bytes.Repeat([]byte(" "), MaxFileBytes+1)} {
+		if _, err := Parse(raw); err == nil {
+			t.Error("accepted invalid input")
+		}
+	}
+}
+
+func TestAIRunAttachment(t *testing.T) {
+	path := os.Getenv("AI_INPUT_FIXTURE")
+	if path == "" {
+		t.Skip("set AI_INPUT_FIXTURE to check the user's full recording")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(raw)
+	if err != nil || c.TrackID != "village_R01" || c.KartID != 1587 || c.Laps != 2 || c.DurationMs != 92320 {
+		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+func TestAIRunReplay(t *testing.T) {
+	c, _ := Parse(fixture(t, "input.json"))
+	for _, f := range []struct {
+		name    string
+		elapsed int
+	}{{"finished.ksv", 32}, {"unfinished.ksv", 0}} {
+		raw := fixture(t, f.name)
+		if err := ValidateReplay(raw, c, f.elapsed, 32); err != nil {
+			t.Fatalf("%s: %v", f.name, err)
+		}
+		for _, config := range []Config{
+			{TrackID: "unknown", KartID: 1587, Speed: 7}, {TrackID: c.TrackID, KartID: 1, Speed: 7},
+			{TrackID: c.TrackID, KartID: 1587, Speed: 4}, {TrackID: c.TrackID, KartID: 1587, Speed: 7, StartSlot: 1},
+		} {
+			if ValidateReplay(raw, config, f.elapsed, 32) == nil {
+				t.Error("accepted wrong config")
+			}
+		}
+		if ValidateReplay(raw, c, f.elapsed+16, 32) == nil || ValidateReplay(raw, c, f.elapsed, 10000) == nil {
+			t.Error("accepted wrong time")
+		}
+		for end := 0; end < len(raw); end++ {
+			if ValidateReplay(raw[:end], c, f.elapsed, 32) == nil {
+				t.Fatalf("accepted truncated replay %d", end)
+			}
+		}
+		raw[len(raw)-1] ^= 1
+		if ValidateReplay(raw, c, f.elapsed, 32) == nil {
+			t.Error("accepted damaged replay")
+		}
+	}
+}

@@ -8,6 +8,7 @@ import { vehicleRoadDust } from "../vehicle/road-dust-effect";
 import { sampleWrongWay, wrongWayOf } from "../ui/wrong-way-warning";
 import { autopilotOf } from "../ui/autopilot-prank";
 import { formulaOf } from "../formula/formula-runtime";
+import { aiRaceOf } from "./ai-race";
 
 // Presentation owners still come from the generated client. Their renderer,
 // physics and asset types will be narrowed as those systems are migrated.
@@ -72,11 +73,22 @@ export function updateTimeAttackStage(
   stage: TimeAttackUpdateStage,
   frame: { nowMs: number },
   dependencies: TimeAttackUpdateDependencies,
+  aiStep = false,
 ): void {
   const { host } = stage;
+  const ai = aiRaceOf(host.session.selection);
+  if (ai && !aiStep) {
+    ai.clock.advance(frame.nowMs, host.paused || host.shell.halted || ai.result !== undefined ||
+      (typeof document !== "undefined" && document.hidden), now => {
+        updateTimeAttackStage(stage, { nowMs: now }, dependencies, true);
+        return host.shell.started && !ai.result;
+      }, () => host.session.lifecycle.phase === 1 ? host.session.lifecycle.startAtMs : undefined);
+    return;
+  }
   const rawNowMs = frame.nowMs;
   stage.milliseconds = rawNowMs;
   const effectiveNowMs = host.session.lifecycle.effectiveTime(rawNowMs);
+  const aiFrameMs = stage.effectiveNowMs ? Math.max(0, effectiveNowMs - stage.effectiveNowMs) : 0;
   stage.effectiveNowMs = effectiveNowMs;
   stage.ui?.trackInfoCard?.update(effectiveNowMs);
   const mark = host.workProfiler
@@ -89,10 +101,10 @@ export function updateTimeAttackStage(
     host.getTrack().expireEventEffects(effectiveNowMs);
     if (host.resourceVersion === "p3553") host.clientFramerate.sample(effectiveNowMs);
   } else {
-    host.presentationClockMs += host.frameTimeSeconds * 1000;
+    host.presentationClockMs += ai ? aiFrameMs : host.frameTimeSeconds * 1000;
     host.getTrack().updateMovingRoads(effectiveNowMs);
     host.workProfiler?.mark("moving-roads", dependencies.nowMs());
-    host.nitroSeamless.update(host.getPhysics(), effectiveNowMs);
+    if (!ai) host.nitroSeamless.update(host.getPhysics(), effectiveNowMs);
     stage.updateDriving(rawNowMs);
     if (host.resourceVersion === "p3553") host.clientFramerate.sample(effectiveNowMs);
     host.workProfiler?.mark("driving", dependencies.nowMs());

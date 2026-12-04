@@ -1,0 +1,40 @@
+# AI 榜
+
+单人游戏 → AI 榜 → 上传指法 → 上传并跑图。每份上传独立保存。所有登录玩家可以查询、下载原始 JSON、观看及下载 KSV；只有上传者可以提交结果或删除记录。
+
+首版接受国服 p3553 的 `kart-ai-live-trajectory-v1`：最大 8 MiB，1–37,500 帧，每帧 16 ms，连续的 `tick` 和 `timeMs`，有序 `edges`（action 0、1、2、3、4、5、6、8、11；down 为布尔值）。地图、车型、圈数、速度、个人/组队模式和起跑槽位来自文件。车辆参数、碰撞体、起点来自当前资源；文件的轨迹、调校和声明成绩不用于计算。禁用玩家车库调校、宠物加成、自动前进、无缝氮气及自动二段加速。
+
+浏览器以固定步长依次执行按键、当前物理、赛道判定与录像。渲染卡顿保留待执行时间，暂停和页面隐藏冻结模拟；重新开始清空输入游标和录像。7 秒倒计时不消耗指法。KSV v12 包含倒计时，最多记录 10 分钟指法及其倒计时。
+
+运行状态为 `pending`、`finished`、`unfinished`、`cancelled`。只有 `finished` 获得成绩和排名；按地图、圈数、速度、模式分别排名，用时升序、上传时间和 ID 作为同成绩次序。文件执行完未过终点为 `unfinished`，仍保存过程录像。主动退出为 `cancelled`。AI 不调用普通成绩、个人最佳或奖励结算，不受普通榜前十录像清理影响。
+
+## HTTP API
+
+所有接口使用现有 Bearer 登录会话，账号身份由服务端读取。
+
+| 接口 | 请求及行为 |
+| --- | --- |
+| `POST /api/ai-runs` | multipart：`requestId`、`file`（JSON）。同账号同 requestId 同文件重试返回原记录，不同文件返回 409。不同 requestId 总是保留独立记录。 |
+| `GET /api/ai-runs` | `trackId`、`laps`、`speed`、`booster`（0 个人 / 1 组队）、`mine=true`、`page`；每页 10 条，返回 rows/total/page/pageSize。 |
+| `POST /api/ai-runs/{id}/result` | multipart：`result` JSON（status/elapsedMs/runMs/runtimeVersion）、`replay` KSV。只能完成自己的 pending；相同结果重试返回原记录，冲突返回 409。取消时可无录像。 |
+| `GET /api/ai-runs/{id}/source` | 原始 JSON 字节，下载附件。 |
+| `GET /api/ai-runs/{id}/replay` | 生成的 KSV 字节，下载附件；尚无录像返回 404。 |
+| `DELETE /api/ai-runs/{id}` | 删除自己的记录及文件，越权和不存在均返回 404。 |
+
+结果 runMs 必须为 16 的倍数且不超过指法时长。完赛 elapsedMs 等于 runMs；未完成必须消耗完整指法、elapsedMs 为 0。KSV 校验包括有界解压、校验和、v12 单车结构、地图、车型、速度、起跑槽位、成绩及时间轴。运行版本为 p3553、AI 规则版本及构建源码/资源清单哈希。服务端不重新模拟物理，AI 榜成绩属于客户端提交结果。
+
+数据库迁移 27 创建独立 `ai_runs`。原始文件、配置、账号、状态、版本及 KSV 在同一记录保存。没有录像数量裁剪。上线需要同时更新客户端和 kart-data。迁移 25、26 留给已在线上使用的公告与聊天功能；迁移器按已执行版本集合运行，允许 GitHub 源码暂时保留这两个版本号。
+
+反向代理须允许 8 MiB 文件加 multipart 请求头：在 `/api/ai-runs` 和 `/api/ai-runs/` 路径设置 `client_max_body_size 9m`，仍由接口校验 8 MiB 文件上限。构建生产客户端时使用 `VITE_MULTIPLAYER_SAME_ORIGIN=1 npm run build`。
+
+保存失败时，浏览器 IndexedDB 按后端与登录账号保留结果（禁用时使用页面内存），AI 榜提供重试保存和本地下载。刷新后打开 AI 榜仍能重试。服务端 pending 没有本地结果时可通过“重新跑图”继续。
+
+## 验证
+
+`go test ./internal/data/airuns` 验证文件及 KSV 格式。设置 `KART_TEST_MYSQL_DSN` 后执行 `go test ./internal/data/api -run '^TestAIRun'`，使用隔离测试数据库验证鉴权、幂等、筛选、排名、保存和全部录像保留。
+
+客户端运行 `node --import ./src/physics/node-raw-test-hook.mjs --import tsx --test src/timeattack/ai-race.test.ts src/timeattack/replay-file.test.ts`。可用 `AI_INPUT_FIXTURE` 指向用户附件，检查全部 5,770 帧和 2,666 个事件。覆盖 30/60/144 Hz、卡顿、同帧脉冲、人工输入隔离、暂停/恢复、重置、未完成及取消、十分钟录制边界。
+
+真实游戏联调脚本为 `client/tools/test-ai-runs-browser.mjs`：在隔离数据服务与构建预览（默认 8781）上运行，`PLAYWRIGHT_MODULE` 指向 Playwright 模块、`AI_INPUT_FIXTURE` 指向附件。验证不同帧调度的 KSV 逐字节一致、保存失败的 IndexedDB 恢复、待生成重跑、重启/退出和跨账号观看下载。截图、实际 KSV 与结果写入 `output/ai-runs/`。该脚本会在测试服务创建账号和上传记录。
+
+既有差分测试依赖缺失的 `recovered/formatted/index.js`，无法作为本工作区验收项；不伪造该文件或修改生成代码。使用已接入的 TypeScript 模块。

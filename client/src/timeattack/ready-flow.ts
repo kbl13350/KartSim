@@ -29,6 +29,7 @@ export interface ReadySelection {
   story?: unknown;
   /** A 排位计时赛 run (timeattack/ranked-race.ts RankedRaceRequest). */
   ranked?: unknown;
+  aiRace?: import("./ai-race").AIRaceRequest;
   [key: string]: unknown;
 }
 
@@ -483,7 +484,7 @@ export async function resolveRandomSelection(
 ): Promise<ReadySelection> {
   const group = controller.activeRandomGroup;
   // A story race keeps its own track and leaves the time attack pool alone.
-  if (!group || selection.story) return selection;
+  if (!group || selection.story || selection.aiRace) return selection;
   const library = controller.host.getLibrary();
   if (!library) throw new Error("随机赛道启动缺少资源库。");
   await refreshTrackDisplaySettings();

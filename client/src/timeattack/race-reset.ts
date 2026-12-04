@@ -2,6 +2,7 @@ import { licenseItemsOf } from "../license/license-item-race";
 import { attachRaceHazardTraps } from "./race-hazard-traps";
 import type { TimeAttackAction } from "./lifecycle";
 import { formulaOf } from "../formula/formula-runtime";
+import { aiRaceOf, resetAIRace } from "./ai-race";
 
 interface Resettable {
   reset(): void;
@@ -20,6 +21,7 @@ interface GhostRecorder {
     sample(atMs: number): unknown;
     equipment: unknown;
     startSlot: number;
+    recordingDurationMs?: number;
   }): void;
 }
 
@@ -77,6 +79,7 @@ export interface RaceResetStage {
       ghosts: Array<{ startSlot: number }>;
       admission?: unknown;
       lifecycle: { startAtMs: number; reset(): TimeAttackAction[] };
+      selection?: unknown;
     };
     kartView: { resetAnimation(): void; root: { visible: boolean } };
     driveCameraman: { reset(): void };
@@ -170,9 +173,9 @@ export function restartTimeAttackRace(
   host.session.track?.resetRender(0, host.camera, dependencies.worldAxis, dependencies.depthAxis);
   const formula = formulaOf(host.session);
   formula?.reset();
-  host.currentPlayerSlot = formula ? 0 : dependencies.selectPlayerSlot(
+  host.currentPlayerSlot = aiRaceOf(host.session.selection)?.input.startSlot ?? (formula ? 0 : dependencies.selectPlayerSlot(
     host.session.ghosts.map(ghost => ghost.startSlot),
-  );
+  ));
   stage.placeAtStart();
 
   const { admission, track, physics } = host.session;
@@ -188,6 +191,8 @@ export function restartTimeAttackRace(
       ),
       equipment,
       startSlot: host.currentPlayerSlot,
+      recordingDurationMs: aiRaceOf(host.session.selection)?.input.durationMs !== undefined
+        ? aiRaceOf(host.session.selection)!.input.durationMs + 7100 : undefined,
     });
   }
   host.ghostRecorder = recorder;
@@ -201,6 +206,7 @@ export function restartTimeAttackRace(
   stage.ui?.trackInfoCard?.setBgmName(host.audio.bgm?.currentRaceName ?? "");
   stage.ui?.trackInfoCard?.setVisible(true);
   const now = dependencies.nowMs();
+  resetAIRace(host.session.lifecycle, host.session.selection, now);
   host.previousRenderTime = now / 1000;
   host.handleTimeAttackActions(host.session.lifecycle.reset(), now);
   host.hud.setPaused(false);

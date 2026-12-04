@@ -6,6 +6,7 @@ import { observeOf } from "./replay-observe";
 import { settleBrowserTimeAttackRun } from "./timeattack-settle";
 import { noteReplayRecorded, runRecordKey } from "./ready-replays";
 import { formulaOf } from "../formula/formula-runtime";
+import { aiRaceOf } from "./ai-race";
 
 interface Action2D {
   scheduleStart(atMs: number): void;
@@ -114,7 +115,7 @@ export function dispatchTimeAttackActions(
         host.scene.visible = true;
         host.session.readyCamera?.start();
         // OB 观看: nobody drives.
-        host.input.setEnabled(!observeOf(host.session));
+        host.input.setEnabled(!observeOf(host.session) && !aiRaceOf(host.session.selection));
         break;
       case "switch-drive-camera":
         host.session.cameraMode = "drive";
@@ -123,7 +124,7 @@ export function dispatchTimeAttackActions(
         break;
       case "release-race":
         // OB 观看: the hidden local kart never drives (the arrows steer the replay camera).
-        host.input.setEnabled(!observeOf(host.session));
+        host.input.setEnabled(!observeOf(host.session) && !aiRaceOf(host.session.selection));
         host.getPhysics().setRaceMotionLocked(false);
         break;
     }
@@ -226,6 +227,7 @@ export function showTimeAttackResult(
   rawNowMs: number,
 ): void {
   const { host } = stage;
+  if (aiRaceOf(host.session.selection)) return;
   const result = stage.ui?.result;
   if (!result) throw new Error("TimeAttack result renderer 尚未建立。");
   const counts = host.getPhysics().timeAttackResultCounts();
