@@ -1,4 +1,4 @@
-import { actionKeys, actionIndexAt, controlDocument, controlsCsv, KEY_LABELS } from './controls.js';
+import { actionKeys, actionIndexAt, controlDocument, controlsCsv, fingeringDocument, KEY_LABELS } from './controls.js';
 const APP_BASE = location.pathname.startsWith('/ai-lab/') ? '/ai-lab' : '';
 const apiPath = url => APP_BASE + url;
 document.getElementById('login-refresh').addEventListener('click', () => location.reload());
@@ -211,7 +211,7 @@ function renderReplayDetails() {
   const phases = { training: '训练采样', evaluation: '整场评估', 'model-run': '模型试跑' };
   $('replay-task-name').textContent = task ? `${task.name} · ${phases[replay?.run?.phase] || (liveMode ? '训练现场' : '历史回放')}${replay?.run ? ` · ${count(replay.run.trainingSteps)} 训练步` : ''}` : '训练完成后，在这里直接查看试跑结果。';
   const available = !!trace?.complete && !!trace.samples.length && !liveMode;
-  $('actions-json').disabled = !available; $('actions-csv').disabled = !available;
+  $('actions-json').disabled = !available; $('actions-csv').disabled = !available; $('actions-fingering').disabled = !available;
   $('replay-download').disabled = !replayTaskId || liveMode || !replay?.poses?.length;
   $('controls-note').textContent = trace ? (liveMode ? '实时片段；打开任务结果可导出完整记录。' : '完整记录每次实际决策。默认键位映射；Ctrl 表示尝试用氮气，不保证成功。') : replay ? '这份历史录像只有抽样动作，无法还原完整按键。点击「模型试跑」生成完整记录。' : '尚未载入按键记录。';
   $('controls-count').textContent = `${count(trace?.samples.length)} 条${liveMode ? ' · 实时片段' : ''}`;
@@ -275,6 +275,17 @@ function exportControls(csv) {
     link.href = url; link.download = `AI-${replayTaskId}-${replayKind}-actions.${csv ? 'csv' : 'json'}`;
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
     toast(`已导出当前回放的 ${count(document.operations.length)} 条操作记录`);
+  } catch (e) { toast(e.message, true); }
+}
+function exportFingering() {
+  try {
+    if (liveMode || !replayTaskId) throw new Error('请先打开任务结果，再导出指法。');
+    const document = fingeringDocument(replay, { taskId: replayTaskId, replayKind });
+    const blob = new Blob([JSON.stringify(document)], { type: 'application/json' });
+    const link = window.document.createElement('a'), url = URL.createObjectURL(blob);
+    link.href = url; link.download = `AI-${replayTaskId}-${replayKind}-fingering.json`;
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast(`已导出指法：${count(document.ticks.length)} 帧，可上传游戏 AI 榜；成绩以游戏实跑为准`);
   } catch (e) { toast(e.message, true); }
 }
 function drawReplay() {
@@ -381,6 +392,7 @@ $('replay-download').addEventListener('click', () => busy($('replay-download'), 
 }));
 $('actions-json').addEventListener('click', () => exportControls(false));
 $('actions-csv').addEventListener('click', () => exportControls(true));
+$('actions-fingering').addEventListener('click', exportFingering);
 $('replay-kind').addEventListener('change', () => { if (currentTask()?.hasReplay) loadReplay(currentTask(), $('replay-kind').value).catch(e => toast(e.message, true)); });
 $('evaluate-model').addEventListener('click', () => busy($('evaluate-model'), async () => {
   const task = currentTask(); if (!task) return;

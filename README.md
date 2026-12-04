@@ -30,6 +30,8 @@ Implemented: registration and login; levels and three currencies; shop and inven
 | [`client/`](client/README.md) | **Front-end source.** TypeScript + Vite browser client, split by feature: driving, physics, world, vehicles, UI, time attack, multiplayer, shop, My Room, club and so on. It also holds tests and the tools that export game data for the server. |
 | [`server-go/`](server-go/README.md) | **Back-end source.** `kart-data` handles accounts, economy, profiles, history, the admin console and server lists, and is the only process that talks to MySQL and Redis. `kart-game` runs rooms and races, with players connected over WebSocket or WebRTC. `kart-migrate-sqlite` moves old SQLite data. Also here: the admin console source (`admin-ui/`, Vue 3 + Element Plus), tests, and Docker deployment files. |
 | `mirror/` | **Resources.** The original release's static files plus the 1,695 game containers of resource version p3553 (`mirror/p3553`, about 3.49 GiB, stored with Git LFS). The client serves this directory as its static resource folder. Copyright in these resources belongs to their original owners. |
+| [`kart-ai-lab/`](kart-ai-lab/README.md) | **AI training lab (Node.js).** PPO training on the client's own vehicle physics, learning from player `.ksv` replays, model and replay export, an optional coach using your own API key. |
+| [`FINGERING_STANDARD.md`](FINGERING_STANDARD.md) | **The key-input file standard** (`kart-ai-live-trajectory-v1`, 指法). One file format for the in-game AI leaderboard and `kart-ai-lab`. |
 | [`server/`](server/README.md) | The earlier Java (Spring Boot) server, kept for reference only. It was written from the protocol the browser exposes; it is not decompiled. |
 | Root scripts and docs | `run-full-local.sh`, `run-lan.sh`, `run-local.sh`, the end-to-end checks `server-smoke.mjs` and `server-special-smoke.mjs`, the resource downloader `download_resources.py`, and the protocol notes [`SERVER_PROTOCOL.md`](SERVER_PROTOCOL.md). |
 
@@ -52,11 +54,13 @@ KartSim/
 │   ├── test/                Smoke tests, cluster tests, item race bots
 │   └── scripts/             MySQL init scripts, dev dependencies (Docker Compose)
 ├── mirror/                  Resources (original release files + p3553 game containers, Git LFS)
+├── kart-ai-lab/             AI training lab (Node.js, PPO on the client's physics)
 ├── server/                  Legacy Java server (reference only)
 ├── run-full-local.sh        Build and start data service + game node(s) + client locally
 ├── run-lan.sh               Same, served over HTTPS to other devices on the LAN
 ├── run-local.sh             Serve the original release mirror as is
-└── SERVER_PROTOCOL.md       Original client protocol and the local extensions
+├── SERVER_PROTOCOL.md       Original client protocol and the local extensions
+└── FINGERING_STANDARD.md    The key-input file shared by the AI leaderboard and kart-ai-lab
 ```
 
 ### What is not open source
@@ -147,6 +151,8 @@ KartSim 是一款可以在浏览器里玩的卡丁车竞速游戏，是对一款
 | [`client/`](client/README.md) | **前端源码**。TypeScript + Vite 浏览器客户端，按驾驶、物理、世界、车辆、界面、计时赛、联机、商店、小屋、俱乐部等业务拆分；还包含测试，以及给服务端导出游戏数据的工具。 |
 | [`server-go/`](server-go/README.md) | **后端源码**，包含：<br>• 数据服务 `kart-data`：账号、经济、档案、历史、管理后台、游戏服列表，是唯一访问 MySQL 与 Redis 的进程。<br>• 游戏节点 `kart-game`：房间与比赛，玩家经 WebSocket / WebRTC 连接。<br>• 旧数据迁移工具 `kart-migrate-sqlite`。<br>• 管理后台源码 `admin-ui/`（Vue 3 + Element Plus）、测试与 Docker 部署文件。 |
 | `mirror/` | **资源**。原版发行文件，以及 p3553 资源版本的 1695 个游戏容器（`mirror/p3553`，约 3.49 GiB，用 Git LFS 存储）。客户端把它作为静态资源目录。资源版权归原权利人所有。 |
+| [`kart-ai-lab/`](kart-ai-lab/README.md) | **AI 训练台（Node.js）**。直接使用客户端车辆物理的 PPO 训练、学习玩家 `.ksv` 录像、模型与录像导出，可填写自己 API Key 的训练教练。 |
+| [`FINGERING_STANDARD.md`](FINGERING_STANDARD.md) | **指法标准**（`kart-ai-live-trajectory-v1`）。游戏 AI 榜和 `kart-ai-lab` 共用的一种指法文件。 |
 | [`server/`](server/README.md) | 早期的 Java（Spring Boot）服务端，仅作参考。它依据浏览器可见的协议编写，不是反编译结果。 |
 | 根目录脚本与文档 | `run-full-local.sh`、`run-lan.sh`、`run-local.sh`，端到端检查 `server-smoke.mjs`、`server-special-smoke.mjs`，资源下载脚本 `download_resources.py`，协议说明 [`SERVER_PROTOCOL.md`](SERVER_PROTOCOL.md)。 |
 
@@ -169,11 +175,13 @@ KartSim/
 │   ├── test/                冒烟测试、集群测试、道具赛机器人
 │   └── scripts/             MySQL 初始化脚本、开发依赖（Docker Compose）
 ├── mirror/                  资源（原版发行文件 + p3553 游戏容器，Git LFS）
+├── kart-ai-lab/             AI 训练台（Node.js，使用客户端物理的 PPO）
 ├── server/                  早期 Java 服务端（仅作参考）
 ├── run-full-local.sh        本机构建并启动数据服务 + 游戏节点 + 客户端
 ├── run-lan.sh               同上，并以 HTTPS 提供给局域网设备
 ├── run-local.sh             原样运行原版发行镜像
-└── SERVER_PROTOCOL.md       原版客户端协议与本地扩展
+├── SERVER_PROTOCOL.md       原版客户端协议与本地扩展
+└── FINGERING_STANDARD.md    指法标准：AI 榜和 kart-ai-lab 共用的指法文件
 ```
 
 ### 没有开源什么
@@ -264,6 +272,8 @@ KartSim은 브라우저에서 즐기는 카트 레이싱 게임입니다. 웹 �
 | [`client/`](client/README.md) | **프런트엔드 소스.** TypeScript + Vite 브라우저 클라이언트입니다. 주행, 물리, 월드, 차량, UI, 타임어택, 멀티플레이, 상점, 마이룸, 클럽 등 기능별로 나뉘어 있습니다. 테스트와 서버용 게임 데이터 내보내기 도구도 들어 있습니다. |
 | [`server-go/`](server-go/README.md) | **백엔드 소스.** 구성:<br>• `kart-data`: 계정, 경제, 프로필, 기록, 관리자 콘솔, 서버 목록 담당. MySQL과 Redis에 접근하는 유일한 프로세스입니다.<br>• `kart-game`: 방과 레이스 담당. 플레이어는 WebSocket/WebRTC로 접속합니다.<br>• `kart-migrate-sqlite`: 이전 SQLite 데이터 이전 도구<br>• 관리자 콘솔 소스 `admin-ui/`(Vue 3 + Element Plus), 테스트, Docker 배포 파일 |
 | `mirror/` | **리소스.** 원본 배포판의 정적 파일과 리소스 버전 p3553의 게임 컨테이너 1,695개입니다(`mirror/p3553`, 약 3.49 GiB, Git LFS로 저장). 클라이언트가 정적 리소스 폴더로 사용합니다. 리소스의 저작권은 원저작권자에게 있습니다. |
+| [`kart-ai-lab/`](kart-ai-lab/README.md) | **AI 학습 도구(Node.js).** 클라이언트의 차량 물리를 그대로 쓰는 PPO 학습, 플레이어 `.ksv` 리플레이 학습, 모델·리플레이 내보내기. |
+| [`FINGERING_STANDARD.md`](FINGERING_STANDARD.md) | **키 입력 파일 표준**(`kart-ai-live-trajectory-v1`, 指法). 게임 내 AI 랭킹과 `kart-ai-lab`이 함께 쓰는 하나의 파일 형식. |
 | [`server/`](server/README.md) | 초기 Java(Spring Boot) 서버로, 참고용으로만 남겨 두었습니다. 브라우저에서 보이는 프로토콜을 바탕으로 작성했으며 디컴파일 결과물이 아닙니다. |
 | 루트 스크립트와 문서 | `run-full-local.sh`, `run-lan.sh`, `run-local.sh`, 종단 간 점검 `server-smoke.mjs`·`server-special-smoke.mjs`, 리소스 다운로드 스크립트 `download_resources.py`, 프로토콜 설명 [`SERVER_PROTOCOL.md`](SERVER_PROTOCOL.md). |
 
@@ -286,11 +296,13 @@ KartSim/
 │   ├── test/                스모크 테스트, 클러스터 테스트, 아이템전 봇
 │   └── scripts/             MySQL 초기화 스크립트, 개발용 의존 서비스(Docker Compose)
 ├── mirror/                  리소스(원본 배포 파일 + p3553 게임 컨테이너, Git LFS)
+├── kart-ai-lab/             AI 학습 도구(Node.js, 클라이언트 물리 기반 PPO)
 ├── server/                  초기 Java 서버(참고용)
 ├── run-full-local.sh        데이터 서비스 + 게임 노드 + 클라이언트를 로컬에서 빌드·실행
 ├── run-lan.sh               위와 같으며, 같은 LAN의 다른 기기에 HTTPS로 제공
 ├── run-local.sh             원본 배포 미러를 그대로 실행
-└── SERVER_PROTOCOL.md       원본 클라이언트 프로토콜과 로컬 확장 설명
+├── SERVER_PROTOCOL.md       원본 클라이언트 프로토콜과 로컬 확장 설명
+└── FINGERING_STANDARD.md    AI 랭킹과 kart-ai-lab이 함께 쓰는 키 입력 파일 표준
 ```
 
 ### 공개하지 않은 것

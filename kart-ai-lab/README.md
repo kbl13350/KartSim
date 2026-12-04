@@ -60,6 +60,7 @@ Windows 使用 `play-train.bat`。首次启动会安装本工具的依赖；如�
 训练完成后，当前任务自动打开最后一次评估；点 **「查看结果」** 可随时重看。俯视轨迹支持播放、暂停、0.5–4 倍速和拖动时间轴。方向键、Shift 漂移和 Ctrl 氮气随时间同步高亮，操作表可翻页、跟随播放，点击 **「定位」** 精确跳到该次决策。
 
 - **导出按键 JSON**：`kart-ai-actions-v1`，包含本局结果、赛道/车辆规则、起点横向偏移、每次决策的起止毫秒、持续时间、动作 ID、逻辑键位、油门/刹车/转向/漂移/氮气请求及实际发送的驾驶指令。
+- **导出指法 JSON**：仓库统一的[指法标准](../FINGERING_STANDARD.md)（`kart-ai-live-trajectory-v1`），把每次决策的逻辑键位写成 16 ms 物理帧上的按键事件：方向、油门、刹车、漂移是按下和松开，氮气请求是同一帧内的一次点按，按住漂移换方向会先松开漂移再按下。这份文件可直接上传游戏的 AI 榜。本工具使用简化规则（统一碰撞尺寸、没有起步倒计时、起点可横向偏移），并且开着自动双喷，而 AI 榜会关闭自动双喷，导出的指法里没有双喷的那一下点按；同样的按键在游戏里跑出的走线和成绩会不同，成绩以游戏实跑为准。
 - **导出按键 CSV**：同一份操作序列，UTF-8 BOM，可直接用表格工具打开；不会把多次连续氮气请求合并掉。
 - 动作通常持续 64 ms（4 个 16 ms 物理帧），终点附近可以不足 64 ms。记录覆盖整个实际回合，包括没有完赛的回合；与只采样每 128 ms 的轨迹展示分开保存。
 - 时间零点为模拟起跑，区间为 `[startMs, endMs)`，不含 `.ksv` 播放器的 7 秒倒计时。键位是 AI 动作的默认逻辑映射，并非电脑物理键盘事件；Ctrl 表示尝试使用氮气，不保证实际成功。
@@ -68,7 +69,7 @@ Windows 使用 `play-train.bat`。首次启动会安装本工具的依赖；如�
 
 按键 JSON / CSV 在浏览器中由当前已打开的完整回放生成，切换任务或后台产生新结果不会让导出内容混到另一局。原生 KSV 格式只存姿态和视觉状态，按键记录作为独立文件下载，不往原版 KSV 写入无法识别的数据。
 
-HTTP 同样支持 `GET /api/tasks/<id>/actions?kind=latest|best&format=json|csv`，沿用账号鉴权与隔离；`POST /api/tasks/<id>/evaluate` 的 JSON 为 `{"kind":"latest"}` 或 `{"kind":"best"}`。命令行 `npm run evaluate` 也会为每局写出 `actions-N.json` 和 `actions-N.csv`。
+HTTP 同样支持 `GET /api/tasks/<id>/actions?kind=latest|best&format=json|csv|fingering`（`fingering` 为标准指法），沿用账号鉴权与隔离；`POST /api/tasks/<id>/evaluate` 的 JSON 为 `{"kind":"latest"}` 或 `{"kind":"best"}`。命令行 `npm run evaluate` 也会为每局写出 `actions-N.json` 和 `actions-N.csv`。
 
 ## “学习录像”具体做什么
 

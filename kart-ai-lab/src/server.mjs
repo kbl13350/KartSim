@@ -12,7 +12,7 @@ import { catalog, KartEnvironment } from './simulator.mjs';
 import { atomicJson, readJson, taskDir, loadTasks, publicSettings, saveSettings } from './storage.mjs';
 import { callModel, analyzeTask } from './coach.mjs';
 import { importReplay, replayList, replayDir, getReplay, repackReplay, exportSimulationKsv, REPLAY_LIMIT } from './replays.mjs';
-import { controlDocument, controlsCsv } from '../public/controls.js';
+import { controlDocument, controlsCsv, fingeringDocument } from '../public/controls.js';
 
 const activeStates = new Set(['running', 'loading', 'evaluating', 'pausing', 'stopping']);
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -206,8 +206,14 @@ export async function createLabServer(options = {}) {
           if (kind === 'latest' && !existsSync(file)) file = path.join(taskDir(task.id), 'live-replay.json');
           if (!existsSync(file)) return json(res, { error: '尚无按键记录，请先训练或运行模型试跑' }, 404);
           let document;
-          try { document = controlDocument(readJson(file), { taskId: task.id, replayKind: kind }); }
+          // format=fingering: the same record as a 指法标准 file (FINGERING_STANDARD.md), for the game's AI 榜.
+          const fingering = url.searchParams.get('format') === 'fingering';
+          try { document = (fingering ? fingeringDocument : controlDocument)(readJson(file), { taskId: task.id, replayKind: kind }); }
           catch (e) { return json(res, { error: e.message }, 409); }
+          if (fingering) {
+            res.setHeader('Content-Disposition', `attachment; filename="AI-${task.id}-${kind}-fingering.json"`);
+            return json(res, document);
+          }
           const csv = url.searchParams.get('format') === 'csv';
           res.setHeader('Content-Disposition', `attachment; filename="AI-${task.id}-${kind}-actions.${csv ? 'csv' : 'json'}"`);
           if (!csv) return json(res, document);

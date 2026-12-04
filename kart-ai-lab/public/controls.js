@@ -54,3 +54,45 @@ export function controlsCsv(document) {
     columns.map(key => quote(key === 'keys' ? row.keys.join('+') : key === 'commands' ? JSON.stringify(row.commands) : row[key])).join(',')
   ).join('\r\n') + '\r\n';
 }
+
+// 指法标准（仓库根目录 FINGERING_STANDARD.md）：同一份操作记录，写成每个 16 ms 物理帧的按键事件。
+// 游戏的 AI 榜读的就是这一种文件。
+const FINGERING_TICK_MS = 16, FINGERING_MAX_TICKS = 37500;
+// 同一帧里按键变化的下发顺序（指法标准“时间轴”一节）；数字是游戏的 DrivingAction 编号。
+const FINGERING_KEYS = [['forward', 2], ['reverse', 3], ['left', 0], ['right', 1], ['drift', 4]];
+
+export function fingeringDocument(replay, context = {}) {
+  const document = controlDocument(replay, context);
+  const { trackId, vehicleId, laps } = replay.signature || {};
+  if (typeof trackId !== 'string' || !/^[A-Za-z0-9_]{1,64}$/.test(trackId) || !Number.isInteger(vehicleId) ||
+      vehicleId < 0 || vehicleId > 65535 || !Number.isInteger(laps) || laps < 1 || laps > 9)
+    throw new Error('这份回放缺少赛道、车型或圈数，无法导出指法。');
+  if (document.durationMs % FINGERING_TICK_MS || document.operations.some(o => o.startMs % FINGERING_TICK_MS))
+    throw new Error('按键记录没有对齐 16 毫秒物理帧，无法导出指法。');
+  const count = document.durationMs / FINGERING_TICK_MS;
+  if (count > FINGERING_MAX_TICKS) throw new Error('这一局超过 10 分钟，超出指法标准的长度。');
+  const ticks = Array.from({ length: count }, (_, tick) => ({ tick, timeMs: tick * FINGERING_TICK_MS, edges: [] }));
+  let held = { forward: false, reverse: false, left: false, right: false, drift: false };
+  for (const o of document.operations) {
+    const edges = ticks[o.startMs / FINGERING_TICK_MS].edges;
+    const next = { forward: !!o.forward, reverse: !!o.reverse, left: o.steer < 0, right: o.steer > 0, drift: !!o.drift };
+    // 模拟器在按住漂移时换方向会重新起漂：先松开漂移键，换好方向键后再按下。
+    if (held.drift && next.drift && (held.left !== next.left || held.right !== next.right)) {
+      edges.push({ action: 4, down: false }); held = { ...held, drift: false };
+    }
+    for (const [key, action] of FINGERING_KEYS) if (held[key] !== next[key]) edges.push({ action, down: next[key] });
+    // 每次决策的氮气请求是一次按键：同一帧内按下再松开，连续请求逐次保留。
+    if (o.boostRequested) edges.push({ action: 5, down: true }, { action: 5, down: false });
+    held = next;
+  }
+  return { format: 'kart-ai-live-trajectory-v1', source: 'kart-ai-lab', exportedAt: new Date().toISOString(),
+    conversion: { sourceConfiguration: { track: trackId, kart: vehicleId, region: '国服', speed: 7,
+      resourceVersion: 'p3553', personalNitro: true, startSlot: 0 },
+      from: document.format, taskId: context.taskId ?? null, replayKind: context.replayKind ?? null,
+      startOffset: document.startOffset, operations: document.operations.length },
+    race: { trackId, kart: { itemId: vehicleId }, laps, notes: [
+      '按键由 Kart AI Lab 的模拟决策换算而来：每次决策的逻辑键位写成按键事件，氮气请求写成一次按下再松开。',
+      'Kart AI Lab 使用简化规则（统一碰撞尺寸、没有起步倒计时、起点可横向偏移），同样的按键在游戏里跑出的走线和成绩会不同，成绩以游戏 AI 榜实跑为准。'] },
+    timing: { tickMs: FINGERING_TICK_MS, repeat: 4, decisionMs: 64, actionGranularity: 'per-physics-tick' },
+    ticks };
+}
