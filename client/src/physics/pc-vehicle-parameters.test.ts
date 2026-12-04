@@ -9,6 +9,7 @@ import { finalizePcVehicleSpeed, hasPcVehicleParameters, pcVehicleData } from '.
 import { applyManagedVehicleSpec } from './managed-vehicle';
 import { parseVehicleDisplaySettings } from '../resources/vehicle-display-settings';
 import { itemRaceVehicleSpec } from './item-race-tuning';
+import { taiwanVehicleVariants } from '../resources/taiwan-vehicle-variants';
 
 (globalThis as unknown as { document: unknown }).document = {
   createElement: () => ({ relList: { supports: () => true } }),
@@ -26,18 +27,24 @@ const details = JSON.parse(read('../../../server-go/internal/data/economy/vehicl
 const grades = new Map<number, number>(details.vehicles.map((v: { identity: { itemId: number; engineGrade: number } }) =>
   [v.identity.itemId, v.identity.engineGrade]));
 const f32 = Math.fround;
+const variants = new Map(taiwanVehicleVariants.map(row => [row.cnItemId, row.itemId]));
+const twId = (id: number) => {
+  const variant = variants.get(id);
+  assert.ok(variant, `TW variant for ${id}`);
+  return variant;
+};
 const value = (spec: Record<string, unknown>, field: string): number => {
   const lock = PART_LOCK_FIELDS.indexOf(field as typeof PART_LOCK_FIELDS[number]);
   return (lock >= 0 ? (spec.partsLocks as number[])[lock] : spec[field]) as number;
 };
 
-test('actual stock race assembly matches 7,847 independently interpreted PC packet vectors', () => {
+test('separate TW variants match independently interpreted PC packet vectors at all seven supported speeds', () => {
   assert.equal(fixture.provenance.launcherSha256, pcVehicleData().provenance.launcherSha256);
   assert.equal(fixture.rows.length, 1121);
   let checked = 0;
-  for (const row of fixture.rows) for (const [speedText, expected] of Object.entries(row.hashes)) {
+  for (const row of fixture.rows.filter(row => variants.has(row.webId))) for (const [speedText, expected] of Object.entries(row.hashes)) {
     const speed = Number(speedText);
-    const lookup = AS.createVehicleTimeAttackParameters({ itemId: row.webId }, speed);
+    const lookup = AS.createVehicleTimeAttackParameters({ itemId: twId(row.webId) }, speed);
     assert.ok(hasPcVehicleParameters(lookup.spec), `${row.webId} restoration active`);
     const actual = h6(e6(lookup.spec, grades.get(row.webId), {}, speed), '国服', speed);
     const bytes = Buffer.alloc(fixture.fields.length * 4);
@@ -46,11 +53,23 @@ test('actual stock race assembly matches 7,847 independently interpreted PC pack
       `PC ${row.nativeId} -> web ${row.webId}, speed ${speed}`);
     checked++;
   }
-  assert.equal(checked, 7847);
+  assert.equal(checked, 765 * 7);
+});
+
+test('every original vehicle keeps its CN base across all supported speeds and retro profiles', () => {
+  for (const row of pcVehicleData().records) {
+    for (const version of ['国服', '国服复古', '韩服复古'] as const)
+      for (const speed of version === '国服' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 1, 2, 3, 4, 5]) {
+        const actual = bundledVehicleSpecCatalog().lookup(row.webId, speed, version);
+        assert.equal(hasPcVehicleParameters(actual.spec), false);
+        assert.deepEqual(actual, legacy.lookup(row.webId, speed, version));
+      }
+  }
+  assert.equal(bundledVehicleSpecCatalog().lookup(433, 7).spec.driftEscapeForce, 4800);
 });
 
 test('regional IDs, collision/gauge fields, and unsupported fields retain their own provenance', () => {
-  const current = bundledVehicleSpecCatalog().lookup(1466, 7);
+  const current = bundledVehicleSpecCatalog().lookup(twId(1466), 7);
   assert.equal(current.source, 'local-pc-tw-launcher:1456');
   assert.equal(current.spec.driftMaxGauge, 3820);
   assert.equal(current.spec.transAccelFactor, f32(1.8579));
@@ -60,7 +79,7 @@ test('regional IDs, collision/gauge fields, and unsupported fields retain their 
   for (const field of KART_FIELDS.filter(f => !pcVehicleData().fields.includes(f)))
     assert.equal(value(current.spec, field), value(old, field), `unextracted ${field}`);
   assert.equal(JSON.stringify(current.spec).includes('localPc'), false);
-  const changed = bundledVehicleSpecCatalog().lookup(433, 7).spec;
+  const changed = bundledVehicleSpecCatalog().lookup(twId(433), 7).spec;
   assert.equal(changed.driftEscapeForce, 3600);
   assert.equal(changed.antiCollideBalance, 1);
   assert.equal(changed.driftGaguePreservePercent, 0);
@@ -74,17 +93,17 @@ test('conflicting aliases and unsupported speed versions retain the original web
     assert.deepEqual(actual, legacy.lookup(id, 7));
   }
   for (const [version, speed] of [['国服', 5], ['国服', 8], ['国服复古', 4], ['韩服复古', 3]] as const) {
-    const actual = bundledVehicleSpecCatalog().lookup(1466, speed, version);
+    const actual = bundledVehicleSpecCatalog().lookup(twId(1466), speed, version);
     assert.deepEqual(actual, legacy.lookup(1466, speed, version));
     assert.equal(finalizePcVehicleSpeed(actual.spec, version, speed), undefined);
   }
 });
 
 test('native speed delta runs once and retains explicit administrator changes', () => {
-  const base = bundledVehicleSpecCatalog().lookup(1466, 0);
+  const base = bundledVehicleSpecCatalog().lookup(twId(1466), 0);
   const settings = parseVehicleDisplaySettings({ disabledVehicleIds: [], version: 'test', updatedAt: 0,
-    vehicleOverrides: { 'catalog:3:1466': { metadata: {}, profiles: { '7': { driftEscapeForce: 6000, antiCollideBalance: 0.75 } } } } });
-  const modified = applyManagedVehicleSpec(base, { itemId: 1466 }, 0, '国服', settings);
+    vehicleOverrides: { [`catalog:3:${twId(1466)}`]: { metadata: {}, profiles: { '7': { driftEscapeForce: 6000, antiCollideBalance: 0.75 } } } } });
+  const modified = applyManagedVehicleSpec(base, { itemId: twId(1466) }, 0, '国服', settings);
   const final = h6(e6(modified.spec, grades.get(1466), {}, 0), '国服', 0);
   assert.equal(final.driftEscapeForce, 5750);
   assert.equal(final.antiCollideBalance, 0.75);
@@ -95,7 +114,7 @@ test('native speed delta runs once and retains explicit administrator changes', 
 });
 
 test('flying-pet assembly adds to native start forces instead of recalculating them from CN XML', () => {
-  const base = bundledVehicleSpecCatalog().lookup(1466, 0).spec;
+  const base = bundledVehicleSpecCatalog().lookup(twId(1466), 0).spec;
   const pet = { stats: { dragFactor: 0, forwardAccel: 0, driftEscapeForce: 0,
     cornerDrawFactor: 0, normalBoosterTime: 0, itemBoosterTime: 0, teamBoosterTime: 0,
     startForwardAccelItem: 125, startForwardAccelSpeed: 250 } };
@@ -108,7 +127,7 @@ test('flying-pet assembly adds to native start forces instead of recalculating t
 });
 
 test('item-race resource overlays preserve PC fields while retaining pet bonuses', () => {
-  const pc = bundledVehicleSpecCatalog().lookup(433, 7).spec;
+  const pc = bundledVehicleSpecCatalog().lookup(twId(433), 7).spec;
   const item = itemRaceVehicleSpec(pc, { kind: 'item' }, { BoosterAccelFactorItem: '1.8' }, 5);
   assert.equal(item.boostAccelFactorOnlyItem, pc.boostAccelFactorOnlyItem);
   assert.equal(item.itemBoosterTime, f32(pc.itemBoosterTime + 250));

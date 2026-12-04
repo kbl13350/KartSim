@@ -38,7 +38,7 @@ func TestBuiltinVehicleSettingsViewsAndVersions(t *testing.T) {
 	if public.Version == before.Version || !slices.Equal(public.DisabledVehicleIDs, []string{d.Vehicles[0].ID}) || public.UpdatedAt != 5 {
 		t.Fatalf("changed view %+v", public)
 	}
-	if len(admin.Vehicles) != 1651 || len(admin.Categories) != 3 || admin.Vehicles[0].Enabled {
+	if len(admin.Vehicles) != 2416 || len(admin.Categories) != 3 || admin.Vehicles[0].Enabled {
 		t.Fatal("invalid vehicle directory view")
 	}
 	all := make([]string, 0, len(d.Vehicles))
@@ -46,7 +46,7 @@ func TestBuiltinVehicleSettingsViewsAndVersions(t *testing.T) {
 		all = append(all, row.ID)
 	}
 	closed, closedAdmin := vehicleSettingsViews(d, store.BuiltinVehicleSettings{DisabledVehicleIDs: all})
-	if len(closed.DisabledVehicleIDs) != 1651 {
+	if len(closed.DisabledVehicleIDs) != 2416 {
 		t.Fatalf("all closed: %d IDs", len(closed.DisabledVehicleIDs))
 	}
 	for _, category := range closedAdmin.Categories {
@@ -68,7 +68,7 @@ func TestBuiltinVehicleSettingsAdminPersistenceCategoriesAndPermissions(t *testi
 	resetVehicleSettingsFixture(t, h.harness)
 	var initial adminVehiclesJSON
 	h.adminGet("/api/admin/vehicles", &initial)
-	if len(initial.Vehicles) != 1651 {
+	if len(initial.Vehicles) != 2416 {
 		t.Fatalf("%d choices", len(initial.Vehicles))
 	}
 	chosen := initial.Vehicles[0]
@@ -101,7 +101,7 @@ func TestBuiltinVehicleSettingsAdminPersistenceCategoriesAndPermissions(t *testi
 		}
 	}
 	h.get("/api/vehicle-settings", nil).expect(t, http.StatusOK, "").json(t, &public)
-	if len(public.DisabledVehicleIDs) != 1651 {
+	if len(public.DisabledVehicleIDs) != 2416 {
 		t.Fatalf("all categories closed %d", len(public.DisabledVehicleIDs))
 	}
 	for _, category := range initial.Categories {

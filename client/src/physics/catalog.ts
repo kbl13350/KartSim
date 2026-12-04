@@ -6,6 +6,7 @@ import { createBodyParamSpec, type BodyParamInput } from "./body-param";
 import { speedBaseline } from "./speed-baseline";
 import { applyManagedVehicleSpec, managedVehicleOverrides } from './managed-vehicle';
 import { restorePcVehicleParameters } from './pc-vehicle-parameters';
+import { taiwanVehicleVariant } from '../resources/taiwan-vehicle-variants';
 
 export type VehicleSpec = Omit<Record<KartField, number>, PartLockField> & {
   partsLocks: [number, number, number, number, number, number];
@@ -65,7 +66,7 @@ export class VehicleSpecCatalog {
   constructor(capturedCsv: string | Map<string, KartSpecRow>,
     supplementalCsv: string | Map<string, KartSpecRow>,
     overrides: VehicleOverrides | Map<string, Record<string, number>> = {},
-    private readonly restoreLocalPc = false) {
+    private readonly restoreLocalPc = true) {
     this.captured = typeof capturedCsv === "string" ? parseKartSpecCsv(capturedCsv) : capturedCsv;
     this.supplemental = typeof supplementalCsv === "string" ? parseKartSpecCsv(supplementalCsv) : supplementalCsv;
     this.overrides = overrides instanceof Map ? Object.fromEntries(overrides) : overrides;
@@ -106,6 +107,10 @@ export class VehicleSpecCatalog {
   private lookupBase(itemId: number | string, speed: number, version: SpeedVersion): VehicleSpecResult {
     const id = vehicleId(String(itemId));
     const speedKey = speedType(speed);
+    const variant = taiwanVehicleVariant(id);
+    // Read the CN base without its administrator overrides; a variant has its
+    // own independently managed identity. The PC overlay applies after this.
+    if (variant) return this.lookupBase(variant.cnItemId, speed, version);
     const regional = taiwanVehicle(id);
     if (regional) {
       requireVersion(version, speed);

@@ -11,7 +11,7 @@ func TestBuiltinVehicleDirectoryCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Vehicles) != 1651 || len(d.byID) != 1651 {
+	if len(d.Vehicles) != 2416 || len(d.byID) != 2416 {
 		t.Fatalf("coverage %d/%d", len(d.Vehicles), len(d.byID))
 	}
 	counts := map[string]int{}
@@ -22,7 +22,7 @@ func TestBuiltinVehicleDirectoryCoverage(t *testing.T) {
 			t.Fatalf("unresolvable vehicle %s", row.ID)
 		}
 	}
-	if counts["speed"] != 1017 || counts["item"] != 630 || counts["system"] != 4 {
+	if counts["speed"] != 1526 || counts["item"] != 886 || counts["system"] != 4 {
 		t.Fatalf("categories %v", counts)
 	}
 }

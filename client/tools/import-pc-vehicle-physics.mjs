@@ -41,7 +41,7 @@ const legacy = new VehicleSpecCatalog(fs.readFileSync(path.join(dataDir, 'vehicl
   fs.readFileSync(path.join(dataDir, 'vehicle-physics-d10.csv'), 'utf8'),
   readJson(path.join(dataDir, 'vehicle-physics-overrides.json')));
 const {library, manifest} = await loadResourceLibrary(project);
-const web = (await library.timeAttackGarageCatalog()).karts;
+const web = (await library.timeAttackGarageCatalog()).karts.filter(k => k.identityClass !== 'taiwan-variant');
 const nativeById = new Map(native.karts.map(k => [k.itemId, k]));
 const secondary = new Map(catalog.secondary.map(k => [k.itemId, k]));
 const identity = k => `${k.internalId.toLowerCase()}:${String(k.textureKey).toLowerCase()}`;

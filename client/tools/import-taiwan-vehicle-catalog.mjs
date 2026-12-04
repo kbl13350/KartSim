@@ -33,7 +33,7 @@ function entry(row,itemId,title,evidence,sourceTwItemId){
  const attrs={...row.attributes,id:String(itemId),name:internalId};
  const definition=parseItemDefinitions([{name:'kart',attributes:Object.entries(attrs).map(([name,value])=>({name,value})),children:[]}])[0];
  const parameter=effectiveParameter(original);
- definition.title=title+'（台服）';definition.identityClass='taiwan-vehicle';
+ definition.title=title+'(台服)';definition.identityClass='taiwan-vehicle';
  return {source:'taiwan',sourceTwItemId:sourceTwItemId??null,sourceInternalId:original,definition,sourceItemAttributes:row.attributes,sourceParameter:{path:parameter.path,source:parameter.source},body:parameter.attributes,evidence};
 }
 const rows=[...comparison.missingGarageVehicles,...comparison.missingPaintVariants].sort((a,b)=>a.itemId-b.itemId);

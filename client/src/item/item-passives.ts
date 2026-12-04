@@ -13,6 +13,7 @@
  * game node checks the reported `by` / `variant` with the same roll.
  */
 import { availableTaiwanVehicles } from "../resources/taiwan-vehicles";
+import { taiwanVehicleVariant, taiwanVehicleVariants } from '../resources/taiwan-vehicle-variants';
 import { decodeBinaryXml } from "../codecs/binary-xml";
 import { parseResourceXml } from "../resources/xml-utf16-parser";
 import type { ItemXmlNode } from "./item-bml";
@@ -106,11 +107,14 @@ export async function loadItemPassiveTable(library: ItemPassiveLibrary): Promise
   ]);
   const taiwan: ItemXmlNode = {
     name: "itemtable", attributes: [],
-    children: availableTaiwanVehicles(library).map(({ definition, sourceItemAttributes }) => ({
+    children: [...availableTaiwanVehicles(library).map(({ definition, sourceItemAttributes }) => ({
       name: "kart", children: [],
       attributes: Object.entries({ ...sourceItemAttributes, id: String(definition.itemId),
         name: definition.internalId }).map(([name, value]) => ({ name, value })),
-    })),
+    })), ...taiwanVehicleVariants.map(row => ({ name: 'kart', children: [],
+      attributes: Object.entries({ ...row.sourceItemAttributes, id: String(row.itemId),
+        name: row.internalId }).map(([name, value]) => ({ name, value })),
+    }))],
   };
   return createItemPassiveTable(baseRoot as ItemXmlNode, overlayRoot as ItemXmlNode | undefined, taiwan);
 }
@@ -157,7 +161,7 @@ export async function loadAnimalBoosterTable(library: ItemPassiveLibrary):
 /** The slot icon of the special booster (idx 31) for this kart, when its row gives one. */
 export function animalBoosterIcon(table: ReadonlyMap<number, AnimalBoosterRow> | undefined,
   kartId: number): number | undefined {
-  const row = table?.get(kartId);
+  const row = table?.get(kartId) ?? table?.get(taiwanVehicleVariant(kartId)?.cnItemId ?? kartId);
   return row && row.prob !== -1 ? row.iconId : undefined;
 }
 

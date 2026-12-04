@@ -85,7 +85,7 @@ export function vehicleTitles(
       });
     });
     for (const definition of await library.itemTableGarageDefinitions()) {
-      if (definition.kind !== "kart" || !definition.title) continue;
+      if (definition.kind !== "kart" || !definition.title || definition.identityClass === 'taiwan-variant') continue;
       titles.set(definition.internalId.toLowerCase(), {
         title: translateItemName(definition.title),
         itemId: String(definition.itemId),

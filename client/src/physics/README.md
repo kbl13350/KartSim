@@ -4,13 +4,37 @@ The two captured CSV tables and 436 launcher overrides are copied into
 `data/`. Their origin and hashes are documented in
 `../../../recovered/embedded-data/manifest.json`. `release-data.ts` restores
 the release's `h10`, `d10` and `hn` exports from these editable files. These
-remain the fallback data. The bundled and generated runtime catalogs now
-overlay the audited local PC parameters below. `bundledVehicleSpecCatalog()`
+remain the default CN data. The bundled and generated runtime catalogs apply
+the audited local PC parameters only to separately selected `(台服)` variants. `bundledVehicleSpecCatalog()`
 remains lazy.
+
+## CN defaults and separate TW variants (2026-12-04)
+
+Original vehicle IDs always retain their CN parameters, names, equipment and
+administrator overrides. `resources/taiwan-vehicle-variants.json` adds 765
+independent vehicles named `<CN name>(台服)`, selected from the 1,121 audited
+matches below. A variant is added only when at least one of the 70 stock
+standard-speed fields differs by more than two float32 ULPs. The other 356
+matches (250 equal and 106 rounding-only) do not create duplicate vehicles.
+
+Variant IDs are `55000 + lowest matched native TW ID`. Explicit model+paint
+mapping resolves their CN base; regional numeric IDs are never interchanged.
+The variant reuses its CN model, paint and assembly metadata, but carries its
+own verified PC physics, TW item-table passives and administrator settings.
+Other model-specific item rules and the 18 unaudited physical fields retain
+their existing CN resource behavior. Existing 96 TW imports keep their IDs;
+their names use the same `(台服)` suffix. Model-only lookup still resolves the
+original CN identity, avoiding ambiguous IDs or renamed CN models.
+
+Regenerate with `tools/import-taiwan-vehicle-variants.mjs` (raw hook + tsx),
+then export economy data, admin vehicle directory/details and item-mode data.
+All four exports use the same selectable vehicle identities. `--check` on
+the importer/exporters detects stale data. These are local audited TW LAON
+parameters, not a live official Taiwanese server configuration.
 
 ## Local PC restoration (2026-12-04)
 
-`data/pc-tw-launcher.json` restores 70 fields for 1,121 uniquely identified
+`data/pc-tw-launcher.json` contains 70 fields for 1,121 uniquely identified
 vehicles from the local TW client's LAON `Launcher.exe`. Of those vehicles,
 765 had substantive standard-speed differences, 106 differed only within two
 float32 ULPs, and 250 were already identical. The 70 fields include physical
@@ -49,7 +73,9 @@ web resource identities, and imports the independently extracted IL tables.
 `tools/pc-physics/extract-stock-oracle.py` separately interprets the native
 `PrStartTimeAttack` packet-writing method. The checked-in test fixture is a
 hash of its 70 decoded numeric values, **not** an encrypted network packet.
-The runtime test checks all 1,121 vehicles at all seven speeds: 7,847 cases.
+The fixture retains all 1,121 native matches. Runtime tests check the 765
+selectable TW variants at seven speeds (5,355 cases), and verify that all
+1,121 original IDs retain CN behavior across 21 speed/version combinations.
 The backend `vehicle-details.json` is regenerated from the same catalog, so
 administrative defaults/reset values and race assembly use the same source.
 
@@ -105,8 +131,8 @@ and `rail-transitions.ts`, from native `0xa26d71`, `0xa297cb`, `0xa218d0` and
 `0xa21a6f`. Existing modes retain their behavior.
 
 Vehicle-specific `antiCollideBalance`, drift force,
-gauge retention, drag and acceleration are restored from the PC table where
-the table differs. `pc-native-kernels.test.ts` compares exact float32 outputs
+gauge retention, drag and acceleration use the PC table on the separate TW
+variants. `pc-native-kernels.test.ts` compares exact float32 outputs
 against original machine-code execution: 160 track contact cases (including
 low-speed steering), 40 full suspension-force cases and 40 car-pair impulse
 cases, plus 56 airborne force cases and 36 road-return cases (332 native cases
@@ -163,7 +189,7 @@ expresses the p3553 preset and part-grade calculation as maintainable functions.
 
 ## Parity and integration
 
-`catalog.test.ts` uses the legacy catalog (PC overlay disabled) to isolate the original functions from the immutable recovered
+`catalog.test.ts` checks original CN identities against the immutable recovered
 release bundle, so generated overrides cannot become a circular test oracle.
 It compares both parsed tables row for row, every available 4/7 lookup against
 the original `ek`, representative speed/version fallbacks, all supported speed

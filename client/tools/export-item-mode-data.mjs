@@ -39,6 +39,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { taiwanTrack } from "../src/resources/taiwan-tracks.ts";
 
 import { formatDocument } from "./economy-export/canonical.mjs";
+import { taiwanVehicleVariants } from '../src/resources/taiwan-vehicle-variants.ts';
 import { loadResourceLibrary, normalizeAttributeWhitespace, parseNormalizedXml, uniqueBytes, utf16Bytes }
   from "./economy-export/resource-library.mjs";
 import { baseStates, cubeCount, defaultTrack, itemFolder, probabilityTable, randomPools,
@@ -169,11 +170,21 @@ for (const row of [...transforms.rows, ...fired.rows, ...firing.rows])
   for (const idx of [row.src, row.dst, row.item, row.gain])
     if (idx !== undefined && !known.has(idx)) problem(`kart ${row.kart}: item ${idx} has no item row`);
 const kartTables = { transform: transforms.rows, fired: fired.rows, firing: firing.rows, animalBooster };
+// The regional variant changes the audited physical fields/passives. Other
+// model-specific item rules keep the same CN resource behavior as its base.
+for (const rows of Object.values(kartTables)) {
+  const original = [...rows];
+  for (const variant of taiwanVehicleVariants)
+    rows.push(...original.filter(row => row.kart === variant.cnItemId).map(row => ({ ...row, kart: variant.itemId })));
+}
 const trackTransforms = trackTransformRows(await parseBmlAt(SOURCES.trackTransforms), index, problem);
 
 /* ---------- phase 3: passives, 迅 item karts, titles ---------- */
 
 const itemTable = mergedItemTable(await parseXmlAt(SOURCES.itemTable), await parseXmlAt(SOURCES.itemTableRegion));
+for (const variant of taiwanVehicleVariants)
+  itemTable.get('kart').set(variant.itemId, { ...variant.sourceItemAttributes,
+    id: String(variant.itemId), name: variant.internalId });
 const passives = passiveRows(itemTable, problem);
 const enchantKeys = enchantShields(await parseXmlAt(SOURCES.enchant), index, problem);
 const params = new Map();

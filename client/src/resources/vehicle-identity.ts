@@ -17,6 +17,7 @@ export interface VehicleDefinition {
   kind: string;
   internalId: string;
   itemId: number;
+  identityClass?: string;
   engineGrade?: number;
   linkCharacterId?: number;
 }
@@ -104,7 +105,7 @@ function indexKartValue(
   select: (definition: VehicleDefinition) => number,
 ): Map<string, number | "ambiguous"> {
   const identities = new Map<string, number | "ambiguous">();
-  for (const definition of definitions.filter(item => item.kind === "kart")) {
+  for (const definition of definitions.filter(item => item.kind === "kart" && item.identityClass !== 'taiwan-variant')) {
     const id = definition.internalId.toLowerCase();
     const value = select(definition);
     const previous = identities.get(id);

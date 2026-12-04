@@ -64,8 +64,17 @@ test('cached catalog metadata, physics lookups, old missing fields and reset use
     current = payload({ 'catalog:3:323': { metadata: {}, profiles: { '7': missing } } });
     await refreshVehicleDisplaySettings(true);
     assert.doesNotThrow(() => bundledVehicleSpecCatalog().lookup(323, 7));
+    current = payload({
+      'catalog:3:433': { metadata: {}, profiles: { '7': { driftEscapeForce: 6100 } } },
+      'catalog:3:55433': { metadata: {}, profiles: { '7': { driftEscapeForce: 3700 } } },
+    });
+    await refreshVehicleDisplaySettings(true);
+    assert.equal(bundledVehicleSpecCatalog().lookup(433, 7).spec.driftEscapeForce, 6100);
+    assert.equal(bundledVehicleSpecCatalog().lookup(55433, 7).spec.driftEscapeForce, 3700);
     current = payload();
     await refreshVehicleDisplaySettings(true);
+    assert.equal(bundledVehicleSpecCatalog().lookup(433, 7).spec.driftEscapeForce, 4800);
+    assert.equal(bundledVehicleSpecCatalog().lookup(55433, 7).spec.driftEscapeForce, 3600);
     assert.equal(cached.title, '原车名');
     assert.equal(bundledVehicleSpecCatalog().lookup(387, 7).spec.forwardAccel, original);
   } finally {
@@ -93,5 +102,5 @@ test('exported details match runtime specifications for every complete vehicle a
     complete++;
   }
   assert.ok(complete > 3200);
-  assert.equal(complete + incomplete, 1651 * 2);
+  assert.equal(complete + incomplete, (1651 + 765) * 2);
 });

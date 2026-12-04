@@ -1,6 +1,7 @@
 import sourceJson from './data/pc-tw-launcher.json?raw';
 import { KART_FIELDS, PART_LOCK_FIELDS, type KartField } from './fields';
 import type { SpeedVersion, VehicleSpec, VehicleSpecResult } from './catalog';
+import { taiwanVehicleVariant } from '../resources/taiwan-vehicle-variants';
 
 export interface PcVehicleRecord {
   webId: number;
@@ -50,13 +51,15 @@ export function hasPcVehicleParameters(spec: object): boolean {
   return (spec as PcSpec)[pcProfile] === true;
 }
 
-/** Restore the audited base table before explicit administrator/tuning changes. */
+/** Only explicitly selected TW variants receive the audited launcher table. */
 export function restorePcVehicleParameters(result: VehicleSpecResult, itemId: number,
   speed: number, version: SpeedVersion): VehicleSpecResult {
+  const variant = taiwanVehicleVariant(itemId);
+  if (!variant) return result;
   const source = pcVehicleData();
   if (version !== '国服' || !source.speedProfiles[String(speed)]) return result;
-  const record = records!.get(itemId);
-  if (!record) return result;
+  const record = records!.get(variant.cnItemId);
+  if (!record) throw new Error(`台服版本车辆 ${itemId} 缺少已核实的 PC 参数。`);
   const spec: PcSpec = { ...result.spec, partsLocks: [...result.spec.partsLocks], [pcProfile]: true };
   for (let i = 0; i < source.fields.length; i++) {
     const key = source.fields[i]!;
