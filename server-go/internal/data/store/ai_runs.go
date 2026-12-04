@@ -84,7 +84,7 @@ func (s *Store) CreateAIRun(ctx context.Context, accountID, requestID, filename,
 }
 
 type AIRunFilter struct {
-	TrackID, AccountID                   string
+	TrackID, AccountID, Status           string
 	Laps, Speed, Booster, Page, PageSize int
 }
 
@@ -103,6 +103,9 @@ func (s *Store) AIRuns(ctx context.Context, f AIRunFilter) ([]AIRun, int, error)
 	}
 	if f.Booster >= 0 {
 		add("booster=?", f.Booster)
+	}
+	if f.Status != "" {
+		add("status=?", f.Status)
 	}
 	where := strings.Join(clauses, " AND ")
 	// Rank within the race's configuration across ALL uploads, including when browsing one's own files.

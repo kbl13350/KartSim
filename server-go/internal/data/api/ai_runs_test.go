@@ -144,6 +144,14 @@ func TestAIRunHTTP(t *testing.T) {
 	upload(token, newUUID(), bytes.ReplaceAll(source, []byte("village_R01"), []byte("unknown_track"))).expect(t, 400, "")
 	upload(token, newUUID(), bytes.ReplaceAll(source, []byte("1587"), []byte("32767"))).expect(t, 400, "INVALID_AI_INPUT")
 	h.get("/api/ai-runs?speed=invalid", bearerHeader(token)).expect(t, 400, "")
+	h.get("/api/ai-runs?status=invalid", bearerHeader(token)).expect(t, 400, "")
+	finishedRows := list(token, "status=finished&page=2")
+	if len(finishedRows) != 1 || finishedRows[0].Rank != 11 || finishedRows[0].Status != "finished" {
+		t.Fatalf("finished-only ranking: %+v", finishedRows)
+	}
+	if pending := list(token, "status=pending"); len(pending) != 1 || pending[0].Rank != 0 {
+		t.Fatalf("pending filter: %+v", pending)
+	}
 	// Selection is independent from the immutable uploaded file. Paper karts
 	// are rejected by resource identity even when their display name is vague.
 	selectedUpload := func(request, selection string) response {
@@ -156,6 +164,17 @@ func TestAIRunHTTP(t *testing.T) {
 	}
 	selectedUpload(newUUID(), `{"trackId":"unknown_track","kartId":1228}`).expect(t, 400, "")
 	selectedUpload(newUUID(), `{"trackId":"village_R01","kartId":1228,"tuning":{}}`).expect(t, 400, "INVALID_AI_INPUT")
+	for _, bad := range []string{`"laps":0`, `"laps":10`, `"speed":-1`, `"speed":10`, `"booster":2`} {
+		selectedUpload(newUUID(), `{"trackId":"village_R01","kartId":1228,`+bad+`}`).expect(t, 400, "INVALID_AI_INPUT")
+	}
+	configuredRequest := newUUID()
+	configured := `{"trackId":"village_R02","kartId":1228,"laps":3,"speed":4,"booster":1}`
+	selectedUpload(configuredRequest, configured).expect(t, 200, "").json(t, &again)
+	if again.TrackID != "village_R02" || again.KartID != 1228 || again.Laps != 3 || again.Speed != 4 || again.Booster != 1 {
+		t.Fatalf("Ready settings were not preserved: %+v", again)
+	}
+	selectedUpload(configuredRequest, configured).expect(t, 200, "")
+	selectedUpload(configuredRequest, `{"trackId":"village_R02","kartId":1228,"laps":2,"speed":4,"booster":1}`).expect(t, 409, "AI_RUN_CONFLICT")
 	selectedRequest := newUUID()
 	selectedUpload(selectedRequest, `{"trackId":"village_R02","kartId":1228}`).expect(t, 200, "").json(t, &again)
 	if again.TrackID != "village_R02" || again.KartID != 1228 || again.Laps != 2 {

@@ -22,7 +22,8 @@ async function account(suffix) {
   assert.equal(starter.status,200);
   const context=await browser.newContext({viewport:{width:1600,height:900}});
   await context.addInitScript(({backend,token})=>localStorage.setItem('kartsim.multiplayer.session:'+backend,token),{backend,token});
-  const page=await context.newPage(); page.setDefaultTimeout(10000); page.on('pageerror',error=>errors.push(error.message));
+  const page=await context.newPage(); page.setDefaultTimeout(10000); page.on('pageerror',error=>{errors.push(error.message);console.error('BROWSER',error.message)});
+  page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error('CONSOLE',m.text())});
   await page.goto(origin);
   await page.waitForFunction(()=>!!window.__kartRenderQaApp?.readyCoordinator?.activeHome,null,{timeout:60000});
   return {page,token,context};
@@ -30,28 +31,60 @@ async function account(suffix) {
 async function openAI(page) {
   await page.waitForFunction(()=>!!window.__kartRenderQaApp?.readyCoordinator?.activeHome,null,{timeout:30000});
   if(await page.evaluate(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow))return;
-  await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.activeHome.setPage('single'));
+  await page.evaluate(()=>{const h=window.__kartRenderQaApp.hud; if(!h.qaOriginal){h.qaOriginal=h.showDebugText.bind(h);h.showDebugText=(message,kind)=>{if(kind==='error')console.error(message);h.qaOriginal(message,kind)}}window.__kartRenderQaApp.readyCoordinator.activeHome.setPage('single')});
   const r=await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.activeHome.single.regions.find(r=>r.key==='aiRanking').rect);
   await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
-  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow);
+  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow,null,{timeout:45000}).catch(async error=>{
+    await page.screenshot({path:output+'open-error.png'});console.error(await page.locator('body').innerText());throw error;
+  });
 }
 async function click(page,label) {
-  const r=await page.evaluate(label=>{const b=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.view.buttons.find(b=>b.label===label);if(!b||b.disabled)throw Error('Unavailable '+label);return b.rect},label);
+  const r=await page.evaluate(label=>{
+    const main=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow;
+    const w=main.selectionDialog?.view ? main.selectionDialog : main;
+    const b=w.view.buttons.find(b=>b.label===label);
+    if(!b||b.disabled)throw Error('Unavailable '+label);return b.rect;
+  },label);
   await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
 }
-async function start(page,path) {
-  await openAI(page);
-  const chooser=page.waitForEvent('filechooser'); await click(page,'上传指法'); await (await chooser).setFiles(path);
+async function pickTrack(page,id) {
+  await click(page,'选择赛道');
   await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog?.hits);
-  const mapConfirm=await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.hits.find(h=>h.kind==='confirm').rect);
-  await page.mouse.click(mapConfirm.x+mapConfirm.width/2,mapConfirm.y+mapConfirm.height/2);
+  const r=await page.evaluate(id=>{
+    const picker=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog;
+    picker.selectedTrackId=id;picker.render();return picker.hits.find(h=>h.kind==='confirm').rect;
+  },id);
+  await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
+  await page.waitForFunction(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow?.options.trackId===id &&
+    !window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.busy,id);
+}
+async function pickKart(page,id) {
+  await click(page,'选择车辆（原厂）');
   await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog?.view);
   assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.filtered()
-    .some(k=>/dummybox/i.test(k.internalId)||/[纸紙]箱/.test(k.title))),false,'paper kart offered in selector');
-  const kartConfirm=await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.view.buttons.find(b=>b.label==='确认车辆').rect);
-  await page.mouse.click(kartConfirm.x+kartConfirm.width/2,kartConfirm.y+kartConfirm.height/2);
-  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.preview);
-  await click(page,'上传并跑图'); await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started);
+    .some(k=>/dummybox/i.test(k.internalId)||/[纸紙]箱/.test(k.title))),false,'paper kart offered');
+  await page.getByRole('textbox',{name:'搜索车辆名称或编号'}).fill(String(id));
+  const r=await page.evaluate(()=>{
+    const picker=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog;
+    return picker.view.buttons.find(b=>b.key.attributes.some(a=>a.name==='name'&&a.value==='kart0')).rect;
+  });
+  await page.mouse.click(r.x+r.width/2,r.y+r.height/2);await click(page,'确认车辆');
+  await page.waitForFunction(()=>!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.busy);
+}
+async function records(page,mine=false) {
+  await click(page,mine?'我的上传':'全部记录');
+  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog?.data);
+}
+let starts=0;
+async function start(page,path) {
+  await openAI(page);
+  const main=await page.evaluate(()=>({track:window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.trackId,
+    kart:window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.kartTitle}));
+  if(main.track!=='village_R01')await pickTrack(page,'village_R01');
+  if(main.kart.replace(/\s/g,'')!=='疾影迅')await pickKart(page,1587);
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow?.view.buttons.some(b=>b.label==='开始 (F5)'&&!b.disabled));
+  const chooser=page.waitForEvent('filechooser');if(starts++%2)await click(page,'开始 (F5)');else await page.keyboard.press('F5');await (await chooser).setFiles(path);
+  await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started,null,{timeout:30000});
   return page.evaluate(()=>{window.qaAI=window.__kartRenderQaApp.session.selection.aiRace;return window.qaAI.id});
 }
 async function cadence(page,fps) {
@@ -75,7 +108,37 @@ async function download(token,id,kind) {
 }
 try {
   const owner=await account('A'), page=owner.page;
+  let rankedCharges=0;page.on('request',r=>{if(r.url().includes('/api/timeattack/ranked/enter'))rankedCharges++});
   const before=await page.evaluate(()=>({selection:window.__kartRenderQaApp.session.selection,options:window.__kartRenderQaApp.timeAttackReadyOptions}));
+  const balance=async()=>{const r=await fetch(backend+'/api/account',{headers:{Authorization:`Bearer ${owner.token}`}});assert.equal(r.status,200);return (await r.json()).wallet};
+  const walletBefore=await balance();
+  // Seed a validated finished KSV to inspect the native ranking rows even if the long input does not finish.
+  const seedBody=new FormData();seedBody.set('requestId',crypto.randomUUID());seedBody.set('file',new Blob([readFileSync(fixture)]),'native-ranking.json');
+  const seeded=await fetch(backend+'/api/ai-runs',{method:'POST',headers:{Authorization:`Bearer ${owner.token}`},body:seedBody});
+  assert.equal(seeded.status,200);const seed=await seeded.json();
+  const seedResult=new FormData();seedResult.set('result',JSON.stringify({status:'finished',elapsedMs:32,runMs:32,runtimeVersion:'p3553-ai1-layout-fixture'}));
+  seedResult.set('replay',new Blob([readFileSync(fileURLToPath(new URL('../../testdata/ai-runs/finished.ksv',import.meta.url)))]),'finished.ksv');
+  assert.equal((await fetch(`${backend}/api/ai-runs/${seed.id}/result`,{method:'POST',headers:{Authorization:`Bearer ${owner.token}`},body:seedResult})).status,200);
+  await openAI(page);await pickTrack(page,'village_R01');
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking?.rows.length>0);
+  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.preview);
+  await page.screenshot({path:output+'native-ranking.png'});
+  await pickTrack(page,'village_R02');
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking?.trackId==='village_R02');
+  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking.rows.length),0,'other track inherited a ranking');
+  await pickTrack(page,'village_R01');
+  await click(page,'2 圈（切换）');
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking?.laps===3);
+  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking.rows.length),0,'other laps inherited a ranking');
+  for(let laps=3;laps<=9;laps++)await click(page,`${laps} 圈（切换）`);
+  await click(page,'1 圈（切换）');
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking?.laps===2);
+  await click(page,'无限');await click(page,'组队赛');
+  await page.waitForFunction(()=>{const r=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking;return r?.speed===4&&r?.booster===1});
+  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking.rows.length),0);
+  await click(page,'标准速度');await click(page,'个人赛');
+  await page.waitForFunction(()=>{const r=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking;return r?.speed===7&&r?.booster===0});
+  console.log('PASS: native ranked layout, track/lap/speed/mode rankings, stock vehicle preview');
   const id30=await start(page,source);await cadence(page,30);const run30=await finished(page);assert.equal(run30.error,undefined);
   const id144=await start(page,source);await cadence(page,144);const run144=await finished(page);assert.equal(run144.error,undefined);
   assert.deepEqual(run30.result,run144.result);assert.deepEqual(run30.replay,run144.replay,'actual physics/KSV differs across frame schedules');
@@ -85,22 +148,22 @@ try {
   // A failed POST keeps the result through a full page reload and an idempotent retry.
   await page.route('**/api/ai-runs/*/result',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"TEST_UNAVAILABLE"}'}));
   const failedId=await start(page,fixture);await cadence(page,30);await finished(page);
-  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.pending===1);
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.pending===1);
   const localDownload=page.waitForEvent('download');await click(page,'下载待保存录像');await (await localDownload).saveAs(output+'unsaved.ksv');
-  await page.reload();await openAI(page);await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.pending===1);
+  await page.reload();await openAI(page);await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.pending===1);
   await page.unroute('**/api/ai-runs/*/result');await click(page,'重试保存（1）');
-  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.pending===0);
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.pending===0);
   assert.deepEqual(await download(owner.token,failedId,'replay'),readFileSync(output+'unsaved.ksv'));
   console.log('PASS: save failure, local download, reload and retry');
   const pendingBody=new FormData();pendingBody.set('requestId',crypto.randomUUID());pendingBody.set('file',new Blob([readFileSync(fixture)]),'pending.json');
-  pendingBody.set('selection',JSON.stringify({trackId:'village_R02',kartId:1228}));
+  pendingBody.set('selection',JSON.stringify({trackId:'village_R02',kartId:1228,laps:3,speed:4,booster:1}));
   const pendingResponse=await fetch(backend+'/api/ai-runs',{method:'POST',headers:{Authorization:`Bearer ${owner.token}`},body:pendingBody});
   assert.equal(pendingResponse.status,200);const pending=await pendingResponse.json();
-  await page.reload();await openAI(page);await click(page,'我的上传');await click(page,'全部地图');
-  await page.waitForFunction(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data?.rows.some(r=>r.id===id),pending.id);
-  await page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow;w.selected=id;w.render()},pending.id);
+  await page.reload();await openAI(page);await records(page,true);
+  await page.waitForFunction(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.rows.some(r=>r.id===id),pending.id);
+  await page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog;w.selected=id;w.render()},pending.id);
   await click(page,'重新跑图');await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started);
-  assert.deepEqual(await page.evaluate(()=>{const ai=window.__kartRenderQaApp.session.selection.aiRace;window.qaAI=ai;return {trackId:ai.input.trackId,kartId:ai.input.kartId}}),{trackId:'village_R02',kartId:1228});
+  assert.deepEqual(await page.evaluate(()=>{const ai=window.__kartRenderQaApp.session.selection.aiRace;window.qaAI=ai;return {trackId:ai.input.trackId,kartId:ai.input.kartId,laps:ai.input.laps,speed:ai.input.speed,booster:ai.input.booster}}),{trackId:'village_R02',kartId:1228,laps:3,speed:4,booster:1});
   await cadence(page,30);await finished(page);
   console.log('PASS: pending upload rerun from My Uploads',pending.id);
   // Restart and cancel a pending full run through the same application controls.
@@ -117,22 +180,24 @@ try {
   await page.evaluate(()=>window.__kartRenderQaApp.returnToReady());
   await page.waitForFunction(()=>window.qaAI.result?.status==='cancelled');
   console.log('PASS: pause, human input isolation, restart and cancellation',cancelId);
-  const viewer=await account('B');await openAI(viewer.page);
+  const viewer=await account('B');await openAI(viewer.page);await pickTrack(viewer.page,'village_R01');await records(viewer.page);
   assert.deepEqual(await download(viewer.token,id30,'source'),readFileSync(source));
   assert.deepEqual(await download(viewer.token,id30,'replay'),Buffer.from(run30.replay));
   // Test databases can already contain many uploads. Locate this run across pages.
-  while(!await viewer.page.evaluate(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data?.rows.some(r=>r.id===id),id30)) {
-    const current=await viewer.page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data.page);
+  while(!await viewer.page.evaluate(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.rows.some(r=>r.id===id),id30)) {
+    const current=await viewer.page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data.page);
     await click(viewer.page,'下一页');
-    await viewer.page.waitForFunction(page=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data?.page===page+1,current);
+    await viewer.page.waitForFunction(page=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.page===page+1,current);
   }
-  await viewer.page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow;w.selected=id;w.render()},id30);
+  await viewer.page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog;w.selected=id;w.render()},id30);
   await click(viewer.page,'观看录像');
   await viewer.page.waitForFunction(()=>!!window.__kartRenderQaApp.session.selection?.story?.observe?.console,null,{timeout:15000});
   assert.equal(await viewer.page.evaluate(()=>window.__kartRenderQaApp.session.ghosts.length),1);
   await viewer.page.screenshot({path:output+'viewer.png'});
   await viewer.page.evaluate(()=>window.__kartRenderQaApp.returnToReady());await openAI(viewer.page);
   await viewer.page.screenshot({path:output+'ranking.png'});
+  assert.equal(rankedCharges,0,'AI must never call the paid ranked entry');
+  assert.deepEqual(await balance(),walletBefore,'AI changed account currency');
   assert.deepEqual(errors,[]);
   writeFileSync(output+'verification.json',JSON.stringify({id30,id144,failedId,cancelId,result:run30.result,errors},null,2));
   console.log('PASS: other account downloads and replay viewer');

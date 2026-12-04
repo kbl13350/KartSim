@@ -81,11 +81,15 @@ func (a *API) createAIRun(w http.ResponseWriter, r *http.Request) error {
 		return errAIInput
 	}
 	// Preserve the original file verbatim; the selected map/kart describe this
-	// run and may differ from its source recording. Other settings stay fixed.
+	// run and may differ from its source recording. Ready settings are explicit;
+	// old clients that send only map/kart retain their file's race settings.
 	if value := r.FormValue("selection"); value != "" {
 		var selected struct {
 			TrackID string `json:"trackId"`
 			KartID  *int   `json:"kartId"`
+			Laps    *int   `json:"laps"`
+			Speed   *int   `json:"speed"`
+			Booster *int   `json:"booster"`
 		}
 		decoder := json.NewDecoder(strings.NewReader(value))
 		decoder.DisallowUnknownFields()
@@ -94,6 +98,24 @@ func (a *API) createAIRun(w http.ResponseWriter, r *http.Request) error {
 			return errAIInput
 		}
 		config.TrackID, config.KartID = selected.TrackID, *selected.KartID
+		if selected.Laps != nil {
+			if *selected.Laps < 1 || *selected.Laps > 9 {
+				return errAIInput
+			}
+			config.Laps = *selected.Laps
+		}
+		if selected.Speed != nil {
+			if *selected.Speed < 0 || *selected.Speed > 9 {
+				return errAIInput
+			}
+			config.Speed = *selected.Speed
+		}
+		if selected.Booster != nil {
+			if *selected.Booster < 0 || *selected.Booster > 1 {
+				return errAIInput
+			}
+			config.Booster = *selected.Booster
+		}
 	}
 	if !a.tracks.Has(config.TrackID) {
 		return errInvalidTrack
@@ -124,7 +146,12 @@ func (a *API) listAIRuns(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	f := store.AIRunFilter{TrackID: r.URL.Query().Get("trackId"), Laps: queryInt(r, "laps", -1), Speed: queryInt(r, "speed", -1),
-		Booster: queryInt(r, "booster", -1), Page: queryInt(r, "page", 1), PageSize: 10}
+		Booster: queryInt(r, "booster", -1), Page: queryInt(r, "page", 1), PageSize: 10, Status: r.URL.Query().Get("status")}
+	switch f.Status {
+	case "", "pending", "finished", "unfinished", "cancelled":
+	default:
+		return errInvalidRequest
+	}
 	if f.Page < 1 || f.Page > 10000 || f.Laps < -1 || f.Laps == 0 || f.Laps > 9 || f.Speed < -1 || f.Speed > 9 || f.Booster < -1 || f.Booster > 1 {
 		return errInvalidRequest
 	}

@@ -11,7 +11,8 @@ export interface AIRunResult {
   status: Exclude<AIStatus, "pending">; elapsedMs: number; runMs: number; runtimeVersion: string;
 }
 export interface AIRunPage { rows: AIRunRow[]; total: number; page: number; pageSize: number }
-export interface AIFilter { trackId?: string; laps?: number; speed?: number; booster?: number; mine?: boolean; page?: number }
+export type AISelection = Pick<AIConfig, "trackId" | "kartId" | "laps" | "speed" | "booster">;
+export interface AIFilter { status?: AIStatus; trackId?: string; laps?: number; speed?: number; booster?: number; mine?: boolean; page?: number }
 const errors: Record<string, string> = {
   INVALID_AI_INPUT: "指法格式、车型或时间轴无效。", INVALID_AI_RESULT: "录像与本次跑图信息不一致，请重新跑图。",
   AI_RUN_NOT_FOUND: "记录不存在或无权修改。", AI_RUN_CONFLICT: "该记录已保存其他结果，请刷新列表。",
@@ -42,7 +43,7 @@ export async function listAIRuns(session: AccountSession, filter: AIFilter): Pro
   return { ...data, rows: data.rows.map(row) };
 }
 export async function uploadAIInput(session: AccountSession, file: Blob, filename: string, requestId: string,
-  selection: Pick<AIConfig, "trackId" | "kartId">): Promise<AIRunRow> {
+  selection: AISelection): Promise<AIRunRow> {
   const body = new FormData(); body.set("requestId", requestId); body.set("file", file, filename);
   body.set("selection", JSON.stringify(selection));
   return row(await (await response(session, "/api/ai-runs", { method: "POST", body })).json());

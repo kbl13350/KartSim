@@ -12,10 +12,6 @@ export interface AIRankingOptions {
   library: BmlLibrary; root: HTMLElement;
   filter: AIFilter; trackTitle: string;
   load(filter: AIFilter): Promise<AIRunPage>;
-  onUpload(): Promise<void>;
-  onConfirmUpload(): Promise<void>;
-  onChangeUploadTrack(): Promise<void>;
-  onChangeUploadKart(): Promise<void>;
   onTrack(): Promise<void>;
   onAction(action: "watch" | "source" | "replay" | "run" | "delete", row: AIRunRow): Promise<void>;
   onRetrySave(): Promise<void>;
@@ -27,9 +23,9 @@ export function aiRankingDefinition(): Node {
     node(textButton ? "TextButton" : "Label", { name, windowSize: `${width} 30`, adjust: `${x} ${y}`, textRender: "bold14",
       ...(!textButton ? { textColor: "42 55 80", textAlign: "left|vcenter" } : {}) });
   return node("Panel", { windowRect: "fullscreen", color: "130 0 0 0", alphaBlend: "true" }, [
-    node("CaptionWindow", { name: "aiDialog", windowRect: "0 0 1120 700", frame: "CaptionDialog", caption: "AI 榜",
+    node("CaptionWindow", { name: "aiDialog", windowRect: "0 0 1120 700", frame: "CaptionDialog", caption: "AI 上传记录",
       captionPos: "0 1", align: "center", setCloseButton: "closeButton", textRender: "bold" }, [
-      control("all", 0, 6, 110), control("mine", 116, 6, 110), control("upload", 244, 6, 140), control("refresh", 392, 6, 84),
+      control("all", 0, 6, 110), control("mine", 116, 6, 110), control("refresh", 244, 6, 84),
       control("track", 0, 46, 290), control("clearTrack", 298, 46, 94), control("laps", 404, 46, 124),
       control("speed", 538, 46, 148), control("mode", 696, 46, 152),
       node("Label", { name: "header", windowSize: "1064 30", adjust: "0 88" }),
@@ -37,10 +33,9 @@ export function aiRankingDefinition(): Node {
         adjust: `0 ${120 + i * 33}`, alphaBlend: "true" })),
       control("detail", 0, 454, 1064, false),
       control("watch", 0, 492, 120), control("source", 128, 492, 120), control("replay", 256, 492, 120),
-      control("run", 384, 492, 120), control("delete", 512, 492, 94), control("confirmUpload", 640, 492, 182),
+      control("run", 384, 492, 120), control("delete", 512, 492, 94),
       control("retrySave", 640, 6, 132), control("pendingDownload", 780, 6, 160),
       control("prev", 840, 492, 70), control("page", 912, 492, 80, false), control("next", 994, 492, 70),
-      control("uploadTrack", 0, 536, 160), control("uploadKart", 172, 536, 160),
       control("status", 0, 574, 1064, false), control("close", 950, 616, 114),
       control("rule", 0, 616, 920, false),
     ]),
@@ -48,7 +43,7 @@ export function aiRankingDefinition(): Node {
 }
 
 export class AIRankingWindow {
-  /** The map or stock-kart dialog currently owned by the upload flow. */
+  /** The map filter dialog owned by this records window. */
   selectionDialog?: { dispose(): void };
   private view?: WindowView;
   private readonly images: ImageCache;
@@ -58,7 +53,6 @@ export class AIRankingWindow {
   private disposed = false;
   get closed(): boolean { return this.disposed; }
   private message = "";
-  private preview = "";
   private pending = 0;
   private loading = 0;
   private constructor(readonly options: AIRankingOptions) {
@@ -66,7 +60,7 @@ export class AIRankingWindow {
   }
   static async open(options: AIRankingOptions): Promise<AIRankingWindow> {
     const window = new AIRankingWindow(options);
-    window.view = await loadWindow(options.library, options.root, aiRankingDefinition(), "AI 榜",
+    window.view = await loadWindow(options.library, options.root, aiRankingDefinition(), "AI 上传记录",
       () => window.dispose(), entry => window.state(entry));
     window.view.show(); await window.reload(); return window;
   }
@@ -76,8 +70,6 @@ export class AIRankingWindow {
   }
   render(): void { if (!this.disposed) this.view?.render(); }
   notice(text: string): void { this.message = text; this.render(); }
-  setPreview(text: string): void { this.preview = text; this.message = text
-    ? "已选择地图和原厂车辆。点击上传并跑图开始；指法和生成录像将公开。" : "请选择地图，然后选择原厂车辆。"; this.render(); }
   setPending(count: number): void { this.pending = count; this.render(); }
   async reload(): Promise<void> {
     const generation = ++this.loading;
@@ -87,7 +79,7 @@ export class AIRankingWindow {
       if (generation !== this.loading || this.disposed) return;
       this.data = data;
       if (!data.rows.some(row => row.id === this.selected)) this.selected = data.rows[0]?.id;
-      this.notice(data.total ? `共 ${data.total} 份指法；每个赛道和比赛设置分别排名。` : "暂无指法记录，上传一份开始跑图。");
+      this.notice(data.total ? `共 ${data.total} 份指法；每个赛道和比赛设置分别排名。` : "暂无记录。返回 AI 榜，点击开始上传指法。");
     } catch (error) { if (generation === this.loading) this.notice(String(error instanceof Error ? error.message : error)); }
   }
   private async execute(action: () => Promise<void>): Promise<void> {
@@ -106,7 +98,7 @@ export class AIRankingWindow {
       const row = this.data?.rows[Number(index[1])];
       if (!row) return { visible: false };
       return { label: `${row.nickname} ${row.trackName} ${statuses[row.status]}`, action: () => {
-        this.selected = row.id; this.preview = ""; this.render();
+        this.selected = row.id; this.render();
       }, paint: (context: CanvasRenderingContext2D, rect: Rect) => {
         const image = this.images.named(ROOTS, `btn_진행중_${row.id === this.selected ? 5 : 1}`);
         if (image) drawRow(context, image, rect);
@@ -122,7 +114,6 @@ export class AIRankingWindow {
     switch (name) {
       case "all": return button(filter.mine ? "全部记录" : "● 全部记录", () => this.filter({ mine: false }));
       case "mine": return button(filter.mine ? "● 我的上传" : "我的上传", () => this.filter({ mine: true }));
-      case "upload": return button("上传指法", () => { void this.execute(this.options.onUpload); }, this.busy);
       case "refresh": return button("刷新", () => { void this.reload(); }, this.busy);
       case "track": return button(filter.trackId ? this.options.trackTitle : "全部地图", () => { void this.execute(this.options.onTrack); }, this.busy);
       case "clearTrack": return button("全部地图", () => this.filter({ trackId: undefined }));
@@ -132,15 +123,12 @@ export class AIRankingWindow {
         () => this.filter({ booster: filter.booster === 1 ? undefined : filter.booster === 0 ? 1 : 0 }));
       case "header": return { paint: (context: CanvasRenderingContext2D, rect: Rect) => ["排名", "上传者", "地图", "车型", "比赛设置", "最终成绩", "状态"].forEach((t,i) =>
         drawLabel(context,t,rect.x+columnX[i]!,rect.y+15,{size:14,bold:true,color:"#27456e"})) };
-      case "detail": return { text: this.preview || (row ? `上传：${new Date(row.createdAt).toLocaleString()}   ${row.filename}   ${row.runtimeVersion || "待跑图"}` : "选择记录查看、下载或管理。") };
+      case "detail": return { text: (row ? `上传：${new Date(row.createdAt).toLocaleString()}   ${row.filename}   ${row.runtimeVersion || "待跑图"}` : "选择记录查看、下载或管理。") };
       case "watch": return action("watch", "观看录像", !!row?.hasReplay);
       case "source": return action("source", "下载指法", !!row);
       case "replay": return action("replay", "下载 KSV", !!row?.hasReplay);
       case "run": return action("run", "重新跑图", !!row?.self && row.status === "pending");
       case "delete": return action("delete", "删除", !!row?.self);
-      case "confirmUpload": return { ...button("上传并跑图", () => { void this.execute(this.options.onConfirmUpload); }, this.busy), visible: !!this.preview };
-      case "uploadTrack": return { ...button("更换地图", () => { void this.execute(this.options.onChangeUploadTrack); }, this.busy), visible: !!this.preview };
-      case "uploadKart": return { ...button("更换车辆", () => { void this.execute(this.options.onChangeUploadKart); }, this.busy), visible: !!this.preview };
       case "retrySave": return { ...button(`重试保存（${this.pending}）`, () => { void this.execute(this.options.onRetrySave); }, this.busy), visible: this.pending > 0 };
       case "pendingDownload": return { ...button("下载待保存录像", () => { void this.execute(this.options.onDownloadPending); }, this.busy), visible: this.pending > 0 };
       case "prev": return button("上一页", () => this.filter({ page: (filter.page ?? 1) - 1 }), (filter.page ?? 1) <= 1);
