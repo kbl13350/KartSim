@@ -21,6 +21,7 @@
  */
 import tuningJson from "./data/item-race-tuning.json?raw";
 import { managedPhysicsFields } from './managed-vehicle';
+import { hasPcVehicleParameters } from './pc-vehicle-parameters';
 
 export interface ItemRaceTuningData {
   flyingPetTuneGroups: Record<string, number>;
@@ -95,7 +96,8 @@ export function itemRaceVehicleSpec<T extends ItemRaceSpecFields>(spec: T,
   data: ItemRaceTuningData = itemRaceTuningData()): T {
   if (drivingMode?.kind !== "item") return spec;
   const custom = (spec as T & { [managedPhysicsFields]?: Record<string, number> })[managedPhysicsFields];
-  const factor = custom?.boostAccelFactorOnlyItem ?? kartItemBoosterAccelFactor(kartParameter);
+  const factor = custom?.boostAccelFactorOnlyItem ??
+    (hasPcVehicleParameters(spec) ? undefined : kartItemBoosterAccelFactor(kartParameter));
   const bonus = flyingPetItemBoosterBonusMs(flyingPetId, data);
   if (factor === undefined && bonus === 0) return spec;
   return {

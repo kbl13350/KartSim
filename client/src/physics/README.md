@@ -3,8 +3,135 @@
 The two captured CSV tables and 436 launcher overrides are copied into
 `data/`. Their origin and hashes are documented in
 `../../../recovered/embedded-data/manifest.json`. `release-data.ts` restores
-the release's `h10`, `d10` and `hn` exports from these editable files. The
-separate `bundledVehicleSpecCatalog()` API remains lazy.
+the release's `h10`, `d10` and `hn` exports from these editable files. These
+remain the fallback data. The bundled and generated runtime catalogs now
+overlay the audited local PC parameters below. `bundledVehicleSpecCatalog()`
+remains lazy.
+
+## Local PC restoration (2026-12-04)
+
+`data/pc-tw-launcher.json` restores 70 fields for 1,121 uniquely identified
+vehicles from the local TW client's LAON `Launcher.exe`. Of those vehicles,
+765 had substantive standard-speed differences, 106 differed only within two
+float32 ULPs, and 250 were already identical. The 70 fields include physical
+coefficients, feature flags, slot capacities and part locks. They are not 70
+independent forces. The 18 other web fields retain their existing values.
+
+Vehicle identity is matched by model **and paint**, not regional numeric ID.
+For example, web 游侠 V1 1466 maps to PC 1456. Identical native aliases are
+coalesced. Web 592 (`dragon8`) and 777 (`rocket1`) each match conflicting native
+records and are deliberately excluded. Unmatched vehicles, system BodyParam
+cars, retro versions and unsupported speed types 5/8 retain their existing
+profiles. Vehicle names and engine-grade metadata are not replaced.
+
+The extracted `SpeedTypeData` deltas are applied once, after existing upgrade
+and part assembly, by `finalizePcVehicleSpeed`. Supported speed types are
+0/1/2/3/4/6/7; type 4/6 gauge is 1, and type 6 normal/team booster duration is
+2,000,000 ms. Unlike the previous `h6`, the native rules also adjust the item
+and speed start forces. Flying-pet start forces add to the PC base; CN resource
+start multipliers and item-booster multipliers do not replace verified PC
+fields. Explicit administrator changes still take precedence over the base
+table. Existing upgrades, pet bonuses and the 18 unsupported fields are not
+claimed to be a complete native tuning implementation.
+
+This data is the **local LAON launcher's stock configuration**, not a claim
+about the current official Chinese or Taiwanese server. Source identifiers:
+
+- `Launcher.exe` SHA-256:
+  `ef8b15bf5f8be2fc0c83fdd8e4a94479972d974a322ca6648c80fbbb582c36fd`.
+- `KartRider.exe` file version `1.3570.0.0`, SHA-256:
+  `af8e49b96b184cfaa03b011b647282d85a13224d0ba819ddd05d9da7ad402d83`.
+- Unpacked native memory image SHA-256:
+  `e86ed9342135bc5912d33f52e9f1d586b880b303f13b7f003f7b04411de5ff7c`.
+
+`tools/import-pc-vehicle-physics.mjs` checks the launcher hash, matches live
+web resource identities, and imports the independently extracted IL tables.
+`tools/pc-physics/extract-stock-oracle.py` separately interprets the native
+`PrStartTimeAttack` packet-writing method. The checked-in test fixture is a
+hash of its 70 decoded numeric values, **not** an encrypted network packet.
+The runtime test checks all 1,121 vehicles at all seven speeds: 7,847 cases.
+The backend `vehicle-details.json` is regenerated from the same catalog, so
+administrative defaults/reset values and race assembly use the same source.
+
+## Native gravity and collision formulas
+
+The native loader was unpacked in an isolated x86 emulator. These findings
+come from `KartRider.exe`, independently of the launcher table and the old web
+release. Native coordinates `(x,y,z)` correspond to web `(x,-z,y)`.
+
+| Operation | Recovered native formula / coefficient | Native VA |
+| --- | --- | --- |
+| World gravity | native `(0,0,-58.80000305175781)` | `0xa18df1`, constant `0x10088a8` |
+| Special road gravity | `normal * float32(-9.8) * 6` | `0xa22489`–`0xa224e8` |
+| Tire force scale | `mass * float32(9.8)` | `0xa1b970` |
+| Suspension spring | `k = mass * abs(gravity.z) * 0.5` | `0xa1b814`–`0xa1b8a1` |
+| Suspension damping | positive compression delta: `0`; negative: `k * 0.2` | same setup |
+| Wheel force | `k * compression + (compressionDelta / dt) * damping`, projected along body up, plus `mass * gravity` | `0xa23870` |
+| Airborne force | `force += mass * gravity / gravityDivisor`; `torque -= 30 * angularVelocity` | `0xa26cdd`–`0xa26d5e` |
+| Ordinary wall | `deltaV = -1.5 * vn - unit(vt) * min(1.5 * length(vn), 0.6 * length(vt))`; vertical component of `deltaV` removed | `0xa27a9f`–`0xa27bf6` |
+| High contact | `v' = vt - vn * (0.7 * abs(dot(forward, normal)))` | `0xa2777f`–`0xa27813` |
+| Car-pair linear impulse | `j = -1.4 * dot(relativeContactVelocity, normal) / (1/mA + 1/mB)`; `deltaV = normal * j / mA` before per-car multipliers | `0xa2a24c`–`0xa2a28a`, `0xa2a3b7` |
+| Car-pair angular impulse | inverse-inertia/cross-product response, scale `0.05`, capped at `1.570796012878418` | `0xa2a3f8`–`0xa2a4b9` |
+
+Here `vn = normal * dot(normal, velocity)` and `vt = velocity - vn`.
+The ordinary-wall formula is one branch; low-speed steering, angular response,
+steep surfaces and car-pair collisions have their own logic. In particular,
+`1.5` is an impulse multiplier, not a restitution coefficient of 1.5.
+
+For the car-pair angular branch, let `d` be relative contact velocity, `n` the
+center/contact normal, and `rA/rB` the contact offsets from each body center.
+The native code chooses `p = unit(d)` when `dot(d,d) >= 6.25`, otherwise `p=n`.
+Using the effective inverse-inertia matrices `KA/KB` produced by the native
+matrix routines (the same `uE` operation in generated `world.js`), it computes:
+
+```text
+D = 1/mA + 1/mB
+C = abs(dot(p, cross(KA * cross(rA,p), rA))
+      + dot(p, cross(KB * cross(rB,p), rB)))
+jAngular = -1.4 * dot(d,p) / (D+C)
+deltaOmegaA = 0.05 * KA * cross(rA, p*jAngular)
+deltaOmegaA = clampLength(deltaOmegaA, 1.570796012878418)
+```
+
+These are pre-multiplier impulses. Float32 rounding occurs after each native
+arithmetic operation; the scalar `1.4` and `0.05` have their float32 values.
+
+**These core coefficients and impulse formulas already match the web implementation**,
+so their numerical behavior was preserved. One native state branch was missing:
+`motionMode=4` permits free orientation and airborne upright recovery, then
+requests a reset when ordinary road is reached and the return timer expires.
+That branch is restored in `surface-forces.ts`, `orientation-integration.ts`
+and `rail-transitions.ts`, from native `0xa26d71`, `0xa297cb`, `0xa218d0` and
+`0xa21a6f`. Existing modes retain their behavior.
+
+Vehicle-specific `antiCollideBalance`, drift force,
+gauge retention, drag and acceleration are restored from the PC table where
+the table differs. `pc-native-kernels.test.ts` compares exact float32 outputs
+against original machine-code execution: 160 track contact cases (including
+low-speed steering), 40 full suspension-force cases and 40 car-pair impulse
+cases, plus 56 airborne force cases and 36 road-return cases (332 native cases
+in total). It normalizes only signed zero. The native test harness supplies track
+contacts and protected scalar values; it excludes track geometry queries,
+event notifications, gauge bookkeeping, rail capture, network behavior and
+the car-pair final per-car multipliers. The road-return cases supply the
+ordinary-road query result and cover modes 0/1/2/3/4/6; mode 5's existing route
+association behavior remains covered by the older release tests. This is not
+full-game parity evidence.
+
+Reproduce with the local private audit inputs available:
+
+```sh
+node --import ./src/physics/node-raw-test-hook.mjs --import tsx tools/import-pc-vehicle-physics.mjs --check
+python tools/pc-physics/extract-stock-oracle.py
+python tools/pc-physics/extract-native-oracle.py
+node --import ./src/physics/node-raw-test-hook.mjs --import tsx --test src/physics/pc-vehicle-parameters.test.ts src/physics/pc-native-kernels.test.ts src/physics/managed-vehicle.test.ts
+node --import ./src/physics/node-raw-test-hook.mjs --import tsx tools/export-admin-vehicle-details.mjs --check
+```
+
+Extraction requires `dnfile`, `dncil` and `unicorn`; the checked-in fixtures
+let the TypeScript tests run without those packages or the private client.
+Full module generation and the older release-oracle tests additionally need
+the original private `recovered/` directory, which is absent in this checkout.
 
 ## APIs
 
@@ -36,7 +163,7 @@ expresses the p3553 preset and part-grade calculation as maintainable functions.
 
 ## Parity and integration
 
-`catalog.test.ts` isolates the original functions from the immutable recovered
+`catalog.test.ts` uses the legacy catalog (PC overlay disabled) to isolate the original functions from the immutable recovered
 release bundle, so generated overrides cannot become a circular test oracle.
 It compares both parsed tables row for row, every available 4/7 lookup against
 the original `ek`, representative speed/version fallbacks, all supported speed
@@ -82,7 +209,8 @@ tests above are untouched.
 
 - `boostAccelFactorOnlyItem`: the captured CN table has 1.5 on every row; the
   kart XML's `BoosterAccelFactorItem` (1.6–1.8 on over 300 catalog karts)
-  replaces it, with the BodyParam precedence (`BoostAccelFactorOnlyItem` first).
+  replaces it for legacy/unmatched cars, with the BodyParam precedence
+  (`BoostAccelFactorOnlyItem` first). PC-mapped cars retain their verified field.
 - `itemBoosterTime`: flying pets in tune group 204 (`EnchanterAddSpec
   itemBoosterTime='250'`) add 250 ms. `data/item-race-tuning.json` holds the
   flying-pet groups of `etc_/itemTable@cn.xml` and the group specs of

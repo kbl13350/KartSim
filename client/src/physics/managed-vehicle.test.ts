@@ -6,6 +6,7 @@ import { applyManagedVehicleSpec, managedVehicleMetadata } from './managed-vehic
 import { parseVehicleDisplaySettings, refreshVehicleDisplaySettings, type ManagedVehicleOverrides } from '../resources/vehicle-display-settings';
 import { itemRaceVehicleSpec } from './item-race-tuning';
 import { PART_LOCK_FIELDS } from './fields';
+import { hasPcVehicleParameters } from './pc-vehicle-parameters';
 
 const payload = (overrides: Record<string, ManagedVehicleOverrides> = {}) => ({
   disabledVehicleIds: [], version: 'test', updatedAt: 1, vehicleOverrides: overrides,
@@ -83,11 +84,11 @@ test('exported details match runtime specifications for every complete vehicle a
     let result;
     try { result = catalog.createVehicleParameters(vehicle.identity, speed, vehicle.body); }
     catch { incomplete++; continue; }
-    const expected = { ...result.spec } as unknown as Record<string, unknown>;
+    const expected = Object.fromEntries(Object.entries(result.spec)) as Record<string, unknown>;
     PART_LOCK_FIELDS.forEach((key, index) => { expected[key] = result.spec.partsLocks[index]; });
     delete expected.partsLocks;
     const factor = vehicle.body.BoostAccelFactorOnlyItem ?? vehicle.body.BoosterAccelFactorItem;
-    if (factor !== undefined) expected.boostAccelFactorOnlyItem = Math.fround(Number(factor));
+    if (factor !== undefined && !hasPcVehicleParameters(result.spec)) expected.boostAccelFactorOnlyItem = Math.fround(Number(factor));
     assert.deepEqual(values, expected, `${vehicle.id}:${speed}`);
     complete++;
   }

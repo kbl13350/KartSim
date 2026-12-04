@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { vehiclePhysicsParameters, type PhysicsParameterSpec } from "../driving/physics-parameters";
 import { bundledVehicleSpecCatalog } from "./bundled";
+import { VehicleSpecCatalog } from './catalog';
+import { h10, d10, hn } from './release-data';
 import { taiwanVehicle } from "../resources/taiwan-vehicles";
 import {
   ITEM_RACE_TUNING_SOURCES, extractItemRaceTuning, formatItemRaceTuning,
@@ -62,8 +64,10 @@ test("only tune group 204 adds item booster time", () => {
     assert.equal(flyingPetItemBoosterBonusMs(id), 0, String(id));
 });
 
-test("every catalog kart's item booster factor comes from its own parameter file", () => {
-  const catalog = bundledVehicleSpecCatalog();
+test("legacy catalog kart item booster factors come from their own parameter files", () => {
+  // Preserve the captured-release oracle; native PC overlay behavior has its
+  // own packet-backed cases in pc-vehicle-parameters.test.ts.
+  const catalog = new VehicleSpecCatalog(h10, d10, hn);
   const karts = read("server-go/internal/data/economy/catalog.json").split("\n")
     .filter(row => row.trimStart().startsWith('{"category":3,'))
     .map(row => JSON.parse(row.trim().replace(/,$/, "")) as { itemId: number; internalId: string });

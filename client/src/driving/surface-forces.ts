@@ -142,7 +142,9 @@ export function applyAirborneForces(context: SurfaceForceContext,
   }
   scaleInto(context.scratch.v0, context.body.angularVelocity, float(30));
   subtractInto(torque, context.scratch.v0);
-  if (!context.runtime.freeOrientationLatch && context.runtime.motionMode !== 6) return;
+  // Native TW 1.3570 0xa26d71 also recovers orientation in return mode 4.
+  if (!context.runtime.freeOrientationLatch && context.runtime.motionMode !== 4 &&
+      context.runtime.motionMode !== 6) return;
 
   const upY = float(context.body.up.y);
   if (upY < float(0.5)) {

@@ -57,6 +57,7 @@ import { RainAudioCue, loadRainAudioCue } from "../vehicle/rain-audio-cue.ts";
 import { parseKartSpecCsv as qw } from "../physics/csv.ts";
 import { createBodyParamSpec as pS } from "../physics/body-param.ts";
 import { VehicleSpecCatalog } from "../physics/catalog.ts";
+import { finalizePcVehicleSpeed } from "../physics/pc-vehicle-parameters.ts";
 import { GameMotionEncoder as S40, GameMotionDecoder as d6 } from "../multiplayer/payload.ts";
 import { ClockSynchronizer as L40 } from "../multiplayer/network-timing.ts";
 import { TrackCoinContact as y10 } from "../vehicle/track-coin.ts";
@@ -218,7 +219,7 @@ const ur = 7,
 
 
 
-const physicsCatalog = new VehicleSpecCatalog(mS, wS, hn);
+const physicsCatalog = new VehicleSpecCatalog(mS, wS, hn, true);
 function ek(itemId, speed, version = "国服") { return physicsCatalog.lookup(itemId, speed, version); }
 
 
@@ -5749,6 +5750,8 @@ function a40(n) {
 }
 
 function h6(n, e, t) {
+  const pc = finalizePcVehicleSpeed(n, e, t);
+  if (pc) return pc;
   const i = r7(e, t),
     r = i.fields,
     s = k20,

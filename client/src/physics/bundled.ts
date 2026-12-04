@@ -8,6 +8,6 @@ let catalog: VehicleSpecCatalog | undefined;
 /** Load the extracted data bundled with this source project. */
 export function bundledVehicleSpecCatalog(): VehicleSpecCatalog {
   catalog ??= new VehicleSpecCatalog(capturedCsv, supplementalCsv,
-    JSON.parse(overridesJson) as VehicleOverrides);
+    JSON.parse(overridesJson) as VehicleOverrides, true);
   return catalog;
 }

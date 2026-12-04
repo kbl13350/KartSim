@@ -24,6 +24,7 @@ import { ModelObjectReader } from "../resources/model-object-reader.ts";
 import { createModelRecordDecoders, isModelElement } from "../resources/model-record-decoders.ts";
 import { KartBoosterEffectHost, KartBoosterSharedSources, boosterKindForState, waveKindForState } from "../vehicle/kart-booster-effects.ts";
 import { defaultCnSpeedType, findSpeedTypeEntry } from "../physics/speed-baseline.ts";
+import { pcFlyingPetStartForces } from "../physics/pc-vehicle-parameters.ts";
 const multiplayerResultDependencies = { loadBml: F9, attribute: T, cloneNode: h2, loadTeams: fa, loadDye: Pj, loadView: options => te.load(options), smoothImages: Co, stageHeight: $2, formatTime: Eo, newPageClock: time => new Vj(time), showRewards: true };
 const roadblockResultDependencies = { loadBml: F9, attribute: T, cloneNode: h2, rectangle: V0, numberTokens: j2, loadView: options => te.load(options), projectTexture: fQ };
 const derivedOverlayDependencies = { attribute: T, smoothImages: Co, smoothPixels: image => OR(UB(new Uint8ClampedArray(image.pixels), image.width, image.height)), setPlayCamera: Aa };
@@ -6238,7 +6239,8 @@ async function Ma(n, e) {
 function LI(n, e, t, i, r, s, o = (a) => a) {
   const a = e6(n, e, t, i),
     c = e6(n, e, t, i, (l) => $20(l, s.stats, i));
-  return W20(o(c), r, s.stats, [
+  const final = o(c);
+  return pcFlyingPetStartForces(final, s.stats) ?? W20(final, r, s.stats, [
     Math.fround(a.startForwardAccelItem - n.startForwardAccelItem),
     Math.fround(a.startForwardAccelSpeed - n.startForwardAccelSpeed),
   ]);

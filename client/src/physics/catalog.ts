@@ -5,6 +5,7 @@ import { KART_FIELDS, PART_LOCK_FIELDS, type KartField, type PartLockField } fro
 import { createBodyParamSpec, type BodyParamInput } from "./body-param";
 import { speedBaseline } from "./speed-baseline";
 import { applyManagedVehicleSpec, managedVehicleOverrides } from './managed-vehicle';
+import { restorePcVehicleParameters } from './pc-vehicle-parameters';
 
 export type VehicleSpec = Omit<Record<KartField, number>, PartLockField> & {
   partsLocks: [number, number, number, number, number, number];
@@ -63,7 +64,8 @@ export class VehicleSpecCatalog {
 
   constructor(capturedCsv: string | Map<string, KartSpecRow>,
     supplementalCsv: string | Map<string, KartSpecRow>,
-    overrides: VehicleOverrides | Map<string, Record<string, number>> = {}) {
+    overrides: VehicleOverrides | Map<string, Record<string, number>> = {},
+    private readonly restoreLocalPc = false) {
     this.captured = typeof capturedCsv === "string" ? parseKartSpecCsv(capturedCsv) : capturedCsv;
     this.supplemental = typeof supplementalCsv === "string" ? parseKartSpecCsv(supplementalCsv) : supplementalCsv;
     this.overrides = overrides instanceof Map ? Object.fromEntries(overrides) : overrides;
@@ -93,7 +95,12 @@ export class VehicleSpecCatalog {
 
   /** `ek`: exact 国服 4/7 row, then standard-speed row 7 plus version suffix. */
   lookup(itemId: number | string, speed: number, version: SpeedVersion = "国服"): VehicleSpecResult {
-    return applyManagedVehicleSpec(this.lookupBase(itemId, speed, version), { itemId: Number(itemId) }, speed, version);
+    return applyManagedVehicleSpec(this.withPcBase(this.lookupBase(itemId, speed, version), Number(itemId), speed, version),
+      { itemId: Number(itemId) }, speed, version);
+  }
+
+  private withPcBase(result: VehicleSpecResult, itemId: number, speed: number, version: SpeedVersion): VehicleSpecResult {
+    return this.restoreLocalPc ? restorePcVehicleParameters(result, itemId, speed, version) : result;
   }
 
   private lookupBase(itemId: number | string, speed: number, version: SpeedVersion): VehicleSpecResult {
@@ -123,7 +130,8 @@ export class VehicleSpecCatalog {
   /** `JI`: ordinary cars use CSV; system cars use their own BodyParam resource. */
   createVehicleParameters(vehicle: VehicleIdentity, speed: number,
     body?: BodyParamInput, version: SpeedVersion = "国服"): VehicleSpecResult {
-    return applyManagedVehicleSpec(this.createBaseParameters(vehicle, speed, body, version), vehicle, speed, version);
+    return applyManagedVehicleSpec(this.withPcBase(this.createBaseParameters(vehicle, speed, body, version),
+      vehicle.itemId, speed, version), vehicle, speed, version);
   }
 
   private createBaseParameters(vehicle: VehicleIdentity, speed: number,

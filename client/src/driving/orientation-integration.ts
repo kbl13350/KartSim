@@ -54,7 +54,8 @@ export function integrateVehicleRoadOrientation(vehicle: OrientationIntegrationC
     body.angularVelocity.x = 0;
     body.angularVelocity.z = -0;
   }
-  const freeOrientation = runtime.freeOrientationLatch || runtime.motionMode === 6;
+  // Native TW 1.3570 0xa297cb–0xa297f7 allows free rotation in modes 4 and 6.
+  const freeOrientation = runtime.freeOrientationLatch || runtime.motionMode === 4 || runtime.motionMode === 6;
   const originalBasis = bodyBasisMatrix(body);
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const candidate = integrateOrientation(originalBasis, angularVelocityInRouteBasis(body.angularVelocity), seconds);

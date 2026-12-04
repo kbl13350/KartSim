@@ -373,7 +373,7 @@ const retiredGhostHelpers = new Set([
   "gh0", "mh0", "SD", "CD", "ED", "wh0", "vh0", "yh0", "TD", "_D",
   "Mh0", "xh0", "Sh0", "L_", "_h0", "Df", "Pc",
 ]);
-const physicsOverrides = new Set(["r7", "pS", "JI", "qw", "ek"]);
+const physicsOverrides = new Set(["r7", "pS", "JI", "qw", "ek", "h6"]);
 const motionCodecOverrides = new Set(["S40", "d6"]);
 const vehicleBusinessOverrides = new Set(["y10", "_r", "H10"]);
 const vehicleAnimationSelectorOverrides = new Set(["ag", "sk", "ok"]);
@@ -3933,6 +3933,18 @@ ${[...garageSelectionMethodOverrides.values()].join("\n")}
     retiredGhosts.add(declarationName);
     continue;
   }
+  if (declarationName === "LI") {
+    assert(originalSection(node.start) === "library", "Flying-pet spec assembly moved.");
+    bodies.get("library").push({ at: node.start, text: `function LI(n, e, t, i, r, s, o = (a) => a) {
+  const a = e6(n, e, t, i), c = e6(n, e, t, i, (l) => $20(l, s.stats, i));
+  const final = o(c);
+  return pcFlyingPetStartForces(final, s.stats) ?? W20(final, r, s.stats, [
+    Math.fround(a.startForwardAccelItem - n.startForwardAccelItem),
+    Math.fround(a.startForwardAccelSpeed - n.startForwardAccelSpeed),
+  ]);
+}` });
+    continue;
+  }
   if (physicsOverrides.has(declarationName)) {
     assert(originalSection(node.start) === (declarationName === "r7" ? "library" : "vehicle"),
       `Physics override ${declarationName} moved.`);
@@ -3943,8 +3955,20 @@ ${[...garageSelectionMethodOverrides.values()].join("\n")}
     });
     if (declarationName === "ek") bodies.get("vehicle").push({
       at: node.start,
-      text: "const physicsCatalog = new VehicleSpecCatalog(mS, wS, hn);\nfunction ek(itemId, speed, version = \"国服\") { return physicsCatalog.lookup(itemId, speed, version); }",
+      text: "const physicsCatalog = new VehicleSpecCatalog(mS, wS, hn, true);\nfunction ek(itemId, speed, version = \"国服\") { return physicsCatalog.lookup(itemId, speed, version); }",
     });
+    if (declarationName === "h6") bodies.get("vehicle").push({ at: node.start, text: `function h6(n, e, t) {
+  const pc = finalizePcVehicleSpeed(n, e, t);
+  if (pc) return pc;
+  const i = r7(e, t), r = i.fields, s = k20, o = { ...n };
+  for (const a of c40) {
+    if (a === "driftMaxGauge" && i.driftMaxGaugeFromSpeedTypeOnly) { o.driftMaxGauge = Lo; continue; }
+    if ((a === "normalBoosterTime" || a === "teamBoosterTime") && r[a] === qn) { o[a] = qn; continue; }
+    const c = r[a] - s[a];
+    if (c !== 0) o[a] = Math.fround(o[a] + c);
+  }
+  return o;
+}` });
     continue;
   }
   if (motionCodecOverrides.has(declarationName)) {
@@ -4899,6 +4923,7 @@ function renderModule(name) {
     lines.push('import { parseKartSpecCsv as qw } from "../physics/csv.ts";');
     lines.push('import { createBodyParamSpec as pS } from "../physics/body-param.ts";');
     lines.push('import { VehicleSpecCatalog } from "../physics/catalog.ts";');
+    lines.push('import { finalizePcVehicleSpeed } from "../physics/pc-vehicle-parameters.ts";');
     lines.push('import { GameMotionEncoder as S40, GameMotionDecoder as d6 } from "../multiplayer/payload.ts";');
     lines.push('import { ClockSynchronizer as L40 } from "../multiplayer/network-timing.ts";');
     lines.push('import { TrackCoinContact as y10 } from "../vehicle/track-coin.ts";');
@@ -5097,6 +5122,7 @@ function renderModule(name) {
     lines.push('import { createModelRecordDecoders, isModelElement } from "../resources/model-record-decoders.ts";');
     lines.push('import { KartBoosterEffectHost, KartBoosterSharedSources, boosterKindForState, waveKindForState } from "../vehicle/kart-booster-effects.ts";');
     lines.push('import { defaultCnSpeedType, findSpeedTypeEntry } from "../physics/speed-baseline.ts";');
+    lines.push('import { pcFlyingPetStartForces } from "../physics/pc-vehicle-parameters.ts";');
     lines.push('const multiplayerResultDependencies = { loadBml: F9, attribute: T, cloneNode: h2, loadTeams: fa, loadDye: Pj, loadView: options => te.load(options), smoothImages: Co, stageHeight: $2, formatTime: Eo, newPageClock: time => new Vj(time), showRewards: true };');
     lines.push('const roadblockResultDependencies = { loadBml: F9, attribute: T, cloneNode: h2, rectangle: V0, numberTokens: j2, loadView: options => te.load(options), projectTexture: fQ };');
     lines.push('const derivedOverlayDependencies = { attribute: T, smoothImages: Co, smoothPixels: image => OR(UB(new Uint8ClampedArray(image.pixels), image.width, image.height)), setPlayCamera: Aa };');

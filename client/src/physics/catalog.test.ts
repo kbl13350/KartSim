@@ -5,6 +5,7 @@ import { VehicleSpecCatalog } from "./catalog";
 import { createBodyParamSpec } from "./body-param";
 import { speedBaseline, speedTypeEntry } from "./speed-baseline";
 import { parseKartSpecCsv } from "./csv";
+import { bundledVehicleSpecCatalog } from './bundled';
 
 const data = (file: string) => readFileSync(new URL(`./data/${file}`, import.meta.url), "utf8");
 const captured = data("vehicle-physics-h10.csv");
@@ -89,7 +90,7 @@ test("generated qw/ek seam resolves to the handwritten implementation", () => {
   assert.deepEqual(AS.parseTimeAttackKartSpecCsv(captured), parseKartSpecCsv(captured));
   for (const [id, speed] of [[1, 4], [1402, 7], [1466, 4], [1629, 7]] as const) {
     assert.deepEqual(AS.createLocalTimeAttackParameters(id, speed),
-      original.createLocalTimeAttackParameters(id, speed), `${id}:${speed}`);
+      bundledVehicleSpecCatalog().lookup(id, speed), `${id}:${speed}`);
   }
 });
 

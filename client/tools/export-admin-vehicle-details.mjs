@@ -9,6 +9,7 @@ import { PART_LOCK_FIELDS } from '../src/physics/fields.ts';
 import { VEHICLE_METADATA_FIELDS, VEHICLE_PHYSICS_FIELDS } from '../src/physics/vehicle-detail-schema.ts';
 import { kartCatalogIdentity } from '../src/resources/system-kart-identity.ts';
 import { kartItemBoosterAccelFactor } from '../src/physics/item-race-tuning.ts';
+import { hasPcVehicleParameters } from '../src/physics/pc-vehicle-parameters.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const target = new URL('../../server-go/internal/data/economy/vehicle-details.json', import.meta.url);
@@ -57,7 +58,8 @@ for (const kart of karts) {
       source = `${row.source}（原始参数表存在空值）`;
     }
     // The item race assembly reads this value from the kart's own XML.
-    values.boostAccelFactorOnlyItem = kartItemBoosterAccelFactor(parameter) ?? values.boostAccelFactorOnlyItem;
+    if (!hasPcVehicleParameters(values))
+      values.boostAccelFactorOnlyItem = kartItemBoosterAccelFactor(parameter) ?? values.boostAccelFactorOnlyItem;
     if (Object.values(values).some(value => !Number.isFinite(value)))
       throw new Error(`Non-finite physics for ${kartCatalogIdentity(kart)}:${speed}`);
     profiles[speed] = speed === 7 ? values : Object.fromEntries(Object.entries(values)

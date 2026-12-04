@@ -88,6 +88,8 @@ const f32 = Math.fround;
 /** `jt0(spec, visual, engineGrade)`; the engine grade enables the charger (9) and dual booster (>6). */
 export function vehiclePhysicsParameters(spec: PhysicsParameterSpec,
   visual: PhysicsParameterVisual, engineGrade: number) {
+  // TW 1.3570 native 0xa1b814–0xa1b8a1: m*abs(g.z)*0.5, c+=0, c-=k*0.2.
+  // pc-native-kernels.test.ts verifies coefficients and forces against x86.
   const suspensionSpring = f32(f32(f32(spec.mass) * f32(58.80000305175781)) * 0.5);
   return {
     draftMulAccelFactor: spec.draftMulAccelFactor,

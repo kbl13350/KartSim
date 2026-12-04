@@ -80,7 +80,8 @@ export function returnVehicleToRoad(
   track: RailTransitionTrack,
 ): void {
   const { runtime, wheels, body } = vehicle;
-  if (runtime.motionMode !== 5 && runtime.motionMode !== 6) return;
+  // Native TW 1.3570 0xa218d9 accepts 4/5/6; mode 4 requests a reset on return.
+  if (runtime.motionMode !== 4 && runtime.motionMode !== 5 && runtime.motionMode !== 6) return;
   let road = wheels.roadDescriptor;
   if (!wheels.grounded) {
     const halfUp = {
@@ -102,8 +103,8 @@ export function returnVehicleToRoad(
   if (!road || rail) return;
   runtime.railReturnTimer = float(runtime.railReturnTimer - seconds);
   if (runtime.railReturnTimer < 0) {
-    if (runtime.motionMode === 5 &&
-      (!track.associateRoute || !track.associateRoute(vehicle, body.position))) {
+    if (runtime.motionMode === 4 || (runtime.motionMode === 5 &&
+      (!track.associateRoute || !track.associateRoute(vehicle, body.position)))) {
       runtime.railResetRequest = true;
     }
     runtime.motionMode = 0;

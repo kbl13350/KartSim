@@ -110,7 +110,11 @@ function subtractInto(target: Vector3, value: Vector3): void {
   target.z = float(target.z - value.z);
 }
 
-/** Resolve every primary track OBB contact and update the reusable result. */
+/** Resolve every primary track OBB contact and update the reusable result.
+ * Core response verified against TW 1.3570 x86 0xa276d3–0xa28249, including
+ * the 1.5 normal impulse, 0.6 tangential cap and low-speed steering branches.
+ * Geometry queries, drift-gauge events and rail capture are outside that oracle.
+ */
 export function resolveVehicleTrackCollision(context: TrackCollisionContext,
   track: CollisionTrack, input: CollisionDrivingInput): { responseHit: boolean; lowHit: boolean } {
   let responseHit = false;

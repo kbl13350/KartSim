@@ -261,6 +261,8 @@ export function createVehicleRuntime(vehicle: VehicleInitializationContext): Veh
   const slotCapacity = vehicle.itemMode ? itemSlotCapacityFor(tuning) : tuning.speedSlotCapacity;
   runtime.speedSlots = Array.from({ length: slotCapacity }, () => -1);
   runtime.speedSlotDisabled = Array.from({ length: slotCapacity }, () => false);
+  // Native TW 1.3570 uses 9.8 for grip (0xa1b970), 58.800003 for world
+  // gravity (0xa18df1); these are intentionally distinct force scales.
   runtime.massGravityForce = Math.fround(Math.fround(tuning.mass) * Math.fround(9.8));
   runtime.gravity = vector(0, Math.fround(-58.80000305175781), 0);
   runtime.contactWorking = true;
