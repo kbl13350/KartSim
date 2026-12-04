@@ -144,4 +144,31 @@ func TestAIRunHTTP(t *testing.T) {
 	upload(token, newUUID(), bytes.ReplaceAll(source, []byte("village_R01"), []byte("unknown_track"))).expect(t, 400, "")
 	upload(token, newUUID(), bytes.ReplaceAll(source, []byte("1587"), []byte("32767"))).expect(t, 400, "INVALID_AI_INPUT")
 	h.get("/api/ai-runs?speed=invalid", bearerHeader(token)).expect(t, 400, "")
+	// Selection is independent from the immutable uploaded file. Paper karts
+	// are rejected by resource identity even when their display name is vague.
+	selectedUpload := func(request, selection string) response {
+		b, headers := aiForm(t, token, "file", "selected.json", source,
+			map[string]string{"requestId": request, "selection": selection})
+		return send(t, "POST", h.public.URL+"/api/ai-runs", b, headers)
+	}
+	for _, id := range []int{321, 795, 886} {
+		selectedUpload(newUUID(), fmt.Sprintf(`{"trackId":"village_R01","kartId":%d}`, id)).expect(t, 400, "AI_KART_NOT_ALLOWED")
+	}
+	selectedUpload(newUUID(), `{"trackId":"unknown_track","kartId":1228}`).expect(t, 400, "")
+	selectedUpload(newUUID(), `{"trackId":"village_R01","kartId":1228,"tuning":{}}`).expect(t, 400, "INVALID_AI_INPUT")
+	selectedRequest := newUUID()
+	selectedUpload(selectedRequest, `{"trackId":"village_R02","kartId":1228}`).expect(t, 200, "").json(t, &again)
+	if again.TrackID != "village_R02" || again.KartID != 1228 || again.Laps != 2 {
+		t.Fatalf("selection was not preserved: %+v", again)
+	}
+	selectedPath := fmt.Sprintf("/api/ai-runs/%d", again.ID)
+	if !bytes.Equal(h.get(selectedPath+"/source", bearerHeader(other)).expect(t, 200, "").body, source) {
+		t.Fatal("selection rewrote the original file")
+	}
+	selectedUpload(selectedRequest, `{"trackId":"village_R02","kartId":1228}`).expect(t, 200, "")
+	selectedUpload(selectedRequest, `{"trackId":"village_R01","kartId":1228}`).expect(t, 409, "AI_RUN_CONFLICT")
+	selectedUpload(selectedRequest, `{"trackId":"village_R02","kartId":1587}`).expect(t, 409, "AI_RUN_CONFLICT")
+	result(token, again.ID, "finished", 32, 32, replay).expect(t, 400, "INVALID_AI_RESULT")
+	result(token, again.ID, "cancelled", 0, 0, nil).expect(t, 200, "")
+	send(t, "DELETE", h.public.URL+selectedPath, nil, bearerHeader(token)).expect(t, 200, "")
 }

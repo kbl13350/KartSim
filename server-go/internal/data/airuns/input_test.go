@@ -6,6 +6,18 @@ import (
 	"testing"
 )
 
+func TestAIRunKartPolicy(t *testing.T) {
+	for _, id := range []string{"dummyBox", "dummyBox_facebook", "dummyBox_facebook2", "tw51167_dummyBox_facebookX"} {
+		if KartAllowed(795, id, "神秘车辆") {
+			t.Fatal("allowed cardboard kart", id)
+		}
+	}
+	if KartAllowed(123, "renamed", "纸箱车") || KartAllowed(123, "renamed", "紙箱 X") ||
+		KartAllowed(40000, "kart", "vehicle") || !KartAllowed(1228, "boxterX", "雷霆 X") {
+		t.Fatal("incorrect stock kart policy")
+	}
+}
+
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile("../../../../testdata/ai-runs/" + name)

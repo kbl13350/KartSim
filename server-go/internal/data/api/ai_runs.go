@@ -17,6 +17,7 @@ import (
 
 var errAIInput = apierr.New(http.StatusBadRequest, "INVALID_AI_INPUT")
 var errAIResult = apierr.New(http.StatusBadRequest, "INVALID_AI_RESULT")
+var errAIKart = apierr.New(http.StatusBadRequest, "AI_KART_NOT_ALLOWED")
 
 func aiRunID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -79,6 +80,21 @@ func (a *API) createAIRun(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return errAIInput
 	}
+	// Preserve the original file verbatim; the selected map/kart describe this
+	// run and may differ from its source recording. Other settings stay fixed.
+	if value := r.FormValue("selection"); value != "" {
+		var selected struct {
+			TrackID string `json:"trackId"`
+			KartID  *int   `json:"kartId"`
+		}
+		decoder := json.NewDecoder(strings.NewReader(value))
+		decoder.DisallowUnknownFields()
+		if len(value) > 1024 || decoder.Decode(&selected) != nil || selected.KartID == nil ||
+			decoder.Decode(new(any)) != io.EOF {
+			return errAIInput
+		}
+		config.TrackID, config.KartID = selected.TrackID, *selected.KartID
+	}
 	if !a.tracks.Has(config.TrackID) {
 		return errInvalidTrack
 	}
@@ -89,6 +105,9 @@ func (a *API) createAIRun(w http.ResponseWriter, r *http.Request) error {
 	kart, ok := directory.Find("catalog:3:" + strconv.Itoa(config.KartID))
 	if !ok {
 		return errAIInput
+	}
+	if !airuns.KartAllowed(kart.ItemID, kart.InternalID, kart.Title) {
+		return errAIKart
 	}
 	run, err := a.store.CreateAIRun(r.Context(), account.ID, request, name, kart.Title, config, raw, a.nowMillis())
 	if err != nil {

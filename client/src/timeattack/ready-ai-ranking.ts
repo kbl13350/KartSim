@@ -4,6 +4,8 @@ import { newRequestId } from "../account/rewards";
 import { _7 } from "../generated/ui.js";
 import { trackDisplayTitle } from "../resources/track-names";
 import { translateItemName } from "../i18n/item-names";
+import { AIKartPicker } from "../ui/ai-kart-picker";
+import { aiKartAllowed, type AIKart } from "./ai-run-selection";
 import { AIRankingWindow, aiTime } from "../ui/ai-ranking-window";
 import { openMessengerMessage } from "../ui/messenger-dialogs";
 import type { BmlLibrary } from "../ui/bml-kit";
@@ -16,10 +18,9 @@ import { forgetAIResult, pendingAIResults, retainAIResult, type PendingAIResult 
 import { downloadReplayFile } from "./replay-file";
 import { startReplaySession } from "./replay-session";
 
-interface Kart { itemId: number; path: string; systemKey?: string; title: string }
-interface Prepared { file: File; input: AIInputRecording; track: ReadyTrack; kart: Kart; requestId: string }
+interface Prepared { file: File; input: AIInputRecording; track: ReadyTrack; kart: AIKart; requestId: string }
 interface State { filter: AIFilter; trackTitle: string; window?: AIRankingWindow; prepared?: Prepared;
-  opening?: Promise<void>; message?: string; owner: string; saving: Map<string, Promise<void>> }
+  choice?: { dispose(): void }; opening?: Promise<void>; message?: string; owner: string; saving: Map<string, Promise<void>> }
 const states = new WeakMap<ReadyHomeController, State>();
 function owner(session: AccountSession): string {
   return `${session.backendOrigin}\n${session.summary()?.account.username ?? ""}`;
@@ -29,12 +30,12 @@ function sessionFor(state: State): AccountSession {
   if (!session || owner(session) !== state.owner) throw new Error("登录账号已变化，请重新打开 AI 榜。");
   return session;
 }
-async function identify(controller: ReadyHomeController, bytes: Uint8Array) {
-  const input = parseAIInput(bytes), library = controller.host.getLibrary();
+async function identify(controller: ReadyHomeController, bytes: Uint8Array, selected?: Pick<AIRunRow, "trackId" | "kartId">) {
+  const input = { ...parseAIInput(bytes), ...selected }, library = controller.host.getLibrary();
   if (!library) throw new Error("游戏资源库尚未准备好。");
   const [tracks, garage] = await Promise.all([library.timeAttackTrackCatalog(), library.timeAttackGarageCatalog()]);
   const track = tracks.find(track => track.id.toLowerCase() === input.trackId.toLowerCase());
-  const kart = (garage.karts as Kart[]).find(kart => kart.itemId === input.kartId && !kart.systemKey);
+  const kart = (garage.karts as AIKart[]).find(kart => kart.itemId === input.kartId && !kart.systemKey);
   if (!track || !kart) throw new Error("当前游戏无法使用文件中的赛道或车型。");
   return { input, track, kart };
 }
@@ -66,6 +67,7 @@ async function start(controller: ReadyHomeController, state: State, prepared: Pi
   const host = controller.host, previous = host.getSelection(), previousOptions = host.getReadyOptions();
   if (!previous || controller.disposed) throw new Error("请先完成游戏角色设置。");
   const { input, track, kart } = prepared;
+  if (!aiKartAllowed(kart)) throw new Error("不能选择纸箱车，请重新选择原厂车辆。");
   const ai: AIRaceRequest = {
     id, input, cursor: 0, clock: new AIFrameClock(),
     restore() {
@@ -104,28 +106,52 @@ async function start(controller: ReadyHomeController, state: State, prepared: Pi
   }
 }
 
-async function pickTrack(controller: ReadyHomeController, state: State): Promise<void> {
+async function chooseTrack(controller: ReadyHomeController, state: State, selected?: string): Promise<ReadyTrack | undefined> {
   const library = controller.host.getLibrary(); if (!library) return;
   const tracks = await library.timeAttackTrackCatalog();
-  await new Promise<void>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     let view: { dispose(): void } | undefined;
-    const close = () => { view?.dispose(); resolve(); };
+    const close = (track?: ReadyTrack) => {
+      view?.dispose(); state.choice = undefined;
+      if (state.window) state.window.selectionDialog = undefined;
+      resolve(track);
+    };
     void (_7 as unknown as { load(options: Record<string, unknown>): Promise<{ show(): void; dispose(): void }> }).load({
-      library, root: controller.host.root, tracks, selectedTrackId: state.filter.trackId ?? tracks[0]?.id,
+      library, root: controller.host.root, tracks, selectedTrackId: selected ?? tracks[0]?.id,
       randomGroups: [], randomTrackNames: new Map(), favoriteTrackIds: new Set(), getFavoriteCount: () => 0,
-      onFavoriteChange: () => {}, onCancel: close, onInteraction: () => controller.host.getAudioContext()?.resume(),
+      onFavoriteChange: () => {}, onCancel: () => close(), onInteraction: () => controller.host.getAudioContext()?.resume(),
       onError: reject, onNotice: () => {},
-      onConfirm: (choice: TrackChoice) => {
-        if (choice.kind === "track") {
-          state.filter.trackId = choice.track.id; state.filter.page = 1;
-          state.trackTitle = trackDisplayTitle(choice.track.id);
-          if (state.window) state.window.options.trackTitle = state.trackTitle;
-          void state.window?.reload();
-        }
-        close();
-      },
-    }).then(next => { view = next; next.show(); }).catch(reject);
+      onConfirm: (choice: TrackChoice) => close(choice.kind === "track" ? choice.track : undefined),
+    }).then(next => {
+      view = next;
+      if (!state.window || state.window.closed) { close(); return; }
+      state.choice = { dispose: () => close() }; state.window.selectionDialog = next; next.show();
+    }).catch(reject);
   });
+}
+async function chooseKart(controller: ReadyHomeController, state: State, selected: number): Promise<AIKart | undefined> {
+  const library = controller.host.getLibrary(); if (!library) return;
+  const garage = await library.timeAttackGarageCatalog();
+  return new Promise((resolve, reject) => {
+    void AIKartPicker.open(library as unknown as BmlLibrary, controller.host.root, garage.karts as AIKart[], selected, kart => {
+      state.choice = undefined;
+      if (state.window) state.window.selectionDialog = undefined;
+      resolve(kart);
+    }).then(picker => {
+      if (!state.window || state.window.closed) picker.dispose();
+      else { state.choice = picker; state.window.selectionDialog = picker; }
+    }).catch(reject);
+  });
+}
+function preview(state: State): void {
+  const p = state.prepared; if (!p) return;
+  state.window?.setPreview(`${trackDisplayTitle(p.track.id)} · ${translateItemName(p.kart.title)}（原厂） · ${p.input.laps} 圈 · ${aiTime(p.input.durationMs)}`);
+}
+async function pickTrack(controller: ReadyHomeController, state: State): Promise<void> {
+  const track = await chooseTrack(controller, state, state.filter.trackId); if (!track) return;
+  state.filter.trackId = track.id; state.filter.page = 1; state.trackTitle = trackDisplayTitle(track.id);
+  if (state.window) state.window.options.trackTitle = state.trackTitle;
+  await state.window?.reload();
 }
 
 export async function openReadyAIRanking(controller: ReadyHomeController): Promise<void> {
@@ -143,17 +169,31 @@ export async function openReadyAIRanking(controller: ReadyHomeController): Promi
   s.opening = (async () => {
     const window = await AIRankingWindow.open({ library: library as unknown as BmlLibrary, root: controller.host.root,
       filter: s.filter, trackTitle: s.trackTitle, load: filter => listAIRuns(sessionFor(s), filter),
-      onClose: () => { s.window = undefined; controller.aiRankingWindow = undefined; },
+      onClose: () => { s.choice?.dispose(); s.choice = undefined; s.window = undefined; controller.aiRankingWindow = undefined; },
       onUpload: async () => {
         const file = await chooseFile(controller.host.root); if (!file) return;
         if (file.size > MAX_AI_FILE_BYTES) throw new Error("指法 JSON 不能超过 8 MB。");
+        s.prepared = undefined; window.setPreview("");
         const identified = await identify(controller, new Uint8Array(await file.arrayBuffer()));
-        s.prepared = { file, ...identified, requestId: newRequestId() };
-        window.setPreview(`${trackDisplayTitle(identified.track.id)} · ${translateItemName(identified.kart.title)} · ${identified.input.laps} 圈 · ${aiTime(identified.input.durationMs)}`);
+        const track = await chooseTrack(controller, s, identified.track.id); if (!track || window.closed) return;
+        const kart = await chooseKart(controller, s, identified.kart.itemId); if (!kart || window.closed) return;
+        s.prepared = { file, track, kart, input: { ...identified.input, trackId: track.id, kartId: kart.itemId }, requestId: newRequestId() };
+        preview(s);
+      },
+      onChangeUploadTrack: async () => {
+        const p = s.prepared; if (!p) return;
+        const track = await chooseTrack(controller, s, p.track.id); if (!track || window.closed) return;
+        p.track = track; p.input = { ...p.input, trackId: track.id }; p.requestId = newRequestId(); preview(s);
+      },
+      onChangeUploadKart: async () => {
+        const p = s.prepared; if (!p) return;
+        const kart = await chooseKart(controller, s, p.kart.itemId); if (!kart || window.closed) return;
+        p.kart = kart; p.input = { ...p.input, kartId: kart.itemId }; p.requestId = newRequestId(); preview(s);
       },
       onConfirmUpload: async () => {
         const prepared = s.prepared; if (!prepared) return;
-        const row = await uploadAIInput(sessionFor(s), prepared.file, prepared.file.name, prepared.requestId);
+        const row = await uploadAIInput(sessionFor(s), prepared.file, prepared.file.name, prepared.requestId,
+          { trackId: prepared.track.id, kartId: prepared.kart.itemId });
         await start(controller, s, prepared, row.id);
       },
       onTrack: () => pickTrack(controller, s),
@@ -169,7 +209,7 @@ export async function openReadyAIRanking(controller: ReadyHomeController): Promi
         if (action === "source" || action === "replay") { downloadReplayFile(bytes, action === "source" ? row.filename : `AI-${row.id}-${row.status}.ksv`); return; }
         if (action === "run") {
           if ((await pendingAIResults(s.owner)).some(entry => entry.id === row.id)) throw new Error("这份指法已有待保存结果，请先重试保存。");
-          await start(controller, s, await identify(controller, bytes), row.id); return;
+          await start(controller, s, await identify(controller, bytes, { trackId: row.trackId, kartId: row.kartId }), row.id); return;
         }
         const track = (await library.timeAttackTrackCatalog()).find(track => track.id.toLowerCase() === row.trackId.toLowerCase());
         if (!track) throw new Error("缺少录像对应赛道。");

@@ -73,7 +73,14 @@ func (s *Store) CreateAIRun(ctx context.Context, accountID, requestID, filename,
 	if hash != existing {
 		return AIRun{}, ErrAIRunConflict
 	}
-	return s.AIRun(ctx, id)
+	run, err := s.AIRun(ctx, id)
+	if err != nil {
+		return AIRun{}, err
+	}
+	if run.Config != config {
+		return AIRun{}, ErrAIRunConflict
+	}
+	return run, nil
 }
 
 type AIRunFilter struct {

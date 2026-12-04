@@ -42,6 +42,14 @@ async function click(page,label) {
 async function start(page,path) {
   await openAI(page);
   const chooser=page.waitForEvent('filechooser'); await click(page,'上传指法'); await (await chooser).setFiles(path);
+  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog?.hits);
+  const mapConfirm=await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.hits.find(h=>h.kind==='confirm').rect);
+  await page.mouse.click(mapConfirm.x+mapConfirm.width/2,mapConfirm.y+mapConfirm.height/2);
+  await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog?.view);
+  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.filtered()
+    .some(k=>/dummybox/i.test(k.internalId)||/[纸紙]箱/.test(k.title))),false,'paper kart offered in selector');
+  const kartConfirm=await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.view.buttons.find(b=>b.label==='确认车辆').rect);
+  await page.mouse.click(kartConfirm.x+kartConfirm.width/2,kartConfirm.y+kartConfirm.height/2);
   await page.waitForFunction(()=>!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.preview);
   await click(page,'上传并跑图'); await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started);
   return page.evaluate(()=>{window.qaAI=window.__kartRenderQaApp.session.selection.aiRace;return window.qaAI.id});
@@ -85,13 +93,15 @@ try {
   assert.deepEqual(await download(owner.token,failedId,'replay'),readFileSync(output+'unsaved.ksv'));
   console.log('PASS: save failure, local download, reload and retry');
   const pendingBody=new FormData();pendingBody.set('requestId',crypto.randomUUID());pendingBody.set('file',new Blob([readFileSync(fixture)]),'pending.json');
+  pendingBody.set('selection',JSON.stringify({trackId:'village_R02',kartId:1228}));
   const pendingResponse=await fetch(backend+'/api/ai-runs',{method:'POST',headers:{Authorization:`Bearer ${owner.token}`},body:pendingBody});
   assert.equal(pendingResponse.status,200);const pending=await pendingResponse.json();
   await page.reload();await openAI(page);await click(page,'我的上传');
   await page.waitForFunction(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data?.rows.some(r=>r.id===id),pending.id);
   await page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow;w.selected=id;w.render()},pending.id);
   await click(page,'重新跑图');await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started);
-  await page.evaluate(()=>{window.qaAI=window.__kartRenderQaApp.session.selection.aiRace});await cadence(page,30);await finished(page);
+  assert.deepEqual(await page.evaluate(()=>{const ai=window.__kartRenderQaApp.session.selection.aiRace;window.qaAI=ai;return {trackId:ai.input.trackId,kartId:ai.input.kartId}}),{trackId:'village_R02',kartId:1228});
+  await cadence(page,30);await finished(page);
   console.log('PASS: pending upload rerun from My Uploads',pending.id);
   // Restart and cancel a pending full run through the same application controls.
   const cancelId=await start(page,source);
@@ -110,6 +120,12 @@ try {
   const viewer=await account('B');await openAI(viewer.page);
   assert.deepEqual(await download(viewer.token,id30,'source'),readFileSync(source));
   assert.deepEqual(await download(viewer.token,id30,'replay'),Buffer.from(run30.replay));
+  // Test databases can already contain many uploads. Locate this run across pages.
+  while(!await viewer.page.evaluate(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data?.rows.some(r=>r.id===id),id30)) {
+    const current=await viewer.page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data.page);
+    await click(viewer.page,'下一页');
+    await viewer.page.waitForFunction(page=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.data?.page===page+1,current);
+  }
   await viewer.page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow;w.selected=id;w.render()},id30);
   await click(viewer.page,'观看录像');
   await viewer.page.waitForFunction(()=>!!window.__kartRenderQaApp.session.selection?.story?.observe?.console,null,{timeout:15000});
