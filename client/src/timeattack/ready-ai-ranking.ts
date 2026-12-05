@@ -5,7 +5,7 @@ import { _7, ny } from "../generated/ui.js";
 import { trackDisplayTitle } from "../resources/track-names";
 import { translateItemName } from "../i18n/item-names";
 import { AIKartPicker } from "../ui/ai-kart-picker";
-import { aiKartAllowed, type AIKart } from "./ai-run-selection";
+import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, type AIKart } from "./ai-run-selection";
 import { AIRankingWindow, aiTime } from "../ui/ai-ranking-window";
 import { RankingReadyWindow, type RankingSettings } from "../ui/ranking-ready-window";
 import { openMessengerMessage } from "../ui/messenger-dialogs";
@@ -207,8 +207,11 @@ async function chooseKart(controller: ReadyHomeController, state: State): Promis
 }
 async function trackLaps(controller: ReadyHomeController, trackId: string): Promise<number> {
   const library = controller.host.getLibrary() as unknown as { trackMetadata(id: string): Promise<{ laps?: number } | undefined> };
-  const laps = (await library.trackMetadata(trackId))?.laps;
-  return laps && laps >= 1 && laps <= 9 ? laps : 2;
+  return aiRunLaps((await library.trackMetadata(trackId))?.laps);
+}
+/** 标准速度 and 个人赛, whatever the player's own time attack is set to. */
+function ruleSettings(): RankingSettings {
+  return { speed: AI_RUN_RULES.speed, booster: AI_RUN_RULES.booster, showGhost: false };
 }
 async function loadPreview(controller: ReadyHomeController, state: State): Promise<void> {
   const window = state.window, kart = state.kart, library = controller.host.getLibrary(), selection = controller.host.getSelection();
@@ -261,7 +264,10 @@ async function openRecords(controller: ReadyHomeController, state: State, mine: 
     onClose: () => { state.choice?.dispose(); state.choice = undefined; state.records = undefined; parent.selectionDialog = undefined; },
     onTrack: async () => {
       const track = await chooseTrack(controller, state, window.options.filter.trackId ?? state.track.id); if (!track) return;
-      window.options.filter.trackId = track.id; window.options.filter.page = 1; window.options.trackTitle = trackDisplayTitle(track.id); await window.reload();
+      window.options.filter.trackId = track.id; window.options.filter.page = 1; window.options.trackTitle = trackDisplayTitle(track.id);
+      // The list of one track is the list of its own lap count (我的上传 lists every upload and has no such filter).
+      if (!mine) window.options.filter.laps = await trackLaps(controller, track.id);
+      await window.reload();
     },
     onAction: (action, row) => recordAction(controller, state, action, row),
     onRetrySave: () => retry(state), onDownloadPending: () => downloadPending(state),
@@ -285,21 +291,25 @@ async function buildReadyAIRanking(controller: ReadyHomeController): Promise<voi
   if (!state || state.owner !== owner(session)) {
     if (state) close(controller, state);
     const [tracks, garage] = await Promise.all([library.timeAttackTrackCatalog(), library.timeAttackGarageCatalog()]);
-    const selection = controller.host.getSelection(), options = controller.host.getReadyOptions();
+    const selection = controller.host.getSelection();
     const track = tracks.find(track => track.id === selection?.trackId) ?? tracks[0];
     const karts = (garage.karts as AIKart[]).filter(aiKartAllowed);
     const kart = karts.find(kart => kart.itemId === selection?.vehicleItemId) ?? karts.find(kart => kart.itemId === 1587) ?? karts[0];
     if (!track || !kart) return;
-    state = { track, kart, laps: await trackLaps(controller, track.id), settings: { speed: options.speed === 4 ? 4 : 7, booster: options.booster === 1 ? 1 : 0, showGhost: false },
+    state = { track, kart, laps: await trackLaps(controller, track.id), settings: ruleSettings(),
       owner: owner(session), saving: new Map(), rows: new Map(), busy: false, generation: 0, message: "" };
     states.set(controller, state);
+  } else {
+    // Back from a run: an earlier upload may have been driven with another speed, mode or lap count.
+    state.settings = ruleSettings(); state.laps = await trackLaps(controller, state.track.id);
   }
   const s = state;
   s.opening = (async () => {
     const window = await RankingReadyWindow.open({ library: library as unknown as BmlLibrary, root: controller.host.root,
       trackId: s.track.id, trackTitle: trackDisplayTitle(s.track.id), trackPath: s.track.path, settings: s.settings, hasGhost: () => false,
       onClose: () => close(controller, s), onDispose: () => close(controller, s),
-      onSettings: settings => { s.settings = settings; s.prepared = undefined; void loadRanking(s); },
+      // Speed and mode are not the player's to choose here (AI_RUN_RULES); the window offers no other.
+      onSettings: () => { s.settings = ruleSettings(); },
       onTrack: () => { void execute(s, async () => {
         const track = await chooseTrack(controller, s, s.track.id); if (!track || window.closed) return;
         s.track = track; s.laps = await trackLaps(controller, track.id); s.prepared = undefined;
@@ -324,7 +334,6 @@ async function buildReadyAIRanking(controller: ReadyHomeController): Promise<voi
       }); },
       onReplay: row => { const run = s.rows.get(row); if (run) void execute(s, () => recordAction(controller, s, "watch", run)); },
       ai: { kartTitle: translateItemName(s.kart.title), laps: s.laps, busy: s.busy, pending: 0, message: s.message,
-        onLaps: laps => { s.laps = laps; s.prepared = undefined; window.updateAI({ laps }); void loadRanking(s); },
         onRecords: mine => { void execute(s, () => openRecords(controller, s, mine)); },
         onRetrySave: () => { void execute(s, () => retry(s)); }, onDownloadPending: () => { void execute(s, () => downloadPending(s)); } },
       onHover: () => controller.host.getInterfaceAudio()?.playHover(), onActivate: () => controller.host.getInterfaceAudio()?.playClick(),

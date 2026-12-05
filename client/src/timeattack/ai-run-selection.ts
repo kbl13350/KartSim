@@ -3,6 +3,17 @@ export interface AIKart {
   itemId: number; path: string; title: string; internalId: string; systemKey?: string;
 }
 
+/**
+ * The one race every AI 榜 run is driven in: 标准速度 (7), 个人赛 (booster 0), and the lap count the track's own
+ * resources give it. The player chooses the track and the stock kart; none of these three.
+ */
+export const AI_RUN_RULES = { speed: 7, booster: 0 } as const;
+
+/** The laps of an AI 榜 run on a track: the track's own count, 2 when its resources do not say. */
+export function aiRunLaps(trackLaps: number | undefined): number {
+  return typeof trackLaps === "number" && Number.isInteger(trackLaps) && trackLaps >= 1 && trackLaps <= 9 ? trackLaps : 2;
+}
+
 export function aiKartAllowed(kart: AIKart): boolean {
   return Number.isInteger(kart.itemId) && kart.itemId > 0 && kart.itemId <= 65535 && !kart.systemKey &&
     !/dummybox/i.test(kart.internalId) && !/[纸紙]箱/.test(kart.title);

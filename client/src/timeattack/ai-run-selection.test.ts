@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { aiKartAllowed, searchAIKarts, type AIKart } from "./ai-run-selection";
+import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, searchAIKarts, type AIKart } from "./ai-run-selection";
 import { parseAIInput } from "./ai-input-file";
 import { decodeReplayFile } from "./replay-file";
 import { ghostEquipmentFromKsv } from "./ghost-equipment";
@@ -43,4 +43,11 @@ test("Taiwan kart input and v12 replay resolve the same unsigned resource identi
   assert.equal(recording.players[0]!.equipment.kart, 50119 - 65536, "legacy codec must retain signed Int16 semantics");
   assert.equal(ghostEquipmentFromKsv(recording.players[0]!.equipment).kart, 50119);
   assert.equal(ghostEquipmentFromKsv({ character: 1, kart: 1587 }).kart, 1587);
+});
+
+test("AI 榜固定为标准速度、个人赛，圈数用赛道原本的圈数", () => {
+  assert.deepEqual(AI_RUN_RULES, { speed: 7, booster: 0 });
+  for (const laps of [1, 2, 3, 9]) assert.equal(aiRunLaps(laps), laps);
+  // A track whose resources give no usable count runs two laps, as the time attack itself does.
+  for (const missing of [undefined, 0, 10, 2.5, Number.NaN]) assert.equal(aiRunLaps(missing), 2);
 });

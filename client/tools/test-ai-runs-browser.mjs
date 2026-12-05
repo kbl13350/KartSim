@@ -146,18 +146,12 @@ try {
   await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking?.trackId==='village_R02');
   assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking.rows.length),0,'other track inherited a ranking');
   await pickTrack(page,'village_R01');
-  await click(page,'2 圈（切换）');
-  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking?.laps===3);
-  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking.rows.length),0,'other laps inherited a ranking');
-  for(let laps=3;laps<=9;laps++)await click(page,`${laps} 圈（切换）`);
-  await click(page,'1 圈（切换）');
-  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking?.laps===2);
-  await click(page,'无限');await click(page,'组队赛');
-  await page.waitForFunction(()=>{const r=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking;return r?.speed===4&&r?.booster===1});
-  assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking.rows.length),0);
-  await click(page,'标准速度');await click(page,'个人赛');
-  await page.waitForFunction(()=>{const r=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking;return r?.speed===7&&r?.booster===0});
-  console.log('PASS: native ranked layout, track/lap/speed/mode rankings, stock vehicle preview');
+  // The AI 榜 is one race a track: 标准速度, 个人赛 and the track's own lap count. None of the three can be chosen.
+  await page.waitForFunction(()=>{const r=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking;return r?.trackId==='village_R01'&&r?.laps===2&&r?.speed===7&&r?.booster===0});
+  assert.deepEqual(await page.evaluate(()=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow;
+    return [w.options.ai.laps,w.options.settings.speed,w.options.settings.booster,typeof w.options.ai.onLaps];}),[2,7,0,'undefined']);
+  assert.ok(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.ranking.rows.length)>0,'the seeded run is on the list of the fixed race');
+  console.log('PASS: native ranked layout, track rankings under the fixed speed, mode and lap count, stock vehicle preview');
   const profileBefore=await page.evaluate(()=>window.__kartRenderQaApp.userProfile);
   const previousKart=await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.kartTitle);
   const catalog=await openKart(page);

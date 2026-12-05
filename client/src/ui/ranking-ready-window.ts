@@ -15,8 +15,8 @@ import { button, drawLabel } from "./resource-window";
 
 export interface RankingSettings { speed: number; booster: number; showGhost: boolean }
 export interface AIRankingPresentation {
+  /** laps: the track's own lap count; the AI 榜 has no other (timeattack/ai-run-selection.ts). */
   kartTitle: string; laps: number; busy: boolean; message: string; pending: number;
-  onLaps(laps: number): void;
   onRecords(mine: boolean): void;
   onRetrySave(): void;
   onDownloadPending(): void;
@@ -203,7 +203,8 @@ export class RankingReadyWindow {
       case "aiMine": return button("我的上传", () => ai.onRecords(true), ai.busy);
       case "aiRetry": return { ...button(`重试保存（${ai.pending}）`, ai.onRetrySave, ai.busy), visible: ai.pending > 0 };
       case "aiDownload": return { ...button("下载待保存录像", ai.onDownloadPending, ai.busy), visible: ai.pending > 0 };
-      case "aiLaps": return button(`${ai.laps} 圈（切换）`, () => ai.onLaps(ai.laps % 9 + 1), ai.busy);
+      // The track's own lap count, shown and not chosen.
+      case "aiLaps": return button(`${ai.laps} 圈（赛道默认）`, () => {}, true);
       case "shadowdesc": return { visible: false };
       case "소모루찌": return { text: "免费" };
       case "시작": return { label: "开始 (F5)", disabled: ai.busy, action: this.options.onStart };
@@ -228,12 +229,18 @@ export class RankingReadyWindow {
         const panel = this.panelOf(entry, ["gameSpeedBtnPanel", "teamBoosterBtnPanel", "shadowBtnPanel"]);
         if (panel === "gameSpeedBtnPanel") {
           const speed = name === "onBtn" ? 7 : 4;
-          return { disabled: ai?.busy, checked: settings.speed === speed, label: speed === 7 ? tr("标准速度") : tr("无限"),
+          // AI 榜: 标准速度 only. The other choice stays on the page, switched off.
+          if (ai) return { disabled: settings.speed !== speed, checked: settings.speed === speed,
+            label: speed === 7 ? tr("标准速度") : tr("无限") };
+          return { checked: settings.speed === speed, label: speed === 7 ? tr("标准速度") : tr("无限"),
             action: settings.speed === speed ? undefined : () => this.change({ speed }) };
         }
         if (panel === "teamBoosterBtnPanel") {
           const booster = name === "onBtn" ? 1 : 0;
-          return { disabled: ai?.busy, checked: settings.booster === booster, label: booster ? tr("组队赛") : tr("个人赛"),
+          // AI 榜: 个人赛 only.
+          if (ai) return { disabled: settings.booster !== booster, checked: settings.booster === booster,
+            label: booster ? tr("组队赛") : tr("个人赛") };
+          return { checked: settings.booster === booster, label: booster ? tr("组队赛") : tr("个人赛"),
             action: settings.booster === booster ? undefined : () => this.change({ booster }) };
         }
         if (panel === "shadowBtnPanel") {
