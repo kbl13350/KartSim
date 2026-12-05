@@ -1,0 +1,32 @@
+{
+ "interval": 5,
+ "carousel": [
+  {
+   "image": "deab665226e7ab34c63a891343b70b0f",
+   "url": "/api/lobby/promo-images/deab665226e7ab34c63a891343b70b0f",
+   "width": 1120,
+   "height": 780,
+   "link": "",
+   "title": ""
+  }
+ ],
+ "boards": [
+  {
+   "image": "",
+   "url": "",
+   "width": 0,
+   "height": 0,
+   "link": "https://qm.qq.com/q/74Klkg7jNK",
+   "title": ""
+  },
+  {
+   "image": "",
+   "url": "",
+   "width": 0,
+   "height": 0,
+   "link": "",
+   "title": ""
+  }
+ ],
+ "updatedAt": 1794873566861
+}

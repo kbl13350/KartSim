@@ -1,0 +1,549 @@
+{
+ "activity": {
+  "open": true,
+  "enabled": true,
+  "start": null,
+  "end": null
+ },
+ "daily": {
+  "available": true,
+  "claimed": false,
+  "items": [
+   {
+    "category": 34,
+    "itemId": 884,
+    "name": "[活动]海洋寻宝放大镜",
+    "count": 5,
+    "days": 0
+   },
+   {
+    "category": 34,
+    "itemId": 834,
+    "name": "幸运藏宝图",
+    "count": 5,
+    "days": 0
+   }
+  ]
+ },
+ "huntId": 3,
+ "materials": {
+  "eventMaterial": {
+   "category": 34,
+   "itemId": 884,
+   "name": "[活动]海洋寻宝放大镜",
+   "owned": 0
+  },
+  "material": {
+   "category": 34,
+   "itemId": 883,
+   "name": "海洋寻宝放大镜",
+   "owned": 0
+  },
+  "other": {
+   "category": 34,
+   "itemId": 834,
+   "name": "幸运藏宝图",
+   "owned": 0
+  }
+ },
+ "others": {
+  "chance": 959886,
+  "rewards": 165
+ },
+ "packs": [
+  {
+   "stockId": 28445,
+   "name": "幸运藏宝图(100 个)",
+   "currency": "lucci",
+   "price": 10,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 834,
+     "name": "幸运藏宝图",
+     "count": 888,
+     "days": 0
+    }
+   ]
+  },
+  {
+   "stockId": 32011,
+   "name": "黑妞玉子寿司豪华礼包",
+   "currency": "coupon",
+   "price": 2190,
+   "items": [
+    {
+     "category": 18,
+     "itemId": 143,
+     "name": "黑妞玉子寿司装",
+     "count": 1,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1475,
+     "name": "玉子寿司气球",
+     "count": 100,
+     "days": 0
+    },
+    {
+     "category": 34,
+     "itemId": 884,
+     "name": "[活动]海洋寻宝放大镜",
+     "count": 50,
+     "days": 0
+    },
+    {
+     "category": 34,
+     "itemId": 795,
+     "name": "黄金鱼饵",
+     "count": 50,
+     "days": 0
+    }
+   ]
+  },
+  {
+   "stockId": 32012,
+   "name": "夜钓特别礼包",
+   "currency": "coupon",
+   "price": 888,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 884,
+     "name": "[活动]海洋寻宝放大镜",
+     "count": 30,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 30,
+     "days": 0
+    },
+    {
+     "category": 79,
+     "itemId": 5,
+     "name": "葱头的螺栓",
+     "count": 10,
+     "days": 0
+    },
+    {
+     "category": 79,
+     "itemId": 1,
+     "name": "葱头的芯片",
+     "count": 10,
+     "days": 0
+    },
+    {
+     "category": 34,
+     "itemId": 795,
+     "name": "黄金鱼饵",
+     "count": 30,
+     "days": 0
+    },
+    {
+     "category": 59,
+     "itemId": 3,
+     "name": "黄金鱼竿",
+     "count": 30,
+     "days": 0
+    }
+   ]
+  },
+  {
+   "stockId": 32023,
+   "name": "海洋寻宝放大镜礼包(1 个)",
+   "currency": "coupon",
+   "price": 47,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 883,
+     "name": "海洋寻宝放大镜",
+     "count": 1,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 1,
+     "days": 0
+    }
+   ]
+  },
+  {
+   "stockId": 32024,
+   "name": "海洋寻宝放大镜礼包(30 个)",
+   "currency": "coupon",
+   "price": 1269,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 883,
+     "name": "海洋寻宝放大镜",
+     "count": 30,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 30,
+     "days": 0
+    }
+   ]
+  },
+  {
+   "stockId": 32025,
+   "name": "海洋寻宝放大镜礼包(100 个)",
+   "currency": "coupon",
+   "price": 3290,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 883,
+     "name": "海洋寻宝放大镜",
+     "count": 100,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 100,
+     "days": 0
+    }
+   ]
+  },
+  {
+   "stockId": 32035,
+   "name": "天蝎 迅助力礼包",
+   "currency": "coupon",
+   "price": 1149,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 883,
+     "name": "海洋寻宝放大镜",
+     "count": 20,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 20,
+     "days": 0
+    },
+    {
+     "category": 79,
+     "itemId": 1,
+     "name": "葱头的芯片",
+     "count": 100,
+     "days": 0
+    },
+    {
+     "category": 79,
+     "itemId": 5,
+     "name": "葱头的螺栓",
+     "count": 20,
+     "days": 0
+    },
+    {
+     "category": 3,
+     "itemId": 1626,
+     "name": "天蝎 迅",
+     "count": 1,
+     "days": 3
+    }
+   ]
+  },
+  {
+   "stockId": 32036,
+   "name": "黑鲨 迅助力礼包",
+   "currency": "coupon",
+   "price": 1149,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 883,
+     "name": "海洋寻宝放大镜",
+     "count": 20,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 20,
+     "days": 0
+    },
+    {
+     "category": 79,
+     "itemId": 1,
+     "name": "葱头的芯片",
+     "count": 100,
+     "days": 0
+    },
+    {
+     "category": 7,
+     "itemId": 4,
+     "name": "道具换位卡使用券",
+     "count": 1,
+     "days": 30
+    },
+    {
+     "category": 3,
+     "itemId": 1627,
+     "name": "黑鲨 迅",
+     "count": 1,
+     "days": 3
+    },
+    {
+     "category": 7,
+     "itemId": 3,
+     "name": "道具变更卡使用券",
+     "count": 1,
+     "days": 30
+    }
+   ]
+  },
+  {
+   "stockId": 32113,
+   "name": "8月特别礼包",
+   "currency": "coupon",
+   "price": 1300,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 884,
+     "name": "[活动]海洋寻宝放大镜",
+     "count": 30,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 30,
+     "days": 0
+    },
+    {
+     "category": 24,
+     "itemId": 1198,
+     "name": "迅 特殊部件特典箱",
+     "count": 1,
+     "days": 0
+    }
+   ]
+  },
+  {
+   "stockId": 32138,
+   "name": "海洋寻宝放大镜特别礼包",
+   "currency": "coupon",
+   "price": 3290,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 883,
+     "name": "海洋寻宝放大镜",
+     "count": 100,
+     "days": 0
+    },
+    {
+     "category": 34,
+     "itemId": 884,
+     "name": "[活动]海洋寻宝放大镜",
+     "count": 100,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 100,
+     "days": 0
+    }
+   ]
+  },
+  {
+   "stockId": 32139,
+   "name": "海洋寻宝放大镜超特别礼包",
+   "currency": "coupon",
+   "price": 6580,
+   "items": [
+    {
+     "category": 34,
+     "itemId": 883,
+     "name": "海洋寻宝放大镜",
+     "count": 200,
+     "days": 0
+    },
+    {
+     "category": 34,
+     "itemId": 884,
+     "name": "[活动]海洋寻宝放大镜",
+     "count": 200,
+     "days": 0
+    },
+    {
+     "category": 9,
+     "itemId": 1476,
+     "name": "海洋寻宝放大镜气球",
+     "count": 200,
+     "days": 0
+    }
+   ]
+  }
+ ],
+ "rewards": 174,
+ "slots": [
+  {
+   "slot": 1,
+   "rarity": "ultimate",
+   "stockId": 31988,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1626,
+     "name": "天蝎 迅",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 666,
+   "acquireCount": 750,
+   "remaining": 750
+  },
+  {
+   "slot": 2,
+   "rarity": "legend",
+   "stockId": 31989,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1627,
+     "name": "黑鲨 迅",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 1111,
+   "acquireCount": 450,
+   "remaining": 450
+  },
+  {
+   "slot": 3,
+   "rarity": "unique",
+   "stockId": 31990,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1628,
+     "name": "蓝色威龙 迅",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 3333,
+   "acquireCount": 150,
+   "remaining": 150
+  },
+  {
+   "slot": 4,
+   "rarity": "epic",
+   "stockId": 29241,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1527,
+     "name": "超负荷高级部件 迅",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 10000,
+   "acquireCount": 50,
+   "remaining": 50
+  },
+  {
+   "slot": 5,
+   "rarity": "rare",
+   "stockId": 30132,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1566,
+     "name": "超负荷稀有部件 迅",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 5000
+  },
+  {
+   "slot": 6,
+   "rarity": "rare",
+   "stockId": 28615,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1508,
+     "name": "克洛诺斯 V1",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 5000
+  },
+  {
+   "slot": 7,
+   "rarity": "rare",
+   "stockId": 28390,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1503,
+     "name": "黑色甲虫 V1",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 5000
+  },
+  {
+   "slot": 8,
+   "rarity": "rare",
+   "stockId": 28210,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1495,
+     "name": "黄金游侠 V1",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 5000
+  },
+  {
+   "slot": 9,
+   "rarity": "rare",
+   "stockId": 27967,
+   "items": [
+    {
+     "category": 3,
+     "itemId": 1486,
+     "name": "阿特密斯 V1",
+     "count": 1,
+     "days": 0
+    }
+   ],
+   "chance": 5000
+  }
+ ],
+ "theme": "summer"
+}

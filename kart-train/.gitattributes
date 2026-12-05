@@ -1,0 +1,6 @@
+# Preserve the line endings required by the Windows and macOS launchers.
+*.bat text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf
+# git archive writes the exported commit into VERSION.txt.
+VERSION.txt export-subst

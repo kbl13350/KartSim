@@ -1,0 +1,53 @@
+diff --git a/client/src/physics/node-raw-test-hook.mjs b/client/src/physics/node-raw-test-hook.mjs
+index 84ff444..8c28032 100644
+--- a/client/src/physics/node-raw-test-hook.mjs
++++ b/client/src/physics/node-raw-test-hook.mjs
+@@ -3,12 +3,19 @@
+ import { readFileSync } from "node:fs";
+ import { registerHooks } from "node:module";
+ 
++const TEXT_EXT = /\.(csv|txt|kml|xml|bml|json5)$/i;
++
+ registerHooks({
+-  load(url, context, nextLoad) {
++  async load(url, context, nextLoad) {
+     if (url.startsWith("file:") && url.endsWith("?raw")) {
+       const content = readFileSync(new URL(url.slice(0, -4)), "utf8");
+       return { format: "module", source: `export default ${JSON.stringify(content)};`, shortCircuit: true };
+     }
++    // Bare .csv imports (Vite turns these into ?raw) are unknown to Node.
++    if (url.startsWith("file:") && TEXT_EXT.test(url.split("?")[0])) {
++      const content = readFileSync(new URL(url), "utf8");
++      return { format: "module", source: `export default ${JSON.stringify(content)};`, shortCircuit: true };
++    }
+     return nextLoad(url, context);
+   },
+ });
+diff --git a/client/src/resources/track-course-graph.ts b/client/src/resources/track-course-graph.ts
+index 8f61d80..26b9bd1 100644
+--- a/client/src/resources/track-course-graph.ts
++++ b/client/src/resources/track-course-graph.ts
+@@ -281,13 +281,22 @@ export function buildTrackCourseGraph(objects: TrackObject[], forceReverse: bool
+           throw new Error("<course><branch> 没有可安全表示的 alternative。");
+         let highestIndex = initialIndex;
+         const branchStart = index.value;
+-        node.children.forEach((alternative, alternativeIndex) => {
++        // Walk every alternative first (each with its own index copy), then order them
++        // shortest-first. The first alternative becomes the main-loop path because link()
++        // attaches it to predecessors[0].outgoing[0], which the lap walk follows. Picking
++        // the physically shortest branch keeps the single-lap RL route on the shortcut.
++        const alternatives = node.children.map(alternative => {
+           const branchSections: PendingSection[] = [];
+           const branchIndex = { value: branchStart };
+           walk(alternative, branchSections, branchStart, branchIndex, false);
+           if (branchSections.length === 0)
+             throw new Error("<course><branch> alternative 没有路线段。");
+           highestIndex = Math.max(highestIndex, branchIndex.value);
++          const length = branchSections.reduce((total, section) => total + section.length, 0);
++          return { branchSections, length };
++        });
++        alternatives.sort((a, b) => a.length - b.length);
++        alternatives.forEach(({ branchSections }, alternativeIndex) => {
+           const first = branchSections[0]!;
+           const entry = first.incoming[0];
+           if (!entry) throw new Error("branch alternative 首段缺少 entry gate。");

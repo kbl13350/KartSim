@@ -1,0 +1,50 @@
+diff --git a/client/src/resources/moving-obstacle.ts b/client/src/resources/moving-obstacle.ts
+index fdf2ea3..2921baa 100644
+--- a/client/src/resources/moving-obstacle.ts
++++ b/client/src/resources/moving-obstacle.ts
+@@ -159,6 +159,28 @@ export function obstacleTriangleCenter(a: ObstaclePoint, b: ObstaclePoint,
+   };
+ }
+ 
++/** Radius of the animated triangles around their centre. Scene bounds can contain ±1e38
++ *  sentinels on some tracks; squaring those overflows float32 and makes the distance
++ *  throttle treat every obstacle as permanently nearby. */
++function obstacleTriangleRadius(triangles: readonly MovingObstacleTriangle[],
++  center: ObstaclePoint): number {
++  let squared = 0;
++  for (const triangle of triangles) {
++    squared = Math.max(squared,
++      pointDistanceSquared(triangle.a, center),
++      pointDistanceSquared(triangle.b, center),
++      pointDistanceSquared(triangle.c, center));
++  }
++  return f32(Math.sqrt(squared));
++}
++
++function pointDistanceSquared(point: ObstaclePoint, center: ObstaclePoint): number {
++  const dx = point.x - center.x;
++  const dy = point.y - center.y;
++  const dz = point.z - center.z;
++  return dx * dx + dy * dy + dz * dz;
++}
++
+ /** Keeps last-frame triangles so collision and rendering see one coherent pose. */
+ export class MovingObstacleAnimator {
+   lastUpdateMs = 0;
+@@ -197,10 +219,12 @@ export class MovingObstacleAnimator {
+     const bounds = previousWorldBounds(this.renderRoot);
+     if (!bounds)
+       throw new Error(`${this.renderRoot.name} 缺少上一轮 scene world bounds。`);
+-    this.radius = obstacleBoundsRadius(bounds);
+-    if (this.lastUpdateMs === 0) this.lastUpdateMs = now;
+-    return this.shouldThrottle(now, camera)
+-      ? this.currentTriangles : this.updateTriangles(now, requiredMatrix);
++    const first = this.lastUpdateMs === 0;
++    if (first) this.lastUpdateMs = now;
++    if (!first && this.shouldThrottle(now, camera)) return this.currentTriangles;
++    const triangles = this.updateTriangles(now, requiredMatrix);
++    this.radius = obstacleTriangleRadius(triangles, this.center);
++    return triangles;
+   }
+ 
+   shouldThrottle(now: number, camera?: ObstaclePoint): boolean {

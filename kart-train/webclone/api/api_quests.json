@@ -1,0 +1,469 @@
+{
+ "hasClub": false,
+ "passPoints": 0,
+ "quests": [
+  {
+   "id": 9301,
+   "group": "pass",
+   "reset": "daily",
+   "kind": 1,
+   "target": 3,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "多人游戏行驶",
+   "desc": "完成跑跑通行证任务获得多种奖励吧！|完成任务时通行证积分会立即体现在通行证等级中。",
+   "mission": "多人游戏行驶3回",
+   "rewards": [
+    {
+     "name": "10 通行证积分",
+     "count": 10,
+     "passPoints": 10
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9302,
+   "group": "pass",
+   "reset": "daily",
+   "kind": 1,
+   "target": 4,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "pre": 9301,
+   "title": "多人游戏行驶",
+   "desc": "完成跑跑通行证任务获得多种奖励吧！|完成任务时通行证积分会立即体现在通行证等级中。",
+   "mission": "多人游戏行驶4回",
+   "rewards": [
+    {
+     "name": "20 通行证积分",
+     "count": 20,
+     "passPoints": 20
+    }
+   ],
+   "value": 0,
+   "locked": true,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9303,
+   "group": "pass",
+   "reset": "daily",
+   "kind": 1,
+   "target": 6,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "pre": 9302,
+   "title": "多人游戏行驶",
+   "desc": "完成跑跑通行证任务获得多种奖励吧！|完成任务时通行证积分会立即体现在通行证等级中。",
+   "mission": "多人游戏行驶6回",
+   "rewards": [
+    {
+     "name": "40 通行证积分",
+     "count": 40,
+     "passPoints": 40
+    }
+   ],
+   "value": 0,
+   "locked": true,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9001,
+   "group": "normal",
+   "reset": "daily",
+   "kind": 1,
+   "target": 3,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "多人游戏行驶",
+   "desc": "在多人游戏中驾驶吧！|不论是否完成比赛都会计入。",
+   "mission": "多人游戏行驶3回",
+   "rewards": [
+    {
+     "name": "1,000金币",
+     "count": 1000,
+     "currency": "lucci"
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9002,
+   "group": "normal",
+   "reset": "daily",
+   "kind": 2,
+   "target": 5,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "多人游戏完成",
+   "desc": "在多人游戏中完成比赛吧！",
+   "mission": "多人游戏完成5回",
+   "rewards": [
+    {
+     "name": "2,000金币",
+     "count": 2000,
+     "currency": "lucci"
+    },
+    {
+     "name": "[活动]光明骑士幸运宝石",
+     "category": 24,
+     "itemId": 1242,
+     "count": 1
+    },
+    {
+     "name": "幸运车胎",
+     "category": 24,
+     "itemId": 862,
+     "count": 1
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9003,
+   "group": "normal",
+   "reset": "daily",
+   "kind": 8,
+   "target": 1,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "多人游戏胜利",
+   "desc": "在多人游戏中取得胜利吧！|组队赛中所在队伍获胜也计入。",
+   "mission": "多人游戏胜利1回",
+   "rewards": [
+    {
+     "name": "5酷币",
+     "count": 5,
+     "currency": "koin"
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9004,
+   "group": "normal",
+   "reset": "daily",
+   "kind": 4,
+   "target": 3,
+   "rank": 3,
+   "channels": [
+    "speedIndiCombine"
+   ],
+   "title": "竞速个人赛名次",
+   "desc": "在竞速个人赛中冲进前三名吧！",
+   "mission": "竞速个人赛第3名以内完成3回",
+   "rewards": [
+    {
+     "name": "3,000金币",
+     "count": 3000,
+     "currency": "lucci"
+    },
+    {
+     "name": "[活动]海洋寻宝放大镜",
+     "category": 34,
+     "itemId": 884,
+     "count": 1
+    },
+    {
+     "name": "幸运藏宝图",
+     "category": 34,
+     "itemId": 834,
+     "count": 1
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9005,
+   "group": "normal",
+   "reset": "daily",
+   "kind": 1,
+   "target": 5,
+   "channels": [
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "无限加速赛行驶",
+   "desc": "在无限加速频道中驾驶吧！",
+   "mission": "无限加速赛行驶5回",
+   "rewards": [
+    {
+     "name": "2,000金币",
+     "count": 2000,
+     "currency": "lucci"
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9006,
+   "group": "normal",
+   "reset": "daily",
+   "kind": 3,
+   "target": 100,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "累计行驶距离",
+   "desc": "在多人游戏中累计行驶10KM吧！",
+   "mission": "多人游戏累计完成10KM",
+   "rewards": [
+    {
+     "name": "3酷币",
+     "count": 3,
+     "currency": "koin"
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9007,
+   "group": "normal",
+   "reset": "daily",
+   "kind": 2,
+   "target": 3,
+   "channels": [
+    "timeAttack"
+   ],
+   "title": "练习计时赛",
+   "desc": "在单人游戏的练习计时赛中完成比赛吧！",
+   "mission": "练习计时赛完成3回",
+   "rewards": [
+    {
+     "name": "1,000金币",
+     "count": 1000,
+     "currency": "lucci"
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  },
+  {
+   "id": 9101,
+   "group": "normal",
+   "reset": "weekly",
+   "kind": 2,
+   "target": 30,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "每周完成",
+   "desc": "本周在多人游戏中完成30场比赛吧！",
+   "mission": "多人游戏完成30回",
+   "rewards": [
+    {
+     "name": "20酷币",
+     "count": 20,
+     "currency": "koin"
+    },
+    {
+     "name": "[活动]光明骑士幸运宝石",
+     "category": 24,
+     "itemId": 1242,
+     "count": 3
+    },
+    {
+     "name": "幸运车胎",
+     "category": 24,
+     "itemId": 862,
+     "count": 3
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794434400000,
+   "periodEnd": 1795039200000
+  },
+  {
+   "id": 9102,
+   "group": "normal",
+   "reset": "weekly",
+   "kind": 8,
+   "target": 10,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "每周胜利",
+   "desc": "本周在多人游戏中取得10次胜利吧！",
+   "mission": "多人游戏胜利10回",
+   "rewards": [
+    {
+     "name": "30酷币",
+     "count": 30,
+     "currency": "koin"
+    },
+    {
+     "name": "[活动]海洋寻宝放大镜",
+     "category": 34,
+     "itemId": 884,
+     "count": 3
+    },
+    {
+     "name": "幸运藏宝图",
+     "category": 34,
+     "itemId": 834,
+     "count": 3
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794434400000,
+   "periodEnd": 1795039200000
+  },
+  {
+   "id": 9103,
+   "group": "normal",
+   "reset": "weekly",
+   "kind": 8,
+   "target": 5,
+   "channels": [
+    "speedTeamCombine",
+    "speedTeamInfinit"
+   ],
+   "title": "组队赛胜利",
+   "desc": "本周和队友一起赢得5场组队赛吧！",
+   "mission": "组队赛胜利5回",
+   "rewards": [
+    {
+     "name": "10,000金币",
+     "count": 10000,
+     "currency": "lucci"
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794434400000,
+   "periodEnd": 1795039200000
+  },
+  {
+   "id": 9201,
+   "group": "normal",
+   "reset": "none",
+   "kind": 3,
+   "target": 300,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "跑跑之路 1",
+   "desc": "在多人游戏中累计行驶30KM。",
+   "mission": "多人游戏累计完成30KM",
+   "rewards": [
+    {
+     "name": "10,000金币",
+     "count": 10000,
+     "currency": "lucci"
+    }
+   ],
+   "value": 0
+  },
+  {
+   "id": 9202,
+   "group": "normal",
+   "reset": "none",
+   "kind": 3,
+   "target": 3000,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "pre": 9201,
+   "title": "跑跑之路 2",
+   "desc": "在多人游戏中累计行驶300KM。|（原版任务2118）",
+   "mission": "多人游戏累计完成300KM",
+   "rewards": [
+    {
+     "name": "50酷币",
+     "count": 50,
+     "currency": "koin"
+    },
+    {
+     "name": "徽章",
+     "count": 1,
+     "emblem": 8872
+    }
+   ],
+   "value": 0,
+   "locked": true
+  },
+  {
+   "id": 9401,
+   "group": "club",
+   "reset": "daily",
+   "kind": 20,
+   "target": 3,
+   "channels": [
+    "speedIndiCombine",
+    "speedTeamCombine",
+    "speedIndiInfinit",
+    "speedTeamInfinit"
+   ],
+   "title": "俱乐部同场比赛",
+   "desc": "和俱乐部的成员在同一场多人游戏中比赛吧！|不论是否完成比赛都会计入。",
+   "mission": "与俱乐部成员同场比赛3回",
+   "rewards": [
+    {
+     "name": "2,000金币",
+     "count": 2000,
+     "currency": "lucci"
+    }
+   ],
+   "value": 0,
+   "periodStart": 1794866400000,
+   "periodEnd": 1794952800000
+  }
+ ],
+ "resetHour": 6
+}

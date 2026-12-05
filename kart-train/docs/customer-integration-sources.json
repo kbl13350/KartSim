@@ -1,0 +1,357 @@
+{
+  "base": "e21ca54edce19d593d52e6c499bfaba88f5ea609",
+  "sources": {
+    "race": {
+      "directory": "D:\\proj\\kart-share-multiplayer",
+      "head": "d2c70dfb5c5922d03aacef6a154832fd7f430a93",
+      "workingTreeIncluded": true
+    },
+    "maps": {
+      "directory": "D:\\proj\\kart-share-3d-research",
+      "head": "1177682d57fa316752df3e4c79054195da14cb03",
+      "workingTreeIncluded": true
+    }
+  },
+  "files": {
+    "webclone/race/lineup.example.json": {
+      "source": "race",
+      "sha256": "bea13d409dc83ecd83c757dcb9cb9bcadddfff0f37cba79318ff9a0f07044454"
+    },
+    "webclone/race/race-format-cli.mjs": {
+      "source": "race",
+      "sha256": "1dc178d118377d2e2fbdf7b1663ae292619c3e6dd44074731746b3edcda806f8"
+    },
+    "webclone/race/race-format.mjs": {
+      "source": "race",
+      "sha256": "be0d5edab8a72ec8c8ae4c1c2fe816deab4b578f00a7221c42b8abec449395f5"
+    },
+    "webclone/race/race-lineup.mjs": {
+      "source": "race",
+      "sha256": "533d2b182021b7356f30aef103310f9c3381c6736a830548f207457d8a7a022f"
+    },
+    "webclone/race/test-race-format.mjs": {
+      "source": "race",
+      "sha256": "db40aff168f3eb925bb71b1d9123f5417f81c0608eff882195a5b69daa15e50f"
+    },
+    "webclone/race-viewer/build.mjs": {
+      "source": "race",
+      "sha256": "1ecd62abb29a1f82e96a51565657e9ede7ad9bf4798022415254b5b5526f21ff"
+    },
+    "webclone/race-viewer/frame-metrics.mjs": {
+      "source": "race",
+      "sha256": "9652c58a0dfc5f915281bb42ce7854f05b830ffc88d74b8f9e8b3f8198e1dd90"
+    },
+    "webclone/race-viewer/index.html": {
+      "source": "race",
+      "sha256": "78e4b3006d0c24cb4bd10ca64c86c613fabc6db844cd608a3ce3e06e00636f15"
+    },
+    "webclone/race-viewer/native-kart.js": {
+      "source": "race",
+      "sha256": "14ddaa857cd4c4de7f4225aaceb45d4b6dd8d988d230a4fa72441d185f88c301"
+    },
+    "webclone/race-viewer/race-audio.js": {
+      "source": "race",
+      "sha256": "70a4663bb9f6adc2ccb003105993f09c25a01ada1ce71d0a15a6d8f41d6f8036"
+    },
+    "webclone/race-viewer/replay-source.mjs": {
+      "source": "race",
+      "sha256": "634e8de6d54352f30cd4fba50d946dd2deecd9948ea93e368999a1892da6f92d"
+    },
+    "webclone/race-viewer/serve.py": {
+      "source": "race",
+      "sha256": "5bba6d0630c9bd1dc3b7755f22090fdc4dc69ff280051c98ad46565e7a4aa518"
+    },
+    "webclone/race-viewer/style.css": {
+      "source": "race",
+      "sha256": "a4aecb77da459dfc6a9a0ecd1c547200a793a49a13cfb8a96e6e58787aac56ea"
+    },
+    "webclone/race-viewer/test-native-presentation.mjs": {
+      "source": "race",
+      "sha256": "675cd8b61b2db80ea7ced3c75c1c43a8f970e6f9d91787c78dbfe23a2be7a112"
+    },
+    "webclone/race-viewer/test-race-audio.mjs": {
+      "source": "race",
+      "sha256": "9ba4fde1ea4b70f361ceb60457eebb30d25b84015277023b28d37a43b0ff1c2c"
+    },
+    "webclone/race-viewer/test_race_server.py": {
+      "source": "race",
+      "sha256": "bfc8489c3b480853c9fff57181786d0d6e8b4de784087ddf33a3dd5683a912c8"
+    },
+    "webclone/race-viewer/viewer.js": {
+      "source": "race",
+      "sha256": "35407db5abcd30fac24e06a6e773bc943c329650a2b8effd5d65694163fc69f0"
+    },
+    "docs/race-interface.md": {
+      "source": "race",
+      "sha256": "5654f166e1fb9f1e72829a0db15f3d29493d3c14b70fd24b0a9013955f2ed0ec"
+    },
+    "docs/eight-ai-multiplayer.md": {
+      "source": "race",
+      "sha256": "2ec11df1d45beed0b53af7cff38e76cb6cc94a03c09890901f2e445a2162d39f"
+    },
+    "webclone/bench/build-race-probe.mjs": {
+      "source": "race",
+      "sha256": "3a7838abc52c00ff1fc5a127230f6586dad22a0c84186d6908afc3a1f3523399"
+    },
+    "webclone/bench/race-probe-check.ts": {
+      "source": "race",
+      "sha256": "bd03754c2fc0b1abb332094aeff445e476c95bf3d8bc1cd69577c72c296d9d2e"
+    },
+    "webclone/bench/race-probe-core.ts": {
+      "source": "race",
+      "sha256": "2a257044a8cfb481145aa1b21f4887df24fc2bb39e5554de6cdef17f02c22330"
+    },
+    "webclone/bench/race-probe.ts": {
+      "source": "race",
+      "sha256": "55c5334ce30b539ab6ab81f03faec70271b957ca8262f0f9590e59a90469b25d"
+    },
+    "webclone/bench/race_probe.py": {
+      "source": "race",
+      "sha256": "1835fdb894646891363f40ff524b987df49f39d703000247b5aae608222c3593"
+    },
+    "webclone/bench/test-race-probe.cjs": {
+      "source": "race",
+      "sha256": "96549c5f7ce3e5660c04d7148d84be2ddde04ceda48d86815b2ae272ab242762"
+    },
+    "webclone/map-viewer/build.mjs": {
+      "source": "maps",
+      "sha256": "4535e3ba68c5cdcda4833e3d54efe81ebcb3a26ba6d61bb0657dc12e017aa10f"
+    },
+    "webclone/map-viewer/camera-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "af999ebb6099753b941faf9890ba407d838f23b32a619738a92b17545e70860a"
+    },
+    "webclone/map-viewer/coverage-audit.mjs": {
+      "source": "maps",
+      "sha256": "25715cb6d61e3a03692da62917dd5f0f6a92a87900c7fba1649e57fb17052028"
+    },
+    "webclone/map-viewer/detail-layout-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "87268eca51659cc2c901170576dad03de4297726c2baad3f4cbbe9cb4ab0f111"
+    },
+    "webclone/map-viewer/discovery-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "042682c801406c67a9e69153e0e111cf501a5dcf97f8724eb38cfe1fe3a2ce04"
+    },
+    "webclone/map-viewer/ice-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "086544d7aa75385677853f2e9d77a1442c08ced37cb38cc0213959f048f12351"
+    },
+    "webclone/map-viewer/index.html": {
+      "source": "maps",
+      "sha256": "4e7e4ca415a624ac515c443fdfbf509109b6a61396c160fc5276c15dd9c888c1"
+    },
+    "webclone/map-viewer/lifecycle-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "feec143591718ea95cd84d55f8989beede3864548d5d3dfe7a41dd21a7333c7c"
+    },
+    "webclone/map-viewer/map-viewer.mjs": {
+      "source": "maps",
+      "sha256": "113f28f09b149d19864c5c94c8a64d3911397fbb874f8f60e926568718958367"
+    },
+    "webclone/map-viewer/mine-bridge-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "1a9f181ad5de6a9d637911e2319bbacd8a094dd56b77e1d96d8681814cbd9266"
+    },
+    "webclone/map-viewer/mine-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "2cf05b807b79c3807f8031f9797862a32f5df3de53ac449cb049a421831d7aa6"
+    },
+    "webclone/map-viewer/northeu-edge-cases-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "6949dfc8b258aa36e28ed82632e047aff5b58299a5c752df4fdbc6f22273642c"
+    },
+    "webclone/map-viewer/picker-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "3c7bc323289cdc89e5121c44970ff5db610234c1b58431cc1982dbd1367396ab"
+    },
+    "webclone/map-viewer/picker-test-helpers.mjs": {
+      "source": "maps",
+      "sha256": "fef59199117e4765b6049687ad5fe3696682f8717b0f1911e5ba69d0bf036dce"
+    },
+    "webclone/map-viewer/runtime-tracks-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "c597d5375de93054ff890285e9e96dc975f934c0c067a976e7c2f7dc454df519"
+    },
+    "webclone/map-viewer/section-alternates.mjs": {
+      "source": "maps",
+      "sha256": "30a7c52a929e18e2ef931dcdd8bcbfe7e93473781d378fcf4b1fb4fc1a6b6ff9"
+    },
+    "webclone/map-viewer/section-alternates.test.mjs": {
+      "source": "maps",
+      "sha256": "01b64260a5365ed36677c05f961eb76b21c8a44282998c3d9c99042eed021c36"
+    },
+    "webclone/map-viewer/section-catalog.mjs": {
+      "source": "maps",
+      "sha256": "68d2c7de273d98239ee7859c7e063093b7c251ece48676b11ce7ef6d2c18282f"
+    },
+    "webclone/map-viewer/section-catalog.test.mjs": {
+      "source": "maps",
+      "sha256": "526b233098087d3d28d39e5c61b6e1404fbf7f6849dad3b399e617768d560db1"
+    },
+    "webclone/map-viewer/section-contact.mjs": {
+      "source": "maps",
+      "sha256": "c158215003448609aa141c1440b96d4a243a58969149bc86280e2064014de323"
+    },
+    "webclone/map-viewer/section-contact.test.mjs": {
+      "source": "maps",
+      "sha256": "b9424c030608105327e4fad7aa494c66413fc88bac98ffb4e59d07325b01b8ef"
+    },
+    "webclone/map-viewer/section-coverage-audit.mjs": {
+      "source": "maps",
+      "sha256": "8abe12fe5eb8e15278dd3825a8f6943ded0cf7eceabfb0c842040acc96e9fb79"
+    },
+    "webclone/map-viewer/section-coverage-audit.test.mjs": {
+      "source": "maps",
+      "sha256": "5d10b39907d29fe496233fc347f5846fb3ea258690fc68f9c6f46f00ec01daa0"
+    },
+    "webclone/map-viewer/section-data.mjs": {
+      "source": "maps",
+      "sha256": "950a530d5367de0c59e17373446685398404d46fb334338602de26f5835ddb95"
+    },
+    "webclone/map-viewer/section-data.test.mjs": {
+      "source": "maps",
+      "sha256": "c6691eee9f96142e8507a984017ff364749e26082a1c859f5c27a3c8b3032a9b"
+    },
+    "webclone/map-viewer/section-diagnostics.mjs": {
+      "source": "maps",
+      "sha256": "181ac60e3c7b1313f7f1d8c0cf438c575dd2685aa4c0eabb8557392da8aa757e"
+    },
+    "webclone/map-viewer/section-diagnostics.test.mjs": {
+      "source": "maps",
+      "sha256": "5fa88003285c0b9a763a5b5df6724743ab08f49ca7ead9102b8958ca34965fe7"
+    },
+    "webclone/map-viewer/section-jumps.mjs": {
+      "source": "maps",
+      "sha256": "3bc97a1ebb3127028395df1bf0fc07bc097a64046c07cbec00569187deec960d"
+    },
+    "webclone/map-viewer/section-jumps.test.mjs": {
+      "source": "maps",
+      "sha256": "5851c41a3aedafe86c5e66f5096074f72702993b54e3262f4d0947f862fea87b"
+    },
+    "webclone/map-viewer/section-picker.mjs": {
+      "source": "maps",
+      "sha256": "905624f4acc1acae917ad0ed41f0355752054d62ce06ac5257c2349d7ba623a8"
+    },
+    "webclone/map-viewer/section-picker.test.mjs": {
+      "source": "maps",
+      "sha256": "370a3061d0f789bdd5e384d2b92cdc4083cdd1785c9e63a0d9cce67bacb205df"
+    },
+    "webclone/map-viewer/section-route.mjs": {
+      "source": "maps",
+      "sha256": "501cd87e2cd500934c06b963cb73bdf4474945d5972ec4a22722ccb06962ce51"
+    },
+    "webclone/map-viewer/section-route.test.mjs": {
+      "source": "maps",
+      "sha256": "0e4c385360478787e7c50a7d360440e7775053abeccaefc04011c138cfa42b7e"
+    },
+    "webclone/map-viewer/section-runtime.mjs": {
+      "source": "maps",
+      "sha256": "3674ffb590bf9be861058eaafaddd65cf68d1f3d8c3d9d9b9021b7f4e1926393"
+    },
+    "webclone/map-viewer/section-runtime.test.mjs": {
+      "source": "maps",
+      "sha256": "18a71a37ce1f7594ac2ccd7cdefcab36dd5dc60d0d482f876248644c20a3d2ac"
+    },
+    "webclone/map-viewer/section-service.mjs": {
+      "source": "maps",
+      "sha256": "308a59c4bced186d67c8ccfebd1897f4c9453e3fc36a3036ae7173c07f1bb630"
+    },
+    "webclone/map-viewer/section-service.test.mjs": {
+      "source": "maps",
+      "sha256": "94619b55d20ea5f934640cf890942d3c66ba80cc031b59d2020a099ee688967c"
+    },
+    "webclone/map-viewer/section-surface.mjs": {
+      "source": "maps",
+      "sha256": "8fc3db128f09106f68a2eadec062a4c140defb7f0c5f31708124490cb6db3a14"
+    },
+    "webclone/map-viewer/section-surface.test.mjs": {
+      "source": "maps",
+      "sha256": "f4ba0bd4f9c37837ba19519a96119d726c3916c44011a119c38f157a7a1bf07b"
+    },
+    "webclone/map-viewer/section-topology.mjs": {
+      "source": "maps",
+      "sha256": "f429a96b2cea37d2a85ff07b8b5f1f548dfd86db60ca3ed3b52577778feb534a"
+    },
+    "webclone/map-viewer/section-topology.test.mjs": {
+      "source": "maps",
+      "sha256": "9036ed7f2a5ae7c4e930d65ef6bf672379dcc7a490bc860a2d575323bd522916"
+    },
+    "webclone/map-viewer/section-walls.mjs": {
+      "source": "maps",
+      "sha256": "e6e541b2c9085bd51962960c29acd46332647d94db18625cb6e145f101e6ce86"
+    },
+    "webclone/map-viewer/section-walls.test.mjs": {
+      "source": "maps",
+      "sha256": "702140ea814942957662c695421e7adcf9e2a5ab1105d6a2213119ac974ef38c"
+    },
+    "webclone/map-viewer/section-work.mjs": {
+      "source": "maps",
+      "sha256": "b446ef4a7db08adf03ee55d55844c69b8ed130f32037ac769fb0f8fee2a31489"
+    },
+    "webclone/map-viewer/section-work.test.mjs": {
+      "source": "maps",
+      "sha256": "2312b3ae6356e34c0f11089c4bf5374e834d00d80b9c5c153171fa770a038c15"
+    },
+    "webclone/map-viewer/serve.py": {
+      "source": "maps",
+      "sha256": "407d7763c7609a38e4d7aa2d8b819bf7f9625770b1b0310cef37fb5b7d84d385"
+    },
+    "webclone/map-viewer/smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "1e6c4978b8939fecb401423bd66fb335ec974f621829f4fa3611cbbc6cedac3d"
+    },
+    "webclone/map-viewer/startup-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "2a15ed89b5b9fe76b86f449c072a4be1169f4a65e57881aa0c3acc5f76c5befe"
+    },
+    "webclone/map-viewer/style.css": {
+      "source": "maps",
+      "sha256": "d8a00f5fbac5be444dadd864d837ac250f198cde4a9da60ce53ac63e432d8d57"
+    },
+    "webclone/map-viewer/test_viewer.py": {
+      "source": "maps",
+      "sha256": "d0a68ca94eda59ddb78f3627e803625afc1457a5f1870c6bbc46c555a5881b7d"
+    },
+    "webclone/map-viewer/tomb-tail-budget-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "25e8d4b1912a865a2c6ab74169c41806808f4c3b922008b945348358344ab543"
+    },
+    "webclone/map-viewer/tomb-wall-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "8e7bb2adc1bf143c233ffe8151b5970863851365d95c4f0236eb192b00a6b5cb"
+    },
+    "webclone/map-viewer/topology-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "fdcd2e99043db1e4377828879e72e7cd1b04fb689cac47dc465ff7f2115990ed"
+    },
+    "webclone/map-viewer/viewer-entry.js": {
+      "source": "maps",
+      "sha256": "2df3752e9f0aae8503dcb1e2054a8d7746289acaee9f1330a67a5981ed4a0e80"
+    },
+    "webclone/map-viewer/viewer-resources.mjs": {
+      "source": "maps",
+      "sha256": "6f0658e56c0b5270a20b018059d825362efcbd08bd0f3ca5b2e2fa5d1e6ee833"
+    },
+    "webclone/map-viewer/viewer.js": {
+      "source": "maps",
+      "sha256": "3b57076ea6041c2356418774bf308b5be4a11483360fb4d98d5afeab73fee002"
+    },
+    "webclone/map-viewer/village-open-jump-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "85991576894c4c68ae1a31997a6574e207c63385e10da897b74280e05747ebd0"
+    },
+    "webclone/map-viewer/village-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "94e806b1b1057f7bf550f9a7c068a3ff822023344e62074b09e0f554916edf3a"
+    },
+    "webclone/map-viewer/walls-smoke-test.mjs": {
+      "source": "maps",
+      "sha256": "f6566571e945079ddcd19e4d7a2a3032aef54808c9807f33831fa239c66a0762"
+    },
+    "docs/beach-r04-3d-viewer.md": {
+      "source": "maps",
+      "sha256": "37342ad4552e2f4906ffb08425eb4fcfb8e51d79979276d3a00999b055b31ed5"
+    }
+  }
+}

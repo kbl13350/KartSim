@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>3D 分段查看器</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a href="/" style="position:fixed;right:14px;bottom:12px;z-index:99999;padding:8px 12px;background:#163042;color:white;border-radius:8px;text-decoration:none">返回训练面板</a>
+  <header><div class="brand-mark">◈</div><div class="brand-copy"><h1>赛道分段查看器 <span>3D PROTOTYPE</span></h1><p>真实游戏场景 · 三维路面与检查门 <span id="model-source"></span></p></div><button id="mapPickerOpen" class="map-current" type="button" aria-haspopup="dialog" aria-controls="mapPickerDialog" disabled><img id="mapCurrentImage" alt="" hidden><span><strong id="mapCurrentName">选择赛道</strong><small id="mapCurrentMeta">尚未加载地图 · 点击选择 ▾</small></span></button></header>
+  <dialog id="mapPickerDialog" class="map-picker" aria-labelledby="mapPickerTitle">
+    <div class="pickerDialogHeader"><h2 id="mapPickerTitle">选择赛道</h2><button id="mapPickerClose" class="mapPickerClose" type="button" aria-label="关闭">×</button></div>
+    <div class="mapPickerLayout">
+      <nav id="mapPickerCategories" class="mapPickerCategories" aria-label="赛道分类"></nav>
+      <section class="mapPickerMain" aria-label="赛道选择">
+        <div class="mapPickerTools" role="group" aria-label="赛道类型筛选"><label><input type="checkbox" id="mapPickerItem" checked>道具</label><label><input type="checkbox" id="mapPickerSpeed" checked>竞速</label><span id="mapPickerPage" role="status" aria-live="polite"></span><input id="mapPickerSearch" type="search" placeholder="请输入赛道名称或编号" aria-label="搜索赛道名称或编号" autocomplete="off"></div>
+        <div id="mapPickerList" class="mapPickerGrid" tabindex="0" aria-label="赛道卡片，滚轮或 PageUp、PageDown 翻页"></div>
+        <div class="mapPickerFooter"><p>目录可选 ≠ 逐图验证通过 · 选择后按需加载</p><div><button id="mapPickerConfirm" class="primary" type="button">确认</button><button id="mapPickerCancel" type="button">取消</button></div></div>
+      </section>
+    </div>
+  </dialog>
+  <div class="workspace">
+    <aside>
+      <div class="sidebar-heading"><span>路线分段</span><strong id="count">—</strong></div>
+      <p class="muted intro">选择一段，检查路面、入口与出口。</p>
+      <label class="search"><span>⌕</span><input id="search" type="search" placeholder="搜索分段，如 S025" aria-label="搜索分段"></label>
+      <div class="route-panels">
+        <nav id="sections" aria-label="分段列表"></nav>
+        <section class="topology" aria-label="路线拓扑">
+          <div class="topology-heading"><strong>路线拓扑</strong><button id="topology-locate" type="button" disabled title="将当前选中段移到拓扑图中央">定位</button></div>
+          <p id="topology-summary" class="topology-summary">选图后显示连接</p>
+          <div id="topology-scroll" class="topology-scroll" tabindex="0" aria-label="路线拓扑图，可滚动并点击节点选段"></div>
+          <p class="topology-legend"><span><i class="topology-selected-key"></i>选中</span><span><i class="topology-finish-key"></i>终点</span><span><i class="topology-tail-key"></i>终点后</span></p>
+          <p class="topology-hint">箭头为真实前后继，非空间距离。<br>滚动查看 · 点击节点聚焦</p>
+        </section>
+      </div>
+      <p class="estimate-note">黄色高亮按进出口裁切路面。<br>背景分段颜色仍为归属估算。</p>
+    </aside>
+    <main>
+      <div class="toolbar">
+        <div class="button-group"><button id="overview" disabled>全图</button><button id="focus" disabled>聚焦选中段 <kbd>F</kbd></button></div>
+        <div class="toggles"><label><input id="colors" type="checkbox" checked>分段着色</label><label><input id="scenery" type="checkbox" checked>游戏场景</label><label><input id="slice" type="checkbox" checked>剖切上层</label><label><input id="gates" type="checkbox" checked>进出口</label><label title="默认关闭；按真实静态碰撞墙收紧黄色覆盖，可随时恢复原估算"><input id="walls" type="checkbox">墙体约束（试验）</label><label title="默认关闭；搜索坡道通向下游分段的落点，简化弹道仅为候选，不代表车辆实测"><input id="jumps" type="checkbox">跨段飞跃（试验）</label><label title="训练专用：在路面上放空气墙，保存后可在新建任务里选这张虚拟地图"><input id="wallEdit" type="checkbox">虚拟墙</label></div>
+      </div>
+      <details id="diagnostics" class="diagnostics"><summary id="diagnostics-summary">尚未加载地图 · 公共资源将在空闲时准备</summary><ul id="diagnostics-list"></ul></details>
+      <div id="viewport">
+        <div id="loading" class="waiting" role="status"><div class="spinner"></div><strong id="load-title">请选择要查看的赛道</strong><span id="load-detail">确认选图后才加载地图。公共资源和目录将在空闲时准备。</span><button id="choose-map" type="button">选择赛道</button></div>
+        <div class="viewport-title"><span class="live-dot"></span><span id="view-name">等待选择地图</span></div>
+        <div class="compass" aria-hidden="true">3D<span>◇</span></div>
+        <div class="instructions">左键拖动旋转 · 右键平移 · 滚轮缩放 · 点击路面选段</div>
+        <div id="metrics">等待载入</div>
+        <aside id="wallEditor" class="wall-editor" hidden aria-label="虚拟墙编辑器">
+          <div class="wall-editor-head"><strong>虚拟墙编辑器</strong><span id="wallCount">还没有墙</span></div>
+          <p id="wallHint" class="wall-hint">点路面放点；选中墙后拖 XYZ 控制杆移动，断口处按当前高度补点。</p>
+          <div class="wall-editor-row">
+            <label>名称 <input id="wallName" type="text" value="walls" maxlength="32" spellcheck="false"></label>
+            <label>高 <input id="wallHeight" type="number" value="1.6" min="0.1" max="20" step="0.1"></label>
+            <label>厚 <input id="wallThickness" type="number" value="0.2" min="0.02" max="2" step="0.02"></label>
+          </div>
+          <div class="wall-editor-row">
+            <span class="wall-target-label">控制杆</span>
+            <button type="button" class="wall-target active" data-wall-move="wall" aria-pressed="true">整段</button>
+            <button type="button" class="wall-target" data-wall-move="a" aria-pressed="false">端点 A</button>
+            <button type="button" class="wall-target" data-wall-move="b" aria-pressed="false">端点 B</button>
+          </div>
+          <div class="wall-editor-row">
+            <select id="wallVariants" aria-label="已保存的虚拟地图"><option value="">还没有保存过虚拟地图</option></select>
+            <button id="wallLoad" type="button">打开</button>
+            <button id="wallNew" type="button">新建</button>
+          </div>
+          <div class="wall-editor-row">
+            <button id="wallUndo" type="button">撤销</button>
+            <button id="wallClear" type="button">清空</button>
+            <button id="wallExport" type="button">导出 JSON</button>
+            <button id="wallImport" type="button">导入</button>
+            <input id="wallFile" type="file" accept="application/json,.json" hidden>
+          </div>
+          <button id="wallSave" class="primary wall-save" type="button">保存到地图库</button>
+          <p id="wallStatus" class="wall-status" role="status"></p>
+          <ul id="wallList" class="wall-list"></ul>
+          <p class="wall-note">这只是训练用的空气墙：不会改原图文件，也不会出现在游戏里。保存后，在训练面板的“选择地图”里会多出这张虚拟地图。</p>
+        </aside>
+      </div>
+      <section class="detail" aria-label="选中分段详情">
+        <div class="detail-heading"><div><span class="eyebrow" id="route-role">当前分段</span><h2 id="selected-id">尚未选择</h2></div><div class="button-group"><button id="previous" aria-label="上一段" disabled>← 上一段</button><button id="next" aria-label="下一段" disabled>下一段 →</button></div></div>
+        <div class="detail-body" role="region" aria-label="分段参数与提示" tabindex="0">
+        <div class="detail-grid"><div><span>原始 section</span><strong id="engine-id">—</strong></div><div><span>段长</span><strong id="length">—</strong></div><div><span id="height-label">路面高度范围</span><strong id="height">—</strong></div><div><span>高亮来源路面三角形</span><strong id="triangles">—</strong></div></div>
+        <p id="selection-note" class="selection-note" hidden>当前进出口与局部路线没有围出可确认的路面，已显示真实中心线与进出口。</p>
+        <p id="sample-note" class="selection-note" hidden></p>
+        <p id="wall-note" class="route-note" hidden></p>
+        <div id="jump-note" class="selection-note" hidden></div>
+        <label id="raw-samples-control" class="remote-control" hidden><input id="raw-samples" type="checkbox">查看完整原始采样（含异常远端点）</label>
+        <label id="side-surfaces-control" class="remote-control" hidden><input id="side-surfaces" type="checkbox" checked>显示候选旁路（橙色网格，未确认）</label>
+        <p id="route-note" class="route-note" hidden></p>
+        <label id="remote-control" class="remote-control" hidden><input id="remote-gates" type="checkbox">显示远端拓扑门（全高视角，暂时关闭剖切）</label>
+        <div id="branch-choices" class="branch-choices" aria-label="分支前后继" hidden></div>
+        <div class="gate-key"><span><i class="entry"></i><span id="entry-key">入口 gate</span></span><span><i class="exit"></i><span id="exit-key">出口 gate</span></span><span><i class="route"></i>原始中心线</span><span id="connections"></span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

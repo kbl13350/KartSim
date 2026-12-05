@@ -1,0 +1,14 @@
+{
+  "format": "kart-lineup",
+  "version": 1,
+  "participants": [
+    { "id": "baseline-1", "name": "基线 1", "driver": "../live/drivers/village_R01.json" },
+    { "id": "baseline-2", "name": "基线 2", "driver": "../live/drivers/village_R01.json" },
+    { "id": "baseline-3", "name": "基线 3", "driver": "../live/drivers/village_R01.json" },
+    { "id": "baseline-4", "name": "基线 4", "driver": "../live/drivers/village_R01.json" },
+    { "id": "challenger-1", "name": "挑战者 1", "driver": "../live/drivers/village_R01.json" },
+    { "id": "challenger-2", "name": "挑战者 2", "driver": "../live/drivers/village_R01.json" },
+    { "id": "challenger-3", "name": "挑战者 3", "driver": "../live/drivers/village_R01.json" },
+    { "id": "challenger-4", "name": "挑战者 4", "driver": "../live/drivers/village_R01.json" }
+  ]
+}

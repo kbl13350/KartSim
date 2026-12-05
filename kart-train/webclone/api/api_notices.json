@@ -1,0 +1,20 @@
+{
+ "notices": [
+  {
+   "title": "有正在进行的任务。",
+   "message": "还有13个任务可以进行，|点击任务按钮查看详情。",
+   "kind": "quest"
+  },
+  {
+   "title": "kartweb",
+   "message": "여러분의 후원으로 모두에게 더 나은 경험을 제공할 수 있어요!Support us and help create a better experience for everyone!赞助我们，让每个人都能获得更好的体验！",
+   "kind": "notice"
+  },
+  {
+   "title": "123",
+   "message": "123",
+   "kind": "notice"
+  }
+ ],
+ "rewardBox": 0
+}

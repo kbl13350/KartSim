@@ -1,0 +1,21 @@
+diff --git a/client/src/generated/formats.js b/client/src/generated/formats.js
+--- a/client/src/generated/formats.js
++++ b/client/src/generated/formats.js
+@@ -1155,9 +1155,11 @@
+     (n.traverseVisible((o) => {
+       QH(o);
+-      const a = Rt.get(o),
+-        c = o;
+-      if (!a && (c.isLine || c.isMesh || c.isPoints || c.isSprite))
+-        throw new Error(
+-          `${o.name || o.type} 缺少 P3528 render record marker。`,
+-        );
++      let a = Rt.get(o);
++      const c = o;
++      if (!a && (c.isLine || c.isMesh || c.isPoints || c.isSprite)) {
++        // Some shipped skydome meshes predate the P3528 sort record. Give an
++        // unmarked drawable a neutral record instead of aborting the frame.
++        ie(o, 0, !1);
++        a = Rt.get(o);
++      }
+       if (a) {

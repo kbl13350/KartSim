@@ -1,0 +1,275 @@
+diff --git a/client/src/driving/collision-geometry.ts b/client/src/driving/collision-geometry.ts
+index ef5994a..54eea94 100644
+--- a/client/src/driving/collision-geometry.ts
++++ b/client/src/driving/collision-geometry.ts
+@@ -139,21 +139,23 @@ export function projectedTriangleIntersectsBox(
+ export function triangleIntersectsOrientedBox(
+   triangle: Triangle, box: OrientedBox): boolean {
+   const [firstAxis, secondAxis, thirdAxis] = box.axes;
+-  const vertices = [triangle.a, triangle.b, triangle.c];
+-  const projected = vertices.flatMap(vertex => {
+-    const x = f32(f32(vertex.x) - f32(box.center.x));
+-    const z = f32(f32(-vertex.z) - f32(-box.center.z));
+-    const y = f32(f32(vertex.y) - f32(box.center.y));
+-    return [
+-      projectVertex(x, z, y, firstAxis, false),
+-      projectVertex(x, z, y, secondAxis, true),
+-      projectVertex(x, z, y, thirdAxis, false),
+-    ];
+-  });
++  // Scalar locals keep the released projection order with no per-call arrays: the OBB query
++  // runs several million times per second and the flatMap above was the allocator's best customer.
++  const centerX = f32(box.center.x), centerY = f32(box.center.y), centerZ = f32(-box.center.z);
++  const a = triangle.a, b = triangle.b, c = triangle.c;
++  const ax = f32(f32(a.x) - centerX), az = f32(f32(-a.z) - centerZ), ay = f32(f32(a.y) - centerY);
++  const bx = f32(f32(b.x) - centerX), bz = f32(f32(-b.z) - centerZ), by = f32(f32(b.y) - centerY);
++  const cx = f32(f32(c.x) - centerX), cz = f32(f32(-c.z) - centerZ), cy = f32(f32(c.y) - centerY);
+   return projectedTriangleIntersectsBox(
+-    projected[0]!, projected[1]!, projected[2]!,
+-    projected[3]!, projected[4]!, projected[5]!,
+-    projected[6]!, projected[7]!, projected[8]!,
++    projectVertex(ax, az, ay, firstAxis, false),
++    projectVertex(ax, az, ay, secondAxis, true),
++    projectVertex(ax, az, ay, thirdAxis, false),
++    projectVertex(bx, bz, by, firstAxis, false),
++    projectVertex(bx, bz, by, secondAxis, true),
++    projectVertex(bx, bz, by, thirdAxis, false),
++    projectVertex(cx, cz, cy, firstAxis, false),
++    projectVertex(cx, cz, cy, secondAxis, true),
++    projectVertex(cx, cz, cy, thirdAxis, false),
+     f32(box.halfExtents[0]), f32(box.halfExtents[1]),
+     f32(box.halfExtents[2]),
+   );
+diff --git a/client/src/world/obstacle-surface.ts b/client/src/world/obstacle-surface.ts
+index a2ea073..900bf3d 100644
+--- a/client/src/world/obstacle-surface.ts
++++ b/client/src/world/obstacle-surface.ts
+@@ -35,43 +35,33 @@ const LEGACY_CENTROID_SCALE = f32(0.3333300054);
+ /** Released triangle ray test, including the float32 rounding at each stage. */
+ export function rayTriangleFraction(triangle: ObstacleTriangle,
+   origin: Vec3, movement: Vec3): number | undefined {
+-  const edgeAB = {
+-    x: f32(triangle.b.x - triangle.a.x),
+-    y: f32(triangle.b.y - triangle.a.y),
+-    z: f32(triangle.b.z - triangle.a.z),
+-  };
+-  const edgeAC = {
+-    x: f32(triangle.c.x - triangle.a.x),
+-    y: f32(triangle.c.y - triangle.a.y),
+-    z: f32(triangle.c.z - triangle.a.z),
+-  };
+-  const perpendicular = {
+-    x: f32(f32(movement.y * edgeAC.z) - f32(movement.z * edgeAC.y)),
+-    y: f32(f32(movement.z * edgeAC.x) - f32(movement.x * edgeAC.z)),
+-    z: f32(f32(movement.x * edgeAC.y) - f32(movement.y * edgeAC.x)),
+-  };
+-  const determinant = f32(f32(f32(edgeAB.x * perpendicular.x) +
+-    f32(edgeAB.y * perpendicular.y)) + f32(edgeAB.z * perpendicular.z));
++  // Scalar locals keep the released float32 operation order but allocate nothing: this runs
++  // millions of times per second, and five short-lived objects per call dominated GC.
++  const abx = f32(triangle.b.x - triangle.a.x);
++  const aby = f32(triangle.b.y - triangle.a.y);
++  const abz = f32(triangle.b.z - triangle.a.z);
++  const acx = f32(triangle.c.x - triangle.a.x);
++  const acy = f32(triangle.c.y - triangle.a.y);
++  const acz = f32(triangle.c.z - triangle.a.z);
++  const px = f32(f32(movement.y * acz) - f32(movement.z * acy));
++  const py = f32(f32(movement.z * acx) - f32(movement.x * acz));
++  const pz = f32(f32(movement.x * acy) - f32(movement.y * acx));
++  const determinant = f32(f32(f32(abx * px) + f32(aby * py)) + f32(abz * pz));
+   if (determinant > -PARALLEL_EPSILON && determinant < PARALLEL_EPSILON) return undefined;
+   const inverseDeterminant = f32(1 / determinant);
+-  const offset = {
+-    x: f32(origin.x - triangle.a.x),
+-    y: f32(origin.y - triangle.a.y),
+-    z: f32(origin.z - triangle.a.z),
+-  };
+-  const barycentricU = f32(f32(f32(f32(offset.x * perpendicular.x) +
+-    f32(offset.y * perpendicular.y)) + f32(offset.z * perpendicular.z)) * inverseDeterminant);
++  const ox = f32(origin.x - triangle.a.x);
++  const oy = f32(origin.y - triangle.a.y);
++  const oz = f32(origin.z - triangle.a.z);
++  const barycentricU = f32(f32(f32(f32(ox * px) + f32(oy * py)) + f32(oz * pz)) * inverseDeterminant);
+   if (barycentricU < 0 || barycentricU > 1) return undefined;
+-  const cross = {
+-    x: f32(f32(offset.y * edgeAB.z) - f32(offset.z * edgeAB.y)),
+-    y: f32(f32(offset.z * edgeAB.x) - f32(offset.x * edgeAB.z)),
+-    z: f32(f32(offset.x * edgeAB.y) - f32(offset.y * edgeAB.x)),
+-  };
+-  const barycentricV = f32(f32(f32(f32(movement.x * cross.x) +
+-    f32(movement.y * cross.y)) + f32(movement.z * cross.z)) * inverseDeterminant);
++  const cx = f32(f32(oy * abz) - f32(oz * aby));
++  const cy = f32(f32(oz * abx) - f32(ox * abz));
++  const cz = f32(f32(ox * aby) - f32(oy * abx));
++  const barycentricV = f32(f32(f32(f32(movement.x * cx) +
++    f32(movement.y * cy)) + f32(movement.z * cz)) * inverseDeterminant);
+   if (barycentricV < 0 || f32(barycentricU + barycentricV) > 1) return undefined;
+-  const fraction = f32(f32(f32(f32(edgeAC.x * cross.x) +
+-    f32(edgeAC.y * cross.y)) + f32(edgeAC.z * cross.z)) * inverseDeterminant);
++  const fraction = f32(f32(f32(f32(acx * cx) +
++    f32(acy * cy)) + f32(acz * cz)) * inverseDeterminant);
+   return fraction >= 0 && fraction <= 1 ? fraction : undefined;
+ }
+ 
+diff --git a/client/src/world/static-track-surface.ts b/client/src/world/static-track-surface.ts
+index 16cb8d2..91c8b2c 100644
+--- a/client/src/world/static-track-surface.ts
++++ b/client/src/world/static-track-surface.ts
+@@ -14,6 +14,13 @@ interface IndexedTrackTriangle extends StaticTrackTriangle {
+   maxX: number;
+   minZ: number;
+   maxZ: number;
++  minY: number;
++  maxY: number;
++}
++
++interface CellHeightRange {
++  min: number;
++  max: number;
+ }
+ 
+ export interface StaticTrackHit {
+@@ -43,6 +50,11 @@ const f32 = Math.fround;
+ const CELL_FACTOR = 67108864;
+ const CELL_SIZE = 4;
+ const LEGACY_CENTROID_SCALE = 0.3333300054;
++/**
++ * A ray that reaches a triangle crosses its plane inside the vertex triangle, so its Y stays
++ * within the vertex Y range. The margin only covers float32 rounding of that crossing.
++ */
++const HEIGHT_EPSILON = 0.01;
+ 
+ function cellCoordinate(value: number): number {
+   return Math.trunc(f32(value * f32(0.25)));
+@@ -106,9 +118,15 @@ export class StaticTrackSurface {
+   readonly triangleObbQuery: TriangleObbQuery;
+   readonly triangles: IndexedTrackTriangle[];
+   readonly cells = new Map<number, number[]>();
+-  readonly rayCandidates = new Set<number>();
++  /** Vertical span of every cell's triangles: coil tracks stack several roads in one XZ cell. */
++  private readonly cellHeight = new Map<number, CellHeightRange>();
++  private readonly rayStamp: Uint32Array;
++  private rayMark = 0;
++  /** Triangles the last queryBest actually tested; diagnostics for the race benchmark. */
++  rayCandidateCount = 0;
+   readonly obbCandidates: number[] = [];
+-  readonly obbVisited = new Set<number>();
++  private readonly obbStamp: Uint32Array;
++  private obbMark = 0;
+   /**
+    * Triangles the kart's collision box passes through (1 = ignored), while
+    * rays still see them: 卡丁城's kerb faces, so half-size karts climb a
+@@ -136,7 +154,11 @@ export class StaticTrackSurface {
+       maxX: Math.max(triangle.a.x, triangle.b.x, triangle.c.x),
+       minZ: Math.min(triangle.a.z, triangle.b.z, triangle.c.z),
+       maxZ: Math.max(triangle.a.z, triangle.b.z, triangle.c.z),
++      minY: min3(triangle.a.y, triangle.b.y, triangle.c.y),
++      maxY: max3(triangle.a.y, triangle.b.y, triangle.c.y),
+     }));
++    this.rayStamp = new Uint32Array(this.triangles.length);
++    this.obbStamp = new Uint32Array(this.triangles.length);
+     this.triangles.forEach((triangle, index) => {
+       const issue = dependencies.roadDescriptorIssue(triangle.roadDescriptor);
+       if (issue) throw new Error(`静态网格拒绝 road descriptor：${issue}。`);
+@@ -159,6 +181,12 @@ export class StaticTrackSurface {
+           const occupants = this.cells.get(key);
+           if (occupants) occupants.push(index);
+           else this.cells.set(key, [index]);
++          const height = this.cellHeight.get(key);
++          if (!height) this.cellHeight.set(key, { min: triangle.minY, max: triangle.maxY });
++          else {
++            if (triangle.minY < height.min) height.min = triangle.minY;
++            if (triangle.maxY > height.max) height.max = triangle.maxY;
++          }
+         }
+       }
+     });
+@@ -168,27 +196,43 @@ export class StaticTrackSurface {
+     this.bestTriangle = undefined;
+     const endX = f32(origin.x + movement.x);
+     const endZ = f32(origin.z + movement.z);
++    const endY = f32(origin.y + movement.y);
++    const rayMinY = Math.min(origin.y, endY) - HEIGHT_EPSILON;
++    const rayMaxY = Math.max(origin.y, endY) + HEIGHT_EPSILON;
+     const minX = cellCoordinate(Math.min(origin.x, endX));
+     const maxX = cellCoordinate(Math.max(origin.x, endX));
+     const minY = cellCoordinate(-Math.max(origin.z, endZ));
+     const maxY = cellCoordinate(-Math.min(origin.z, endZ));
+-    const candidates = this.rayCandidates;
+-    candidates.clear();
++    const stamp = this.rayStamp;
++    if (++this.rayMark === 0xffffffff) {
++      stamp.fill(0);
++      this.rayMark = 1;
++    }
++    const mark = this.rayMark;
++    let bestFraction = Number.POSITIVE_INFINITY;
++    let tested = 0;
+     for (let y = minY; y <= maxY; y += 1) {
+       for (let x = minX; x <= maxX; x += 1) {
+-        const occupants = this.cells.get(cellKey(x, y));
+-        if (occupants) for (const index of occupants) candidates.add(index);
++        const key = cellKey(x, y);
++        const occupants = this.cells.get(key);
++        if (!occupants) continue;
++        const height = this.cellHeight.get(key)!;
++        if (height.max < rayMinY || rayMaxY < height.min) continue;
++        for (const index of occupants) {
++          if (stamp[index] === mark) continue;
++          stamp[index] = mark;
++          tested++;
++          const triangle = this.triangles[index]!;
++          if (!includeWalls && Math.abs(triangle.normal.y) < 0.6499999761581421) continue;
++          if (triangle.maxY < rayMinY || rayMaxY < triangle.minY) continue;
++          const fraction = rayTriangleFraction(triangle, origin, movement);
++          if (fraction === undefined || fraction > bestFraction) continue;
++          this.bestTriangle = triangle;
++          bestFraction = fraction;
++        }
+       }
+     }
+-    let bestFraction = Number.POSITIVE_INFINITY;
+-    for (const index of candidates) {
+-      const triangle = this.triangles[index]!;
+-      if (!includeWalls && Math.abs(triangle.normal.y) < 0.6499999761581421) continue;
+-      const fraction = rayTriangleFraction(triangle, origin, movement);
+-      if (fraction === undefined || fraction > bestFraction) continue;
+-      this.bestTriangle = triangle;
+-      bestFraction = fraction;
+-    }
++    this.rayCandidateCount = tested;
+     return bestFraction;
+   }
+ 
+@@ -233,15 +277,19 @@ export class StaticTrackSurface {
+       maxY = cellCoordinate(-(box.center.z - halfZ));
+     }
+     const candidates = this.obbCandidates;
+-    const visited = this.obbVisited;
+     candidates.length = 0;
+-    visited.clear();
++    const stamp = this.obbStamp;
++    if (++this.obbMark === 0xffffffff) {
++      stamp.fill(0);
++      this.obbMark = 1;
++    }
++    const mark = this.obbMark;
+     for (let y = minY; y <= maxY; y += 1) {
+       for (let x = minX; x <= maxX; x += 1) {
+         const occupants = this.cells.get(cellKey(x, y));
+         if (!occupants) continue;
+         for (const index of occupants) {
+-          if (visited.has(index) || this.obbIgnored?.[index]) continue;
++          if (stamp[index] === mark || this.obbIgnored?.[index]) continue;
+           if (p3553) {
+             const triangle = this.triangles[index]!;
+             if (max3(triangle.a.y, triangle.b.y, triangle.c.y) <
+@@ -249,7 +297,7 @@ export class StaticTrackSurface {
+                 this.obbClientBounds[5]! <
+                 min3(triangle.a.y, triangle.b.y, triangle.c.y)) continue;
+           }
+-          visited.add(index);
++          stamp[index] = mark;
+           candidates.push(index);
+         }
+       }

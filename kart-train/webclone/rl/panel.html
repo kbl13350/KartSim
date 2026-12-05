@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>卡丁车 AI 训练面板</title>
+<link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo">AI</div><div><h1>卡丁车 AI 训练面板</h1><p>选图 → 训练 → 看跑法，全程点按钮</p></div></div>
+  <section class="hero loading" id="hero" aria-label="当前赛道与成绩" aria-busy="true" hidden></section>
+</header>
+<div class="pageBar">
+  <nav class="pageNav" role="tablist" aria-label="面板模块">
+    <button type="button" role="tab" data-view="new" aria-selected="true">新建任务</button>
+    <button type="button" role="tab" data-view="current" aria-selected="false">当前任务</button>
+    <button type="button" role="tab" data-view="history" aria-selected="false">历史任务</button>
+    <button type="button" role="tab" data-view="spectate" aria-selected="false">赛事观看</button>
+    <button type="button" role="tab" data-view="dimensions" aria-selected="false">当前维度</button>
+  </nav>
+  <div class="pageTools"><div class="liveTop" id="liveTop" aria-label="游戏本体与 AI 司机"><div class="liveTopControls off"><span class="liveTopState"><i></i><b>游戏本体 / AI 司机</b><span>读取中…</span></span></div></div><button type="button" class="pageTool coachTool" id="coachTool" data-act="coach-open" title="接入 DeepSeek / OpenAI，让 AI 分析训练成绩、安排下一轮">AI 教练</button><button type="button" class="pageTool" data-act="maps-open">地图分段</button><button type="button" class="pageTool" data-act="diagnostics-open">服务诊断</button><button type="button" class="pageTool" data-act="appearance-open">外观设置</button></div>
+</div>
+<div class="layout">
+  <main id="main">
+    <section class="card newTaskPage" id="newTaskPage" aria-labelledby="newTaskTitle">
+      <div class="newTaskHead"><div><h2 id="newTaskTitle">新建训练任务</h2><p id="newTaskLead">选好地图和车型后，直接在这里开始训练。</p></div><div class="newTaskTools"><button type="button" class="small" id="importModelButton" data-act="import-model">导入模型 · PT</button><span class="newTaskHint">默认入口 · 所有训练只在本机运行</span></div></div>
+      <div class="taskLevelBar">
+        <div class="segmented taskLevelSwitch" id="taskLevelSwitch" role="group" aria-label="训练设置模式">
+          <button type="button" data-task-level="novice" aria-pressed="false" title="选图、选车、点一下：两段训练自动连着练">新手</button>
+          <button type="button" class="on" data-task-level="simple" aria-pressed="true" title="第一步、第二步分开点">简单</button>
+          <button type="button" data-task-level="advanced" aria-pressed="false" title="自己定起点和全部训练参数">进阶</button>
+        </div>
+        <span class="taskLevelNote" id="taskLevelNote">简单模式：常用两步训练，默认随机种子，右下角直接开始。</span>
+      </div>
+      <section class="novicePlans" id="novicePlans" aria-label="一键训练的进度" hidden></section>
+      <div class="taskSetupTop">
+        <div class="taskContextChoices" aria-label="地图与车型">
+          <button type="button" class="taskContextCard" data-act="task-map-open" aria-label="更换地图">
+            <span class="taskStepTag" aria-hidden="true"><i>1</i>选赛道<small>点击更换</small></span>
+            <span class="taskSelectionPreview empty" id="taskMapPreview"><span class="previewGlyph">地</span><span class="previewHint">尚未选择</span></span>
+            <span class="taskContextText"><b id="taskMapName">选择地图</b><span id="taskMapTrack"></span></span>
+          </button>
+          <button type="button" class="taskContextCard" data-act="task-kart-open" aria-label="更换车型">
+            <span class="taskStepTag" aria-hidden="true"><i>2</i>选车<small>点击更换</small></span>
+            <span class="taskSelectionPreview kartPreview empty" id="taskKartPreview"><span class="previewGlyph">车</span><span class="previewHint">尚未选择</span></span>
+            <span class="taskContextText"><b id="taskKartName">选择车型</b><span id="taskKartId"></span></span>
+          </button>
+        </div>
+        <div class="taskConfigGrid" aria-label="训练参数">
+          <label class="taskConfigItem"><span>模式</span><select id="taskModeSelect" aria-label="模式" title="个人赛或组队赛；组队赛会启用组队加速物理"><option value="个人">个人</option></select></label>
+          <label class="taskConfigItem"><span class="taskConfigLabel">速度版本<button type="button" class="taskHelp" data-act="speed-help-open" aria-label="查看速度版本说明" title="查看速度版本说明">?</button></span><select id="taskSpeedSelect" aria-label="速度版本" title="速度档位会同时影响训练物理、AI 司机和回放"></select></label>
+          <label class="taskConfigItem"><span>操作频率</span><select id="taskFreqSelect" aria-label="操作频率" title="每拍决策覆盖的物理时间；越低越省算力，但越难跑细"></select></label>
+          <label class="taskConfigItem"><span>预留选项</span><select id="taskReserveSelect" aria-label="预留选项" title="暂未开放" disabled><option id="taskReserveValue" value="pending">待定</option></select></label>
+        </div>
+        <div class="noviceSide" id="noviceSide" aria-label="训练时长与开始" hidden></div>
+      </div>
+      <p class="taskDraftNote">模式、速度和操作频率都已参与派单与成绩隔离；车辆改装在“选车”里设置，同样参与隔离；预留选项暂未开放。</p>
+      <details class="noviceHelp" id="noviceHelp" hidden>
+        <summary>第一次用？一分钟看懂</summary>
+        <div class="noviceHelpBody">
+          <div><b>训练是在做什么</b><p>电脑让 AI 在模拟器里一遍遍跑这张图，自己摸索怎么跑得更快。全程不需要你操作，也不需要会编程。</p></div>
+          <div><b>要等多久</b><p>简单的图十几分钟就能学会跑完全程，想要像样的成绩一般要 2–3 小时。没有独立显卡也能练。</p></div>
+          <div><b>训练的时候</b><p>启动面板的那个窗口不要关；电脑可以照常用，只是会比较忙。合上笔记本或电脑睡眠会让训练暂停。</p></div>
+          <div><b>练完看什么</b><p>点“看 AI 跑一圈”看回放；想看它在游戏里现场开，点右上角“游戏本体 / AI 司机 → 启动”，进游戏选“AI 开”。</p></div>
+          <div><b>几个词</b><p><em>最好成绩</em>：完整跑完规定圈数的最快用时（分:秒:百分秒）。<em>打基础</em>：从零学会跑完全程和漂移攒气。<em>提成绩</em>：在这个基础上专心压时间。</p></div>
+          <div><b>想自己调</b><p>上面切到“简单”可以分两步手动练，切到“进阶”可以改奖励、起点等全部参数。新手模式固定用默认规则（个人 · 标准速度）。</p></div>
+        </div>
+      </details>
+      <section class="hint" id="hint"></section>
+      <section id="train"><div class="taskLoading" role="status">正在读取本机训练状态…</div></section>
+      <div id="customHome" hidden><section id="custom"></section></div>
+      <div class="taskPrimaryDock" id="taskPrimaryDock">
+        <span class="taskPrimaryContext" id="taskPrimaryContext"><b>正在读取训练状态</b><span>稍等片刻</span></span>
+        <span class="taskPrimaryActions" role="group" aria-label="开始训练">
+          <button type="button" class="taskPrimaryButton" id="taskStartButton" data-act="start" disabled>第一步 · 从零开始</button>
+          <button type="button" class="taskPrimaryButton taskPrimaryNext" id="taskNextButton" data-act="next" disabled>第二步 · 先练第一步</button>
+          <button type="button" class="taskPrimaryButton" id="taskCustomButton" data-act="task-custom" hidden disabled>开始进阶训练</button>
+        </span>
+      </div>
+    </section>
+    <div id="activeJobs" aria-busy="true" hidden><div class="runningBox"><div class="runningHead"><b role="status">正在加载进行中的任务…</b></div><div class="runningEmpty"><span class="taskLoading">正在读取训练任务状态…</span></div></div></div>
+    <section class="card" id="globalTasks" hidden><div id="globalTasksBody" role="status">正在读取任务列表…</div></section>
+    <section class="card spectatePage" id="spectatePage" hidden aria-labelledby="spectateTitle">
+      <div class="spectateHead">
+        <div><h2 id="spectateTitle">赛事观看</h2><p>选择同一张地图的一份或多份 KSV（每份 1–8 位车手）。单份直接观看，多份合并成一场多人同场回放。原文件不会改动。</p></div>
+        <span class="spectateBadge">KSV 回放 · 单份直看 / 多份合并</span>
+      </div>
+      <section class="ksvLibrary" id="ksvLibrary" aria-labelledby="ksvLibraryTitle">
+        <div class="ksvLibraryHead">
+          <div>
+            <h3 id="ksvLibraryTitle">KSV 文件库</h3>
+            <p>把 .ksv 放进项目里的 <code id="ksvLibraryPath">webclone/local/ksv-library/</code>，或批量导入。文件名不需要规则，地图、车手、车型和成绩会从录像内容读取。</p>
+          </div>
+          <div class="ksvLibraryActions">
+            <button type="button" class="small" id="ksvLibraryOpen">打开文件夹</button>
+            <button type="button" class="small" id="ksvLibraryRefresh">重新扫描</button>
+            <button type="button" id="ksvLibraryUpload">批量导入</button>
+            <button type="button" class="small" id="ksvLibraryDedupe" disabled>清理重复</button>
+          </div>
+        </div>
+        <div class="ksvLibraryStatus" id="ksvLibraryStatus" role="status" aria-live="polite">正在读取 KSV 文件库…</div>
+        <div class="ksvMapToolbar">
+          <div><b>地图分组</b><span class="dim">同名车手在不同录像里分别计数</span></div>
+          <label>排序
+            <select id="ksvMapSort">
+              <option value="map">地图名称</option>
+              <option value="files">文件数最多</option>
+              <option value="players">车手人次最多</option>
+              <option value="fastest">最快成绩优先</option>
+              <option value="slowest">最慢成绩优先</option>
+            </select>
+          </label>
+        </div>
+        <div class="ksvMapList" id="ksvMapGrid" role="list"></div>
+        <div class="ksvLibrarySelection">
+          <label><input type="checkbox" id="ksvLibrarySelectAll"> 选择全部有效文件</label>
+          <button type="button" class="small" id="ksvLibraryClearSelect">清空选择</button>
+          <button type="button" class="primary small" id="ksvLibraryMergeSelected" disabled>合并选中（0）</button>
+          <span class="dim" id="ksvLibrarySelectionText">也可以直接点地图列表里的“合并本图全部”。</span>
+        </div>
+        <div class="ksvFileList" id="ksvFileList" role="list"></div>
+      </section>
+      <input id="ksvLibraryInput" type="file" accept=".ksv,application/octet-stream" multiple hidden>
+      <div class="spectateFiles" id="spectateFiles" aria-label="已选择的 KSV 文件" role="list"></div>
+      <div class="spectateAddRow">
+        <button type="button" id="spectateAddButton">添加 KSV</button>
+        <button type="button" class="small" id="spectateClearButton" disabled>清空</button>
+        <span class="dim" id="spectateFileCount" role="status">尚未选择文件</span>
+      </div>
+      <div class="spectateActions">
+        <button type="button" class="primary" id="spectateMergeButton" disabled>合并并观看</button>
+        <span class="dim" id="spectateStatus" role="status" aria-live="polite">选择一份或多份同地图 KSV；每份支持 1–8 位车手，合计最多 256 位。</span>
+      </div>
+      <div class="spectateResult" id="spectateResult" hidden></div>
+      <div class="spectateNotice">可一次添加多份同地图 KSV。人数上限来自 KSV 的单字节起跑位字段（256 位）；多人录像仅限网页观看，官服计时赛仍限制 8 个影子。KSV 只记录位置与朝向，速度、圈数、车身动作和完赛时间由录制帧推算，画面细节以游戏内为准。</div>
+      <div class="spectateRecentHead"><div><h3>最近本机回放</h3><span class="dim">点“观看”打开赛场播放器</span></div><button type="button" class="small" id="spectateRefresh">刷新列表</button></div>
+      <div id="replayList" class="replayList" role="status"></div>
+    </section>
+    <section class="card dimensionsPage" id="dimensionsPage" hidden><div id="dimensionsBody" role="status">正在读取当前观测维度…</div></section>
+  </main>
+</div>
+<input id="importModelFile" type="file" accept=".pt" hidden>
+<input id="importTrajectoryFile" type="file" accept=".json,application/json" hidden>
+<input id="spectateFilesInput" type="file" accept=".ksv,application/octet-stream" multiple hidden>
+<dialog id="analysisDialog" class="analysisDialog" aria-labelledby="analysisTitle">
+  <div class="analysisHeader"><div><h2 id="analysisTitle">成绩分析</h2><p id="analysisMeta">正在读取任务成绩…</p></div><button type="button" class="small taskDialogClose" data-act="analysis-close" aria-label="关闭成绩分析">×</button></div>
+  <div class="analysisBody" id="analysisBody" role="status"><p class="dim">正在读取任务成绩…</p></div>
+</dialog>
+<dialog id="speedHelpDialog" class="analysisDialog speedHelpDialog" aria-labelledby="speedHelpTitle">
+  <div class="analysisHeader"><div><h2 id="speedHelpTitle">速度版本快慢对比</h2><p>按理论极速从快到慢排序，国服 · 标准 = 100%。</p></div><button type="button" class="small taskDialogClose" data-act="speed-help-close" aria-label="关闭速度版本说明">×</button></div>
+  <div class="analysisBody speedHelpBody" id="speedHelpBody" role="status"></div>
+</dialog>
+<dialog id="mapPickerDialog" class="pickerDialog mapPickerDialog" aria-labelledby="mapPickerTitle"><div class="pickerDialogHeader"><h2 id="mapPickerTitle">选择赛道</h2><button type="button" class="small mapPickerClose" data-act="picker-close" aria-label="关闭">×</button></div><div class="mapPickerLayout"><nav class="mapPickerCategories" id="mapPickerCategories" aria-label="赛道分类"></nav><div class="mapPickerMain"><div class="mapPickerTools" role="group" aria-label="赛道类型筛选"><label><input type="checkbox" id="mapPickerItem" checked>道具</label><label><input type="checkbox" id="mapPickerSpeed" checked>竞速</label><label for="mapPickerSearch">搜索全部赛道</label><span class="dim" id="mapPickerPage"></span><input type="search" id="mapPickerSearch" placeholder="请输入赛道名称或编号" aria-label="搜索赛道名称或编号" autocomplete="off"></div><div class="mapPickerGrid" id="mapPickerList" tabindex="0"></div><div class="mapPickerFooter"><button type="button" data-act="map-picker-confirm" class="primary">确认</button><button type="button" data-act="picker-close">取消</button></div></div></div></dialog>
+<dialog id="kartPickerDialog" class="pickerDialog mapPickerDialog kartPickerDialog" aria-labelledby="kartPickerTitle"><div class="pickerDialogHeader"><h2 id="kartPickerTitle">选择训练车型</h2><button type="button" class="small mapPickerClose" data-act="picker-close" aria-label="关闭">×</button></div><div class="mapPickerLayout kartPickerLayout"><nav class="mapPickerCategories kartPickerCategories" id="kartPickerCategories" aria-label="车型代数分类"></nav><div class="mapPickerMain"><div class="mapPickerTools kartPickerTools"><label for="kartPickerSearch">搜索车型</label><span class="dim" id="kartPickerCount"></span><span class="dim" id="kartPickerPage"></span><input type="search" id="kartPickerSearch" placeholder="输入车型名称或编号" aria-label="搜索车型名称或编号" autocomplete="off"></div><div class="mapPickerGrid" id="kartPickerList" tabindex="0"></div><div class="mapPickerFooter"><button type="button" data-act="kart-picker-confirm" class="primary">确认</button><button type="button" data-act="picker-close">取消</button></div></div><aside class="kartBuildPanel" id="kartBuildPanel" aria-label="所选车辆的改装状态"></aside></div></dialog>
+<dialog id="transferDialog" class="transferDialog" aria-labelledby="transferTitle">
+  <div class="transferHeader"><div><h2 id="transferTitle">KSV 录像工具</h2><p>把训练最好模型或指法 JSON 转成官服 KSV。PT 和指法请到任务卡和“游戏本体 / AI 司机”里导出。</p></div><button class="small" data-act="transfer-close" aria-label="关闭 KSV 录像工具">关闭</button></div>
+  <div class="transferTabs" role="tablist" aria-label="文件类型">
+    <button id="modelTab" role="tab" aria-controls="modelPanel" aria-selected="true" data-act="transfer-tab" data-tab="model">模型 <span class="dim">KSV</span></button>
+    <button id="keysTab" role="tab" aria-controls="keysPanel" aria-selected="false" tabindex="-1" data-act="transfer-tab" data-tab="keys">指法 <span class="dim">KSV</span></button>
+  </div>
+  <section id="modelPanel" class="transferBody" role="tabpanel" aria-labelledby="modelTab">
+    <p class="transferIntro">PT 导出已放到当前任务和历史任务卡里；PT 导入在“新建任务”页。</p>
+    <div class="transferCard"><h3>训练最佳模型转 KSV</h3><p>选择任一训练任务，使用它的 best.pt 自动匹配地图与车型，无需指法 JSON。优先使用已核对模型的完整回放，否则在本机跑一场；录像用时可能与训练成绩略有不同。不会继续训练或改动模型。</p><div id="bestKsvExport"></div></div>
+  </section>
+  <section id="keysPanel" class="transferBody" role="tabpanel" aria-labelledby="keysTab" hidden>
+    <p class="transferIntro">指法 JSON 记录每个 tick 的按键事件（以及键位与车辆状态），可用于离线驾驶重放，也可转换成官服能识别的 KSV。本面板导出的指法都符合“指法标准”，可直接上传游戏的 AI 榜。</p>
+    <div class="transferCard"><h3>指法 JSON 转 KSV</h3><p>选择导出的指法 JSON，自动识别格式、地图、车型和圈数。转换后可下载，或安装到玩家资料；安装会先备份原记录。</p><div class="row" style="margin-top:12px"><button id="chooseTrajectoryButton" data-act="choose-trajectory">选择指法 JSON</button><span id="trajectoryFilename" class="dim">尚未选择文件</span></div><div class="row" style="margin-top:12px"><button id="downloadKsvButton" data-act="convert-ksv" data-mode="download" disabled>转换并下载 KSV</button><button id="installKsvButton" class="primary" data-act="convert-ksv" data-mode="install" disabled>转换并安装到玩家资料</button></div><p id="ksvConvertStatus" role="status"></p><p id="fingeringStatus" class="dim" role="status"></p><div class="row" style="margin-top:8px"><button id="fingeringStandardButton" class="small" data-act="fingering-file" data-mode="standard" title="把标准之前导出的旧指法补上逐拍按键事件和比赛配置，下载符合指法标准的文件" disabled>下载标准指法</button><button id="fingeringCoreButton" class="small" data-act="fingering-file" data-mode="core" title="只保留 AI 榜读取的内容（比赛配置和逐拍按键事件），文件小很多" disabled>下载精简版（只含按键事件）</button></div></div>
+    <div class="transferCard"><h3>指法 JSON 从哪里来？</h3><p>最省事：在当前任务卡或历史任务的“...”菜单里点“导出指法”，面板用这个任务的最好模型在本机跑一场（几秒），直接下载指法 JSON，不需要打开游戏页面。</p><p>也可以在“游戏本体 / AI 司机”里完成 AI 开或指法重放后，在右上角“驾驶模式”面板点“导出上一场指法 · JSON”。导入仍在“指法重放”里选择本地文件。</p></div>
+  </section>
+</dialog>
+<dialog id="lineageDialog" class="lineageDialog" aria-labelledby="lineageTitle">
+  <div class="lineageHeader"><div><h2 id="lineageTitle">任务继承链与当时参数</h2><p>从当前任务逐代向前追溯 · 参数以当时留存的记录为准</p></div><button class="small" data-act="lineage-close" aria-label="关闭继承链">关闭</button></div>
+  <div id="lineageBody" class="lineageBody"></div>
+</dialog>
+<dialog id="updateGuideDialog" class="updateGuideDialog" aria-labelledby="updateGuideTitle">
+  <div class="updateGuideHeader"><h2 id="updateGuideTitle">更新项目</h2><button class="small" data-act="update-guide-close" aria-label="关闭更新步骤">关闭</button></div>
+  <pre id="updateGuideBody" class="updateGuideBody">正在读取更新步骤…</pre>
+</dialog>
+<dialog id="diagnosticsDialog" class="panelDrawer diagnosticsDrawer" aria-labelledby="diagnosticsTitle">
+  <div class="drawerHeader">
+    <div><h2 id="diagnosticsTitle">服务诊断与全局设置</h2><p>环境、更新和文件工具都放在这里。</p></div>
+    <button type="button" class="small taskDialogClose" data-act="diagnostics-close" aria-label="关闭服务诊断">×</button>
+  </div>
+  <div class="drawerBody" id="diagnosticsPage">
+    <div class="checks" id="checks"><details class="check environmentCheck warn"><summary><i></i><div><b>环境检查</b><span role="status">检查中…</span></div></summary><div class="environmentDetails"><div class="dim">正在后台检查，页面可以继续使用。</div></div></details></div>
+    <div class="row diagnosticsActions">
+      <div class="updateNotice" id="updateNotice" hidden></div>
+      <button class="transferEntry" data-act="transfer-open">KSV 录像 <span>模型 / 指法</span></button>
+      <button class="transferEntry" data-act="diagnostics">导出诊断包</button>
+      <details class="updateSettings"><summary>更新设置</summary><form id="updateForm"><input id="updateUrl" type="url" placeholder="版本文件地址（VERSION.txt）"><button class="small" type="submit">保存</button></form></details>
+    </div>
+  </div>
+</dialog>
+<dialog id="appearanceDialog" class="appearanceDialog" aria-labelledby="appearanceTitle">
+  <div class="appearanceDialogHeader">
+    <div><h2 id="appearanceTitle">外观设置</h2><p>离线游戏全局外观，自己开、AI 开共用。选择后自动保存，关闭网页仍保留。</p></div>
+    <button type="button" class="small taskDialogClose" data-act="appearance-close" aria-label="关闭外观设置">×</button>
+  </div>
+  <div class="appearanceDialogBody" id="appearanceBody">
+    <p class="contextMap">选“默认”沿用游戏原外观。外观在进入准备界面或下次发车时应用，车手名在下次登录后生效。</p>
+    <div class="appearanceFields">
+      <label for="appearanceCharacter">角色<select id="appearanceCharacter" data-appearance="character" disabled><option value="">默认（游戏当前角色）</option></select></label>
+      <label for="appearancePaint">车身喷漆<select id="appearancePaint" data-appearance="paint" disabled><option value="">默认（游戏当前喷漆）</option></select></label>
+      <label for="appearanceDye">角色颜色<select id="appearanceDye" data-appearance="dye" disabled><option value="">默认（游戏当前颜色）</option></select></label>
+    </div>
+    <div class="appearanceFields appearanceIdentityFields">
+      <label for="appearanceDriverName">游戏车手名<input id="appearanceDriverName" type="text" maxlength="20" required data-appearance-text="driverName" disabled></label>
+      <label for="appearanceKeyStyle">键位指示风格<select id="appearanceKeyStyle" data-appearance-text="keyStyle" disabled><option value="current">当前风格 · 右下角完整键位</option><option value="compact">紧凑风格 · 横向小键位</option><option value="minimal">极简风格 · 只显示按键灯</option></select></label>
+    </div>
+    <div class="row appearanceActions">
+      <span class="appearanceStatus" id="appearanceStatus" role="status" aria-live="polite">正在读取外观选项…</span>
+      <span class="appearanceButtons"><button id="appearanceReload" class="small" type="button">刷新选项</button><button id="appearanceRetry" class="small" type="button" hidden>重试保存</button></span>
+    </div>
+  </div>
+</dialog>
+<dialog id="replayDialog" class="replayDialog" aria-labelledby="replayDialogTitle">
+  <div class="replayDialogHeader">
+    <div><h2 id="replayDialogTitle">比赛回放</h2><p id="replayDialogMeta">正在读取…</p></div>
+    <div class="replayDialogActions"><a id="replayFullLink" href="#" target="_blank" rel="noopener">完整播放器 ↗</a><button type="button" class="small taskDialogClose" data-act="replay-close" aria-label="关闭回放">×</button></div>
+  </div>
+  <div class="replayDialogBody"><iframe id="replayFrame" title="比赛回放" allow="fullscreen"></iframe></div>
+</dialog>
+<dialog id="evolutionDialog" class="continueDialog evolutionDialog" aria-labelledby="evolutionTitle">
+  <div class="continueHeader"><div><h2 id="evolutionTitle">观看训练记录</h2><p id="evolutionMeta"></p></div><button type="button" class="small taskDialogClose" data-act="evolution-close" aria-label="关闭观看训练记录">×</button></div>
+  <div class="continueBody">
+    <div class="nextBlock"><b class="nextLabel">看哪几场</b><div class="nextChoices" id="evolutionChoices" role="group" aria-label="观看场次"></div></div>
+    <p class="dim" id="evolutionNote">每次刷新最好成绩都会留下一份录像。一场比赛最多放 8 辆车，和游戏里一样；同场的每辆车都按完整画面效果显示。</p>
+  </div>
+</dialog>
+<dialog id="continueDialog" class="continueDialog" aria-labelledby="continueTitle">
+  <div class="continueHeader"><div><h2 id="continueTitle">下一轮训练</h2><p id="continueMeta"></p></div><button type="button" class="small taskDialogClose" data-act="continue-close" aria-label="关闭下一轮训练">×</button></div>
+  <div class="continueBody">
+    <div class="nextBlock"><b class="nextLabel"><i>1</i>从哪个模型接着练</b><div class="nextChoices" id="continueFrom" role="radiogroup" aria-label="起点模型"></div></div>
+    <div class="nextBlock"><b class="nextLabel"><i>2</i>这一轮怎么练</b><div class="nextChoices" id="continueMode" role="radiogroup" aria-label="训练设置"></div><div class="coachPanel" id="continueCoach" hidden></div></div>
+    <div class="nextBlock"><b class="nextLabel"><i>3</i>练多久</b>
+      <label class="continueSlider" for="continueHours"><span>这一轮的时长</span><input id="continueHours" type="range" min="0.05" max="24" step="0.05" value="2"><output id="continueHoursOut" for="continueHours">2 小时</output></label>
+      <p class="dim">默认是这次训练计划的时长（选了教练的建议就是教练给的时长）；拖动滑块调整，最短 3 分钟，最长 24 小时。</p></div>
+    <div class="continueActions"><button type="button" data-act="continue-close">取消</button><button type="button" class="primary" id="continueConfirm" data-act="continue-confirm">开始这一轮</button></div>
+  </div>
+</dialog>
+<dialog id="coachDialog" class="appearanceDialog coachDialog" aria-labelledby="coachTitle">
+  <div class="appearanceDialogHeader">
+    <div><h2 id="coachTitle">AI 教练</h2><p>接入 DeepSeek 或 OpenAI：每练完一次，AI 读成绩和训练曲线，告诉你下一轮从哪个模型练、练多久、改哪些设置。</p></div>
+    <button type="button" class="small taskDialogClose" data-act="coach-close" aria-label="关闭 AI 教练设置">×</button>
+  </div>
+  <div class="appearanceDialogBody coachBody" id="coachBody"></div>
+</dialog>
+<div id="toasts"></div>
+
+<script src="/panel-core.js"></script>
+<script src="/panel-api.js"></script>
+<script src="/panel-appearance.js"></script>
+<script src="/panel-updates.js"></script>
+<script src="/panel-notes.js"></script>
+<script src="/panel-catalog.js"></script>
+<script src="/panel-task-setup.js"></script>
+<script src="/panel-novice.js"></script>
+<script src="/panel-coach.js"></script>
+<script src="/panel-replays.js"></script>
+<script src="/panel-spectate.js"></script>
+<script src="/panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+--- a/client/src/timeattack/lifecycle.ts
++++ b/client/src/timeattack/lifecycle.ts
+@@ -1,4 +1,14 @@
+ /** Events emitted by a single-player time attack. The presenter applies them. */
++/** The countdown from the first countdown tick to START. */
++export const START_COUNTDOWN_MS = 7_000;
++/**
++ * Moving-obstacle animation phase at START. The trainer's 30-tick warm-up leaves
++ * obstacles 464 ms past reset when the kart is released. Re-anchor the page to
++ * `startAtMs - START_OBSTACLE_PHASE_MS` so traps are in the same pose at GO without
++ * changing the trained policy's start timing.
++ */
++export const START_OBSTACLE_PHASE_MS = 464;
++
+ export type TimeAttackAction =
+   | { kind: "ready-camera" }
+   | { kind: "schedule-start-effect"; atMs: number }
+@@ -128,7 +138,7 @@
+     switch (this.phase) {
+       case 0:
+         this.phase = 1;
+-        this.startAtMs = clockMs(now + 7000);
++        this.startAtMs = clockMs(now + START_COUNTDOWN_MS);
+         return [{ kind: "schedule-start-effect", atMs: clockMs(this.startAtMs - 3000) }];
+       case 1:
+         return this.updateCountdown(now);
+--- a/client/src/timeattack/action-dispatch.ts
++++ b/client/src/timeattack/action-dispatch.ts
+@@ -1,4 +1,4 @@
+-import type { TimeAttackAction } from "./lifecycle";
++import { START_OBSTACLE_PHASE_MS, type TimeAttackAction } from "./lifecycle";
+ import { storyRaceOf } from "../story/story-race";
+ import type { TimeAttackRunDetails } from "../account/rewards";
+ import { encodeRunReplay, rankedRaceOf, recordSpeedChannel, replayBase64 } from "./ranked-race";
+@@ -53,9 +53,11 @@
+       readyCamera?: { start(): void };
+       pendingCharacterFinishMotion: number;
+       selection?: unknown;
++      track?: { resetSceneClock?(timeMs: number): void };
+       /** The kart's catalog title (the record's 卡丁车). */
+       vehicleTitle?: unknown;
+       lifecycle: {
++        startAtMs?: number;
+         effectiveTime(rawNowMs: number): number;
+         resultBeatTarget(): boolean;
+         acceptLocalCompletion(): void;
+@@ -97,6 +99,9 @@
+     if (formulaOf(host.session)?.consumes(action)) continue;
+     if (action.kind === "schedule-start-effect") {
+       stage.action2D.scheduleStart(action.atMs);
++      const startAtMs = host.session.lifecycle.startAtMs;
++      if (typeof startAtMs === "number" && startAtMs > 0)
++        host.session.track?.resetSceneClock?.(startAtMs - START_OBSTACLE_PHASE_MS);
+       continue;
+     }
+     if (action.kind === "countdown-number" && action.value === 2) {
+--- a/client/src/timeattack/race-reset.ts
++++ b/client/src/timeattack/race-reset.ts
+@@ -167,7 +167,9 @@
+   host.cameraWave.leave();
+   host.toonStageBinding.setLightFactor(1);
+   host.kartView.root.visible = true;
+-  host.session.track?.resetRender(0, host.camera, dependencies.worldAxis, dependencies.depthAxis);
++  // Anchor the scene at the current clock. Anchoring at 0 made the next frame jump to the
++  // page's uptime; the countdown then re-anchors it at START - START_OBSTACLE_PHASE_MS.
++  host.session.track?.resetRender(dependencies.nowMs(), host.camera, dependencies.worldAxis, dependencies.depthAxis);
+   const formula = formulaOf(host.session);
+   formula?.reset();
+   host.currentPlayerSlot = aiRaceOf(host.session.selection)?.input.startSlot ?? (formula ? 0 : dependencies.selectPlayerSlot(
+--- a/client/src/world/install.ts
++++ b/client/src/world/install.ts
+@@ -167,6 +167,13 @@
+     timeMs: number, frame: unknown, camera: unknown, viewport: unknown): void {
+     resetTrackRender(this, timeMs, frame, camera, viewport);
+   };
++  /** Re-anchor the animated scene without repainting; the next frame samples from timeMs. */
++  prototype.resetSceneClock = function (this: TrackRenderHost, timeMs: number): void {
++    this.data.obstacleAnimators?.forEach(animator => animator.reset?.());
++    this.renderScene?.reset(timeMs);
++    this.skydomeScene?.reset(timeMs);
++    this.movingSurface?.rebase();
++  };
+   prototype.updateMovingRoads = function (this: TrackRenderHost, timeMs: number): void {
+     updateMovingRoads(this, timeMs);
+   };
+--- a/client/src/world/render-lifecycle.ts
++++ b/client/src/world/render-lifecycle.ts
+@@ -14,7 +14,7 @@
+   skydomeScene?: SceneController;
+   lensFlare?: LensFlareController;
+   movingSurface?: { update(timeMs: number): void; rebase(): void };
+-  data: { eventRuntimes?: readonly { reset(): void }[] };
++  data: { eventRuntimes?: readonly { reset(): void }[]; obstacleAnimators?: readonly { reset?(): void }[] };
+   pendingEventRuntimes?: unknown;
+   activeEventRuntimes: unknown[];
+   expiredEventEffects: unknown[];
+--- a/client/src/resources/moving-obstacle.ts
++++ b/client/src/resources/moving-obstacle.ts
+@@ -172,6 +172,16 @@
+     public velFactor: number,
+     public pressMode?: "directional" | "hard-stop",
+   ) {}
++
++  /** Forget the previous frame so a re-anchored scene does not report one huge motion. */
++  reset(): void {
++    this.lastUpdateMs = 0;
++    this.currentTriangles = [];
++    for (const binding of this.bindings) {
++      binding.previousCenter = undefined;
++      binding.motion = { x: 0, y: 0, z: 0 };
++    }
++  }
+ 
+   update(timeMs: number,
+     previousWorldMatrix: (node: ObstacleTrackNode) => number[] | undefined,

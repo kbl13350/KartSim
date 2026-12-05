@@ -1,0 +1,466 @@
+{
+ "version": 1,
+ "reason": "GPU live path has no moving-obstacle/rail/event support yet; static collision mesh only",
+ "tracks": [
+  {
+   "track": "abyss_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "abyss_R04",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "abyss_R05",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "beach_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "beach_I02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "beach_R01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "beach_R03",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "brodi_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "brodi_R02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "camelot_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "camelot_I02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "camelot_I03",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "camelot_R01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "camelot_R03",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "china_I02",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "china_I07",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "china_I08",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "china_I09",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "china_R02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "china_R02_rvs",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "china_R04",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "china_R04_rvs",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "china_R09",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "desert_I06",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "factory_I06",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "factory_I07",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "factory_R01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "factory_R03",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "fengshen_I04",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "forest_I05_rvs",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "forest_I06",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "forest_R06",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "god_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "god_I03",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "god_R01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "gold_R02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "ice_I06",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "ice_I08",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "ice_I11",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "jurassic_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "jurassic_R01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "jurassic_R03",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "maple_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "maple_I02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "maple_I03",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "mechanic_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "mechanic_R01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "mine_I04",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "mine_I05",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "mine_I06",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "mine_I08",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "mine_R07",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "moonhill_I02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "moonhill_I02_rvs",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "moonhill_I04",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "moonhill_I04_rvs",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "moonhill_I05",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "moonhill_I05_rvs",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "nemo_C02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "nemo_R02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "northeu_I10_kd",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "nymph_I04",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "olympos_I01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "olympos_I02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "olympos_R02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "park_R01",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "pirate_I02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "pirate_I02_rvs",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "pirate_I04",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "pirate_I04_rvs",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "pirate_R06_kd",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "steam_R01",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "sword_I02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "tomb_I03",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "tomb_I04",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "tomb_I10",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "tomb_R06",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "tomb_R07",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "transFormer_R01",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "transFormer_R02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "village_A07",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "village_I12",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "village_I14",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "village_I15",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "village_R06",
+   "movingObstacleOnly": false,
+   "railTriangles": true
+  },
+  {
+   "track": "village_R13",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "village_R14",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "wkc_R09",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "world_I02",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "world_I05",
+   "movingObstacleOnly": true,
+   "railTriangles": false
+  },
+  {
+   "track": "world_R03",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  },
+  {
+   "track": "world_R06",
+   "movingObstacleOnly": true,
+   "railTriangles": true
+  }
+ ]
+}

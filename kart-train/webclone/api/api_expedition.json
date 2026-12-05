@@ -1,0 +1,673 @@
+{
+ "missions": [
+  {
+   "slot": 1,
+   "mission": 9,
+   "specific": 0,
+   "trackId": "brodi_I01",
+   "theme": 19,
+   "bonusType": 2,
+   "difficulty": 2,
+   "hours": 16,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 115,
+   "lucci": 920,
+   "reward": {
+    "stockId": 31899,
+    "name": "探险队补给箱(2 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 2,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 2,
+   "mission": 2,
+   "specific": 0,
+   "trackId": "village_I04",
+   "theme": 3,
+   "bonusType": 1,
+   "difficulty": 1,
+   "hours": 8,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 0,
+   "lucci": 960,
+   "reward": {
+    "stockId": 31895,
+    "name": "探险队补给箱(1 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 1,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 3,
+   "mission": 1,
+   "specific": 0,
+   "trackId": "village_R03",
+   "theme": 3,
+   "bonusType": 0,
+   "difficulty": 4,
+   "hours": 32,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 420,
+   "lucci": 0,
+   "reward": {
+    "stockId": 31900,
+    "name": "探险队补给箱(3 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 3,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 4,
+   "mission": 6,
+   "specific": 0,
+   "trackId": "factory_R01",
+   "theme": 8,
+   "bonusType": 1,
+   "difficulty": 5,
+   "hours": 40,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 0,
+   "lucci": 4000,
+   "reward": {
+    "stockId": 24721,
+    "name": "红宝石盒(1 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1007,
+      "count": 1,
+      "days": 0,
+      "name": "红宝石盒"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 5,
+   "mission": 4,
+   "specific": 0,
+   "trackId": "factory_I04",
+   "theme": 8,
+   "bonusType": 1,
+   "difficulty": 1,
+   "hours": 8,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 0,
+   "lucci": 960,
+   "reward": {
+    "stockId": 31895,
+    "name": "探险队补给箱(1 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 1,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 6,
+   "mission": 5,
+   "specific": 0,
+   "trackId": "factory_I03",
+   "theme": 8,
+   "bonusType": 0,
+   "difficulty": 3,
+   "hours": 24,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 330,
+   "lucci": 0,
+   "reward": {
+    "stockId": 31899,
+    "name": "探险队补给箱(2 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 2,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 7,
+   "mission": 10,
+   "specific": 0,
+   "trackId": "moonhill_R01",
+   "theme": 11,
+   "bonusType": 1,
+   "difficulty": 3,
+   "hours": 24,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 0,
+   "lucci": 2640,
+   "reward": {
+    "stockId": 31899,
+    "name": "探险队补给箱(2 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 2,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 8,
+   "mission": 12,
+   "specific": 0,
+   "trackId": "moonhill_I04",
+   "theme": 11,
+   "bonusType": 2,
+   "difficulty": 2,
+   "hours": 16,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 115,
+   "lucci": 920,
+   "reward": {
+    "stockId": 31899,
+    "name": "探险队补给箱(2 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 2,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 9,
+   "mission": 11,
+   "specific": 0,
+   "trackId": "moonhill_I02",
+   "theme": 11,
+   "bonusType": 0,
+   "difficulty": 2,
+   "hours": 16,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 230,
+   "lucci": 0,
+   "reward": {
+    "stockId": 31899,
+    "name": "探险队补给箱(2 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 2,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  },
+  {
+   "slot": 10,
+   "mission": 8,
+   "specific": 0,
+   "trackId": "brodi_R01",
+   "theme": 19,
+   "bonusType": 0,
+   "difficulty": 3,
+   "hours": 24,
+   "added": false,
+   "state": "ready",
+   "crew": [],
+   "bonus": {
+    "time": 0,
+    "reward": 0
+   },
+   "exp": 330,
+   "lucci": 0,
+   "reward": {
+    "stockId": 31899,
+    "name": "探险队补给箱(2 个)",
+    "items": [
+     {
+      "category": 24,
+      "itemId": 1228,
+      "count": 2,
+      "days": 0,
+      "name": "探险队补给箱"
+     }
+    ]
+   }
+  }
+ ],
+ "started": 0,
+ "limit": 10,
+ "added": 0,
+ "canAdd": false,
+ "tokens": 10,
+ "weekStart": 1794434400000,
+ "weekEnds": 1795039200000,
+ "dayEnds": 1794952800000,
+ "serverTime": 1794930859323,
+ "rules": {
+  "basic": {
+   "resetWeekday": 4,
+   "resetHour": 6,
+   "friendResetHour": 6,
+   "weeklyMissions": 10,
+   "buyableMissions": 10,
+   "addMissionTokens": 3,
+   "reduceTimeTokens": 1,
+   "reduceMinutes": 30,
+   "changeMissionTokens": 2,
+   "token": {
+    "category": 34,
+    "item": 879
+   }
+  },
+  "constants": {
+   "rp": 1000,
+   "lucci": 8000,
+   "rpLucci": 500,
+   "kartBody": 6,
+   "character": 50,
+   "characterUnmatched": 0,
+   "characterMatched": 1000
+  },
+  "kartTuning": {
+   "0": [
+    45,
+    43,
+    41,
+    39,
+    38
+   ],
+   "1": [
+    90,
+    86,
+    83,
+    79,
+    75
+   ],
+   "2": [
+    135,
+    129,
+    124,
+    118,
+    113
+   ],
+   "3": [
+    180,
+    173,
+    165,
+    158,
+    150
+   ],
+   "4": [
+    225,
+    216,
+    206,
+    197,
+    188
+   ],
+   "5": [
+    270,
+    259,
+    248,
+    236,
+    225
+   ]
+  },
+  "parts": {
+   "10": [
+    5,
+    10,
+    14,
+    18,
+    21
+   ],
+   "11": [
+    6,
+    11,
+    16,
+    20,
+    24
+   ],
+   "12": [
+    6,
+    12,
+    18,
+    23,
+    27
+   ],
+   "13": [
+    7,
+    14,
+    20,
+    25,
+    30
+   ],
+   "14": [
+    8,
+    15,
+    22,
+    28,
+    33
+   ],
+   "15": [
+    9,
+    17,
+    24,
+    30,
+    36
+   ],
+   "16": [
+    9,
+    18,
+    26,
+    33,
+    39
+   ],
+   "17": [
+    10,
+    19,
+    28,
+    35,
+    42
+   ],
+   "18": [
+    11,
+    21,
+    30,
+    38,
+    45
+   ],
+   "19": [
+    12,
+    22,
+    32,
+    40,
+    48
+   ],
+   "20": [
+    12,
+    23,
+    34,
+    43,
+    51
+   ],
+   "21": [
+    13,
+    25,
+    36,
+    45,
+    54
+   ],
+   "22": [
+    14,
+    26,
+    38,
+    48,
+    57
+   ],
+   "23": [
+    14,
+    28,
+    40,
+    50,
+    60
+   ],
+   "24": [
+    15,
+    29,
+    42,
+    53,
+    63
+   ],
+   "25": [
+    16,
+    30,
+    44,
+    55,
+    66
+   ],
+   "26": [
+    17,
+    32,
+    46,
+    58,
+    69
+   ],
+   "27": [
+    17,
+    33,
+    48,
+    60,
+    72
+   ],
+   "28": [
+    18,
+    35,
+    50,
+    63,
+    75
+   ],
+   "29": [
+    19,
+    36,
+    51,
+    66,
+    78
+   ],
+   "30": [
+    19,
+    37,
+    53,
+    68,
+    81
+   ],
+   "31": [
+    20,
+    39,
+    55,
+    71,
+    84
+   ],
+   "32": [
+    21,
+    40,
+    57,
+    73,
+    87
+   ],
+   "33": [
+    22,
+    41,
+    59,
+    76,
+    90
+   ],
+   "34": [
+    22,
+    43,
+    61,
+    78,
+    93
+   ],
+   "35": [
+    23,
+    44,
+    63,
+    81,
+    96
+   ],
+   "36": [
+    24,
+    46,
+    65,
+    83,
+    99
+   ],
+   "37": [
+    24,
+    47,
+    67,
+    86,
+    102
+   ],
+   "38": [
+    25,
+    48,
+    69,
+    88,
+    105
+   ],
+   "39": [
+    26,
+    50,
+    71,
+    91,
+    108
+   ],
+   "4": [
+    1,
+    1,
+    2,
+    3,
+    3
+   ],
+   "40": [
+    27,
+    51,
+    73,
+    93,
+    111
+   ],
+   "5": [
+    1,
+    3,
+    4,
+    5,
+    6
+   ],
+   "6": [
+    2,
+    4,
+    6,
+    8,
+    9
+   ],
+   "7": [
+    3,
+    6,
+    8,
+    10,
+    12
+   ],
+   "8": [
+    4,
+    7,
+    10,
+    13,
+    15
+   ],
+   "9": [
+    4,
+    8,
+    12,
+    15,
+    18
+   ]
+  },
+  "rewards": {
+   "1": 120,
+   "2": 230,
+   "3": 330,
+   "4": 420,
+   "5": 500
+  },
+  "maxTimeBonus": 500,
+  "weeklyTokens": 10
+ }
+}

@@ -1,0 +1,5 @@
+# Python packages of the web line (training panel, training, AI page). The offline web version needs none.
+# Developed with Python 3.11, numpy 2.4, torch 2.14; older versions than the bounds below were not tried.
+# Besides these: Node.js 22 or newer (developed with 24) and git, see setup_env.py.
+numpy>=1.26
+torch>=2.2

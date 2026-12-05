@@ -1,0 +1,53 @@
+diff --git a/client/src/ui/ready-options.ts b/client/src/ui/ready-options.ts
+index c70a8f3..437de4a 100644
+--- a/client/src/ui/ready-options.ts
++++ b/client/src/ui/ready-options.ts
+@@ -23,6 +23,14 @@ export interface RandomTrackGroup {
+ const boosterIcon = "timeAttack_main_iconBooster";
+ const ghostIcon = "timeAttack_main_iconGhost";
+ const speedIcon = "timeAttack_main_iconMode";
++/**
++ * The Ready stage only preloads the 4 (infinite) and 7 (standard) speed icons. A newer
++ * speed tier carries its own SpeedType code in the same field, so asking for
++ * iconMode<code> names a texture that was never loaded and fail-closes the whole stage.
++ */
++function speedIconVariant(speed: number): number {
++  return speed === 4 || speed === 6 ? 4 : 7;
++}
+ const hiddenReadyNodes = new Set([
+   "clearPanel", "difficulty", "duel", "duelInfoPanel", "dualTabBtnPanel", "vsIconOn",
+ ]);
+@@ -86,7 +94,7 @@ export function readyOptionTexture(token: string | undefined, options: ReadyOpti
+     return `${boosterIcon}${options.booster}`;
+   }
+   if (token.startsWith(speedIcon) && /^(?:1|4|7|Default)$/.test(token.slice(speedIcon.length))) {
+-    return `${speedIcon}${options.speed}`;
++    return `${speedIcon}${speedIconVariant(options.speed)}`;
+   }
+   if (token === `${ghostIcon}1` || token === `${ghostIcon}2`) {
+     return `${ghostIcon}${options.showGhost ? 1 : 2}`;
+diff --git a/client/src/ui/ready-options.test.ts b/client/src/ui/ready-options.test.ts
+index 7780e31..00a415e 100644
+--- a/client/src/ui/ready-options.test.ts
++++ b/client/src/ui/ready-options.test.ts
+@@ -89,6 +89,20 @@ test("Ready texture variants and BML visibility match release", () => {
+   }
+ });
+ 
++test("the speed icon only names textures the Ready stage loads", () => {
++  const tokens = [
++    "timeAttack_main_iconModeDefault", "timeAttack_main_iconMode1",
++    "timeAttack_main_iconMode4", "timeAttack_main_iconMode7",
++  ];
++  for (const speed of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
++    for (const token of tokens) {
++      const texture = readyOptionTexture(token, { speed, booster: 0, showGhost: false });
++      assert.ok(texture === "timeAttack_main_iconMode4" || texture === "timeAttack_main_iconMode7",
++        `speed ${speed} asked for ${texture}`);
++    }
++  }
++});
++
+ test("random track group captions match release precedence", () => {
+   for (const group of [
+     ...["hot1", "hot2", "hot3", "hot4", "hot5", "all", "speedAll", "clubSpeed",

@@ -1,0 +1,45 @@
+# Python and installed dependencies
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+
+# Downloaded game resources and upstream checkout
+/.cache/
+/.tools/
+/webclone/site/
+/webclone/state.json
+/webclone/KartSim-src/
+/webclone/_probe/
+/webclone/_junk-*/
+/webclone/probe2/*.bin
+
+# Local training results, recordings, worker identities, and generated packages
+/webclone/rl/ghosts/
+/webclone/rl/runs/
+/webclone/rl/for-game/
+/webclone/rl/virtual-walls/*.json
+/webclone/farm/state/
+/webclone/farm/pack/
+/webclone/farm/local-worker/
+/webclone/live/drivers/
+/webclone/local/
+
+# Logs, local credentials, and temporary files
+logs/
+*.log
+*.bak
+*.bak-*
+.env
+.env.*
+!.env.example
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Diagnostics bundles made by webclone/diagnostics.py
+/kart-diagnostics-*.zip
+
+# One-off migration inputs and locally generated analysis charts
+/import/
+/speed-tier-comparison*.png

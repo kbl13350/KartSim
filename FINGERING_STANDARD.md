@@ -1,13 +1,14 @@
 # 指法标准（`kart-ai-live-trajectory-v1`）
 
-“指法”是一场计时赛里每个 16 ms 物理帧的按键事件。本仓库里读写指法的地方用同一种文件：
+“指法”是一场计时赛里每个 16 ms 物理帧的按键事件。本仓库里所有读写指法的地方用同一种文件：
 
 | 位置 | 做什么 |
 | --- | --- |
 | 游戏 AI 榜（`client/src/timeattack/ai-input-file.ts`、`server-go/internal/data/airuns/input.go`） | 上传指法，在游戏里实跑并排名 |
+| 训练面板 `kart-train/` | 任务卡“导出指法”、AI 驾驶页面“导出上一场指法”、指法重放、指法转 KSV |
 | `kart-ai-lab/` | 结果页“导出指法 JSON”，`GET /api/tasks/<id>/actions?format=fingering` |
 
-别的训练工具按本文写出的文件，同样可以直接上传 AI 榜。
+一份文件在任何一处导出，都能直接拿到另外两处用，不需要转换。
 
 ## 一份最小的标准指法
 
@@ -70,7 +71,7 @@
 ## 时间轴
 
 - `timeMs` 是倒计时结束（GO）之后的毫秒数。倒计时不占帧，第 0 帧就是 GO。
-- 第 `i` 帧的事件在 GO 之后第 `i + 1` 个 16 ms 物理步**之前**按数组顺序下发，然后才推进这一步物理。
+- 第 `i` 帧的事件在 GO 之后第 `i + 1` 个 16 ms 物理步**之前**按数组顺序下发，然后才推进这一步物理。游戏 AI 榜、训练环境和 AI 驾驶页面都是这个顺序。
 - 事件是键盘上的按下和松开，只写变化：一个键按住不放，只在按下那一帧有一个 `down: true`。
 - 同一帧可以有同一个键的多个事件，顺序有意义。比如氮气是一次点按：`{5, true}` 紧跟 `{5, false}`；松油再踩是 `{2, false}` 紧跟 `{2, true}`。不能把它们合并成“这一帧结束时按着哪些键”。
 - 同一帧里几个键同时变化、又不知道先后时，统一按“前进、刹车、左、右、漂移、氮气、超越”的顺序写。
@@ -80,36 +81,38 @@
 指法一律按**关闭“自动双喷”**（设置里的自动双重加速）来执行。游戏的 AI 榜对每一场都强制关闭它，与玩家自己的设置无关（`client/src/app/race-configuration.ts`）。
 
 - 关闭自动双喷时，加速器点着后要在窗口内再点一次氮气键，双喷才会在窗口结束时触发。窗口是加速器时长的 20%–30%（时长 3112 ms 的加速器约为点着后 0.62–0.93 秒），车速要在 100 km/h 以上。这一下点按除了预约双喷没有别的作用：烧着的加速器不会被再点一次。
-- 玩家默认开着自动双喷，车会自己预约双喷。在这种设置下记录或训练出的按键里没有这一下，原样拿到 AI 榜会少掉没有恰好按到的双喷：车从那里开始变慢，后面的按键都是按更快的车定时的，于是走偏、撞墙。
-- 写指法的工具有两种做法：在关闭自动双喷的规则下跑；或者开着跑，但在能预约双喷的那一帧把这一下氮气键点按写进 `edges`。后一种做法下，车的走法与开着自动双喷时相同。
-- 文件可以用扩展字段 `race.dualBoostAuto` 说明自己属于哪一种：`false` 是按本节规则跑出的；`true` 是开着自动双喷跑出、还没有补上按键的，上 AI 榜前要先补。AI 榜不读这个字段，一律按关闭执行。
+- 玩家默认开着自动双喷，训练环境和 AI 驾驶页面也是，车会自己预约双喷，按键里没有这一下。这样跑出的按键原样拿到 AI 榜，会少掉没有恰好按到的双喷，车从那里开始变慢，后面的按键都是按更快的车定时的，于是走偏、撞墙。
+- 所以训练面板导出指法时按 AI 榜的规则跑：关闭自动双喷，由环境在能预约的第一帧替模型点一下氮气键，这一下作为普通按键事件写进 `edges`（同一帧里排在模型自己的按键之前）。车的走法与开着自动双喷时逐帧相同，文件拿到 AI 榜也逐帧相同。
+- 文件用 `race.dualBoostAuto` 说明自己属于哪一种：`false` 是按本节规则跑出的；`true` 是开着自动双喷跑出、还没有补上按键的。没有这个字段时，训练面板早先的导出（`source` 为 `training-model`、`web-live`、`converted-key-edges`）按 `true` 处理，其他文件按 `false` 处理。
 
 ## 扩展字段
 
-核心之外可以带诊断信息。它们可有可无，AI 榜不读它们，写错也不影响指法本身。常见的有：
+核心之外可以带诊断信息。它们可有可无，重放不读它们，写错也不影响指法本身。
 
 | 字段 | 内容 |
 | --- | --- |
-| `source`、`exportedAt` | 来源（例如 `kart-ai-lab`）和导出时间 |
+| `source`、`exportedAt` | 来源（`training-model`、`web-live`、`converted-key-edges`、`kart-ai-lab`）和导出时间 |
 | `model` | 来源训练任务、模型文件摘要、训练成绩 |
 | `race.trackName`、`race.kart.name`、`race.raceMs`、`race.ticks`、`race.state`、`race.notes` | 名称、这一场的用时与结果、说明 |
-| `race.trainingMap` | 在加了空气墙的训练图上跑出时，训练图的编号（`race.trackId` 仍是它所基于的真实赛道） |
-| `race.build` | 用改装后的车辆跑出时的改装码；原厂车不写 |
+| `race.mode`、`race.speedVersion`、`race.speedTier`、`race.speed`、`race.booster` | 训练面板的模式与速度写法 |
+| `race.trainingMap` | 在带空气墙的训练图上跑出时，训练图的编号（`race.trackId` 仍是它所基于的真实赛道） |
+| `race.build` | 用改装后的车辆跑出时的改装码（`kart-train/webclone/rl/kart_build.py`）；原厂车不写 |
 | `race.dualBoostAuto` | `false`：按“双喷要按出来”的规则跑出；`true`：开着自动双喷跑出，上 AI 榜前要先补上双喷按键 |
 | `race.dualBoostTaps` | 导出或转换时替驾驶者补上的氮气键点按次数 |
 | `race.flyingPet` | 飞宠配置 |
 | `timing.repeat`、`timing.decisionMs`、`timing.decisionHz`、`timing.actionGranularity` | 模型每几帧决策一次 |
-| `start`、`ticks[i].state` | 车辆状态（位置、速度、气量等），用于重放时逐帧核对 |
-| `ticks[i].keys` | 这一帧事件下发之后各个键的按住状态 |
-| `ticks[i].action` | 训练端自己的动作编号 |
+| `start`、`ticks[i].state` | 车辆状态（位置、速度、气量等 11 个数），用于重放时逐帧核对 |
+| `ticks[i].keys` | 这一帧事件下发之后七个键的按住状态 |
+| `ticks[i].action` | 训练端的动作编号（0–95） |
 | `environment` | 车辆参数与碰撞盒 |
 | `conversion` 里的其他字段 | 换算来源的说明 |
 
 读取规则：
 
 - 游戏 AI 榜完全不读扩展字段。文件里的轨迹、调校和声明的成绩都不参与计算。
-- 读扩展字段的工具，遇到不完整或写错的扩展字段应当把它当作没有，而不是拒绝文件：AI 榜接收的文件，别的工具也应当能读。
+- 训练面板的工具在扩展字段存在时会用它们做核对（比如重放时逐帧比较车辆状态）。扩展字段不完整或写错时，工具把它当作没有，并提示哪一项被忽略，不会拒绝文件。所以 AI 榜接收的文件，训练面板一定也能读。
 - `ticks[i].keys` 与 `edges` 不一致时以 `edges` 为准。
+- 训练面板重放和转 KSV 时看 `race.dualBoostAuto`：`false` 按关闭自动双喷模拟，`true` 按开着模拟，都与文件跑出时一致。AI 榜不读这个字段，一律关闭。
 
 ## AI 榜的接收范围
 
@@ -118,14 +121,49 @@
 - `region` 为 `国服`，`resourceVersion` 为 `p3553`；
 - 文件不超过 8 MiB。
 
-每帧带车辆状态的文件，一场 100 秒的比赛约 2 MB；只保留核心字段时同一场约 0.4 MB。国服复古、韩服复古等规则的指法是标准指法，AI 榜暂不接收。
+训练面板导出的完整文件每帧带车辆状态，一场 100 秒的比赛约 2 MB；需要小文件时用“精简版”，只保留核心字段（同一场约 0.4 MB）。精简版里没有 `race.dualBoostAuto`，所以开着自动双喷跑出的指法要先补上双喷按键才能做精简版。国服复古、韩服复古等规则的指法是标准指法，可以在训练面板里重放和转 KSV，AI 榜暂不接收。
+
+## 旧指法怎么办
+
+标准之前导出的指法每帧只有按住状态 `keys`，没有 `edges`，也没有 `conversion.sourceConfiguration`。训练面板仍然能重放和转 KSV，AI 榜不接收。升级方法：
+
+- 训练面板：“KSV 录像 → 指法”，选择文件后点“下载标准指法”；“下载精简版”只保留核心字段。
+- 命令行（在 `kart-train/` 里）：
+
+  ```bash
+  python webclone/rl/fingering.py check 指法.json      # 是不是标准指法，AI 榜收不收
+  python webclone/rl/fingering.py upgrade 旧指法.json  # 写出 旧指法-标准.json
+  python webclone/rl/fingering.py core 指法.json       # 写出 指法-精简.json
+  ```
+
+升级时按键事件由相邻两帧按住状态的差得出，比赛配置取文件里已有的模式与速度（没有则按国服、标准速度、个人、0 号起步位）。带空气墙的训练图改写成它所基于的真实赛道。原文件不会被改动。
+
+### 开着自动双喷导出的指法
+
+2026-12-04 之前从训练面板任务卡导出的指法，以及 AI 驾驶页面“导出上一场指法”的文件，是开着自动双喷跑出的（见“双喷要按出来”）。它们符合格式，AI 榜会收，但跑出来会走偏。补上双喷按键的方法：
+
+- 训练面板：“KSV 录像 → 指法”，选择文件后点“下载标准指法”或“下载精简版”，面板先补上按键再给文件，并说明补了几次。
+- 命令行（在 `kart-train/` 里）：
+
+  ```bash
+  python webclone/rl/fingering.py taps 指法.json     # 写出 指法-AI榜.json
+  ```
+
+- 或者在任务卡上重新“导出指法”：现在导出的文件本身就按 AI 榜的规则跑。
+
+转换时把文件在训练环境里重放两遍，一遍开着自动双喷，一遍关闭并由环境补按键，两遍每一帧的车辆状态完全相同才写出文件。个别双喷是车速刚过 100 km/h 的那一帧自动触发的，按键只能晚一帧，这种文件会被拒绝并说明是哪一帧，需要从任务卡重新导出。
 
 ## 格式统一不等于成绩相同
 
-指法只规定按键，不规定模拟。同一份指法换一处重放，走线和成绩可能不同，**AI 榜成绩以游戏实跑为准**。写指法的工具要按 AI 榜的规则来跑，才能在榜上跑出同样的结果：
+同一份指法在三处的读法完全一样，但三处的模拟不完全一样。指法搬到另一处重放，走线和成绩可能不同，**AI 榜成绩以游戏实跑为准**。已知的差别：
 
-- **AI 榜的规则**：原厂车，不带车库改装和飞宠加成；关闭自动前进、无缝氮气和自动双喷（见 [`server-go/AI_RUNS.md`](server-go/AI_RUNS.md)）。地图、车型、圈数、速度和个人 / 组队模式以上传时在界面上的选择为准。
-- **手动复位**：含复位键（`action` 11）的指法按游戏自己的复位规则执行。
+- **训练面板的补丁**：`kart-train` 在同仓库 `client/` 的构建副本上打了几处改动（`kart-train/webclone/upstream/*.patch`），正式游戏没有这些改动。会影响跑图结果的主要是动态机关在起步时的相位（`start-obstacle-phase.patch`）：带动态机关的图上，训练环境里机关的位置与正式游戏差一个固定相位。岔路以最短的一条为主路线（`kartsim-b506105.patch`）只影响训练端的进度计算；其余是性能优化和界面修正，按原来的浮点运算顺序写，不改变物理结果。
+- **起步喷火**：游戏的判定窗口比训练环境多一帧。恰好落在那一帧上第一次踩油门时，只有游戏给喷火。
+- **自动双喷**：AI 榜强制关闭，训练时开着。训练面板导出时已把它换成按键（见“双喷要按出来”），新导出的指法不受影响；早先的导出要先补上按键。训练出的模型是在开着自动双喷的环境里学的，导出时补的按键让结果相同，极少数车速刚过线就触发双喷的情况除外，那时导出的一场会与训练时的成绩略有不同，文件以导出的这一场为准。
+- **自动复位**：训练环境在掉落或卡住时自己把车放回路上，并重新按下按住的键；游戏有自己的复位规则。途中发生过自动复位的指法会在 `race.notes` 里注明。
+- **手动复位**：训练环境没有手动复位。含复位键（`action` 11）按下的指法只能在游戏里跑，训练面板的转 KSV 会明确拒绝。
+- **空气墙**：训练图上的空气墙游戏里没有。蹭到过空气墙的一场，搬到游戏里走线不同。
+- **车辆改装**：训练面板可以按车库改装后的参数训练，指法里记为 `race.build`。AI 榜只用原厂车，不读这个字段，改装车的指法上榜后走线和成绩会不同。训练面板自己重放和转 KSV 时按文件里的改装模拟。
 - **`kart-ai-lab`**：使用简化规则（统一碰撞尺寸、没有起步倒计时、起点可横向偏移），每 4 帧决策一次，并且开着自动双喷。导出的指法是把逻辑键位换算成按键事件，其中没有双喷的那一下点按，供在游戏里实跑，成绩以实跑为准。
 
 ## 实现与测试
@@ -134,11 +172,17 @@
 | --- | --- | --- |
 | TypeScript | `client/src/timeattack/ai-input-file.ts` | 游戏的解析（`parseAIInput`） |
 | Go | `server-go/internal/data/airuns/input.go` | 服务端的校验（`airuns.Parse`） |
+| TypeScript | `kart-train/webclone/live/live-trajectory.ts` | 训练面板的解析、标准检查、升级、精简、按事件驱动模拟 |
+| Python | `kart-train/webclone/rl/fingering.py` | 面板与命令行的标准检查、升级、精简 |
+| TypeScript、Python | `kart-train/webclone/bench/fingering-dual-boost.ts`、`kart-train/webclone/rl/fingering_sim.py` | 给开着自动双喷跑出的指法补上双喷按键（两遍重放逐帧核对） |
 | JavaScript | `kart-ai-lab/public/controls.js` | `fingeringDocument`：操作记录换算成指法 |
+| TypeScript | `kart-train/webclone/bench/kartenv.ts`（`dualBoost`） | 训练环境的三种双喷规则：自动、只认按键（AI 榜）、AI 榜规则加环境代按 |
 
-游戏测试用的 `testdata/ai-runs/input.json` 是一份标准指法。
+`kart-train/webclone/live/fingering-cases.json` 是共用的用例：每个用例标明是否符合标准、AI 榜是否接收、能否升级、按键是否依赖自动双喷。训练面板的 TypeScript 和 Python 实现都跑这一份；在本仓库里，TypeScript 测试还会把每个用例交给游戏的 `parseAIInput`，结论必须一致。游戏测试用的 `testdata/ai-runs/input.json` 也在训练面板的测试里。
 
 ```bash
+# 训练面板（在 kart-train/ 里）；bench 里的 test-dual-boost.cjs 在真实赛道和车辆上核对双喷规则
+python webclone/run_tests.py --only live,rl,bench
 # kart-ai-lab（在 kart-ai-lab/ 里）
 node --test tests/fingering.test.mjs
 # 游戏与服务端
@@ -146,4 +190,4 @@ cd client && node --import ./src/physics/node-raw-test-hook.mjs --import tsx --t
 cd server-go && go test ./internal/data/airuns
 ```
 
-修改标准时，上表三处要一起改。
+修改标准时，上表各处和共用用例要一起改。

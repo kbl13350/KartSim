@@ -1,0 +1,152 @@
+{
+ "/api/account": {
+  "status": 200,
+  "bytes": 407,
+  "file": "api_account.json"
+ },
+ "/api/account/profile": {
+  "status": 0,
+  "bytes": 30,
+  "file": "api_account_profile.json"
+ },
+ "/api/announcements": {
+  "status": 200,
+  "bytes": 301,
+  "file": "api_announcements.json"
+ },
+ "/api/notices": {
+  "status": 200,
+  "bytes": 331,
+  "file": "api_notices.json"
+ },
+ "/api/careers": {
+  "status": 0,
+  "bytes": 45,
+  "file": "api_careers.json"
+ },
+ "/api/club": {
+  "status": 0,
+  "bytes": 103,
+  "file": "api_club.json"
+ },
+ "/api/club/members": {
+  "status": 405,
+  "bytes": 31,
+  "file": "api_club_members.json"
+ },
+ "/api/club/house": {
+  "status": 0,
+  "bytes": 103,
+  "file": "api_club_house.json"
+ },
+ "/api/dictionary": {
+  "status": 200,
+  "bytes": 32236,
+  "file": "api_dictionary.json"
+ },
+ "/api/emblems": {
+  "status": 200,
+  "bytes": 72,
+  "file": "api_emblems.json"
+ },
+ "/api/expedition": {
+  "status": 200,
+  "bytes": 5618,
+  "file": "api_expedition.json"
+ },
+ "/api/expedition/crew": {
+  "status": 200,
+  "bytes": 153,
+  "file": "api_expedition_crew.json"
+ },
+ "/api/expedition/tokens": {
+  "status": 405,
+  "bytes": 31,
+  "file": "api_expedition_tokens.json"
+ },
+ "/api/inventory": {
+  "status": 200,
+  "bytes": 502,
+  "file": "api_inventory.json"
+ },
+ "/api/license": {
+  "status": 200,
+  "bytes": 12253,
+  "file": "api_license.json"
+ },
+ "/api/lobby/promos": {
+  "status": 200,
+  "bytes": 420,
+  "file": "api_lobby_promos.json"
+ },
+ "/api/lottery/items": {
+  "status": 200,
+  "bytes": 475823,
+  "file": "api_lottery_items.json"
+ },
+ "/api/lottery/treasure-hunt": {
+  "status": 200,
+  "bytes": 5972,
+  "file": "api_lottery_treasure-hunt.json"
+ },
+ "/api/messenger": {
+  "status": 404,
+  "bytes": 22,
+  "file": "api_messenger.json"
+ },
+ "/api/myroom/careers": {
+  "status": 405,
+  "bytes": 31,
+  "file": "api_myroom_careers.json"
+ },
+ "/api/myroom/dictionary": {
+  "status": 405,
+  "bytes": 31,
+  "file": "api_myroom_dictionary.json"
+ },
+ "/api/myroom/emblems": {
+  "status": 405,
+  "bytes": 31,
+  "file": "api_myroom_emblems.json"
+ },
+ "/api/quests": {
+  "status": 200,
+  "bytes": 6569,
+  "file": "api_quests.json"
+ },
+ "/api/reward-box": {
+  "status": 200,
+  "bytes": 38,
+  "file": "api_reward-box.json"
+ },
+ "/api/shop/catalog": {
+  "status": 200,
+  "bytes": 3059822,
+  "file": "api_shop_catalog.json"
+ },
+ "/api/shop/free-coupon": {
+  "status": 200,
+  "bytes": 95,
+  "file": "api_shop_free-coupon.json"
+ },
+ "/api/timeattack/featured": {
+  "status": 200,
+  "bytes": 1853,
+  "file": "api_timeattack_featured.json"
+ },
+ "/api/timeattack/ranking?scope=all&offset=0&limit=50": {
+  "status": 400,
+  "bytes": 26,
+  "file": "api_timeattack_ranking.json"
+ },
+ "/api/timeattack/missions?season=0": {
+  "status": 400,
+  "bytes": 26,
+  "file": "api_timeattack_missions.json"
+ },
+ "/api/club/list?offset=0&limit=20": {
+  "status": 200,
+  "bytes": 304,
+  "file": "api_club_list.json"
+ }
+}

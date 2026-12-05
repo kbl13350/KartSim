@@ -1,0 +1,858 @@
+{
+ "table": {
+  "version": "76a50b49c376987ca31ff5aeaf85bc11a8f0ddd0d482cbdf8ba02f099a168b2d",
+  "licenses": [
+   {
+    "level": 1,
+    "name": "新手",
+    "steps": [
+     {
+      "step": 1,
+      "mission": 0,
+      "rule": "drill",
+      "name": "行驶练习",
+      "icon": "missionIcon_beginner_1_drive",
+      "track": "village_C005",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 10802,
+      "setup": {
+       "hideMiniMap": true,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 2,
+      "mission": 1,
+      "rule": "item",
+      "name": "获得道具",
+      "icon": "missionIcon_beginner_2_getitem",
+      "track": "village_L01_02",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 10000,
+      "stockId": 15921,
+      "setup": {
+       "cubeItem": "booster",
+       "limitMs": 10000,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 3,
+      "mission": 20,
+      "rule": "time",
+      "name": "弯道练习 1",
+      "icon": "missionIcon_beginner_1_drive",
+      "track": "village_L01_04",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 13000,
+      "stockId": 68,
+      "setup": {
+       "limitMs": 13000,
+       "showTimeUI": false,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 4,
+      "mission": 3,
+      "rule": "item",
+      "name": "导弹练习",
+      "icon": "missionIcon_beginner_4_missile",
+      "track": "village_C005",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 30000,
+      "stockId": 590,
+      "setup": {
+       "hideMiniMap": true,
+       "limitMs": 30000,
+       "nonLimitItem": true,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "slots": [
+        "rocket"
+       ],
+       "startTutoScene": "아이템_미사일",
+       "targetArrow": true,
+       "targetName": "target2",
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 5,
+      "mission": 2,
+      "rule": "item",
+      "name": "磁铁练习",
+      "icon": "missionIcon_beginner_7_magnet",
+      "track": "village_C107",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 5500,
+      "stockId": 1129,
+      "setup": {
+       "goalArrow": true,
+       "limitMs": 5500,
+       "nonLimitItem": true,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "slots": [
+        "magnet"
+       ],
+       "targetName": "iron"
+      }
+     },
+     {
+      "step": 6,
+      "mission": 22,
+      "rule": "time",
+      "name": "漂移 1",
+      "icon": "missionIcon_beginner_3_drift",
+      "track": "village_L03_03_short",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 25000,
+      "stockId": 15904,
+      "setup": {
+       "limitMs": 25000
+      }
+     }
+    ]
+   },
+   {
+    "level": 2,
+    "name": "初级",
+    "steps": [
+     {
+      "step": 7,
+      "mission": 20,
+      "rule": "time",
+      "name": "弯道练习 2",
+      "icon": "missionIcon_rookie_5_curve",
+      "track": "village_L02_01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 18000,
+      "stockId": 10887,
+      "setup": {
+       "limitMs": 18000,
+       "showTimeUI": false,
+       "slotCount": 1
+      }
+     },
+     {
+      "step": 8,
+      "mission": 8,
+      "rule": "item",
+      "name": "道具换位卡",
+      "icon": "missionIcon_rookie_7_slotchanger",
+      "track": "village_C107",
+      "laps": 1,
+      "speed": 7,
+      "timeMs": 5400,
+      "stockId": 61,
+      "setup": {
+       "goalArrow": true,
+       "limitMs": 5400,
+       "oneTime": true,
+       "showTimeUI": false,
+       "slots": [
+        "timeBomb",
+        "magnet"
+       ],
+       "targetName": "iron"
+      }
+     },
+     {
+      "step": 9,
+      "mission": 7,
+      "rule": "item",
+      "name": "护盾练习",
+      "icon": "missionIcon_rookie_3_shield",
+      "track": "village_L02_03",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 8000,
+      "stockId": 10801,
+      "setup": {
+       "limitMs": 8000,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "slots": [
+        "shield"
+       ],
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 10,
+      "mission": 20,
+      "rule": "time",
+      "name": "漂移 2",
+      "icon": "missionIcon_rookie_8_drift",
+      "track": "village_L04_01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 18700,
+      "stockId": 16237,
+      "setup": {
+       "limitMs": 18700,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 11,
+      "mission": 2,
+      "rule": "item",
+      "name": "水炸弹练习",
+      "icon": "missionIcon_rookie_1_waterbomb",
+      "track": "village_C108",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 8000,
+      "stockId": 10851,
+      "setup": {
+       "goalArrow": true,
+       "limitMs": 8000,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "slots": [
+        "waterBomb"
+       ],
+       "targetArrow": true
+      }
+     },
+     {
+      "step": 12,
+      "mission": 20,
+      "rule": "time",
+      "name": "倒计时 1",
+      "icon": "missionIcon_rookie_6_timeattack",
+      "track": "forest_I01",
+      "laps": 3,
+      "speed": 7,
+      "timeMs": 106000,
+      "stockId": 15899,
+      "setup": {
+       "limitMs": 106000
+      }
+     }
+    ]
+   },
+   {
+    "level": 3,
+    "name": "L3",
+    "steps": [
+     {
+      "step": 13,
+      "mission": 6,
+      "rule": "item",
+      "name": "逃脱水炸弹",
+      "icon": "missionIcon_L3_1_escape",
+      "track": "village_L03_04",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 13900,
+      "stockId": 10587,
+      "setup": {
+       "limitMs": 13900,
+       "showTimeUI": false,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 14,
+      "mission": 5,
+      "rule": "item",
+      "name": "克服大魔王",
+      "icon": "missionIcon_L3_2_devil",
+      "track": "village_L03_02",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 12000,
+      "stockId": 7120,
+      "setup": {
+       "limitMs": 12000,
+       "showTimeUI": false,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 15,
+      "mission": 4,
+      "rule": "finish",
+      "name": "组队道具赛",
+      "icon": "missionIcon_L3_3_itemteam",
+      "track": "village_L04_05",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 3242,
+      "setup": {
+       "cubeItem": "emp",
+       "limitMs": 20000,
+       "showTimeUI": false,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 16,
+      "mission": 20,
+      "rule": "time",
+      "name": "弯道练习3",
+      "icon": "missionIcon_L3_4_curve",
+      "track": "village_L03_01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 13750,
+      "stockId": 1127,
+      "setup": {
+       "limitMs": 13750,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 17,
+      "mission": 20,
+      "rule": "time",
+      "name": "跳跃漂移",
+      "icon": "missionIcon_L3_5_drift",
+      "track": "village_L04_03",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 18750,
+      "stockId": 4115,
+      "setup": {
+       "limitMs": 18750,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 18,
+      "mission": 20,
+      "rule": "time",
+      "name": "倒计时 2",
+      "icon": "missionIcon_L3_6_timeattack",
+      "track": "village_R01",
+      "laps": 2,
+      "speed": 7,
+      "timeMs": 118500,
+      "stockId": 13132,
+      "setup": {
+       "limitMs": 118500
+      }
+     }
+    ]
+   },
+   {
+    "level": 4,
+    "name": "L2",
+    "steps": [
+     {
+      "step": 19,
+      "mission": 9,
+      "rule": "item",
+      "name": "道具变更卡",
+      "icon": "missionIcon_L2_1_itemchanger",
+      "track": "village_C107",
+      "laps": 1,
+      "speed": 7,
+      "timeMs": 4500,
+      "stockId": 12092,
+      "setup": {
+       "goalArrow": true,
+       "limitMs": 4500,
+       "oneTime": true,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "slots": [
+        "timeBomb",
+        "magnet"
+       ],
+       "targetName": "iron"
+      }
+     },
+     {
+      "step": 20,
+      "mission": 11,
+      "rule": "item",
+      "name": "连续导弹",
+      "icon": "missionIcon_L2_2_missile",
+      "track": "village_L04_02",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 23500,
+      "stockId": 12092,
+      "setup": {
+       "cubeItem": "rocket",
+       "hideMiniMap": true,
+       "limitMs": 23500,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "targetArrow": true,
+       "targetName": "target2",
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 21,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与克莉丝的对决",
+      "icon": "missionIcon_L2_3_shadow",
+      "track": "world_R01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 12092,
+      "rival": {
+       "kartId": 1430,
+       "characterId": 190,
+       "ksv": "L2_3_world_R01_7"
+      },
+      "rivalMs": 95300,
+      "setup": {}
+     },
+     {
+      "step": 22,
+      "mission": 13,
+      "rule": "finish",
+      "name": "追击海盗船长",
+      "icon": "missionIcon_L2_3_shadow",
+      "track": "village_C110",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 12092,
+      "setup": {
+       "cubeItem": "rocket",
+       "limitMs": 47500,
+       "showTimeUI": false,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 23,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与神秘工头的对决",
+      "icon": "missionIcon_L2_3_shadow",
+      "track": "factory_R03",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 12092,
+      "rival": {
+       "kartId": 1364,
+       "characterId": 16,
+       "ksv": "L2_5_factory_R03_7"
+      },
+      "rivalMs": 132280,
+      "setup": {}
+     },
+     {
+      "step": 24,
+      "mission": 20,
+      "rule": "time",
+      "name": "计时赛 3",
+      "icon": "missionIcon_L2_6_timeattack",
+      "track": "pirate_R01",
+      "laps": 2,
+      "speed": 7,
+      "timeMs": 131000,
+      "stockId": 12092,
+      "setup": {
+       "limitMs": 131000
+      }
+     }
+    ]
+   },
+   {
+    "level": 5,
+    "name": "L1",
+    "steps": [
+     {
+      "step": 25,
+      "mission": 5,
+      "rule": "item",
+      "name": "大魔王的干扰",
+      "icon": "missionIcon_L1_1_devil",
+      "track": "village_C114",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 39500,
+      "stockId": 7915,
+      "setup": {
+       "limitMs": 39500,
+       "showTimeUI": false,
+       "slotCount": 1,
+       "slots": [
+        "booster"
+       ],
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 26,
+      "mission": 12,
+      "rule": "finish",
+      "name": "小心海盗船长一伙",
+      "icon": "missionIcon_L1_2_itemteaml",
+      "track": "village_C116",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 7915,
+      "setup": {
+       "limitMs": 40500,
+       "showTimeUI": false,
+       "wrongWayOff": true
+      }
+     },
+     {
+      "step": 27,
+      "mission": 20,
+      "rule": "time",
+      "name": "攻略高架赛道",
+      "icon": "missionIcon_L1_3_overpass",
+      "track": "village_C115",
+      "laps": 1,
+      "speed": 7,
+      "timeMs": 30250,
+      "stockId": 7915,
+      "setup": {
+       "limitMs": 30250
+      }
+     },
+     {
+      "step": 28,
+      "mission": 20,
+      "rule": "time",
+      "name": "攻略滑坡",
+      "icon": "missionIcon_L1_4_downhill",
+      "track": "ice_C001",
+      "laps": 1,
+      "speed": 7,
+      "timeMs": 44500,
+      "stockId": 7915,
+      "setup": {
+       "limitMs": 44500
+      }
+     },
+     {
+      "step": 29,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与海盗船长的对决",
+      "icon": "missionIcon_L1_5_shadow",
+      "track": "castle_R01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 7915,
+      "rival": {
+       "kartId": 1371,
+       "characterId": 9,
+       "ksv": "L1_5_castle_R01_7"
+      },
+      "rivalMs": 128790,
+      "setup": {}
+     },
+     {
+      "step": 30,
+      "mission": 20,
+      "rule": "time",
+      "name": "计时赛 4",
+      "icon": "missionIcon_L1_6_timeattack",
+      "track": "northeu_R01",
+      "laps": 1,
+      "speed": 7,
+      "timeMs": 121250,
+      "stockId": 7915,
+      "setup": {
+       "limitMs": 121250
+      }
+     }
+    ]
+   },
+   {
+    "level": 6,
+    "name": "PRO",
+    "steps": [
+     {
+      "step": 31,
+      "mission": 20,
+      "rule": "time",
+      "name": "计时赛 5",
+      "icon": "btn_proMission1_timeattack_",
+      "track": "fairy_R01",
+      "laps": 2,
+      "speed": 7,
+      "timeMs": 124230,
+      "stockId": 7924,
+      "setup": {
+       "limitMs": 124230
+      }
+     },
+     {
+      "step": 32,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与锁孔对决",
+      "icon": "btn_proMission2_shadow_",
+      "track": "mabi_R01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 7924,
+      "rival": {
+       "kartId": 1381,
+       "characterId": 380,
+       "ksv": "PRO_2_mabi_R01_7"
+      },
+      "rivalMs": 88980,
+      "setup": {}
+     },
+     {
+      "step": 33,
+      "mission": 20,
+      "rule": "time",
+      "name": "计时赛 5",
+      "icon": "btn_proMission1_timeattack_",
+      "track": "china_R02",
+      "laps": 2,
+      "speed": 7,
+      "timeMs": 128840,
+      "stockId": 7924,
+      "setup": {
+       "limitMs": 128840
+      }
+     },
+     {
+      "step": 34,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与月熙的对决",
+      "icon": "btn_proMission2_shadow_",
+      "track": "sword_R01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 7924,
+      "rival": {
+       "kartId": 1365,
+       "characterId": 241,
+       "ksv": "PRO_4_sword_R01_7"
+      },
+      "rivalMs": 99670,
+      "setup": {}
+     },
+     {
+      "step": 35,
+      "mission": 20,
+      "rule": "time",
+      "name": "计时赛 5",
+      "icon": "btn_proMission1_timeattack_",
+      "track": "gold_R02",
+      "laps": 2,
+      "speed": 7,
+      "timeMs": 113380,
+      "stockId": 7924,
+      "setup": {
+       "limitMs": 113380
+      }
+     },
+     {
+      "step": 36,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与莫格瑞的对决",
+      "icon": "btn_proMission2_shadow_",
+      "track": "abyss_R01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 7924,
+      "rival": {
+       "kartId": 1382,
+       "characterId": 291,
+       "ksv": "PRO_6_abyss_R01_7"
+      },
+      "rivalMs": 83940,
+      "setup": {}
+     },
+     {
+      "step": 37,
+      "mission": 20,
+      "rule": "time",
+      "name": "计时赛 5",
+      "icon": "btn_proMission1_timeattack_",
+      "track": "forest_R04",
+      "laps": 1,
+      "speed": 7,
+      "timeMs": 93620,
+      "stockId": 7924,
+      "setup": {
+       "limitMs": 93620
+      }
+     },
+     {
+      "step": 38,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与宙斯的对决",
+      "icon": "btn_proMission2_shadow_",
+      "track": "olympos_R01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 7924,
+      "rival": {
+       "kartId": 1341,
+       "characterId": 332,
+       "ksv": "PRO_8_olympos_R01_7"
+      },
+      "rivalMs": 132420,
+      "setup": {}
+     },
+     {
+      "step": 39,
+      "mission": 20,
+      "rule": "time",
+      "name": "计时赛 5",
+      "icon": "btn_proMission1_timeattack_",
+      "track": "pirate_R02",
+      "laps": 2,
+      "speed": 7,
+      "timeMs": 123580,
+      "stockId": 7924,
+      "setup": {
+       "limitMs": 123580
+      }
+     },
+     {
+      "step": 40,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与麦迪娅的对决",
+      "icon": "btn_proMission2_shadow_",
+      "track": "nemo_R01",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 7924,
+      "rival": {
+       "kartId": 1400,
+       "characterId": 212,
+       "ksv": "PRO_10_nemo_R01_7"
+      },
+      "rivalMs": 98340,
+      "setup": {}
+     },
+     {
+      "step": 41,
+      "mission": 20,
+      "rule": "time",
+      "name": "计时赛 5",
+      "icon": "btn_proMission1_timeattack_",
+      "track": "mine_R03",
+      "laps": 2,
+      "speed": 7,
+      "timeMs": 131820,
+      "stockId": 7924,
+      "setup": {
+       "limitMs": 131820
+      }
+     },
+     {
+      "step": 42,
+      "mission": 21,
+      "rule": "rival",
+      "name": "与路西德对决",
+      "icon": "btn_proMission2_shadow_",
+      "track": "maple_R03",
+      "laps": 0,
+      "speed": 7,
+      "timeMs": 0,
+      "stockId": 7924,
+      "rival": {
+       "kartId": 1421,
+       "characterId": 408,
+       "ksv": "PRO_12_maple_R03_7"
+      },
+      "rivalMs": 106290,
+      "setup": {}
+     }
+    ]
+   }
+  ],
+  "pro": {
+   "emblemId": 8524,
+   "qualify": [
+    {
+     "track": "mine_R01",
+     "speed": 7,
+     "timeMs": 72000
+    },
+    {
+     "track": "forest_R02",
+     "speed": 7,
+     "timeMs": 132000
+    },
+    {
+     "track": "village_R03",
+     "speed": 7,
+     "timeMs": 70000
+    }
+   ]
+  },
+  "proDays": 90,
+  "rewards": {
+   "10587": "迷你莉亚(30 天)",
+   "10801": "棒球头饰(30 天)",
+   "10802": "5千金币卡(1 个)",
+   "10851": "迷你茜茜(30 天)",
+   "10887": "蓝蝶护目镜(7 天)",
+   "1127": "双倍经验卡(7 天)",
+   "1129": "双倍金币卡(7 天)",
+   "12092": "20 酷币",
+   "13132": "飞行导弹钻石(7 天)",
+   "15899": "棉花糖 X(30 天)",
+   "15904": "棉花糖 X(7 天)",
+   "15921": "马桶车 X(7 天)",
+   "16237": "马桶车 X(30 天)",
+   "3242": "道具变更卡(50 个)",
+   "4115": "宝宝(30 天)",
+   "590": "鼠小弟头饰(30 天)",
+   "61": "道具换位卡(50 个)",
+   "68": "蓝色心型气球(30 个)",
+   "7120": "蓝蝶护目镜(30 天)",
+   "7915": "50 酷币",
+   "7924": "100 酷币"
+  }
+ },
+ "state": {
+  "level": 0,
+  "baseLevel": 0,
+  "tryLevel": 1,
+  "proUntil": 0,
+  "proPeriod": "",
+  "proCount": 0,
+  "qualified": false,
+  "period": "2026-11",
+  "periodEnd": 1798732800000,
+  "proSteps": [
+   41,
+   42
+  ],
+  "cleared": [],
+  "records": []
+ }
+}

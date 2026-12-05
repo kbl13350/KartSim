@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 比赛观战</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="back-link" href="/" style="position:fixed;right:14px;bottom:12px;z-index:99999;padding:8px 12px;background:#163042;color:white;border-radius:8px;text-decoration:none">返回训练面板</a>
+  <header>
+    <div><span class="eyebrow">KARTSIM · AI RACE</span><h1 id="race-title">AI 同场竞速</h1></div>
+    <div class="race-meta"><span id="race-meta">正在读取比赛信息…</span><span>真实物理比赛回放 · 原版赛车、车手与动作</span></div>
+  </header>
+  <main>
+    <section id="race-stage" class="stage" aria-label="三维比赛观战" tabindex="-1">
+      <div id="viewport"></div>
+      <div id="racer-names" aria-label="选手名字"></div>
+      <div class="hud"><div><span id="camera-label">跟随 AI 1</span><strong id="clock">00:00.000</strong></div><div id="selected-stat">起跑准备</div></div>
+      <div id="draft-status" class="draft-status"><span id="draft-label">尾流已开启</span><progress id="draft-charge" max="1" value="0" aria-label="尾流蓄力"></progress></div>
+      <div id="mechanic-hud" class="mechanic-hud" hidden>
+        <div class="mechanic-head">
+          <div><b>隐藏机制</b><span id="mechanic-source">回放状态</span></div>
+          <button id="mechanic-hide" type="button" aria-label="收起隐藏机制">收起</button>
+        </div>
+        <div id="mechanic-chips" class="mechanic-chips"></div>
+        <div class="mechanic-legend" aria-label="数值来源图例">
+          <span title="录像中直接记录的状态或事件"><i data-provenance="实"></i>录像</span>
+          <span title="由录像状态精确推算"><i data-provenance="算"></i>推算</span>
+          <span title="录像没有记录，只能按规则估算"><i data-provenance="估"></i>估算</span>
+        </div>
+        <div class="mechanic-main">
+          <div class="mechanic-speed"><strong id="mechanic-speed" data-provenance="实" title="录像中的 km/h 列">0</strong><span>km/h</span><em id="mechanic-accel" data-provenance="算" title="由相邻回放速度差精确推算">±0</em></div>
+          <div class="mechanic-angle"><span data-provenance="算" title="由录像速度和车体朝向精确推算">侧滑</span><b id="mechanic-slip">0°</b><em id="mechanic-steer" data-provenance="实" title="录像中的归一化转向量">转 0.00</em>
+            <div class="mechanic-angle-track"><i id="mechanic-slip-fill"></i></div>
+          </div>
+        </div>
+        <div class="mechanic-line" title="漂移时长来自录像；集气进度按持续时间估算"><span data-provenance="估">漂移集气</span><div class="mechanic-bar mechanic-drift-bar"><i id="mechanic-drift-fill"></i><u></u><u></u></div><b id="mechanic-drift-value">—</b></div>
+        <div class="mechanic-line" title="漂移结束后的 0.5 秒可小喷机会窗，按规则估算；触发瞬间窗口结束"><span data-provenance="估">可小喷机会</span><div class="mechanic-bar"><i id="mechanic-mini-open-fill"></i></div><b id="mechanic-mini-open-value">—</b></div>
+        <div class="mechanic-line" title="录像中的小喷激活状态；游戏内松开前进键可以取消"><span data-provenance="实">小喷进行</span><div class="mechanic-bar"><i id="mechanic-mini-fill"></i></div><b id="mechanic-mini-value">—</b></div>
+        <div class="mechanic-notes">
+          <span id="mechanic-note" class="mechanic-note-line">等待机制触发</span>
+          <span id="mechanic-next" class="mechanic-next-line"></span>
+        </div>
+      </div>
+      <div id="key-hud" class="key-hud" data-style="current" role="group" aria-label="实时按键" hidden>
+        <div class="key-hud-head"><b>实时按键</b><span id="key-hud-source"></span><em id="key-hud-rate"></em></div>
+        <div id="key-hud-live">
+          <div id="key-caps" class="key-caps"></div>
+          <div class="key-hud-info" title="当前按住的键，以及已经按了多久"><b id="key-hud-combo">—</b><span id="key-hud-held"></span></div>
+          <div class="key-hud-next" title="下一次换键，以及当前是第几个物理拍（每拍 16 毫秒）"><span id="key-hud-next"></span><em id="key-hud-tick"></em></div>
+          <div class="key-roll" title="指法滚动条：白线是现在，右侧是接下来约 2 秒要按的键">
+            <div id="key-roll-labels" class="key-roll-labels" aria-hidden="true"></div>
+            <canvas id="key-roll" aria-hidden="true"></canvas>
+          </div>
+        </div>
+        <p id="key-hud-empty" class="key-hud-empty" hidden></p>
+      </div>
+      <div id="countdown" class="countdown"></div>
+      <div id="loading"><strong id="load-title">正在准备比赛</strong><span id="load-detail">读取本机游戏资源…</span></div>
+      <div class="stage-note">鼠标拖动环绕 · 滚轮拉近 · 空格暂停 · P 游玩视角 · K 键位 · F 全屏 · Esc 返回</div>
+    </section>
+    <aside>
+      <div class="aside-head"><h2>实时排名</h2><span id="finish-count">0 / 0 完赛</span></div>
+      <div id="leaderboard"></div>
+      <div class="camera-controls"><label for="camera">观战镜头</label><select id="camera"><option value="follow">跟随选中赛车</option><option value="play">游玩视角（原版追尾）</option><option value="leader">跟随领跑者</option><option value="pack">俯瞰车群</option><option value="overview">全赛道</option><option value="free">自由镜头</option></select></div>
+      <p id="rules-note" class="aside-note">点击车手切换跟随。每辆车独立计时。本局使用已有 AI，不更新模型。</p>
+    </aside>
+  </main>
+  <footer>
+    <div class="buttons"><button id="play" class="primary" disabled>播放比赛</button><button id="camera-play" aria-pressed="false" title="P 切换原版追尾驾驶视角" disabled>游玩视角</button><button id="restart" disabled>重新起跑</button><button id="draft-highlight" disabled>看尾流爆发</button><button id="mechanic-toggle" aria-pressed="true" title="M 切换隐藏机制 HUD 与时间轴" disabled>隐藏机制</button><button id="keys-toggle" aria-pressed="true" title="K 切换实时按键与指法时间轴" disabled>隐藏键位</button><button id="fullscreen" aria-pressed="false" aria-controls="race-stage" title="纯游戏画面，只保留选手名字和键位；F 切换，Esc 返回" disabled>游戏全屏</button><label for="speed">播放速度</label><select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="duration"></span></div>
+    <div class="sound-controls"><button id="sound" aria-pressed="false" disabled>开启音效</button><label for="volume">音量</label><input id="volume" aria-label="音效音量" type="range" min="0" max="100" step="1" value="40"><output id="sound-status" aria-live="polite">仅播放当前观看车辆</output></div>
+    <div class="timeline-stack">
+      <label class="timeline-label" for="timeline">比赛进度</label><input id="timeline" aria-label="比赛进度" type="range" min="0" max="1" step="0.016" value="0" disabled>
+      <div id="mechanic-rail" class="mechanic-rail" role="group" aria-label="隐藏机制时间轴" hidden>
+        <div id="mechanic-rail-labels" class="mechanic-rail-labels"></div>
+        <div id="mechanic-rail-body" class="mechanic-rail-body">
+          <div id="mechanic-rail-lanes" class="mechanic-rail-lanes"></div>
+          <div id="mechanic-marks" class="mechanic-marks"></div>
+          <i id="mechanic-playhead" class="mechanic-playhead"></i>
+        </div>
+      </div>
+      <div id="key-rail" class="key-rail" role="group" aria-label="指法时间轴" title="指法时间轴：整场每个键的按住区间 · 点击跳转" hidden>
+        <div id="key-rail-labels" class="key-rail-labels"></div>
+        <div id="key-rail-body" class="key-rail-body">
+          <canvas id="key-rail-canvas" aria-hidden="true"></canvas>
+          <i id="key-rail-playhead" class="key-rail-playhead"></i>
+        </div>
+      </div>
+    </div>
+    <div id="race-summary">真实物理比赛回放 · 16 ms 同步推进</div>
+  </footer>
+  <script type="module" src="viewer.js"></script>
+  <output id="render-stats" hidden></output>
+</body>
+</html>

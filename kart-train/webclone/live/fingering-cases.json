@@ -1,0 +1,2311 @@
+{
+ "about": "指法标准的共用用例（FINGERING_STANDARD.md）。standard：是否符合标准；ranked：游戏的 AI 榜现在是否接收；upgradable：不符合标准时能否自动升级；loads：本地工具能否读取（缺省为能）；warns：读取时是否提示扩展字段被忽略；autoDualBoost：按键是否依赖自动双喷（缺省为否；是的话要先补上双喷按键才给精简版）。webclone/live/test-live-trajectory.cjs、webclone/rl/test_fingering.py 和游戏自己的解析函数都用这一份。",
+ "cases": [
+  {
+   "name": "core-only",
+   "note": "只有标准核心：AI 榜读取的全部内容",
+   "standard": true,
+   "ranked": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "with-diagnostics",
+   "note": "训练面板导出的完整文件：核心加诊断扩展",
+   "standard": true,
+   "ranked": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16,
+     "tickHz": 62.5,
+     "repeat": 2,
+     "decisionMs": 32,
+     "decisionHz": 31.25,
+     "actionGranularity": "per-physics-tick"
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587,
+      "name": "疾影迅"
+     },
+     "laps": 2,
+     "trackName": "城镇 高速公路",
+     "flyingPet": {
+      "equipped": false,
+      "itemId": null
+     },
+     "raceMs": 32,
+     "ticks": 3,
+     "state": "finished",
+     "mode": "个人",
+     "speedVersion": "国服",
+     "speedTier": "标准",
+     "speed": 7,
+     "booster": 0
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": false,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 3,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": [],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     }
+    ],
+    "source": "training-model",
+    "exportedAt": "2026-12-04T00:00:00.000Z",
+    "start": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     3
+    ]
+   },
+   "autoDualBoost": true
+  },
+  {
+   "name": "bogus-diagnostics",
+   "note": "扩展字段写错不影响标准：重放只看按键事件",
+   "standard": true,
+   "ranked": true,
+   "warns": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2,
+     "raceMs": 1,
+     "state": "finished"
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ],
+    "start": [
+     9999,
+     9999,
+     9999
+    ],
+    "environment": {
+     "tuning": {
+      "forwardAccel": 999999
+     }
+    }
+   }
+  },
+  {
+   "name": "all-standard-actions",
+   "note": "标准允许游戏的九个驾驶动作编号",
+   "standard": true,
+   "ranked": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": [
+       {
+        "action": 6,
+        "down": true
+       },
+       {
+        "action": 6,
+        "down": false
+       },
+       {
+        "action": 8,
+        "down": true
+       },
+       {
+        "action": 11,
+        "down": true
+       },
+       {
+        "action": 11,
+        "down": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "team-nitro-other-slot",
+   "note": "",
+   "standard": true,
+   "ranked": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 4,
+      "resourceVersion": "p3553",
+      "personalNitro": false,
+      "startSlot": 3
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "track-case-insensitive",
+   "note": "",
+   "standard": true,
+   "ranked": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "VILLAGE_r01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "dual-boost-taps-written",
+   "note": "训练面板的导出，双喷已由指法里的氮气键点按触发（race.dualBoostAuto 为 false）",
+   "standard": true,
+   "ranked": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16,
+     "tickHz": 62.5,
+     "repeat": 2,
+     "decisionMs": 32,
+     "decisionHz": 31.25,
+     "actionGranularity": "per-physics-tick"
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587,
+      "name": "疾影迅"
+     },
+     "laps": 2,
+     "trackName": "城镇 高速公路",
+     "flyingPet": {
+      "equipped": false,
+      "itemId": null
+     },
+     "raceMs": 32,
+     "ticks": 3,
+     "state": "finished",
+     "mode": "个人",
+     "speedVersion": "国服",
+     "speedTier": "标准",
+     "speed": 7,
+     "booster": 0,
+     "dualBoostAuto": false,
+     "dualBoostTaps": 1
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": false,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 3,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": [],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     }
+    ],
+    "source": "training-model",
+    "exportedAt": "2026-12-04T00:00:00.000Z",
+    "start": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     3
+    ]
+   }
+  },
+  {
+   "name": "auto-dual-boost-flag",
+   "note": "文件自己写明是开着自动双喷跑出的：AI 榜会收，但跑出来不一样，要先补上双喷按键",
+   "standard": true,
+   "ranked": true,
+   "autoDualBoost": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2,
+     "dualBoostAuto": true
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "bogus-dual-boost-flag",
+   "note": "race.dualBoostAuto 不是布尔值：忽略并提示，按文件来源判断（AI 驾驶页面的导出是开着自动双喷的）",
+   "standard": true,
+   "ranked": true,
+   "autoDualBoost": true,
+   "warns": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2,
+     "dualBoostAuto": "no"
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ],
+    "source": "web-live"
+   }
+  },
+  {
+   "name": "retro-region",
+   "note": "是标准文件，但 AI 榜目前只收国服",
+   "standard": true,
+   "ranked": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服复古",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "other-resource-version",
+   "note": "",
+   "standard": true,
+   "ranked": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3600",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "legacy-held-keys",
+   "note": "标准之前的导出：只有按住状态，没有按键事件和比赛配置",
+   "standard": false,
+   "ranked": false,
+   "upgradable": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16,
+     "tickHz": 62.5,
+     "repeat": 2,
+     "decisionMs": 32,
+     "decisionHz": 31.25,
+     "actionGranularity": "per-physics-tick"
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587,
+      "name": "疾影迅"
+     },
+     "laps": 2,
+     "trackName": "城镇 高速公路",
+     "flyingPet": {
+      "equipped": false,
+      "itemId": null
+     },
+     "raceMs": 32,
+     "ticks": 3,
+     "state": "finished",
+     "mode": "个人",
+     "speedVersion": "国服",
+     "speedTier": "标准",
+     "speed": 7,
+     "booster": 0
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": false,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 3,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     }
+    ],
+    "source": "training-model",
+    "exportedAt": "2026-12-04T00:00:00.000Z",
+    "start": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     3
+    ]
+   },
+   "autoDualBoost": true
+  },
+  {
+   "name": "legacy-virtual-map",
+   "note": "带空气墙的训练图：升级后写它所基于的真实赛道",
+   "standard": false,
+   "ranked": false,
+   "upgradable": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16,
+     "tickHz": 62.5,
+     "repeat": 2,
+     "decisionMs": 32,
+     "decisionHz": 31.25,
+     "actionGranularity": "per-physics-tick"
+    },
+    "race": {
+     "trackId": "village_R01-vw-test",
+     "kart": {
+      "itemId": 1587,
+      "name": "疾影迅"
+     },
+     "laps": 2,
+     "trackName": "城镇 高速公路",
+     "flyingPet": {
+      "equipped": false,
+      "itemId": null
+     },
+     "raceMs": 32,
+     "ticks": 3,
+     "state": "finished",
+     "mode": "个人",
+     "speedVersion": "国服",
+     "speedTier": "标准",
+     "speed": 7,
+     "booster": 0
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": false,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 3,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     }
+    ],
+    "source": "training-model",
+    "exportedAt": "2026-12-04T00:00:00.000Z",
+    "start": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     3
+    ]
+   },
+   "autoDualBoost": true
+  },
+  {
+   "name": "missing-configuration",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "missing-edges-on-one-tick",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "wrong-format",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-actions-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "wrong-tick-length",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 32
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "gap-in-ticks",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 48,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "unknown-action",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 7,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "down-not-boolean",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": 1
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "kart-mismatch",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1588,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "track-mismatch",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R02",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "laps-out-of-range",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 10
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "start-slot-out-of-range",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 9
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "too-many-edges",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": [
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "empty-ticks",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": []
+   }
+  }
+ ]
+}

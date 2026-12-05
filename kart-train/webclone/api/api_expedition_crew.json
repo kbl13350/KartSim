@@ -1,0 +1,18 @@
+{
+ "characters": [
+  {
+   "itemId": 2,
+   "specific": 0
+  }
+ ],
+ "karts": [
+  {
+   "itemId": 0,
+   "kartKey": "practiceKart",
+   "specific": 0,
+   "level": 0,
+   "parts": 0
+  }
+ ],
+ "friends": []
+}

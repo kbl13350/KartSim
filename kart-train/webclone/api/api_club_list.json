@@ -1,0 +1,29 @@
+{
+ "clubs": [
+  {
+   "id": 1,
+   "name": "顺手快递",
+   "intro": "顺丰哪有顺手快",
+   "mark": 452,
+   "frame": 2,
+   "level": 1,
+   "facilities": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "master": "sky01",
+   "members": 41,
+   "maxMembers": 100,
+   "cs": 218,
+   "csWeek": 75,
+   "budget": 400000,
+   "autoJoin": false,
+   "createdAt": 1791572789024
+  }
+ ],
+ "page": 0,
+ "perPage": 15,
+ "total": 1
+}

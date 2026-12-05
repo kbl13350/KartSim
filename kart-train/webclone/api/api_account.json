@@ -1,0 +1,32 @@
+{
+ "account": {
+  "username": "offline",
+  "nickname": "离线车手",
+  "admin": false,
+  "createdAt": 1794929281324
+ },
+ "progress": {
+  "level": 1,
+  "exp": 0,
+  "levelExp": 0,
+  "nextLevelExp": 70,
+  "glove": "노랑5",
+  "gloveName": "黄色手套5",
+  "maxLevel": 126,
+  "tryLevel": 1,
+  "license": 0,
+  "proUntil": 0
+ },
+ "wallet": {
+  "coupon": 0,
+  "lucci": 0,
+  "koin": 0
+ },
+ "stats": {
+  "races": 0,
+  "wins": 0,
+  "podiums": 0,
+  "points": 0
+ },
+ "onboarded": true
+}
