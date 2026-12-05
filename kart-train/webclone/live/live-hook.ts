@@ -139,9 +139,15 @@ const selectedKart = (host: any): number => host.session.selection?.vehicleItemI
 const kartName = (file: DriverFile | Trajectory) => file.kartName ?? "练习用卡丁车 V1";
 let loading = "正在读 AI 司机…";
 type DriveMode = "manual" | "ai" | "replay";
-let driveMode: DriveMode = "ai";
+/**
+ * Whether the page was opened for AI driving: the training panel's "AI 驾驶" link adds ?ai to the address.
+ * Only then are the 驾驶模式 panel and the AI driver list on the page, and only then may a driver or a recording
+ * take the wheel. Opened plainly, the page is the game: nothing is drawn over it and the player drives.
+ */
+const AI_PAGE = typeof location !== "undefined" && /(?:^\?|&)ai(?:=|&|$)/.test(location.search ?? "");
+let driveMode: DriveMode = AI_PAGE ? "ai" : "manual";
 let lastAutoMode: DriveMode = "ai";
-let enabled = true;
+let enabled = AI_PAGE;
 let updateControls = () => {};
 let readyController: any;
 let launching: DriverFile | Trajectory | undefined;
@@ -183,7 +189,7 @@ async function refreshKeyStyle(): Promise<void> {
   } catch { /* Keep the current style when preferences cannot be read. */ }
 }
 function showKeys(keys?: Partial<DriverKeys>): void {
-  if (typeof document === "undefined") return;
+  if (typeof document === "undefined" || !AI_PAGE) return;
   if (!keysVisible) keys = undefined;
   if (!keyBox && !keys) return;
   if (!keyBox) {
@@ -263,6 +269,7 @@ function show(text: string, files?: DriverFile[]): void {
   if (typeof document === "undefined") return;
   if (text === shown) return;
   shown = text;
+  if (!AI_PAGE) return;  // the game as it is: no AI driver list over it
   if (!box) {
     const style = document.createElement("style");
     style.textContent = `
@@ -981,14 +988,16 @@ export function aiAllowsDrivingStep(stage: any, nowMs: number): boolean {
 
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", event => {
-    if (event.code !== "F8" || event.repeat) return;
+    if (!AI_PAGE || event.code !== "F8" || event.repeat) return;
     event.preventDefault();
     selectMode(enabled ? "manual" : lastAutoMode);
   }, true);
   // for the self-test (live.py selftest) and for looking around in the console
   (window as any).__aiLive = {
     clock,
-    get enabled() { return enabled; }, set enabled(value: boolean) { selectMode(value ? lastAutoMode : "manual"); },
+    /** Opened for AI driving (?ai); otherwise this is the plain game and nothing here takes the wheel. */
+    aiPage: AI_PAGE,
+    get enabled() { return enabled; }, set enabled(value: boolean) { if (AI_PAGE) selectMode(value ? lastAutoMode : "manual"); },
     get mode() { return driveMode; },
     get loading() { return loading; },
     get drivers() { return [...drivers.keys()]; },
@@ -1001,6 +1010,9 @@ if (typeof window !== "undefined") {
     get kart() { return kart; },
     get keyStyle() { return keyStyle; },
   };
-  const initialize = () => { mountImport(); void loadDrivers(); void refreshKeyStyle(); };
+  const initialize = () => {
+    if (!AI_PAGE) { loading = ""; return; }
+    mountImport(); void loadDrivers(); void refreshKeyStyle();
+  };
   if (document.body) initialize(); else window.addEventListener("DOMContentLoaded", initialize);
 }

@@ -51,7 +51,8 @@ const moduleOut = { exports: {} };
 const window = { addEventListener: (event, handler) => { events[event] = handler; } };
 const posts = [];
 const preferences = new Map();
-const context = vm.createContext({ document, window, module: moduleOut, exports: moduleOut.exports, console: { ...console, error() {} },
+const context = vm.createContext({ document, window, location: { search: mode === 'plain' ? '' : '?ai' },  // ?ai: opened for AI driving, as the panel's link does
+  module: moduleOut, exports: moduleOut.exports, console: { ...console, error() {} },
   localStorage: { getItem: key => preferences.get(key) ?? null, setItem: (key,value) => preferences.set(key,value) },
   require: name => modules[name], fetch: async (path, options) => { if (path === '/ai/appearance') return { ok: true, status: 200, json: async () => ({ settings: { keyStyle } }) };
     if (options?.method === 'POST') posts.push(JSON.parse(options.body));
@@ -60,7 +61,7 @@ const source = fs.readFileSync(path.join(__dirname, 'live-hook.ts'), 'utf8');
 vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2022' }).code, context);
 (async () => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
-    assert.equal(window.__aiLive.drivers.length, 1);
+    if (mode !== 'plain') assert.equal(window.__aiLive.drivers.length, 1);
   const held = new Set(), transitions=[];
   const synchronized = [];
   const physics = { dualBoostAuto: true, setDualBoostAuto(enabled) { this.dualBoostAuto = enabled; },
@@ -71,6 +72,28 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     getPhysics: () => physics, getTrack: () => ({ data: { trackId: 'test', sections: [], lapTarget: 1 }, surface: {}, getRouteState: () => ({ section: 0 }) }),
     shell: { halted: false } };
   const hook = moduleOut.exports;
+  if (mode === 'plain') {
+    // Opened as the game (no ?ai): nothing is drawn over it, no driver file is read, nobody takes the wheel.
+    assert.equal(window.__aiLive.aiPage, false);
+    assert.deepEqual([window.__aiLive.mode, window.__aiLive.enabled, window.__aiLive.drivers.length], ['manual', false, 0]);
+    assert.equal(document.body.children.length, 0, 'no 驾驶模式 panel, no AI driver list, no key display');
+    hook.aiReadyShown({});
+    hook.aiBeforePlacement(host);
+    hook.aiBeforeInput({ host }, 16);  // the countdown of a time-attack race on a map that has an AI driver
+    lifecycle.phase = 2; hook.aiBeforeInput({ host }, 132);
+    assert.equal(window.__aiLive.race, undefined, 'the player drives');
+    assert.equal(clock.held, false);
+    assert.equal(transitions.length, 0);
+    assert.equal(hook.aiKeepsRecord(host), true, 'and the race is the player\'s own record');
+    assert.equal(hook.aiAllowsDrivingStep({ host }, 148), true);
+    events.keydown?.({ code: 'F8', repeat: false, preventDefault() { throw new Error('F8 is not taken from the game here'); } });
+    window.__aiLive.enabled = true;
+    assert.equal(window.__aiLive.enabled, false, 'AI driving is not switched on in a page opened as the game');
+    assert.equal(document.body.children.length, 0);
+    assert.equal(posts.length, 0, 'nothing is exported either');
+    console.log('PASS opened without ?ai the page is the plain game: no panels, no AI driver, the player drives and keeps the record');
+    return;
+  }
   const controls=document.body.children.find(el=>el.className==='ks-ai-import');
   const descendants=el=>[el,...el.children.flatMap(descendants)];
   const findControl=text=>descendants(controls).find(el=>el.textContent===text);

@@ -88,7 +88,8 @@ if (SIXTY_HZ) await send("Page.addScriptToEvaluateOnNewDocument", { source: `(()
   window.requestAnimationFrame = callback => { const id = ++nextId; queue.set(id, callback); post(); return id; };
   window.cancelAnimationFrame = id => { queue.delete(id); };
 })();` });
-await send("Page.navigate", { url });
+// ?ai: the page opened for AI driving, as the panel's "AI 驾驶" link opens it (opened plainly it is the game itself).
+await send("Page.navigate", { url: new URL("?ai", url).href });
 await until("页面载入", `!!(window.__aiLive && window.__kartRenderQaApp && (document.querySelector("input[type=password]") || ${clickable("计时挑战赛")}))`, 90);
 // The offline server takes any name and password; these are made up for the test.
 await evaluate(`(() => {

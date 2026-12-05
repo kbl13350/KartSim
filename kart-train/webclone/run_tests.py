@@ -33,6 +33,7 @@ TEST_GROUPS = [
         ["node", "test-live-hook.cjs", "watch-pin-repeat"],
         ["node", "test-live-hook.cjs", "countdown"],
         ["node", "test-live-hook.cjs", "build"],
+        ["node", "test-live-hook.cjs", "plain"],
         ["node", "test-live-clock.cjs"],
         ["node", "test-live-driver.cjs"],
         ["node", "test-live-appearance.cjs"],

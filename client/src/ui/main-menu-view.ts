@@ -7,6 +7,7 @@ import { loadRiderSchoolArt, type RiderSchoolArt } from "./rider-school-art";
 import { gameLocale, resourceText, tr } from "../i18n/locale";
 import { loadTrainingCatalog, loadTrainingPageArt, type TrainingCatalog,
   type TrainingLesson, type TrainingPageArt } from "../training/training-catalog";
+import { AI_TRAINING_ROOM_URL, isLocalDeployment } from "./local-deployment";
 
 /**
  * The release MainMenuStage home, stage_mainMenu.rho/mq_window@cn.bml
@@ -1172,12 +1173,11 @@ export class MainMenuView {
     };
     if (this.options.onReplayImport)
       button("replay-import", tr("导入录像 .ksv"), { x: rect.x + 576, y: rect.y + 2, width: 164, height: 30 }, this.options.onReplayImport);
-    // The AI training panel (kart-train/) runs on the player's own computer and is not part of an online
-    // deployment: the button is offered only where the game itself is opened on that computer.
-    if (this.options.onReplayImport && typeof window !== "undefined" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(window.location?.hostname))
-      button("replay-ai-train", tr("AI 训练面板"), { x: rect.x + 392, y: rect.y + 2, width: 164, height: 30 }, () => {
-        window.open("http://127.0.0.1:8890/", "_blank", "noopener");
+    // AI 训练室 (the training panel of kart-train/) runs on the player's own computer and is not part of an
+    // online deployment: the button is offered in a local deployment only, like its 快速进入 entry on the home page.
+    if (this.options.onReplayImport && isLocalDeployment())
+      button("replay-ai-train", tr("AI 训练室"), { x: rect.x + 392, y: rect.y + 2, width: 164, height: 30 }, () => {
+        window.open(AI_TRAINING_ROOM_URL, "kartsim-ai-training");
       });
     let listTop = rect.y + toolbarHeight;
     if (tab === "other") {

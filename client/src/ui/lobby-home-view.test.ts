@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  DEFAULT_QUICK_ENTRIES, MAX_QUICK_ENTRIES, QUICK_ENTRIES, loadQuickEntries, quickEntry,
-  saveQuickEntries,
+  DEFAULT_QUICK_ENTRIES, MAX_QUICK_ENTRIES, QUICK_ENTRIES, defaultQuickEntries, loadQuickEntries, offeredQuickEntries,
+  quickEntry, saveQuickEntries,
 } from "./lobby-home-view";
 
 function memoryStorage(initial?: string) {
@@ -18,9 +18,9 @@ function memoryStorage(initial?: string) {
 test("大厅快速进入默认六项（AI 大赛在卡丁城上面，地图工坊替换暂未开放的赛道对决），且每项都有去处", () => {
   assert.deepEqual(DEFAULT_QUICK_ENTRIES.map(id => quickEntry(id)?.title),
     ["AI 大赛", "卡丁城", "竞速个人赛", "无限加速个人赛", "计时挑战赛", "地图工坊"]);
-  assert.equal(DEFAULT_QUICK_ENTRIES.length, MAX_QUICK_ENTRIES);
+  assert.equal(DEFAULT_QUICK_ENTRIES.length + 1, MAX_QUICK_ENTRIES, "room for the entry a local deployment adds");
   assert.equal(quickEntry("aiRanking")?.kind, "aiRanking");
-  assert.deepEqual(QUICK_ENTRIES.slice(0, 2).map(entry => entry.id), ["aiRanking", "city"]);
+  assert.deepEqual(offeredQuickEntries(false).slice(0, 2).map(entry => entry.id), ["aiRanking", "city"]);
   assert.equal(quickEntry("trackDuel")?.kind, "unavailable");
   for (const entry of QUICK_ENTRIES) {
     if (entry.kind === "multiplayer") assert.ok(entry.channel, entry.id);
@@ -52,6 +52,26 @@ test("AI 大赛加入之前保存过的快速进入，会在最上面补上一�
   assert.deepEqual(loadQuickEntries(earlier), ["city", "grip"]);
   saveQuickEntries(["grip", "aiRanking"], earlier);
   assert.deepEqual(loadQuickEntries(earlier), ["grip", "aiRanking"], "and where the player put it");
+});
+
+test("AI 训练室只在本地部署时提供，排在 AI 大赛下面、卡丁城上面", () => {
+  assert.deepEqual([quickEntry("aiTraining")?.kind, quickEntry("aiTraining")?.localOnly], ["aiTraining", true]);
+  // Online: neither on the list nor among the choices of 快速进入设置.
+  assert.ok(!offeredQuickEntries(false).some(entry => entry.localOnly));
+  assert.deepEqual(defaultQuickEntries(false), DEFAULT_QUICK_ENTRIES);
+  assert.deepEqual(loadQuickEntries(memoryStorage(JSON.stringify(["aiTraining", "city"])), false), ["aiRanking", "city"],
+    "an id this page does not offer is dropped");
+  // A local deployment: seven entries by default.
+  assert.deepEqual(defaultQuickEntries(true).map(id => quickEntry(id)?.title),
+    ["AI 大赛", "AI 训练室", "卡丁城", "竞速个人赛", "无限加速个人赛", "计时挑战赛", "地图工坊"]);
+  assert.equal(defaultQuickEntries(true).length, MAX_QUICK_ENTRIES);
+  assert.deepEqual(loadQuickEntries(memoryStorage(), true), defaultQuickEntries(true));
+  // A choice saved locally when only AI 大赛 had been added gets AI 训练室 once, in its place.
+  const local = memoryStorage(JSON.stringify(["aiRanking", "city", "grip"]));
+  local.setItem("kartsim.lobbyQuickEntriesSeen", JSON.stringify(["aiRanking"]));
+  assert.deepEqual(loadQuickEntries(local, true), ["aiRanking", "aiTraining", "city", "grip"]);
+  saveQuickEntries(["aiRanking", "city"], local, true);
+  assert.deepEqual(loadQuickEntries(local, true), ["aiRanking", "city"], "unticked in 快速进入设置, it stays away");
 });
 
 test("the top bar shows the account and updates level, glove, experience and wallet", async () => {

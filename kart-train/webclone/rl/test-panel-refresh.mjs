@@ -366,7 +366,9 @@ run(`S.o={...baseOverview,live:false}; renderLiveControl()`);
 assert.match(element('liveTop').innerHTML, /class="liveTopControls off"[\s\S]*游戏本体 \/ AI 司机[\s\S]*data-act="launch" data-what="live"[^>]*>启动</, 'the closed service offers one start action and explains what it launches');
 assert.doesNotMatch(element('liveTop').innerHTML, /live-stop|live-restart/, 'closed service has nothing to stop or restart');
 run(`S.o={...baseOverview,live:true}; renderLiveControl()`);
-assert.match(element('liveTop').innerHTML, /class="liveTopControls on"[\s\S]*data-open="live">打开游戏/, 'the running service opens the game from the toolbar');
+assert.match(element('liveTop').innerHTML, /class="liveTopControls on"[\s\S]*data-open="live"[^>]*>打开游戏/, 'the running service opens the game from the toolbar');
+// The same page opened for AI driving (its 驾驶模式 panel and AI driver list) has a button of its own.
+assert.match(element('liveTop').innerHTML, /data-open="live-ai"[^>]*>AI 驾驶/, 'and AI driving beside it');
 assert.match(element('liveTop').innerHTML, /data-act="live-restart"[^>]*>重启/, 'the running service can reload the latest AI drivers');
 assert.match(element('liveTop').innerHTML, /data-act="live-stop"[^>]*>关闭/, 'the running service can be closed');
 assert.match(panelSource, /\.liveTopControls\.on \.liveTopState i \{[^}]*background: var\(--good\)/, 'the running indicator uses the live status colour');

@@ -148,11 +148,11 @@ function renderChecks() {
 
 function renderLiveControl() {
   const live = Boolean(S.o?.live);
-  const liveHelp = "启动本机游戏页面和 AI 司机服务；启动后可在游戏里选择 AI 开、手动开或指法回放。";
+  const liveHelp = "启动本机游戏页面和 AI 司机服务。启动后“打开游戏”是原样的游戏；“AI 驾驶”是带驾驶模式面板的同一个游戏，可选择 AI 开、自己开或指法重放。";
   put("liveTop", `<div class="liveTopControls ${live ? "on" : "off"}">
     <span class="liveTopState" role="status" title="${liveHelp}"><i></i><b>游戏本体 / AI 司机</b><span>${live ? "已启动" : "未启动"}</span></span>
     ${live
-      ? `<button type="button" class="liveTopButton" data-open="live">打开游戏</button><button type="button" class="liveTopButton" data-act="live-restart" title="重新打包并加载最新 AI 司机；游戏页会短暂断开">重启</button><button type="button" class="liveTopButton danger" data-act="live-stop" title="关闭游戏本体和 AI 司机服务">关闭</button>`
+      ? `<button type="button" class="liveTopButton" data-open="live" title="打开本机游戏，画面和正式游戏一样，由你自己开">打开游戏</button><button type="button" class="liveTopButton" data-open="live-ai" title="打开带“驾驶模式”面板和 AI 司机列表的游戏页面：看 AI 开车、指法重放、导出上一场指法">AI 驾驶</button><button type="button" class="liveTopButton" data-act="live-restart" title="重新打包并加载最新 AI 司机；游戏页会短暂断开">重启</button><button type="button" class="liveTopButton danger" data-act="live-stop" title="关闭游戏本体和 AI 司机服务">关闭</button>`
       : `<button type="button" class="liveTopButton primary" data-act="launch" data-what="live" title="${liveHelp}">启动</button>`}
   </div>`);
 }
@@ -2313,7 +2313,11 @@ document.addEventListener("click", event => {
   } else if (data.open === "web") {
     window.open(`http://127.0.0.1:${S.o.webPort}/`, "_blank");
   } else if (data.open === "live") {
+    // The game as it is. "live-ai" is the same page opened for AI driving (live-hook.ts AI_PAGE): the 驾驶模式
+    // panel and the AI driver list are on it, and a driver or a recording may take the wheel.
     window.open(`http://127.0.0.1:${S.o.livePort}/`, "_blank");
+  } else if (data.open === "live-ai") {
+    window.open(`http://127.0.0.1:${S.o.livePort}/?ai`, "_blank");
   } else if (data.open === "worker-monitor") {
     const machine = panelMachines(S.o).find(machine => machine.name === data.name);
     if (target.disabled || !machine?.online) return;

@@ -14,6 +14,7 @@ import {
   MyRoomSceneView, myRoomShowcasePose, type MyRoomSceneLibrary,
   type MyRoomSceneSubject,
 } from "./my-room-scene";
+import { isLocalDeployment } from "./local-deployment";
 
 /**
  * The lobby home: the rider and the equipped kart in the rider's own My Room
@@ -28,7 +29,7 @@ export type { LobbyBanner, LobbyBoard, LobbyPromos } from "./lobby-promos";
 
 export interface LobbyImage { image: CanvasImageSource; width: number; height: number }
 
-export type QuickEntryKind = "multiplayer" | "timeAttack" | "editor" | "aiRanking" | "unavailable";
+export type QuickEntryKind = "multiplayer" | "timeAttack" | "editor" | "aiRanking" | "aiTraining" | "unavailable";
 
 export interface QuickEntry {
   id: string;
@@ -36,11 +37,15 @@ export interface QuickEntry {
   kind: QuickEntryKind;
   channel?: string;
   gameplay?: string;
+  /** Offered only in a local deployment (local-deployment.ts); an online game neither lists nor shows it. */
+  localOnly?: boolean;
 }
 
 export const QUICK_ENTRIES: readonly QuickEntry[] = [
   // AI 大赛: the AI 榜 of 单人游戏 (server-go/AI_RUNS.md), where an uploaded 指法 file drives the race.
   { id: "aiRanking", title: "AI 大赛", kind: "aiRanking" },
+  // AI 训练室: the training panel of kart-train/ on the player's own computer, opened in its own tab.
+  { id: "aiTraining", title: "AI 训练室", kind: "aiTraining", localOnly: true },
   // 卡丁城 (design/open-world/PLAN.md): the open-world city, entered from home.
   { id: "city", title: "卡丁城", kind: "multiplayer", channel: "speedIndiCombine", gameplay: "city" },
   { id: "speedIndi", title: "竞速个人赛", kind: "multiplayer", channel: "speedIndiCombine" },
@@ -81,22 +86,34 @@ export interface LobbyEvent {
 }
 
 export const DEFAULT_QUICK_ENTRIES = ["aiRanking", "city", "speedIndi", "speedIndiInfinit", "timeAttack", "mapEditor"];
-export const MAX_QUICK_ENTRIES = 6;
+/** Room for the default list and the one entry a local deployment adds to it. */
+export const MAX_QUICK_ENTRIES = 7;
 /**
  * Entries that joined the default list when players could already have saved a choice of their own. A saved list
- * that has never seen one gets it once, at the top; once the player saves a choice, that choice stands.
+ * that has never seen one gets it once, in its place near the top; once the player saves a choice, that choice stands.
  */
-const INTRODUCED_QUICK_ENTRIES = ["aiRanking"];
+const INTRODUCED_QUICK_ENTRIES = ["aiRanking", "aiTraining"];
+
+/** The entries a player can have on this page: the local-only ones only in a local deployment. */
+export function offeredQuickEntries(local = isLocalDeployment()): readonly QuickEntry[] {
+  return local ? QUICK_ENTRIES : QUICK_ENTRIES.filter(entry => !entry.localOnly);
+}
+
+/** The list a player who has chosen nothing sees: a local deployment has AI 训练室 under AI 大赛. */
+export function defaultQuickEntries(local = isLocalDeployment()): string[] {
+  const offered = offeredQuickEntries(local);
+  return offered.filter(entry => entry.localOnly || DEFAULT_QUICK_ENTRIES.includes(entry.id)).map(entry => entry.id);
+}
 
 const SETTINGS_ROOTS = ["stage_/common"];
 const SETTINGS = { width: 480, top: 46, step: 32, columns: 2 };
 
 /** 快速进入设置: the hint, then the modes in two columns of check rows. */
-function quickSettingsDefinition(): Node {
-  const rows = Math.ceil(QUICK_ENTRIES.length / SETTINGS.columns);
+function quickSettingsDefinition(entries: readonly QuickEntry[]): Node {
+  const rows = Math.ceil(entries.length / SETTINGS.columns);
   const column = (SETTINGS.width - 70) / SETTINGS.columns;
   const children: Node[] = [bmlNode("Label", { name: "quickHint", leftTopWH: `24 12 ${SETTINGS.width - 90} 26` })];
-  QUICK_ENTRIES.forEach((_entry, index) => {
+  entries.forEach((_entry, index) => {
     const x = 24 + Math.floor(index / rows) * column;
     const y = SETTINGS.top + (index % rows) * SETTINGS.step;
     children.push(
@@ -127,29 +144,33 @@ function browserStorage(): EntryStorage | undefined {
   catch { return undefined; }
 }
 
-/** Saved 快速进入 choice; unknown or duplicate ids are dropped. */
-export function loadQuickEntries(storage = browserStorage()): string[] {
+/** Saved 快速进入 choice; unknown or duplicate ids, and ids this page does not offer, are dropped. */
+export function loadQuickEntries(storage = browserStorage(), local = isLocalDeployment()): string[] {
+  const offered = offeredQuickEntries(local).map(entry => entry.id);
   try {
     const value: unknown = JSON.parse(storage?.getItem(QUICK_ENTRY_KEY) ?? "null");
     if (Array.isArray(value)) {
-      const saved = [...new Set(value.filter((id): id is string =>
-        typeof id === "string" && QUICK_ENTRIES.some(entry => entry.id === id)))];
+      const saved = [...new Set(value.filter((id): id is string => typeof id === "string" && offered.includes(id)))];
       if (saved.length) {
         const seen: unknown = JSON.parse(storage?.getItem(QUICK_ENTRY_SEEN_KEY) ?? "[]");
         const added = INTRODUCED_QUICK_ENTRIES.filter(id =>
-          !saved.includes(id) && !(Array.isArray(seen) && seen.includes(id)));
-        return [...added, ...saved].slice(0, MAX_QUICK_ENTRIES);
+          offered.includes(id) && !saved.includes(id) && !(Array.isArray(seen) && seen.includes(id)));
+        if (!added.length) return saved.slice(0, MAX_QUICK_ENTRIES);
+        // With an entry added the list is in the catalogue's order, as 快速进入设置 saves it.
+        return offered.filter(id => added.includes(id) || saved.includes(id)).slice(0, MAX_QUICK_ENTRIES);
       }
     }
   } catch { /* Fall back to the default list. */ }
-  return [...DEFAULT_QUICK_ENTRIES];
+  return defaultQuickEntries(local);
 }
 
-export function saveQuickEntries(ids: readonly string[], storage = browserStorage()): void {
+export function saveQuickEntries(ids: readonly string[], storage = browserStorage(), local = isLocalDeployment()): void {
   try {
     storage?.setItem(QUICK_ENTRY_KEY, JSON.stringify(ids));
-    // The player has chosen with every entry on offer: none of them is added to this list again.
-    storage?.setItem(QUICK_ENTRY_SEEN_KEY, JSON.stringify(INTRODUCED_QUICK_ENTRIES));
+    // The player has chosen with every entry on offer here: none of them is added to this list again.
+    const offered = offeredQuickEntries(local);
+    storage?.setItem(QUICK_ENTRY_SEEN_KEY,
+      JSON.stringify(INTRODUCED_QUICK_ENTRIES.filter(id => offered.some(entry => entry.id === id))));
   } catch { /* Storage may be disabled; the choice lasts for this page. */ }
 }
 
@@ -589,6 +610,7 @@ export class LobbyHomeView {
     const library = gameWindowLibrary();
     if (!library || this.disposed) return;
     const chosen = new Set(this.entries);
+    const offered = offeredQuickEntries();
     const layer = popupLayer(this.root);
     let view: WindowView | undefined;
     let closed = false;
@@ -615,7 +637,7 @@ export class LobbyHomeView {
       const name = nodeName(entry);
       const item = /^quick(Check|Pick)(\d+)$/.exec(name);
       if (item) {
-        const quick = QUICK_ENTRIES[Number(item[2])]!;
+        const quick = offered[Number(item[2])]!;
         const checked = chosen.has(quick.id);
         const disabled = !checked && chosen.size >= MAX_QUICK_ENTRIES;
         const title = quick.kind === "unavailable" ? tr("{title}（暂未开放）", { title: tr(quick.title) }) : tr(quick.title);
@@ -632,7 +654,7 @@ export class LobbyHomeView {
         case "okButton": return { text: tr("完成"), label: tr("完成"), action: () => {
           this.options.onActivate?.();
           // Keep the catalogue order so the list reads the same each time.
-          this.entries = QUICK_ENTRIES.map(quick => quick.id).filter(id => chosen.has(id));
+          this.entries = offered.map(quick => quick.id).filter(id => chosen.has(id));
           saveQuickEntries(this.entries);
           this.renderEntries();
           close();
@@ -640,7 +662,7 @@ export class LobbyHomeView {
         case "cancelButton": return { text: tr("恢复默认"), label: tr("恢复默认"), action: () => {
           this.options.onActivate?.();
           chosen.clear();
-          DEFAULT_QUICK_ENTRIES.forEach(id => chosen.add(id));
+          defaultQuickEntries().forEach(id => chosen.add(id));
           view?.render();
         } };
       }
@@ -648,7 +670,7 @@ export class LobbyHomeView {
     };
     this.settings = handle;
     this.gear.setAttribute("aria-expanded", "true");
-    void (te.load({ library, root: layer.element, definition: prepare(library, quickSettingsDefinition(), SETTINGS_ROOTS),
+    void (te.load({ library, root: layer.element, definition: prepare(library, quickSettingsDefinition(offered), SETTINGS_ROOTS),
       roots: SETTINGS_ROOTS, smoothImages: true, modal: true, label: tr("快速进入设置"), onCancel: () => close(), state } as never) as
       Promise<WindowView>).then(loaded => {
       if (closed) {

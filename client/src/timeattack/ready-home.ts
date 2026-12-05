@@ -27,6 +27,7 @@ import { openReadyLottery, type LotteryScreen, type ReadyLotteryController } fro
 import { openShopUnlessRacing } from "./ready-shop-guard";
 import { tellPlayer } from "../ui/game-popups";
 import type { TrainingWindowHandle } from "../training/training-window";
+import { AI_TRAINING_ROOM_URL } from "../ui/local-deployment";
 
 /**
  * The lobby home and the release 单人游戏 page shown over Ready. Ready's own
@@ -389,8 +390,13 @@ export async function openReadyHome(controller: ReadyHomeController,
   }
 }
 
-/** 快速进入: a multiplayer room list, the time attack page under home, the AI 榜, or 地图工坊 in its own tab. */
+/** 快速进入: a multiplayer room list, the time attack page under home, the AI 榜, or 地图工坊 / AI 训练室 in a tab of its own. */
 function openQuickEntry(controller: ReadyHomeController, entry: QuickEntry): void {
+  if (entry.kind === "aiTraining") {
+    // AI 训练室: the training panel of kart-train/ on this computer (the entry exists in a local deployment only).
+    window.open(AI_TRAINING_ROOM_URL, "kartsim-ai-training");
+    return;
+  }
   if (entry.kind === "aiRanking") {
     // AI 大赛 is the AI 榜 of 单人游戏: its window opens over that page, as from the page's own button.
     void openReadyHome(controller, "single")
