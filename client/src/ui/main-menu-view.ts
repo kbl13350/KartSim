@@ -1172,10 +1172,12 @@ export class MainMenuView {
     };
     if (this.options.onReplayImport)
       button("replay-import", tr("导入录像 .ksv"), { x: rect.x + 576, y: rect.y + 2, width: 164, height: 30 }, this.options.onReplayImport);
-    if (this.options.onReplayImport)
-      button("replay-ai-lab", tr("AI 训练台"), { x: rect.x + 392, y: rect.y + 2, width: 164, height: 30 }, () => {
-        const local = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
-        window.open(local ? "http://127.0.0.1:8790/" : "/ai-lab/", "_blank", "noopener");
+    // The AI training panel (kart-train/) runs on the player's own computer and is not part of an online
+    // deployment: the button is offered only where the game itself is opened on that computer.
+    if (this.options.onReplayImport && typeof window !== "undefined" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(window.location?.hostname))
+      button("replay-ai-train", tr("AI 训练面板"), { x: rect.x + 392, y: rect.y + 2, width: 164, height: 30 }, () => {
+        window.open("http://127.0.0.1:8890/", "_blank", "noopener");
       });
     let listTop = rect.y + toolbarHeight;
     if (tab === "other") {

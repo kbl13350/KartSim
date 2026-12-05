@@ -15,9 +15,12 @@ function memoryStorage(initial?: string) {
   };
 }
 
-test("大厅快速进入默认五项（卡丁城在前，地图工坊替换暂未开放的赛道对决），且每项都有去处", () => {
+test("大厅快速进入默认六项（AI 大赛在卡丁城上面，地图工坊替换暂未开放的赛道对决），且每项都有去处", () => {
   assert.deepEqual(DEFAULT_QUICK_ENTRIES.map(id => quickEntry(id)?.title),
-    ["卡丁城", "竞速个人赛", "无限加速个人赛", "计时挑战赛", "地图工坊"]);
+    ["AI 大赛", "卡丁城", "竞速个人赛", "无限加速个人赛", "计时挑战赛", "地图工坊"]);
+  assert.equal(DEFAULT_QUICK_ENTRIES.length, MAX_QUICK_ENTRIES);
+  assert.equal(quickEntry("aiRanking")?.kind, "aiRanking");
+  assert.deepEqual(QUICK_ENTRIES.slice(0, 2).map(entry => entry.id), ["aiRanking", "city"]);
   assert.equal(quickEntry("trackDuel")?.kind, "unavailable");
   for (const entry of QUICK_ENTRIES) {
     if (entry.kind === "multiplayer") assert.ok(entry.channel, entry.id);
@@ -34,6 +37,21 @@ test("快速进入设置保存后读回，无效内容回到默认", () => {
   assert.deepEqual(loadQuickEntries(storage), ["grip", "timeAttack"]);
   const many = JSON.stringify([...QUICK_ENTRIES.map(entry => entry.id), "grip"]);
   assert.equal(loadQuickEntries(memoryStorage(many)).length, MAX_QUICK_ENTRIES);
+});
+
+test("AI 大赛加入之前保存过的快速进入，会在最上面补上一次；玩家自己保存后以保存的为准", () => {
+  // A choice saved by a version that did not have AI 大赛 yet.
+  const earlier = memoryStorage(JSON.stringify(["city", "grip"]));
+  assert.deepEqual(loadQuickEntries(earlier), ["aiRanking", "city", "grip"]);
+  assert.deepEqual(loadQuickEntries(earlier), ["aiRanking", "city", "grip"], "until the player saves a choice");
+  // Five saved entries were the old maximum: with AI 大赛 they are six.
+  const full = memoryStorage(JSON.stringify(["city", "speedIndi", "speedIndiInfinit", "timeAttack", "mapEditor"]));
+  assert.deepEqual(loadQuickEntries(full), DEFAULT_QUICK_ENTRIES);
+  // The player unticks it in 快速进入设置: it stays away.
+  saveQuickEntries(["city", "grip"], earlier);
+  assert.deepEqual(loadQuickEntries(earlier), ["city", "grip"]);
+  saveQuickEntries(["grip", "aiRanking"], earlier);
+  assert.deepEqual(loadQuickEntries(earlier), ["grip", "aiRanking"], "and where the player put it");
 });
 
 test("the top bar shows the account and updates level, glove, experience and wallet", async () => {

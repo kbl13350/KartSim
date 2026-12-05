@@ -2,7 +2,7 @@ import { raceInterfaceTranslations } from "./race-interface";
 /** Single-player menu flows and notices; placeholders keep rider and track data intact. */
 export const singlePlayerTranslations: Record<string, readonly [string, string]> = {
   ...raceInterfaceTranslations,
-  "AI 训练台": ["AI Training Lab", "AI 트레이닝 랩"],
+  "AI 训练面板": ["AI Training Panel", "AI 학습 패널"],
   "导出 .ksv": ["Export .ksv", ".ksv 내보내기"],
   "导入录像 .ksv": ["Import replay .ksv", "리플레이 .ksv 가져오기"],
   "录像文件不能超过 8 MB。": ["Replay files must not exceed 8 MB.", "리플레이 파일은 8 MB 이하여야 합니다."],

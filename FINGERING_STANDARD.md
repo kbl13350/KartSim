@@ -6,9 +6,8 @@
 | --- | --- |
 | 游戏 AI 榜（`client/src/timeattack/ai-input-file.ts`、`server-go/internal/data/airuns/input.go`） | 上传指法，在游戏里实跑并排名 |
 | 训练面板 `kart-train/` | 任务卡“导出指法”、AI 驾驶页面“导出上一场指法”、指法重放、指法转 KSV |
-| `kart-ai-lab/` | 结果页“导出指法 JSON”，`GET /api/tasks/<id>/actions?format=fingering` |
 
-一份文件在任何一处导出，都能直接拿到另外两处用，不需要转换。
+训练面板导出的文件可以直接上传 AI 榜，AI 榜接收的文件训练面板也都能读，不需要转换。
 
 ## 一份最小的标准指法
 
@@ -91,7 +90,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| `source`、`exportedAt` | 来源（`training-model`、`web-live`、`converted-key-edges`、`kart-ai-lab`）和导出时间 |
+| `source`、`exportedAt` | 来源（`training-model`、`web-live`、`converted-key-edges`）和导出时间 |
 | `model` | 来源训练任务、模型文件摘要、训练成绩 |
 | `race.trackName`、`race.kart.name`、`race.raceMs`、`race.ticks`、`race.state`、`race.notes` | 名称、这一场的用时与结果、说明 |
 | `race.mode`、`race.speedVersion`、`race.speedTier`、`race.speed`、`race.booster` | 训练面板的模式与速度写法 |
@@ -164,7 +163,6 @@
 - **手动复位**：训练环境没有手动复位。含复位键（`action` 11）按下的指法只能在游戏里跑，训练面板的转 KSV 会明确拒绝。
 - **空气墙**：训练图上的空气墙游戏里没有。蹭到过空气墙的一场，搬到游戏里走线不同。
 - **车辆改装**：训练面板可以按车库改装后的参数训练，指法里记为 `race.build`。AI 榜只用原厂车，不读这个字段，改装车的指法上榜后走线和成绩会不同。训练面板自己重放和转 KSV 时按文件里的改装模拟。
-- **`kart-ai-lab`**：使用简化规则（统一碰撞尺寸、没有起步倒计时、起点可横向偏移），每 4 帧决策一次，并且开着自动双喷。导出的指法是把逻辑键位换算成按键事件，其中没有双喷的那一下点按，供在游戏里实跑，成绩以实跑为准。
 
 ## 实现与测试
 
@@ -175,7 +173,6 @@
 | TypeScript | `kart-train/webclone/live/live-trajectory.ts` | 训练面板的解析、标准检查、升级、精简、按事件驱动模拟 |
 | Python | `kart-train/webclone/rl/fingering.py` | 面板与命令行的标准检查、升级、精简 |
 | TypeScript、Python | `kart-train/webclone/bench/fingering-dual-boost.ts`、`kart-train/webclone/rl/fingering_sim.py` | 给开着自动双喷跑出的指法补上双喷按键（两遍重放逐帧核对） |
-| JavaScript | `kart-ai-lab/public/controls.js` | `fingeringDocument`：操作记录换算成指法 |
 | TypeScript | `kart-train/webclone/bench/kartenv.ts`（`dualBoost`） | 训练环境的三种双喷规则：自动、只认按键（AI 榜）、AI 榜规则加环境代按 |
 
 `kart-train/webclone/live/fingering-cases.json` 是共用的用例：每个用例标明是否符合标准、AI 榜是否接收、能否升级、按键是否依赖自动双喷。训练面板的 TypeScript 和 Python 实现都跑这一份；在本仓库里，TypeScript 测试还会把每个用例交给游戏的 `parseAIInput`，结论必须一致。游戏测试用的 `testdata/ai-runs/input.json` 也在训练面板的测试里。
@@ -183,8 +180,6 @@
 ```bash
 # 训练面板（在 kart-train/ 里）；bench 里的 test-dual-boost.cjs 在真实赛道和车辆上核对双喷规则
 python webclone/run_tests.py --only live,rl,bench
-# kart-ai-lab（在 kart-ai-lab/ 里）
-node --test tests/fingering.test.mjs
 # 游戏与服务端
 cd client && node --import ./src/physics/node-raw-test-hook.mjs --import tsx --test src/timeattack/ai-race.test.ts
 cd server-go && go test ./internal/data/airuns

@@ -19,10 +19,10 @@ function withLocale(locale: GameLocale, run: () => void): void {
 }
 
 test("home content follows all three languages while rider names and entry identifiers stay intact", () => {
-  for (const [locale, quick, city, speed, event, coin] of [
-    ["zh-CN", "快速进入", "卡丁城", "竞速个人赛", "寻宝活动", "点券 5"],
-    ["en", "Quick entry", "Kart City", "Solo Speed", "Treasure hunt", "Coupons 5"],
-    ["ko", "빠른 입장", "카트 시티", "스피드 개인전", "보물찾기 이벤트", "포인트 5"],
+  for (const [locale, quick, ai, city, speed, event, coin] of [
+    ["zh-CN", "快速进入", "AI 大赛", "卡丁城", "竞速个人赛", "寻宝活动", "点券 5"],
+    ["en", "Quick entry", "AI Tournament", "Kart City", "Solo Speed", "Treasure hunt", "Coupons 5"],
+    ["ko", "빠른 입장", "AI 대회", "카트 시티", "스피드 개인전", "보물찾기 이벤트", "포인트 5"],
   ] as const) withLocale(locale, () => {
     const dom = installFakeDom();
     try {
@@ -35,13 +35,17 @@ test("home content follows all three languages while rider names and entry ident
       const element = view.element as unknown as FakeElement;
       assert.equal(element.querySelector(".ks-lobby-quick-head")!.text(), quick);
       const entries = element.querySelectorAll(".ks-lobby-entry");
-      assert.equal(entries[0]!.text(), `${city}»`);
-      assert.equal(entries[1]!.text(), `${speed}»`);
+      // AI 大赛 sits above 卡丁城.
+      assert.equal(entries[0]!.text(), `${ai}»`);
+      assert.equal(entries[1]!.text(), `${city}»`);
+      assert.equal(entries[2]!.text(), `${speed}»`);
       assert.equal(element.querySelector(".ks-lobby-event")!.getAttribute("aria-label"), event);
       assert.equal(element.querySelector(".ks-lobby-name")!.text(), "玩家自己的中文昵称");
       assert.equal(element.querySelector(".ks-lobby-coin")!.getAttribute("aria-label"), coin);
-      entries[1]!.click();
+      entries[2]!.click();
       assert.equal(selected, "speedIndi");
+      entries[0]!.click();
+      assert.equal(selected, "aiRanking");
       if (locale !== "zh-CN") {
         assert.ok(!/\p{Script=Han}/u.test(element.querySelector(".ks-lobby-quick")!.text()));
         assert.ok(!/\p{Script=Han}/u.test(element.querySelector(".ks-lobby-events")!.text()));

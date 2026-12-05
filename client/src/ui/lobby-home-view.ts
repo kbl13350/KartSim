@@ -28,7 +28,7 @@ export type { LobbyBanner, LobbyBoard, LobbyPromos } from "./lobby-promos";
 
 export interface LobbyImage { image: CanvasImageSource; width: number; height: number }
 
-export type QuickEntryKind = "multiplayer" | "timeAttack" | "editor" | "unavailable";
+export type QuickEntryKind = "multiplayer" | "timeAttack" | "editor" | "aiRanking" | "unavailable";
 
 export interface QuickEntry {
   id: string;
@@ -39,6 +39,8 @@ export interface QuickEntry {
 }
 
 export const QUICK_ENTRIES: readonly QuickEntry[] = [
+  // AI 大赛: the AI 榜 of 单人游戏 (server-go/AI_RUNS.md), where an uploaded 指法 file drives the race.
+  { id: "aiRanking", title: "AI 大赛", kind: "aiRanking" },
   // 卡丁城 (design/open-world/PLAN.md): the open-world city, entered from home.
   { id: "city", title: "卡丁城", kind: "multiplayer", channel: "speedIndiCombine", gameplay: "city" },
   { id: "speedIndi", title: "竞速个人赛", kind: "multiplayer", channel: "speedIndiCombine" },
@@ -78,8 +80,13 @@ export interface LobbyEvent {
   states: readonly LobbyImage[];
 }
 
-export const DEFAULT_QUICK_ENTRIES = ["city", "speedIndi", "speedIndiInfinit", "timeAttack", "mapEditor"];
-export const MAX_QUICK_ENTRIES = 5;
+export const DEFAULT_QUICK_ENTRIES = ["aiRanking", "city", "speedIndi", "speedIndiInfinit", "timeAttack", "mapEditor"];
+export const MAX_QUICK_ENTRIES = 6;
+/**
+ * Entries that joined the default list when players could already have saved a choice of their own. A saved list
+ * that has never seen one gets it once, at the top; once the player saves a choice, that choice stands.
+ */
+const INTRODUCED_QUICK_ENTRIES = ["aiRanking"];
 
 const SETTINGS_ROOTS = ["stage_/common"];
 const SETTINGS = { width: 480, top: 46, step: 32, columns: 2 };
@@ -111,6 +118,7 @@ function quickSettingsDefinition(): Node {
   ]);
 }
 const QUICK_ENTRY_KEY = "kartsim.lobbyQuickEntries";
+const QUICK_ENTRY_SEEN_KEY = "kartsim.lobbyQuickEntriesSeen";
 
 interface EntryStorage { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
@@ -124,18 +132,25 @@ export function loadQuickEntries(storage = browserStorage()): string[] {
   try {
     const value: unknown = JSON.parse(storage?.getItem(QUICK_ENTRY_KEY) ?? "null");
     if (Array.isArray(value)) {
-      const ids = [...new Set(value.filter((id): id is string =>
-        typeof id === "string" && QUICK_ENTRIES.some(entry => entry.id === id)))]
-        .slice(0, MAX_QUICK_ENTRIES);
-      if (ids.length) return ids;
+      const saved = [...new Set(value.filter((id): id is string =>
+        typeof id === "string" && QUICK_ENTRIES.some(entry => entry.id === id)))];
+      if (saved.length) {
+        const seen: unknown = JSON.parse(storage?.getItem(QUICK_ENTRY_SEEN_KEY) ?? "[]");
+        const added = INTRODUCED_QUICK_ENTRIES.filter(id =>
+          !saved.includes(id) && !(Array.isArray(seen) && seen.includes(id)));
+        return [...added, ...saved].slice(0, MAX_QUICK_ENTRIES);
+      }
     }
   } catch { /* Fall back to the default list. */ }
   return [...DEFAULT_QUICK_ENTRIES];
 }
 
 export function saveQuickEntries(ids: readonly string[], storage = browserStorage()): void {
-  try { storage?.setItem(QUICK_ENTRY_KEY, JSON.stringify(ids)); }
-  catch { /* Storage may be disabled; the choice lasts for this page. */ }
+  try {
+    storage?.setItem(QUICK_ENTRY_KEY, JSON.stringify(ids));
+    // The player has chosen with every entry on offer: none of them is added to this list again.
+    storage?.setItem(QUICK_ENTRY_SEEN_KEY, JSON.stringify(INTRODUCED_QUICK_ENTRIES));
+  } catch { /* Storage may be disabled; the choice lasts for this page. */ }
 }
 
 export function quickEntry(id: string): QuickEntry | undefined {

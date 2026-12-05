@@ -389,8 +389,15 @@ export async function openReadyHome(controller: ReadyHomeController,
   }
 }
 
-/** 快速进入: a multiplayer room list, the time attack page under home, or 地图工坊 in its own tab. */
+/** 快速进入: a multiplayer room list, the time attack page under home, the AI 榜, or 地图工坊 in its own tab. */
 function openQuickEntry(controller: ReadyHomeController, entry: QuickEntry): void {
+  if (entry.kind === "aiRanking") {
+    // AI 大赛 is the AI 榜 of 单人游戏: its window opens over that page, as from the page's own button.
+    void openReadyHome(controller, "single")
+      .then(() => import("./ready-ai-ranking")).then(module => module.openReadyAIRanking(controller))
+      .catch(error => controller.activeHome?.single.showNotice(`AI 榜：${error instanceof Error ? error.message : String(error)}`));
+    return;
+  }
   if (entry.kind === "editor") {
     window.open("/editor.html", "kartsim-mapeditor");
     return;

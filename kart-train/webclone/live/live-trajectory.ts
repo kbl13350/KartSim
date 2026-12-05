@@ -2,7 +2,7 @@ import type { DriverKeys } from "./live-driver";
 
 // 指法 JSON, as every tool of this repository reads and writes it: FINGERING_STANDARD.md at the repository root.
 // The game's AI 榜 (client/src/timeattack/ai-input-file.ts, server-go/internal/data/airuns/input.go), this page,
-// the panel's exports and kart-ai-lab all use the one file. What makes a file a standard file is its core:
+// and the panel's exports all use the one file. What makes a file a standard file is its core:
 //   format, timing.tickMs, conversion.sourceConfiguration, race.{trackId, kart.itemId, laps} and, for every
 //   16 ms physics tick, the ordered key events `edges` ({action: the game's DrivingAction id, down}).
 // Everything else (held keys, the trainer's action id, the kart's state, tuning) is a diagnostic extension:

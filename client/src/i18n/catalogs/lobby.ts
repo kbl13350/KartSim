@@ -35,6 +35,10 @@ export const lobbyTranslations: Record<string, readonly [string, string]> = {
     "Quick entry settings",
     "빠른 입장 설정"
   ],
+  "AI 大赛": [
+    "AI Tournament",
+    "AI 대회"
+  ],
   "卡丁城": [
     "Kart City",
     "카트 시티"
