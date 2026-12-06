@@ -8,6 +8,28 @@ remain the default CN data. The bundled and generated runtime catalogs apply
 the audited local PC parameters only to separately selected `(台服)` variants. `bundledVehicleSpecCatalog()`
 remains lazy.
 
+## Corrections against the CN client's kart files (2026-12-06)
+
+Three values differ from the captured release on purpose. Each was compared
+with the kart's own `param@cn.xml` / `param.xml` in the p3553 CN client.
+
+- **1466 (游侠 V1), `1466:4` and `1466:7`.** The launcher override no longer sets
+  `transAccelFactor` 1.8624 and `boostAccelFactor` 1.54. Those are the file's
+  raw attributes without the speed baseline (−0.0045 and −0.006). The captured
+  server row, the file plus baseline, and the PC table for the same kart all
+  give 1.8579 and 1.534, which is what the lookup returns now.
+- **1604 (`cottonXUN_20year`), speeds 4 and 7.** `dragFactor` is 0.664
+  (`DragFactor='-0.086'` on the 0.75 baseline) instead of 0.71549.
+- **`createBodyParamSpec` reads `StartBoosterTime`** when `StartBoosterTimeItem`
+  or `StartBoosterTimeSpeed` is absent. Two imported karts carry it
+  (`Brutus_Z7` 52001 and `bike25` 50376, 1200 ms; they had 1000). The 15 catalog
+  karts whose files carry it already have 1200 in both columns of the tables.
+
+`vehicle-details.json` was regenerated; these four karts are its only changes.
+The tests that compare with the private release extraction
+(`release-data-builder.test.ts`, `catalog.test.ts`) were not run, because the
+extraction is not in this checkout; they will report 1466 and 1604.
+
 ## CN defaults and separate TW variants (2026-12-04)
 
 Original vehicle IDs always retain their CN parameters, names, equipment and

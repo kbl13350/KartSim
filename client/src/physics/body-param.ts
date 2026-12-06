@@ -89,8 +89,11 @@ export function createBodyParamSpec(input: BodyParamInput, speed: number,
     superBoosterTime: f32(number("SuperBoosterTime", 3500)),
     transAccelFactor: f32(baseline.transAccelFactor + number("TransAccelFactor", 1.5)),
     boostAccelFactor: f32(baseline.boostAccelFactor + number("BoostAccelFactor", 1.5)),
-    startBoosterTimeItem: f32(number("StartBoosterTimeItem", 1000)),
-    startBoosterTimeSpeed: f32(number("StartBoosterTimeSpeed", 1000)),
+    // Older kart XML gives one StartBoosterTime for both race kinds; the release
+    // parser read only the two split names. The 15 catalog karts whose files
+    // carry it (1200) have 1200 in both columns of the parameter tables.
+    startBoosterTimeItem: f32(number("StartBoosterTimeItem", number("StartBoosterTime", 1000))),
+    startBoosterTimeSpeed: f32(number("StartBoosterTimeSpeed", number("StartBoosterTime", 1000))),
     startForwardAccelItem: startAcceleration(number("StartForwardAccelFactorItem", 0), forwardAccel),
     startForwardAccelSpeed: startAcceleration(number("StartForwardAccelFactorSpeed", 0), forwardAccel),
     driftGaguePreservePercent: f32(number("DriftGaguePreservePercent", 0)),

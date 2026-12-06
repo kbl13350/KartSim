@@ -1916,8 +1916,6 @@
   "1466:4": {
     "normalBoosterTime": 3065,
     "teamBoosterTime": 4320,
-    "transAccelFactor": 1.8624000549316406,
-    "boostAccelFactor": 1.5399999618530273,
     "driftGaguePreservePercent": 0.699999988079071,
     "instAccelFactor": 1.2899999618530273,
     "instAccelGaugeLength": 1040,
@@ -1930,8 +1928,6 @@
   "1466:7": {
     "normalBoosterTime": 3065,
     "teamBoosterTime": 4320,
-    "transAccelFactor": 1.8624000549316406,
-    "boostAccelFactor": 1.5399999618530273,
     "driftGaguePreservePercent": 0.699999988079071,
     "instAccelFactor": 1.2899999618530273,
     "instAccelGaugeLength": 1040,
