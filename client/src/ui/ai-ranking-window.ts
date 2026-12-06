@@ -13,7 +13,8 @@ export interface AIRankingOptions {
   filter: AIFilter; trackTitle: string;
   load(filter: AIFilter): Promise<AIRunPage>;
   onTrack(): Promise<void>;
-  onAction(action: "watch" | "source" | "replay" | "run" | "delete", row: AIRunRow): Promise<void>;
+  /** view: 查看跑法 (the 指法 drives the race, keys shown). versus: 与 AI 对战 (the run is the player's Ghost). */
+  onAction(action: "view" | "versus" | "source" | "replay" | "run" | "delete", row: AIRunRow): Promise<void>;
   onRetrySave(): Promise<void>;
   onDownloadPending(): Promise<void>;
   onClose(): void;
@@ -32,8 +33,8 @@ export function aiRankingDefinition(): Node {
       ...Array.from({ length: 10 }, (_, i) => node("ImageButton", { name: `aiRow${i}`, windowSize: "1064 32",
         adjust: `0 ${120 + i * 33}`, alphaBlend: "true" })),
       control("detail", 0, 454, 1064, false),
-      control("watch", 0, 492, 120), control("source", 128, 492, 120), control("replay", 256, 492, 120),
-      control("run", 384, 492, 120), control("delete", 512, 492, 94),
+      control("view", 0, 492, 112), control("versus", 118, 492, 112), control("source", 236, 492, 112),
+      control("replay", 354, 492, 112), control("run", 472, 492, 112), control("delete", 590, 492, 94),
       control("retrySave", 640, 6, 132), control("pendingDownload", 780, 6, 160),
       control("prev", 840, 492, 70), control("page", 912, 492, 80, false), control("next", 994, 492, 70),
       control("status", 0, 574, 1064, false), control("close", 950, 616, 114),
@@ -109,7 +110,7 @@ export class AIRankingWindow {
       } };
     }
     const filter = this.options.filter, row = this.data?.rows.find(row => row.id === this.selected);
-    const action = (name: "watch" | "source" | "replay" | "run" | "delete", text: string, enabled: boolean) =>
+    const action = (name: "view" | "versus" | "source" | "replay" | "run" | "delete", text: string, enabled: boolean) =>
       button(text, row ? () => { void this.execute(() => this.options.onAction(name, row)); } : undefined, this.busy || !enabled);
     switch (name) {
       case "all": return button(filter.mine ? "全部记录" : "● 全部记录", () => this.filter({ mine: false }));
@@ -123,8 +124,9 @@ export class AIRankingWindow {
         () => this.filter({ booster: filter.booster === 1 ? undefined : filter.booster === 0 ? 1 : 0 }));
       case "header": return { paint: (context: CanvasRenderingContext2D, rect: Rect) => ["排名", "上传者", "地图", "车型", "比赛设置", "最终成绩", "状态"].forEach((t,i) =>
         drawLabel(context,t,rect.x+columnX[i]!,rect.y+15,{size:14,bold:true,color:"#27456e"})) };
-      case "detail": return { text: (row ? `上传：${new Date(row.createdAt).toLocaleString()}   ${row.filename}   ${row.runtimeVersion || "待跑图"}` : "选择记录查看、下载或管理。") };
-      case "watch": return action("watch", "观看录像", !!row?.hasReplay);
+      case "detail": return { text: (row ? `上传：${new Date(row.createdAt).toLocaleString()}   ${row.filename}   ${row.runtimeVersion || "待跑图"}` : "选择记录查看跑法、对战、下载或管理。") };
+      case "view": return action("view", "查看跑法", !!row);
+      case "versus": return action("versus", "与 AI 对战", !!row?.hasReplay && row.status === "finished");
       case "source": return action("source", "下载指法", !!row);
       case "replay": return action("replay", "下载 KSV", !!row?.hasReplay);
       case "run": return action("run", "重新跑图", !!row?.self && row.status === "pending");

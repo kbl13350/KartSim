@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, searchAIKarts, type AIKart } from "./ai-run-selection";
+import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, beatsAIRun, searchAIKarts, type AIKart } from "./ai-run-selection";
 import { parseAIInput } from "./ai-input-file";
 import { decodeReplayFile } from "./replay-file";
 import { ghostEquipmentFromKsv } from "./ghost-equipment";
@@ -50,4 +50,12 @@ test("AI 榜固定为标准速度、个人赛，圈数用赛道原本的圈数",
   for (const laps of [1, 2, 3, 9]) assert.equal(aiRunLaps(laps), laps);
   // A track whose resources give no usable count runs two laps, as the time attack itself does.
   for (const missing of [undefined, 0, 10, 2.5, Number.NaN]) assert.equal(aiRunLaps(missing), 2);
+});
+
+test("与 AI 对战：完赛且用时比 AI 少才算赢", () => {
+  assert.equal(beatsAIRun(98_287, 98_288), true);
+  assert.equal(beatsAIRun(98_288, 98_288), false, "the same time is not a win");
+  assert.equal(beatsAIRun(98_289, 98_288), false);
+  assert.equal(beatsAIRun(0, 98_288), false, "an unfinished race has no time");
+  assert.equal(beatsAIRun(90_000, 0), false, "there is nothing to beat without a finished AI run");
 });

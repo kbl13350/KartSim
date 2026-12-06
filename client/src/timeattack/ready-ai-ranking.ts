@@ -5,8 +5,10 @@ import { _7, ny } from "../generated/ui.js";
 import { trackDisplayTitle } from "../resources/track-names";
 import { translateItemName } from "../i18n/item-names";
 import { AIKartPicker } from "../ui/ai-kart-picker";
-import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, type AIKart } from "./ai-run-selection";
+import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, beatsAIRun, type AIKart } from "./ai-run-selection";
+import { AIKeyOverlay } from "../ui/ai-key-overlay";
 import { AIRankingWindow, aiTime } from "../ui/ai-ranking-window";
+import { AIRunChoiceDialog, type AIRunChoice } from "../ui/ai-run-choice";
 import { RankingReadyWindow, type RankingSettings } from "../ui/ranking-ready-window";
 import { openMessengerMessage } from "../ui/messenger-dialogs";
 import type { BmlLibrary } from "../ui/bml-kit";
@@ -15,10 +17,10 @@ import { openReadyHome, type ReadyHomeController } from "./ready-home";
 import type { ReadyTrack, TrackChoice } from "./ready-flow";
 import { AIFrameClock, MAX_AI_FILE_BYTES, parseAIInput, type AIInputRecording } from "./ai-input-file";
 import type { AIRaceRequest } from "./ai-race";
-import { deleteAIRun, downloadAIFile, listAIRuns, saveAIResult, uploadAIInput, type AISelection, type AIRunRow } from "./ai-runs-api";
+import { deleteAIRun, downloadAIFile, listAIRuns, saveAIResult, uploadAIInput, type AISelection, type AIRunResult, type AIRunRow } from "./ai-runs-api";
 import { forgetAIResult, pendingAIResults, retainAIResult, type PendingAIResult } from "./ai-result-cache";
+import { startAIVersus } from "./ai-versus";
 import { downloadReplayFile } from "./replay-file";
-import { startReplaySession } from "./replay-session";
 import type { RankingRow } from "./timeattack-api";
 
 interface Prepared { file: File; input: AIInputRecording; track: ReadyTrack; kart: AIKart; requestId: string }
@@ -27,6 +29,8 @@ interface State {
   window?: RankingReadyWindow; records?: AIRankingWindow; prepared?: Prepared;
   preview?: { dispose(): void }; choice?: { dispose(): void }; opening?: Promise<void>;
   busy: boolean; generation: number; message: string; owner: string; saving: Map<string, Promise<void>>;
+  /** The 对战 result box over the window; closing the window closes it. */
+  popup?: AbortController;
   rows: Map<RankingRow, AIRunRow>;
 }
 const states = new WeakMap<ReadyHomeController, State>();
@@ -108,6 +112,7 @@ async function execute(state: State, action: () => Promise<void>): Promise<void>
   finally { state.busy = false; state.window?.updateAI({ busy: false }); }
 }
 function close(controller: ReadyHomeController, state: State): void {
+  state.popup?.abort(); state.popup = undefined;
   state.choice?.dispose(); state.choice = undefined;
   state.records?.dispose(); state.records = undefined;
   state.preview?.dispose(); state.preview = undefined;
@@ -115,24 +120,35 @@ function close(controller: ReadyHomeController, state: State): void {
   if (controller.aiRankingWindow === window) controller.aiRankingWindow = undefined;
   window?.dispose();
 }
-async function start(controller: ReadyHomeController, state: State, prepared: Pick<Prepared, "input" | "track" | "kart">, id: number): Promise<void> {
+/** 查看跑法: the race advances this clock once per frame, and the key display follows it. */
+class ViewClock extends AIFrameClock {
+  constructor(private readonly onFrame: () => void) { super(); }
+  override advance(...frame: Parameters<AIFrameClock["advance"]>): void { super.advance(...frame); this.onFrame(); }
+}
+/** `view`: 查看跑法. The run's 指法 drives the race with its keys on screen; nothing is saved or uploaded. */
+async function start(controller: ReadyHomeController, state: State, prepared: Pick<Prepared, "input" | "track" | "kart">, id: number,
+  view?: AIRunRow): Promise<void> {
   sessionFor(state);
   const host = controller.host, previous = host.getSelection(), previousOptions = host.getReadyOptions();
   if (!previous || controller.disposed) throw new Error("请先完成游戏角色设置。");
   const { input, track, kart } = prepared;
   if (!aiKartAllowed(kart)) throw new Error("不能选择纸箱车，请重新选择原厂车辆。");
+  let keys: AIKeyOverlay | undefined;
   const ai: AIRaceRequest = {
-    id, input, cursor: 0, clock: new AIFrameClock(),
+    id, input, cursor: 0, clock: view ? new ViewClock(() => keys?.update()) : new AIFrameClock(),
     restore() {
+      keys?.dispose(); keys = undefined;
       host.setSelection(previous); host.setReadyOptions(previousOptions);
       controller.homeRequested = true; controller.homePage = "single";
       ai.removeVisibilityListener?.();
     },
     onReturn() {
-      if (ai.error) notice(state, ai.error);
+      if (view) notice(state, viewed(view, ai.result));
+      else if (ai.error) notice(state, ai.error);
       void openReadyHome(controller, "single").then(() => openReadyAIRanking(controller));
     },
     onResult(result, replay) {
+      if (view) return;
       const entry: PendingAIResult = { key: `${state.owner}\n${id}`, owner: state.owner, id, result, replay };
       notice(state, "正在保存跑图结果…");
       void (async () => {
@@ -145,14 +161,18 @@ async function start(controller: ReadyHomeController, state: State, prepared: Pi
       })();
     },
   };
-  state.track = track; state.kart = kart; state.laps = input.laps;
-  state.settings = { speed: input.speed, booster: input.booster, showGhost: false }; state.prepared = undefined;
+  // Watching leaves the player's own track, kart and chosen file as they are.
+  if (!view) {
+    state.track = track; state.kart = kart; state.laps = input.laps;
+    state.settings = { speed: input.speed, booster: input.booster, showGhost: false }; state.prepared = undefined;
+  }
   close(controller, state);
   try {
     await controller.startRaceFromReady({ ...previous, story: undefined, ranked: undefined, aiRace: ai,
       mapPath: track.path, trackId: track.id, vehiclePath: kart.path, vehicleItemId: kart.itemId, vehicleSystemKey: kart.systemKey },
     { ...previousOptions, speed: input.speed === 4 ? 4 : 7, settingSpeed: input.speed, version: "国服", booster: input.booster, showGhost: false });
-    if (host.shell.current === "Ready") throw new Error("跑图未能开始，文件已保留，可在我的上传中重试。");
+    if (host.shell.current === "Ready") throw new Error(view ? "跑法未能开始播放，请重试。" : "跑图未能开始，文件已保留，可在我的上传中重试。");
+    if (view && !ai.result) keys = AIKeyOverlay.open(host.root, ai, `AI 指法 · ${view.nickname}`);
   } catch (error) {
     ai.restore(); notice(state, error instanceof Error ? error.message : String(error));
     await openReadyAIRanking(controller); throw error;
@@ -229,7 +249,82 @@ async function loadPreview(controller: ReadyHomeController, state: State): Promi
     state.preview = preview; window.setPreview(preview);
   } catch (error) { controller.host.hud.showDebugText(`AI 原厂车辆预览：${String(error)}`, "error"); }
 }
-async function recordAction(controller: ReadyHomeController, state: State, action: "watch" | "source" | "replay" | "run" | "delete", row: AIRunRow): Promise<void> {
+function selectionOf(row: AIRunRow): AISelection {
+  return { trackId: row.trackId, kartId: row.kartId, laps: row.laps, speed: row.speed, booster: row.booster };
+}
+/** What to tell the player back on the AI 榜 after 查看跑法. */
+function viewed(row: AIRunRow, result: AIRunResult | undefined): string {
+  if (!result || result.status === "cancelled") return "";
+  if (result.status !== "finished") return `${row.nickname} 的指法已执行完，这次重跑没有完赛。`;
+  return row.status === "finished" && row.elapsedMs !== result.elapsedMs
+    ? `${row.nickname} 的跑法播放完毕：这次重跑 ${aiTime(result.elapsedMs)}，榜上成绩 ${aiTime(row.elapsedMs)}。`
+    : `${row.nickname} 的跑法播放完毕：${aiTime(result.elapsedMs)}。`;
+}
+/** 查看跑法: the uploaded 指法 drives the run's own track and stock kart in the ordinary race. */
+async function viewRun(controller: ReadyHomeController, state: State, row: AIRunRow): Promise<void> {
+  const bytes = await downloadAIFile(sessionFor(state), row.id, "source");
+  await start(controller, state, await identify(controller, bytes, selectionOf(row)), row.id, row);
+}
+/** Who won 与 AI 对战, with both times: the verdict, the two times, the gap. */
+function versusResult(row: AIRunRow, outcome: { finished: boolean; elapsedMs: number }): string[] {
+  const ai = `${row.nickname} 的 AI ${aiTime(row.elapsedMs)}`;
+  if (!outcome.finished) return ["没有完成比赛。", `${ai}。`];
+  const won = beatsAIRun(outcome.elapsedMs, row.elapsedMs);
+  const gap = (Math.abs(outcome.elapsedMs - row.elapsedMs) / 1000).toFixed(3);
+  return [won ? "你赢了！" : "AI 赢了。", `你 ${aiTime(outcome.elapsedMs)}，${ai}。`,
+    outcome.elapsedMs === row.elapsedMs ? "用时相同。" : `${won ? "快" : "慢"} ${gap} 秒。`];
+}
+/** 与 AI 对战: the run's recording is the Ghost of the player's own race (ai-versus.ts). */
+async function versusRun(controller: ReadyHomeController, state: State, row: AIRunRow): Promise<void> {
+  const library = controller.host.getLibrary(); if (!library) return;
+  if (row.status !== "finished" || !row.hasReplay) throw new Error("这份指法没有完赛录像，不能对战。");
+  const bytes = await downloadAIFile(sessionFor(state), row.id, "replay");
+  const track = (await library.timeAttackTrackCatalog()).find(track => track.id.toLowerCase() === row.trackId.toLowerCase());
+  if (!track) throw new Error("缺少录像对应赛道。");
+  close(controller, state);
+  try {
+    await startAIVersus(controller, { ksv: bytes, trackId: track.id, trackPath: track.path, riderName: row.nickname,
+      laps: row.laps, speed: row.speed, booster: row.booster,
+      onReturn: outcome => {
+        const result = versusResult(row, outcome);
+        notice(state, result.join(""));
+        void openReadyHome(controller, "single").then(() => openReadyAIRanking(controller)).then(() => {
+          // A finished race is answered in a box, as a 排位计时赛 run is.
+          if (!outcome.finished || !state.window || state.window.closed) return;
+          const popup = new AbortController(); state.popup?.abort(); state.popup = popup;
+          // "|" breaks the box's lines.
+          void openMessengerMessage(library as never, controller.host.root, "与 AI 对战", result.join("|"), {}, popup.signal)
+            .catch(() => {}).finally(() => { if (state.popup === popup) state.popup = undefined; });
+        });
+      } });
+  } catch (error) { await openReadyAIRanking(controller); throw error; }
+}
+/** A click on a ranking row: 查看跑法 or 与 AI 对战. */
+function chooseRunAction(controller: ReadyHomeController, state: State, row: AIRunRow): Promise<AIRunChoice | undefined> {
+  const library = controller.host.getLibrary(), window = state.window;
+  if (!library || !window || window.closed) return Promise.resolve(undefined);
+  return new Promise((resolve, reject) => {
+    let dialog: AIRunChoiceDialog | undefined, settled = false;
+    const settle = (choice?: AIRunChoice) => {
+      if (settled) return;
+      settled = true; state.choice = undefined; window.selectionDialog = undefined; resolve(choice);
+    };
+    // Taken at once, so a second click while the dialog loads opens nothing.
+    const owner = { dispose: () => { settle(); dialog?.dispose(); } };
+    state.choice = owner; window.selectionDialog = owner;
+    void AIRunChoiceDialog.open({ library: library as unknown as BmlLibrary, root: controller.host.root,
+      summary: `第 ${row.rank} 名 · ${row.nickname} · ${translateItemName(row.kartName)} · ${aiTime(row.elapsedMs)}`,
+      versus: row.status === "finished" && row.hasReplay, onChoose: settle,
+    }).then(opened => {
+      dialog = opened;
+      if (settled || window.closed) opened.dispose();
+    }).catch(error => {
+      if (settled) return;
+      settled = true; state.choice = undefined; window.selectionDialog = undefined; reject(error);
+    });
+  });
+}
+async function recordAction(controller: ReadyHomeController, state: State, action: "view" | "versus" | "source" | "replay" | "run" | "delete", row: AIRunRow): Promise<void> {
   const library = controller.host.getLibrary(); if (!library) return;
   if (action === "delete") {
     const yes = await openMessengerMessage(library as never, controller.host.root, "AI 榜", `删除“${row.filename}”及其录像？`, { yes: "删除", no: "取消" });
@@ -237,23 +332,24 @@ async function recordAction(controller: ReadyHomeController, state: State, actio
     await deleteAIRun(sessionFor(state), row.id); await forgetAIResult(`${state.owner}\n${row.id}`);
     await Promise.all([state.records?.reload(), loadRanking(state), refreshPending(state)]); return;
   }
-  const bytes = await downloadAIFile(sessionFor(state), row.id, action === "source" || action === "run" ? "source" : "replay");
+  if (action === "view") { await viewRun(controller, state, row); return; }
+  if (action === "versus") { await versusRun(controller, state, row); return; }
+  const bytes = await downloadAIFile(sessionFor(state), row.id, action === "replay" ? "replay" : "source");
   if (action === "source" || action === "replay") { downloadReplayFile(bytes, action === "source" ? row.filename : `AI-${row.id}-${row.status}.ksv`); return; }
-  if (action === "run") {
-    if ((await pendingAIResults(state.owner)).some(entry => entry.id === row.id)) throw new Error("这份指法已有待保存结果，请先重试保存。");
-    await start(controller, state, await identify(controller, bytes, { trackId: row.trackId, kartId: row.kartId, laps: row.laps, speed: row.speed, booster: row.booster }), row.id); return;
-  }
-  const track = (await library.timeAttackTrackCatalog()).find(track => track.id.toLowerCase() === row.trackId.toLowerCase());
-  if (!track) throw new Error("缺少录像对应赛道。");
-  close(controller, state);
-  try { await startReplaySession(controller, { ksv: bytes, trackId: row.trackId, trackPath: track.path,
-    trackTitle: trackDisplayTitle(row.trackId), riderName: row.nickname, kartName: row.kartName,
-    recordMs: row.elapsedMs, speed: row.speed, booster: row.booster, onReturn: () => { void openReadyAIRanking(controller); } }); }
-  catch (error) { await openReadyAIRanking(controller); throw error; }
+  if ((await pendingAIResults(state.owner)).some(entry => entry.id === row.id)) throw new Error("这份指法已有待保存结果，请先重试保存。");
+  await start(controller, state, await identify(controller, bytes, selectionOf(row)), row.id);
 }
 async function retry(state: State): Promise<void> { for (const entry of await pendingAIResults(state.owner)) await publish(state, entry); }
 async function downloadPending(state: State): Promise<void> {
   for (const entry of await pendingAIResults(state.owner)) if (entry.replay) downloadReplayFile(entry.replay, `AI-${entry.id}-${entry.result.status}.ksv`);
+}
+/** The dialog stays outside `execute`, which treats an open dialog as busy; the chosen action runs inside it. */
+async function openRun(controller: ReadyHomeController, state: State, row: AIRunRow): Promise<void> {
+  if (state.busy || state.choice || state.records) return;
+  try {
+    const choice = await chooseRunAction(controller, state, row);
+    if (choice) await execute(state, () => recordAction(controller, state, choice, row));
+  } catch (error) { notice(state, error instanceof Error ? error.message : String(error)); }
 }
 async function openRecords(controller: ReadyHomeController, state: State, mine: boolean): Promise<void> {
   const library = controller.host.getLibrary(), parent = state.window; if (!library || !parent) return;
@@ -332,7 +428,7 @@ async function buildReadyAIRanking(controller: ReadyHomeController): Promise<voi
         if (window.closed) return;
         await start(controller, s, prepared, row.id);
       }); },
-      onReplay: row => { const run = s.rows.get(row); if (run) void execute(s, () => recordAction(controller, s, "watch", run)); },
+      onReplay: row => { const run = s.rows.get(row); if (run) void openRun(controller, s, run); },
       ai: { kartTitle: translateItemName(s.kart.title), laps: s.laps, busy: s.busy, pending: 0, message: s.message,
         onRecords: mine => { void execute(s, () => openRecords(controller, s, mine)); },
         onRetrySave: () => { void execute(s, () => retry(s)); }, onDownloadPending: () => { void execute(s, () => downloadPending(s)); } },

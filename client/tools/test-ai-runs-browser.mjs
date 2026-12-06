@@ -225,11 +225,14 @@ try {
     await viewer.page.waitForFunction(page=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.page===page+1,current);
   }
   await viewer.page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog;w.selected=id;w.render()},id30);
-  await click(viewer.page,'观看录像');
-  await viewer.page.waitForFunction(()=>!!window.__kartRenderQaApp.session.selection?.story?.observe?.console,null,{timeout:15000});
-  assert.equal(await viewer.page.evaluate(()=>window.__kartRenderQaApp.session.ghosts.length),1);
+  // 查看跑法: the uploaded 指法 drives the ordinary race with its keys on screen, and saves nothing.
+  await click(viewer.page,'查看跑法');
+  await viewer.page.waitForFunction(id=>window.__kartRenderQaApp.shell.started&&window.__kartRenderQaApp.session.selection?.aiRace?.id===id&&!!document.querySelector('.ai-keys'),id30,{timeout:30000});
+  assert.equal(await viewer.page.evaluate(()=>window.__kartRenderQaApp.session.selection.story),undefined,'查看跑法 is not the KSV viewer');
   await viewer.page.screenshot({path:output+'viewer.png'});
-  await viewer.page.evaluate(()=>window.__kartRenderQaApp.returnToReady());await openAI(viewer.page);
+  await viewer.page.evaluate(()=>window.__kartRenderQaApp.returnToReady());
+  await viewer.page.waitForFunction(()=>!document.querySelector('.ai-keys'));await openAI(viewer.page);
+  assert.deepEqual(await download(viewer.token,id30,'replay'),Buffer.from(run30.replay),'watching a run changed its saved recording');
   await viewer.page.screenshot({path:output+'ranking.png'});
   await records(viewer.page);
   while(!await viewer.page.evaluate(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.rows.some(r=>r.id===id),taiwanId)) {
@@ -238,14 +241,23 @@ try {
     await viewer.page.waitForFunction(page=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.page===page+1,current);
   }
   await viewer.page.evaluate(id=>{const w=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog;w.selected=id;w.render()},taiwanId);
-  await click(viewer.page,'观看录像');
-  await viewer.page.waitForFunction(()=>!!window.__kartRenderQaApp.session.selection?.story?.observe?.console,null,{timeout:15000});
-  assert.equal(await viewer.page.evaluate(()=>window.__kartRenderQaApp.session.selection.story.ghosts[0].equipment.kart),50119);
+  if(taiwanRun.result.status==='finished'){
+    // 与 AI 对战: the run's recording is the Ghost of a race the viewer drives.
+    await click(viewer.page,'与 AI 对战');
+    await viewer.page.waitForFunction(()=>window.__kartRenderQaApp.shell.started&&window.__kartRenderQaApp.session.selection?.story?.ghosts?.length===1,null,{timeout:30000});
+    assert.equal(await viewer.page.evaluate(()=>window.__kartRenderQaApp.session.selection.story.observe),undefined,'the player drives this race');
+    assert.equal(await viewer.page.evaluate(()=>window.__kartRenderQaApp.session.selection.story.ghosts[0].equipment.kart),50119);
+  } else {
+    // An unfinished run has no 对战; its 指法 can still be watched.
+    await click(viewer.page,'查看跑法');
+    await viewer.page.waitForFunction(()=>window.__kartRenderQaApp.shell.started&&!!document.querySelector('.ai-keys'),null,{timeout:30000});
+    assert.equal(await viewer.page.evaluate(()=>window.__kartRenderQaApp.session.selection.aiRace.input.kartId),50119);
+  }
   await viewer.page.screenshot({path:output+'taiwan-viewer.png'});
 
   assert.equal(rankedCharges,0,'AI must never call the paid ranked entry');
   assert.deepEqual(await balance(),walletBefore,'AI changed account currency');
   assert.deepEqual(errors,[]);
   writeFileSync(output+'verification.json',JSON.stringify({id30,id144,failedId,cancelId,taiwanId,catalogCount:catalog.count,result:run30.result,errors},null,2));
-  console.log('PASS: other account downloads and replay viewer');
+  console.log('PASS: other account downloads, 查看跑法 and 与 AI 对战');
 } finally {await browser.close()}

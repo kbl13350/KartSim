@@ -38,6 +38,7 @@ export interface RankingWindowOptions {
   onStart(): void;
   onItems(): void;
   onTrack(): void;
+  /** A click on a ranking row: the record's replay, or on the AI 榜 the run's two choices. */
   onReplay(row: RankingRow): void;
   onClose(): void;
   onHover?(): void;
@@ -198,7 +199,7 @@ export class RankingReadyWindow {
     const ai = this.options.ai;
     if (ai) switch (name) {
       case "aiKart": return { text: `${ai.kartTitle}（原厂）` };
-      case "aiStatus": return { text: ai.message || "选择赛道和车辆后开始。完赛成绩自动入榜，点击排名可观看录像。" };
+      case "aiStatus": return { text: ai.message || "选择赛道和车辆后开始。完赛成绩自动入榜，点击排名可查看跑法或与 AI 对战。" };
       case "aiAll": return button("全部记录", () => ai.onRecords(false), ai.busy);
       case "aiMine": return button("我的上传", () => ai.onRecords(true), ai.busy);
       case "aiRetry": return { ...button(`重试保存（${ai.pending}）`, ai.onRetrySave, ai.busy), visible: ai.pending > 0 };
@@ -220,6 +221,9 @@ export class RankingReadyWindow {
     if (line) {
       const index = Number(line[1]) - 1;
       const entryRow = this.ranking?.rows[index];
+      // AI 榜: every row opens 查看跑法 / 与 AI 对战 (the 指法 is always there; 对战 asks for the recording itself).
+      if (ai) return entryRow ? { action: () => this.options.onReplay(entryRow), label: `查看 ${entryRow.nickname} 的跑法或与其对战`,
+        hoverRegion: `row-${index}` } : {};
       return entryRow?.hasReplay ? { action: () => this.options.onReplay(entryRow), label: tr("观看 {name} 的录像", { name: entryRow.nickname }),
         hoverRegion: `row-${index}` } : {};
     }

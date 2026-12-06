@@ -14,6 +14,11 @@ export function aiRunLaps(trackLaps: number | undefined): number {
   return typeof trackLaps === "number" && Number.isInteger(trackLaps) && trackLaps >= 1 && trackLaps <= 9 ? trackLaps : 2;
 }
 
+/** 与 AI 对战: the player wins by finishing in less time than the AI run took. */
+export function beatsAIRun(elapsedMs: number, aiElapsedMs: number): boolean {
+  return elapsedMs > 0 && aiElapsedMs > 0 && elapsedMs < aiElapsedMs;
+}
+
 export function aiKartAllowed(kart: AIKart): boolean {
   return Number.isInteger(kart.itemId) && kart.itemId > 0 && kart.itemId <= 65535 && !kart.systemKey &&
     !/dummybox/i.test(kart.internalId) && !/[纸紙]箱/.test(kart.title);
