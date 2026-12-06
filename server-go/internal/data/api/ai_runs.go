@@ -76,7 +76,7 @@ func (a *API) createAIRun(w http.ResponseWriter, r *http.Request) error {
 	if !validText(name, 255) || !strings.EqualFold(filepath.Ext(name), ".json") {
 		return errAIInput
 	}
-	config, err := airuns.Parse(raw)
+	config, keys, err := airuns.ParseKeys(raw)
 	if err != nil {
 		return errAIInput
 	}
@@ -131,7 +131,7 @@ func (a *API) createAIRun(w http.ResponseWriter, r *http.Request) error {
 	if !airuns.KartAllowed(kart.ItemID, kart.InternalID, kart.Title) {
 		return errAIKart
 	}
-	run, err := a.store.CreateAIRun(r.Context(), account.ID, request, name, kart.Title, config, raw, a.nowMillis())
+	run, err := a.store.CreateAIRun(r.Context(), account.ID, request, name, kart.Title, config, keys, raw, a.nowMillis())
 	if err != nil {
 		return err
 	}

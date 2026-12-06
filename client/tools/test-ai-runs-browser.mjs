@@ -11,6 +11,18 @@ const fixture = fileURLToPath(new URL('../../testdata/ai-runs/input.json', impor
 const source = process.env.AI_INPUT_FIXTURE ?? fixture;
 const output = fileURLToPath(new URL('../../output/ai-runs/', import.meta.url));
 mkdirSync(output, { recursive: true });
+// The AI 榜 refuses a 指法 it already has, whoever uploaded it, and a test database keeps earlier runs' uploads.
+// So every upload here is a 指法 of its own: the file with a few last ticks whose key taps no other file has.
+const nonce=[...crypto.getRandomValues(new Uint8Array(6))];let variants=0;
+function own(path) {
+  const file=JSON.parse(readFileSync(path,'utf8')),number=++variants;
+  for(const byte of [...nonce,number]){
+    const tick=file.ticks.length,edges=[];
+    [0,1,2,3,4,5,6,8].forEach((action,bit)=>{if(byte>>bit&1)edges.push({action,down:true},{action,down:false})});
+    file.ticks.push({tick,timeMs:tick*16,edges});
+  }
+  const out=`${output}input-${number}.json`;writeFileSync(out,JSON.stringify(file));return out;
+}
 const browser = await chromium.launch({ headless:true,
   executablePath:process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
 const errors=[];
@@ -121,6 +133,16 @@ async function finished(page) {
   await page.waitForFunction(()=>!!window.qaAI?.result&&!!window.__kartRenderQaApp.readyCoordinator.aiRankingWindow,null,{timeout:45000});
   return page.evaluate(()=>({result:window.qaAI.result,error:window.qaAI.error,replay:Array.from(window.qaAI.replay??[])}));
 }
+// An upload through the API, in the race the game's own uploads here use.
+async function upload(token,path) {
+  const body=new FormData();body.set('requestId',crypto.randomUUID());body.set('file',new Blob([readFileSync(path)]),'again.json');
+  body.set('selection',JSON.stringify({trackId:'village_R01',kartId:1587,laps:2,speed:7,booster:0}));
+  const response=await fetch(backend+'/api/ai-runs',{method:'POST',headers:{Authorization:`Bearer ${token}`},body});
+  return {status:response.status,body:await response.json()};
+}
+async function remove(token,id) {
+  assert.equal((await fetch(`${backend}/api/ai-runs/${id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}})).status,200);
+}
 async function download(token,id,kind) {
   const response=await fetch(`${backend}/api/ai-runs/${id}/${kind}`,{headers:{Authorization:`Bearer ${token}`}});
   assert.equal(response.status,200);return Buffer.from(await response.arrayBuffer());
@@ -132,7 +154,7 @@ try {
   const balance=async()=>{const r=await fetch(backend+'/api/account',{headers:{Authorization:`Bearer ${owner.token}`}});assert.equal(r.status,200);return (await r.json()).wallet};
   const walletBefore=await balance();
   // Seed a validated finished KSV to inspect the native ranking rows even if the long input does not finish.
-  const seedBody=new FormData();seedBody.set('requestId',crypto.randomUUID());seedBody.set('file',new Blob([readFileSync(fixture)]),'native-ranking.json');
+  const seedBody=new FormData();seedBody.set('requestId',crypto.randomUUID());seedBody.set('file',new Blob([readFileSync(own(fixture))]),'native-ranking.json');
   const seeded=await fetch(backend+'/api/ai-runs',{method:'POST',headers:{Authorization:`Bearer ${owner.token}`},body:seedBody});
   assert.equal(seeded.status,200);const seed=await seeded.json();
   const seedResult=new FormData();seedResult.set('result',JSON.stringify({status:'finished',elapsedMs:32,runMs:32,runtimeVersion:'p3553-ai1-layout-fixture'}));
@@ -165,7 +187,7 @@ try {
   assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.kartTitle),previousKart);
   await pickKart(page,50119);
   assert.deepEqual(await page.evaluate(()=>window.__kartRenderQaApp.userProfile),profileBefore,'AI selection changed account equipment');
-  const twChooser=page.waitForEvent('filechooser');await click(page,'开始 (F5)');await (await twChooser).setFiles(fixture);
+  const twChooser=page.waitForEvent('filechooser');await click(page,'开始 (F5)');await (await twChooser).setFiles(own(fixture));
   await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started,null,{timeout:30000});
   const taiwanId=await page.evaluate(()=>{window.qaAI=window.__kartRenderQaApp.session.selection.aiRace;return window.qaAI.id});
   assert.equal(await page.evaluate(()=>window.qaAI.input.kartId),50119);
@@ -174,15 +196,27 @@ try {
   assert.deepEqual(await download(owner.token,taiwanId,'replay'),Buffer.from(taiwanRun.replay));
   console.log('PASS: native full garage, cancel/stock profile isolation, Taiwan run and KSV',catalog.count,taiwanId);
 
-  const id30=await start(page,source);await cadence(page,30);const run30=await finished(page);assert.equal(run30.error,undefined);
-  const id144=await start(page,source);await cadence(page,144);const run144=await finished(page);assert.equal(run144.error,undefined);
+  // One 指法 under two frame schedules. The AI 榜 keeps one record of a 指法, so the first is deleted before the second is sent.
+  const same=own(source);
+  const id144=await start(page,same);await cadence(page,144);const run144=await finished(page);assert.equal(run144.error,undefined);
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.message?.includes('已保存'));
+  assert.deepEqual(await upload(owner.token,same),{status:409,body:{error:'AI_RUN_DUPLICATE',self:true}});
+  await remove(owner.token,id144);
+  const id30=await start(page,same);await cadence(page,30);const run30=await finished(page);assert.equal(run30.error,undefined);
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.message?.includes('已保存'));
   assert.deepEqual(run30.result,run144.result);assert.deepEqual(run30.replay,run144.replay,'actual physics/KSV differs across frame schedules');
   writeFileSync(output+'sample.ksv',Buffer.from(run30.replay));
   assert.deepEqual(await page.evaluate(()=>({selection:window.__kartRenderQaApp.session.selection,options:window.__kartRenderQaApp.timeAttackReadyOptions})),before);
   console.log('PASS: real resources, 30/144 Hz + stalls, identical KSV, restored selection/settings',run30.result);
+  // The same 指法 again is refused in the game with the reason on screen; the AI 榜 stays open (a race would close it).
+  // The start() of the next step finds the file chooser open again: the refused file is not offered a second time.
+  await openAI(page);
+  const againChooser=page.waitForEvent('filechooser');await click(page,'开始 (F5)');await (await againChooser).setFiles(same);
+  await page.waitForFunction(()=>{const ai=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow?.options.ai;return ai?.message?.includes('不能重复上传')&&!ai.busy});
+  console.log('PASS: the same 指法 is refused by the API and in the game');
   // A failed POST keeps the result through a full page reload and an idempotent retry.
   await page.route('**/api/ai-runs/*/result',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"TEST_UNAVAILABLE"}'}));
-  const failedId=await start(page,fixture);await cadence(page,30);await finished(page);
+  const failedId=await start(page,own(fixture));await cadence(page,30);await finished(page);
   await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.pending===1);
   const localDownload=page.waitForEvent('download');await click(page,'下载待保存录像');await (await localDownload).saveAs(output+'unsaved.ksv');
   await page.reload();await openAI(page);await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.pending===1);
@@ -190,7 +224,7 @@ try {
   await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.pending===0);
   assert.deepEqual(await download(owner.token,failedId,'replay'),readFileSync(output+'unsaved.ksv'));
   console.log('PASS: save failure, local download, reload and retry');
-  const pendingBody=new FormData();pendingBody.set('requestId',crypto.randomUUID());pendingBody.set('file',new Blob([readFileSync(fixture)]),'pending.json');
+  const pendingBody=new FormData();pendingBody.set('requestId',crypto.randomUUID());pendingBody.set('file',new Blob([readFileSync(own(fixture))]),'pending.json');
   pendingBody.set('selection',JSON.stringify({trackId:'village_R02',kartId:1228,laps:3,speed:4,booster:1}));
   const pendingResponse=await fetch(backend+'/api/ai-runs',{method:'POST',headers:{Authorization:`Bearer ${owner.token}`},body:pendingBody});
   assert.equal(pendingResponse.status,200);const pending=await pendingResponse.json();
@@ -202,7 +236,7 @@ try {
   await cadence(page,30);await finished(page);
   console.log('PASS: pending upload rerun from My Uploads',pending.id);
   // Restart and cancel a pending full run through the same application controls.
-  const cancelId=await start(page,source);
+  const cancelled=own(source),cancelId=await start(page,cancelled);
   await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.paused),true);
   await page.keyboard.press('Escape');
   if(source!==fixture){
@@ -214,9 +248,13 @@ try {
   }
   await page.evaluate(()=>window.__kartRenderQaApp.returnToReady());
   await page.waitForFunction(()=>window.qaAI.result?.status==='cancelled');
+  // A cancelled run never reached its end and does not hold its 指法: the same file is accepted again.
+  await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow?.options.ai.message?.includes('已取消'),null,{timeout:30000});
+  const freed=await upload(owner.token,cancelled);assert.equal(freed.status,200);await remove(owner.token,freed.body.id);
   console.log('PASS: pause, human input isolation, restart and cancellation',cancelId);
   const viewer=await account('B');await openAI(viewer.page);await pickTrack(viewer.page,'village_R01');await records(viewer.page);
-  assert.deepEqual(await download(viewer.token,id30,'source'),readFileSync(source));
+  assert.deepEqual(await download(viewer.token,id30,'source'),readFileSync(same));
+  assert.deepEqual(await upload(viewer.token,same),{status:409,body:{error:'AI_RUN_DUPLICATE',self:false}},'another account uploaded the same 指法');
   assert.deepEqual(await download(viewer.token,id30,'replay'),Buffer.from(run30.replay));
   // Test databases can already contain many uploads. Locate this run across pages.
   while(!await viewer.page.evaluate(id=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.selectionDialog.data?.rows.some(r=>r.id===id),id30)) {

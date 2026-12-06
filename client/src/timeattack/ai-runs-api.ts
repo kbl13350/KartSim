@@ -19,11 +19,23 @@ const errors: Record<string, string> = {
   LOGIN_REQUIRED: "请先登录。", INVALID_TRACK: "该赛道暂不支持。", TOO_MANY_ATTEMPTS: "操作过于频繁，请稍后重试。",
   AI_KART_NOT_ALLOWED: "AI 榜只能使用原厂车辆，不能选择纸箱车。",
 };
+/** The server refused the request; `code` is its reason, for a caller that treats one differently. */
+export class AIRunError extends Error {
+  constructor(message: string, readonly code: string) { super(message); }
+}
+/** The upload is a 指法 the AI 榜 already has: the same keys in the same race. `self`: the record in the way is the player's own. */
+export const AI_RUN_DUPLICATE = "AI_RUN_DUPLICATE";
+function duplicateMessage(self: unknown): string {
+  return self === true
+    ? "你已经上传过这份指法，相同的指法不能重复上传。可在“我的上传”里查看成绩或重新跑图。"
+    : "已有玩家上传过相同的指法，相同的指法不能重复上传。";
+}
 async function response(session: AccountSession, path: string, init?: RequestInit): Promise<Response> {
   const res = await session.authorizedFetch(path, init);
   if (!res.ok) {
-    const code = (await res.json().catch(() => ({})) as { error?: string }).error ?? "";
-    throw new Error(errors[code] ?? `请求失败（${res.status}），请稍后重试。`);
+    const body = await res.json().catch(() => ({})) as { error?: string; self?: unknown }, code = body?.error ?? "";
+    throw new AIRunError(code === AI_RUN_DUPLICATE ? duplicateMessage(body.self)
+      : errors[code] ?? `请求失败（${res.status}），请稍后重试。`, code);
   }
   return res;
 }

@@ -981,6 +981,15 @@ var migrations = []migration{
  CONSTRAINT fk_ai_run_account FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
  ) ` + tableTail,
 	}},
+	// v28: the AI 榜 refuses a 指法 that is already uploaded (AI_RUNS.md).
+	// input_hash is airuns.InputHash of an upload: its key timeline and race.
+	// Rows saved before this have '' until an upload of the same race and
+	// length has theirs worked out (CreateAIRun).
+	{version: 28, columns: []tableColumn{
+		{table: "ai_runs", name: "input_hash", definition: "CHAR(64) " + idColumn + " NOT NULL DEFAULT ''"},
+	}, indexes: []tableIndex{
+		{table: "ai_runs", name: "idx_ai_run_input", columns: "input_hash"},
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

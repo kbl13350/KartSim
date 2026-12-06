@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -15,6 +16,10 @@ import (
 
 var ErrAIRunMissing = apierr.New(http.StatusNotFound, "AI_RUN_NOT_FOUND")
 var ErrAIRunConflict = apierr.New(http.StatusConflict, "AI_RUN_CONFLICT")
+
+// ErrAIRunDuplicate refuses a 指法 that is already uploaded. Its body says
+// whether the record in the way is the caller's own ("self").
+var ErrAIRunDuplicate = apierr.New(http.StatusConflict, "AI_RUN_DUPLICATE")
 
 type AIRun struct {
 	ID        int64  `json:"id"`
@@ -54,24 +59,51 @@ func (s *Store) AIRun(ctx context.Context, id int64) (AIRun, error) {
 
 func digestAI(data []byte) string { h := sha256.Sum256(data); return hex.EncodeToString(h[:]) }
 
-func (s *Store) CreateAIRun(ctx context.Context, accountID, requestID, filename, kartName string, config airuns.Config, source []byte, now int64) (AIRun, error) {
-	hash := digestAI(source)
-	_, err := s.db.ExecContext(ctx, `INSERT INTO ai_runs(account_id, request_id, filename, track_id, kart_id, kart_name,
- laps, speed, booster, start_slot, duration_ms, source_hash, source, created_at)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id`,
-		accountID, requestID, filename, config.TrackID, config.KartID, kartName, config.Laps, config.Speed,
-		config.Booster, config.StartSlot, config.DurationMs, hash, source, now)
-	if err != nil {
-		return AIRun{}, err
-	}
+// CreateAIRun saves an upload, unless the same 指法 is already there: a record
+// of any account with the same key timeline in the same race (airuns.InputHash)
+// that is pending, finished or unfinished. A cancelled record never ran to its
+// end and does not count, and a deleted one is gone. A retry of a saved request
+// answers with its record.
+func (s *Store) CreateAIRun(ctx context.Context, accountID, requestID, filename, kartName string, config airuns.Config, keys airuns.Keys, source []byte, now int64) (AIRun, error) {
+	hash, input := digestAI(source), airuns.InputHash(config, keys)
 	var id int64
-	var existing string
-	err = s.db.QueryRowContext(ctx, "SELECT id,source_hash FROM ai_runs WHERE account_id=? AND request_id=?", accountID, requestID).Scan(&id, &existing)
+	// Uploads of one 指法 take turns, so the check and the insert cannot interleave.
+	err := withNamedLock(ctx, s.db, "kartsim_ai_input_"+input[:32], lockWait, func(conn *sql.Conn) error {
+		saved := func() error {
+			var existing string
+			err := conn.QueryRowContext(ctx, "SELECT id,source_hash FROM ai_runs WHERE account_id=? AND request_id=?", accountID, requestID).Scan(&id, &existing)
+			if err == nil && hash != existing {
+				err = ErrAIRunConflict
+			}
+			return err
+		}
+		if err := saved(); !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err := fillAIInputHashes(ctx, conn, config); err != nil {
+			return err
+		}
+		var holder string
+		err := conn.QueryRowContext(ctx, `SELECT account_id FROM ai_runs WHERE input_hash=? AND status<>'cancelled'
+ ORDER BY account_id=? DESC, id LIMIT 1`, input, accountID).Scan(&holder)
+		if err == nil {
+			return ErrAIRunDuplicate.With(map[string]any{"self": holder == accountID})
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		// The request key still decides between two different files sent under one request id.
+		if _, err = conn.ExecContext(ctx, `INSERT INTO ai_runs(account_id, request_id, filename, track_id, kart_id, kart_name,
+ laps, speed, booster, start_slot, duration_ms, source_hash, input_hash, source, created_at)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id`,
+			accountID, requestID, filename, config.TrackID, config.KartID, kartName, config.Laps, config.Speed,
+			config.Booster, config.StartSlot, config.DurationMs, hash, input, source, now); err != nil {
+			return err
+		}
+		return saved()
+	})
 	if err != nil {
 		return AIRun{}, err
-	}
-	if hash != existing {
-		return AIRun{}, ErrAIRunConflict
 	}
 	run, err := s.AIRun(ctx, id)
 	if err != nil {
@@ -81,6 +113,53 @@ func (s *Store) CreateAIRun(ctx context.Context, accountID, requestID, filename,
 		return AIRun{}, ErrAIRunConflict
 	}
 	return run, nil
+}
+
+// fillAIInputHashes gives the uploads saved before input_hash existed theirs.
+// Only one in the same race and of the same length can be the 指法 now being
+// uploaded, so only those are read, each once.
+func fillAIInputHashes(ctx context.Context, conn *sql.Conn, c airuns.Config) error {
+	rows, err := conn.QueryContext(ctx, `SELECT id FROM ai_runs WHERE input_hash='' AND track_id=? AND kart_id=? AND laps=? AND speed=?
+ AND booster=? AND start_slot=? AND duration_ms=?`, c.TrackID, c.KartID, c.Laps, c.Speed, c.Booster, c.StartSlot, c.DurationMs)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err = rows.Scan(&id); err != nil {
+			break
+		}
+		ids = append(ids, id)
+	}
+	if err == nil {
+		err = rows.Err()
+	}
+	if closeErr := rows.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		var source []byte
+		err = conn.QueryRowContext(ctx, "SELECT source FROM ai_runs WHERE id=?", id).Scan(&source)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		// A file today's rules no longer read matches no upload; its own name keeps it from being read again.
+		value := fmt.Sprintf("unreadable-%d", id)
+		if _, keys, parseErr := airuns.ParseKeys(source); parseErr == nil {
+			value = airuns.InputHash(c, keys)
+		}
+		if _, err = conn.ExecContext(ctx, "UPDATE ai_runs SET input_hash=? WHERE id=? AND input_hash=''", value, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type AIRunFilter struct {

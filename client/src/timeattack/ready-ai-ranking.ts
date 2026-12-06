@@ -17,7 +17,7 @@ import { openReadyHome, type ReadyHomeController } from "./ready-home";
 import type { ReadyTrack, TrackChoice } from "./ready-flow";
 import { AIFrameClock, MAX_AI_FILE_BYTES, parseAIInput, type AIInputRecording } from "./ai-input-file";
 import type { AIRaceRequest } from "./ai-race";
-import { deleteAIRun, downloadAIFile, listAIRuns, saveAIResult, uploadAIInput, type AISelection, type AIRunResult, type AIRunRow } from "./ai-runs-api";
+import { AI_RUN_DUPLICATE, AIRunError, deleteAIRun, downloadAIFile, listAIRuns, saveAIResult, uploadAIInput, type AISelection, type AIRunResult, type AIRunRow } from "./ai-runs-api";
 import { forgetAIResult, pendingAIResults, retainAIResult, type PendingAIResult } from "./ai-result-cache";
 import { startAIVersus } from "./ai-versus";
 import { downloadReplayFile } from "./replay-file";
@@ -424,7 +424,11 @@ async function buildReadyAIRanking(controller: ReadyHomeController): Promise<voi
         if (window.closed) return;
         const prepared = s.prepared;
         notice(s, "正在上传指法，上传完成后自动开始跑图…");
-        const row = await uploadAIInput(sessionFor(s), prepared.file, prepared.file.name, prepared.requestId, config(s));
+        const row = await uploadAIInput(sessionFor(s), prepared.file, prepared.file.name, prepared.requestId, config(s)).catch(error => {
+          // A 指法 the AI 榜 already has is not sent again: the next 开始 asks for another file.
+          if (error instanceof AIRunError && error.code === AI_RUN_DUPLICATE && s.prepared === prepared) s.prepared = undefined;
+          throw error;
+        });
         if (window.closed) return;
         await start(controller, s, prepared, row.id);
       }); },

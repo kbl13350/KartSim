@@ -2,10 +2,12 @@ package api
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"mime/multipart"
 	"os"
+	"strings"
 	"testing"
 
 	"kartsim/internal/data/airuns"
@@ -19,6 +21,37 @@ func aiFixture(t *testing.T, name string) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// aiKeys is source with more key edges at the end of its last tick.
+func aiKeys(t *testing.T, source []byte, edges string) []byte {
+	t.Helper()
+	end := []byte("]}]}\n")
+	if !bytes.HasSuffix(source, end) {
+		t.Fatal("unexpected fixture ending")
+	}
+	return append(bytes.TrimSuffix(bytes.Clone(source), end), edges+string(end)...)
+}
+
+// aiOwn is source with keys of this test run alone: the same 指法 is refused
+// across accounts, and the test database is shared.
+func aiOwn(t *testing.T, source []byte) []byte {
+	t.Helper()
+	random := make([]byte, 16)
+	if _, err := rand.Read(random); err != nil {
+		t.Fatal(err)
+	}
+	var edges strings.Builder
+	for _, b := range random {
+		fmt.Fprintf(&edges, `,{"action":%d,"down":%t}`, b&3, b&4 != 0)
+	}
+	return aiKeys(t, source, edges.String())
+}
+
+// aiVariant is source with another key timeline: n more taps on its last tick.
+func aiVariant(t *testing.T, source []byte, n int) []byte {
+	t.Helper()
+	return aiKeys(t, source, strings.Repeat(`,{"action":8,"down":true},{"action":8,"down":false}`, n))
 }
 func aiForm(t *testing.T, token, key, filename string, file []byte, fields map[string]string) ([]byte, map[string]string) {
 	t.Helper()
@@ -50,7 +83,7 @@ func TestAIRunHTTP(t *testing.T) {
 	h := newHarness(t, harnessOptions{mysql: true})
 	owner, nickname, token := h.messengerUser()
 	_, _, other := h.messengerUser()
-	source := aiFixture(t, "input.json")
+	source := aiOwn(t, aiFixture(t, "input.json"))
 	replay := aiFixture(t, "finished.ksv")
 	upload := func(tok, request string, raw []byte) response {
 		b, headers := aiForm(t, tok, "file", "指法.json", raw, map[string]string{"requestId": request})
@@ -100,7 +133,7 @@ func TestAIRunHTTP(t *testing.T) {
 	}
 	// Every upload is retained, including recordings below rank ten.
 	for i := 0; i < 11; i++ {
-		upload(token, newUUID(), source).expect(t, 200, "").json(t, &again)
+		upload(token, newUUID(), aiVariant(t, source, i+1)).expect(t, 200, "").json(t, &again)
 		result(token, again.ID, "finished", 32, 32, replay).expect(t, 200, "")
 	}
 	rows := list(token, "mine=true&trackId=village_R01&laps=2&speed=7&booster=0")
@@ -116,12 +149,12 @@ func TestAIRunHTTP(t *testing.T) {
 		t.Fatal("filters leaked rows")
 	}
 	// Incomplete runs and cancellation have no ranking.
-	upload(token, newUUID(), source).expect(t, 200, "").json(t, &again)
+	upload(token, newUUID(), aiVariant(t, source, 12)).expect(t, 200, "").json(t, &again)
 	result(token, again.ID, "unfinished", 0, 16, aiFixture(t, "unfinished.ksv")).expect(t, 400, "INVALID_AI_RESULT")
 	result(token, again.ID, "unfinished", 0, 32, aiFixture(t, "unfinished.ksv")).expect(t, 200, "")
-	upload(token, newUUID(), source).expect(t, 200, "").json(t, &again)
+	upload(token, newUUID(), aiVariant(t, source, 13)).expect(t, 200, "").json(t, &again)
 	result(token, again.ID, "cancelled", 0, 0, nil).expect(t, 200, "")
-	upload(token, newUUID(), source).expect(t, 200, "").json(t, &again)
+	upload(token, newUUID(), aiVariant(t, source, 14)).expect(t, 200, "").json(t, &again)
 	rows = list(token, "mine=true&page=2")
 	for _, r := range rows {
 		if r.Status != "finished" && r.Rank != 0 {
@@ -190,4 +223,45 @@ func TestAIRunHTTP(t *testing.T) {
 	result(token, again.ID, "finished", 32, 32, replay).expect(t, 400, "INVALID_AI_RESULT")
 	result(token, again.ID, "cancelled", 0, 0, nil).expect(t, 200, "")
 	send(t, "DELETE", h.public.URL+selectedPath, nil, bearerHeader(token)).expect(t, 200, "")
+
+	// The same 指法 (the same keys in the same race) is refused, whoever sends it
+	// and whatever else the file says, while a pending, finished or unfinished
+	// record of it exists. Above, the same keys were accepted for other races.
+	duplicate := func(tok string, raw []byte, self bool) {
+		t.Helper()
+		got := upload(tok, newUUID(), raw).expect(t, 409, "AI_RUN_DUPLICATE")
+		var body struct{ Self *bool }
+		got.json(t, &body)
+		if body.Self == nil || *body.Self != self {
+			t.Fatalf("own record in the way: want self %v in %s", self, got.body)
+		}
+	}
+	for _, n := range []int{1, 12, 14} { // finished, unfinished, pending
+		duplicate(token, aiVariant(t, source, n), true)
+		duplicate(other, aiVariant(t, source, n), false)
+	}
+	duplicate(other, bytes.ReplaceAll(aiVariant(t, source, 1), []byte(`"raceMs":1`), []byte(`"raceMs" : 2`)), false)
+	// A cancelled record never ran to its end and a deleted one is gone: both leave the 指法 free.
+	upload(other, newUUID(), aiVariant(t, source, 13)).expect(t, 200, "")
+	duplicate(token, aiVariant(t, source, 13), false)
+	upload(other, newUUID(), source).expect(t, 200, "").json(t, &again)
+	duplicate(token, source, false)
+	send(t, "DELETE", fmt.Sprintf("%s/api/ai-runs/%d", h.public.URL, again.ID), nil, bearerHeader(other)).expect(t, 200, "")
+	upload(token, newUUID(), source).expect(t, 200, "")
+	// Records saved before input_hash existed get theirs when their race and length is uploaded again.
+	if _, err := h.db.Exec("UPDATE ai_runs SET input_hash='' WHERE account_id=?", owner); err != nil {
+		t.Fatal(err)
+	}
+	duplicate(other, aiVariant(t, source, 1), false)
+	duplicate(token, source, true)
+	var unfilled, otherRace int
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM ai_runs WHERE account_id=? AND input_hash='' AND track_id='village_R01'", owner).Scan(&unfilled); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM ai_runs WHERE account_id=? AND input_hash=''", owner).Scan(&otherRace); err != nil {
+		t.Fatal(err)
+	}
+	if unfilled != 0 || otherRace != 1 {
+		t.Fatalf("input hashes filled in: %d left in the uploaded race, %d in all (the village_R02 run)", unfilled, otherRace)
+	}
 }

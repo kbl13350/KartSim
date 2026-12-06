@@ -71,6 +71,67 @@ func TestAIRunInput(t *testing.T) {
 	}
 }
 
+// The same keys in the same race are the same 指法, whatever else the file says.
+func TestAIRunInputHash(t *testing.T) {
+	raw := fixture(t, "input.json")
+	hash := func(raw []byte, change func(*Config)) string {
+		t.Helper()
+		c, keys, err := ParseKeys(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if change != nil {
+			change(&c)
+		}
+		return InputHash(c, keys)
+	}
+	same := hash(raw, nil)
+	if len(same) != 64 || same != hash(raw, nil) {
+		t.Fatalf("unstable hash %q", same)
+	}
+	for _, pair := range [][2]string{
+		{`"raceMs":1`, `"raceMs":2`}, {`"state":"finished"`, `"state":"unfinished"`},
+		{`"forwardAccel":999999`, `"forwardAccel":1`}, {`"start":[9999,9999,9999]`, `"start":[1,2,3]`},
+		{`,"edges":`, ` , "keys":[2,0], "edges" : `}, {`"track":"village_R01"`, `"track":"VILLAGE_r01"`},
+	} {
+		other := bytes.ReplaceAll(raw, []byte(pair[0]), []byte(pair[1]))
+		if bytes.Equal(raw, other) {
+			t.Fatalf("fixture missing %s", pair[0])
+		}
+		if hash(other, nil) != same {
+			t.Errorf("%s changed the hash", pair[1])
+		}
+	}
+	extra := `,{"tick":2,"timeMs":32,"edges":[]}]}`
+	for _, pair := range [][2]string{
+		{`{"action":8,"down":true},{"action":8,"down":false}`, `{"action":8,"down":true}`},
+		{`{"action":2,"down":true},{"action":0,"down":true}`, `{"action":0,"down":true},{"action":2,"down":true}`},
+		{`{"action":4,"down":false},{"action":0,"down":false}`, `{"action":4,"down":false},{"action":1,"down":false}`},
+		{`,{"action":5,"down":false}]},{"tick":1,"timeMs":16,"edges":[`, `]},{"tick":1,"timeMs":16,"edges":[{"action":5,"down":false},`},
+		{"]}]}", "]}" + extra},
+	} {
+		other := bytes.ReplaceAll(raw, []byte(pair[0]), []byte(pair[1]))
+		if bytes.Equal(raw, other) {
+			t.Fatalf("fixture missing %s", pair[0])
+		}
+		if hash(other, nil) == same {
+			t.Errorf("%s kept the hash", pair[1])
+		}
+	}
+	for name, change := range map[string]func(*Config){
+		"track": func(c *Config) { c.TrackID = "village_R02" }, "kart": func(c *Config) { c.KartID = 1228 },
+		"laps": func(c *Config) { c.Laps = 3 }, "speed": func(c *Config) { c.Speed = 4 },
+		"booster": func(c *Config) { c.Booster = 1 }, "start slot": func(c *Config) { c.StartSlot = 1 },
+	} {
+		if hash(raw, change) == same {
+			t.Errorf("another %s kept the hash", name)
+		}
+	}
+	if hash(raw, func(c *Config) { c.TrackID = "VILLAGE_r01" }) != same {
+		t.Error("the track's letter case changed the hash")
+	}
+}
+
 func TestAIRunAttachment(t *testing.T) {
 	path := os.Getenv("AI_INPUT_FIXTURE")
 	if path == "" {

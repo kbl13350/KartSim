@@ -3,8 +3,11 @@
 package airuns
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -34,8 +37,30 @@ type Config struct {
 	DurationMs int    `json:"durationMs"`
 }
 
+// Keys is a digest of a file's key timeline alone: which keys go down and up
+// on which tick, in the file's order. Nothing else of the file is in it.
+type Keys [sha256.Size]byte
+
+// InputHash names what drives a run: the key timeline and the race it is run
+// in (c as saved, after the player's selection). Two uploads with the same
+// hash replay tick for tick the same, so the second adds nothing to the AI 榜.
+// The file's name, spacing, recorded positions and claimed time are not in it;
+// the run's length is, through the number of ticks in keys.
+func InputHash(c Config, keys Keys) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "kart-ai-input-v1\n%s\n%d %d %d %d %d\n", strings.ToLower(c.TrackID), c.KartID, c.Laps, c.Speed, c.Booster, c.StartSlot)
+	h.Write(keys[:])
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 // Parse ignores supplied physics, positions, display names and claimed results.
 func Parse(raw []byte) (Config, error) {
+	c, _, err := ParseKeys(raw)
+	return c, err
+}
+
+// ParseKeys is Parse that also digests the key timeline, for InputHash.
+func ParseKeys(raw []byte) (Config, Keys, error) {
 	var file struct {
 		Format string `json:"format"`
 		Timing struct {
@@ -69,7 +94,7 @@ func Parse(raw []byte) (Config, error) {
 		} `json:"ticks"`
 	}
 	if len(raw) == 0 || len(raw) > MaxFileBytes || !utf8.Valid(raw) || json.Unmarshal(raw, &file) != nil {
-		return Config{}, ErrInput
+		return Config{}, Keys{}, ErrInput
 	}
 	c := file.Conversion.Configuration
 	if file.Format != "kart-ai-live-trajectory-v1" || file.Timing.TickMs != TickMs ||
@@ -79,26 +104,38 @@ func Parse(raw []byte) (Config, error) {
 		c.StartSlot == nil || *c.StartSlot < 0 || *c.StartSlot > 8 ||
 		c.Region != "国服" || c.ResourceVersion != "p3553" ||
 		file.Race.Laps < 1 || file.Race.Laps > 9 || len(file.Ticks) < 1 || len(file.Ticks)*TickMs > MaxDurationMs {
-		return Config{}, ErrInput
+		return Config{}, Keys{}, ErrInput
 	}
+	digest := sha256.New()
+	line := make([]byte, 0, 65)
 	for i, tick := range file.Ticks {
 		if tick.Tick == nil || *tick.Tick != i || tick.TimeMs == nil || *tick.TimeMs != i*TickMs || tick.Edges == nil || len(*tick.Edges) > 64 {
-			return Config{}, ErrInput
+			return Config{}, Keys{}, ErrInput
 		}
+		// One byte for the tick's edge count, then one per edge: the action, with the top bit for down.
+		line = append(line[:0], byte(len(*tick.Edges)))
 		for _, edge := range *tick.Edges {
 			if edge.Action == nil || edge.Down == nil {
-				return Config{}, ErrInput
+				return Config{}, Keys{}, ErrInput
 			}
 			switch *edge.Action {
 			case 0, 1, 2, 3, 4, 5, 6, 8, 11:
 			default:
-				return Config{}, ErrInput
+				return Config{}, Keys{}, ErrInput
 			}
+			key := byte(*edge.Action)
+			if *edge.Down {
+				key |= 0x80
+			}
+			line = append(line, key)
 		}
+		digest.Write(line)
 	}
+	var keys Keys
+	digest.Sum(keys[:0])
 	booster := 0
 	if !*c.PersonalNitro {
 		booster = 1
 	}
-	return Config{file.Race.TrackID, *c.Kart, file.Race.Laps, *c.Speed, booster, *c.StartSlot, len(file.Ticks) * TickMs}, nil
+	return Config{file.Race.TrackID, *c.Kart, file.Race.Laps, *c.Speed, booster, *c.StartSlot, len(file.Ticks) * TickMs}, keys, nil
 }
