@@ -14,6 +14,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 # vite 的 publicDir 是 ../mirror：构建时要解析其中的 /assets/…（音频解码 worker 等）。
 COPY mirror/assets/ /src/mirror/assets/
 COPY mirror/sw.js mirror/manifest.webmanifest /src/mirror/
+COPY mirror/__p3553/resources /src/mirror/__p3553/resources
 COPY client/ ./
 # 同源：页面、数据服务与游戏节点都经这台 Nginx（auth/config 返回 backendOrigin null）。
 # link-build-assets 复制原版的小件运行时资源（样式、音频 wasm、service worker、manifest），它给大资源目录
