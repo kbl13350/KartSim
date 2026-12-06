@@ -25,10 +25,32 @@ with the kart's own `param@cn.xml` / `param.xml` in the p3553 CN client.
   (`Brutus_Z7` 52001 and `bike25` 50376, 1200 ms; they had 1000). The 15 catalog
   karts whose files carry it already have 1200 in both columns of the tables.
 
-`vehicle-details.json` was regenerated; these four karts are its only changes.
-The tests that compare with the private release extraction
-(`release-data-builder.test.ts`, `catalog.test.ts`) were not run, because the
-extraction is not in this checkout; they will report 1466 and 1604.
+- **1604 again: default parts.** Its rows held the bare kart file values, while
+  captured rows of other XUN karts carry the kart's default parts (and the
+  garage subtracts them before it adds an equipped part). With its level-11
+  parts added: `transAccelFactor` 1.85706 (was 1.4036), `steerConstraint`
+  25.156 (24.76), `driftEscapeForce` 4766 (4318), `normalBoosterTime` 3044
+  (3080).
+- **1486 (阿特密斯 V1), `1486:4` and `1486:7`.** The launcher override no longer
+  sets `instAccelGaugeMinUsable` 200; the captured row and the kart file
+  (0.2 of a 3 s gauge) give 600.
+- **Start boost at other speed levels.** `h6` left `startForwardAccelSpeed` and
+  `startForwardAccelItem` at their standard-speed values. The client builds
+  them from the level's own forward force, so `speedLevelStartForces`
+  (`body-param.ts`) moves them by the kart file's start factor times the
+  level's forward-force difference. Official recordings in the CN client made
+  at S1 (about 35 karts) and S0 are within 1–2 % of that and 9–25 % away from
+  the unadjusted values. `h6` applies it when it is given the kart file: the
+  race loader's branch without a flying pet and the time-attack builder pass
+  it; the flying-pet branch already recomputed the forces (`W20`). Speeds 4
+  and 7, the retro versions and the PC variants are unchanged.
+
+`vehicle-details.json` was regenerated; karts 1466, 1486, 1604, 50376 and 52001
+are its only changes. The tests that compare with the private release
+extraction (`release-data-builder.test.ts`, `catalog.test.ts`) were not run,
+because the extraction is not in this checkout; they will report 1466, 1486
+and 1604. `generated/vehicle.js` and `tools/generate-modules.mjs` carry the
+same `h6` change by hand, since the generator cannot run here either.
 
 ## CN defaults and separate TW variants (2026-12-04)
 

@@ -559,6 +559,14 @@ itemWorldRaceAssetPatches.push(
     `      e.speed === 4 && (E0 = { ...E0, driftMaxGauge: Lo });
       E0 = itemRaceVehicleSpec(E0, vI(SX(e)), R2, r0.itemIds[52]); // item-mode(p3p)`],
 );
+// speed-level start force: without a flying pet A40 took the start forces of
+// the standard speed for every speed level. R2 (the kart's own param document)
+// gives h6 the kart's start factors (src/physics/body-param.ts). The flying-pet
+// branch already recomputes them from the adjusted forward force (W20).
+itemWorldRaceAssetPatches.push(
+  [`        : h6(e6(o2, j.engineGrade, G0, e.speed), u.version, u.speed);`,
+    `        : h6(e6(o2, j.engineGrade, G0, e.speed), u.version, u.speed, R2); // speed-level start force`],
+);
 const vehicleSlipstreamOverrides = new Set(["mv", "wv"]);
 const vehicleStartGridOverrides = new Set(["iL", "rL"]);
 const vehicleHeadBandOverrides = new Set(["ae0"]);
@@ -3957,7 +3965,7 @@ ${[...garageSelectionMethodOverrides.values()].join("\n")}
       at: node.start,
       text: "const physicsCatalog = new VehicleSpecCatalog(mS, wS, hn, true);\nfunction ek(itemId, speed, version = \"国服\") { return physicsCatalog.lookup(itemId, speed, version); }",
     });
-    if (declarationName === "h6") bodies.get("vehicle").push({ at: node.start, text: `function h6(n, e, t) {
+    if (declarationName === "h6") bodies.get("vehicle").push({ at: node.start, text: `function h6(n, e, t, body) {
   const pc = finalizePcVehicleSpeed(n, e, t);
   if (pc) return pc;
   const i = r7(e, t), r = i.fields, s = k20, o = { ...n };
@@ -3967,7 +3975,7 @@ ${[...garageSelectionMethodOverrides.values()].join("\n")}
     const c = r[a] - s[a];
     if (c !== 0) o[a] = Math.fround(o[a] + c);
   }
-  return o;
+  return body ? speedLevelStartForces(o, body, e, t) : o;
 }` });
     continue;
   }
@@ -4921,7 +4929,7 @@ function renderModule(name) {
     lines.push('import { SnowScreenEffect, loadSnowScreenEffect } from "../vehicle/snow-screen-effect.ts";');
     lines.push('import { RainAudioCue, loadRainAudioCue } from "../vehicle/rain-audio-cue.ts";');
     lines.push('import { parseKartSpecCsv as qw } from "../physics/csv.ts";');
-    lines.push('import { createBodyParamSpec as pS } from "../physics/body-param.ts";');
+    lines.push('import { createBodyParamSpec as pS, speedLevelStartForces } from "../physics/body-param.ts";');
     lines.push('import { VehicleSpecCatalog } from "../physics/catalog.ts";');
     lines.push('import { finalizePcVehicleSpeed } from "../physics/pc-vehicle-parameters.ts";');
     lines.push('import { GameMotionEncoder as S40, GameMotionDecoder as d6 } from "../multiplayer/payload.ts";');

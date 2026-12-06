@@ -56,4 +56,10 @@ assert.equal(standardEnv.vehicleArgs[0].forwardAccel, standard.values.forwardAcc
 assert.equal(s3Env.vehicleArgs[0].forwardAccel, s3.values.forwardAccel);
 assert.ok(s3Env.vehicleArgs[0].forwardAccel > standardEnv.vehicleArgs[0].forwardAccel);
 
+// The start boost follows the level too: the kart file's start factor times the level's forward-force difference.
+const startFactor = Number(kartProfile(1636).body.StartForwardAccelFactorSpeed) || 1;
+assert.equal(s3Env.vehicleArgs[0].startForwardAccelSpeed,
+  f32(standardEnv.vehicleArgs[0].startForwardAccelSpeed + f32(startFactor * (s3tier.forwardAccel - cn.forwardAccel))));
+assert.ok(s3Env.vehicleArgs[0].startForwardAccelSpeed > standardEnv.vehicleArgs[0].startForwardAccelSpeed);
+
 console.log(`PASS S3 physics differs from standard (forwardAccel ${standard.values.forwardAccel} -> ${s3.values.forwardAccel})`);

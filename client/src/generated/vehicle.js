@@ -55,7 +55,7 @@ import { RainScreenEffect } from "../vehicle/rain-screen-effect.ts";
 import { SnowScreenEffect, loadSnowScreenEffect } from "../vehicle/snow-screen-effect.ts";
 import { RainAudioCue, loadRainAudioCue } from "../vehicle/rain-audio-cue.ts";
 import { parseKartSpecCsv as qw } from "../physics/csv.ts";
-import { createBodyParamSpec as pS } from "../physics/body-param.ts";
+import { createBodyParamSpec as pS, speedLevelStartForces } from "../physics/body-param.ts";
 import { VehicleSpecCatalog } from "../physics/catalog.ts";
 import { finalizePcVehicleSpeed } from "../physics/pc-vehicle-parameters.ts";
 import { GameMotionEncoder as S40, GameMotionDecoder as d6 } from "../multiplayer/payload.ts";
@@ -5749,7 +5749,7 @@ function a40(n) {
   return e.length > 1 ? e[e.length - 2] : n.replace(/\.1s$/i, "");
 }
 
-function h6(n, e, t) {
+function h6(n, e, t, body) {
   const pc = finalizePcVehicleSpeed(n, e, t);
   if (pc) return pc;
   const i = r7(e, t),
@@ -5768,7 +5768,7 @@ function h6(n, e, t) {
     const c = r[a] - s[a];
     c !== 0 && (o[a] = Math.fround(o[a] + c));
   }
-  return o;
+  return body ? speedLevelStartForces(o, body, e, t) : o;
 }
 
 const c40 = [...z20, "steerLeanFactor", "normalBoosterTime", "teamBoosterTime"];
@@ -6189,7 +6189,7 @@ async function A40(n, e, t, i, r, s) {
             await x4.load(g, D0.internalId),
             (x0) => h6(x0, u.version, u.speed),
           )
-        : h6(e6(o2, j.engineGrade, G0, e.speed), u.version, u.speed);
+        : h6(e6(o2, j.engineGrade, G0, e.speed), u.version, u.speed, R2); // speed-level start force
       e.speed === 4 && (E0 = { ...E0, driftMaxGauge: Lo });
       E0 = itemRaceVehicleSpec(E0, vI(SX(e)), R2, r0.itemIds[52]); // item-mode(p3p)
       const f2 = G20(l0, j.engineGrade, z && !X && !t.rp ? a : void 0),

@@ -7,6 +7,7 @@ import { loadHazardTraps, type HazardTraps } from "../item/hazard-traps";
 import { uniqueOriginalCoinAsset } from "../vehicle/track-coin-source";
 import { licenseSceneNames } from "../license/license-mission";
 import { itemRaceVehicleSpec } from "../physics/item-race-tuning";
+import { speedLevelForwardDelta } from "../physics/body-param";
 import { refreshVehicleDisplaySettings } from '../resources/vehicle-display-settings';
 import { LicenseScenes } from "../license/license-scenes";
 import { MissionTimerPanel } from "../license/mission-timer-panel";
@@ -151,13 +152,20 @@ async function buildLoadedSoloRace(
   const library = host.getLibrary();
   const flyingPetItem = ai ? undefined : await ops.flyingPetItem(library,
     host.userProfile.equipment.itemIds[52]);
+  // The start boost follows the speed level (physics/body-param.ts). Only a
+  // level with its own forward force needs the kart's start factors; a kart
+  // without a parameter file keeps its standard-speed start force.
+  const startFactors = flyingPetItem || speedLevelForwardDelta(version, speed) === 0
+    ? undefined
+    : bodyParameter ?? (await ops.loadBodyParameter(library, kart.path,
+      kart.systemKey).catch(() => undefined))?.parameter.value;
   const timeAttackSpec = flyingPetItem
     ? ops.applyFlyingPetSpec(spec, kart.engineGrade ?? 0, garageState, speed,
       (await ops.loadBodyParameter(library, kart.path,
         kart.systemKey)).parameter.value,
       await ops.loadFlyingPetAbility(library, flyingPetItem.internalId),
       (value: any) => ops.finalizeSpec(value, version, speed))
-    : ops.finalizeSpec(tunedSpec, version, speed);
+    : ops.finalizeSpec(tunedSpec, version, speed, startFactors);
   // 驾照考试 item steps drive the item race kart (道具赛): its booster item, its
   // item slots (itemSlotCnt, else two) and no drift boosters.
   const licenseItemStep = selection.story?.license?.rule === "item"

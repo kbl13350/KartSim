@@ -1,6 +1,6 @@
 import type { VehicleSpec } from "./catalog";
 import type { SpeedVersion } from "./catalog";
-import { speedBaseline } from "./speed-baseline";
+import { defaultCnSpeedType, speedBaseline } from "./speed-baseline";
 
 export interface BodyParamDocument {
   body: { attributes: Array<{ name: string; value: string }> };
@@ -27,6 +27,43 @@ function startAcceleration(factor: number, forwardAccel: number): number {
     [1.85, -204.276], [1.9, -211.547], [2.1, -240.324],
   ]);
   return Math.fround(forwardAccel * factor + (tuned.get(factor) ?? -58.8 * factor * factor));
+}
+
+/** How far a CN speed level's forward force is from the standard level's; 0 when the start boost is unaffected. */
+export function speedLevelForwardDelta(version: SpeedVersion, speed: number): number {
+  if (version !== "国服") return 0;
+  return speedBaseline(version, speed).forwardAccel - defaultCnSpeedType.forwardAccel;
+}
+
+/**
+ * The start boost of a speed level other than the standard one.
+ *
+ * The client builds a kart's start force from the level's own forward force
+ * (factor × forwardAccel + constant, as above), so against a standard-speed
+ * spec it moves by factor × the level's forward-force difference; a kart file
+ * without a factor starts with its plain forward force. The release's speed
+ * step left both start forces at their standard-speed values. Official
+ * recordings made at S1 and S0 follow the level: about 35 karts at S1 are
+ * within 1 % of this rule and 9–10 % below the unadjusted value.
+ * Only the CN levels are adjusted; nothing changes at speed 4 or 7.
+ */
+export function speedLevelStartForces<T extends { startForwardAccelItem: number; startForwardAccelSpeed: number }>(
+  spec: T, input: BodyParamInput | undefined, version: SpeedVersion, speed: number): T {
+  const delta = input ? speedLevelForwardDelta(version, speed) : 0;
+  if (delta === 0) return spec;
+  const body = attributes(input!);
+  const factor = (name: string): number => {
+    const raw = body[name];
+    const value = raw === undefined || !raw.trim() ? 0 : Number(raw);
+    if (!Number.isFinite(value)) throw new Error(`BodyParam ${name}=${raw} is not finite`);
+    return value === 0 ? 1 : value;
+  };
+  const f32 = Math.fround;
+  return {
+    ...spec,
+    startForwardAccelItem: f32(spec.startForwardAccelItem + f32(factor("StartForwardAccelFactorItem") * delta)),
+    startForwardAccelSpeed: f32(spec.startForwardAccelSpeed + f32(factor("StartForwardAccelFactorSpeed") * delta)),
+  };
 }
 
 /** Combine a BodyParam resource with a SpeedType baseline (`pS`). */

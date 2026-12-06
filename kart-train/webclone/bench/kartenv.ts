@@ -17,6 +17,7 @@ import { DrivingInputAccumulator, DrivingAction } from "./src/input/driving-inpu
 import { bundledVehicleSpecCatalog } from "./src/physics/bundled";
 import { vehiclePhysicsParameters } from "./src/driving/physics-parameters";
 import { defaultCnSpeedType, speedBaseline } from "./src/physics/speed-baseline";
+import { speedLevelStartForces } from "./src/physics/body-param";
 import { routeSurfaceKind } from "./src/world/route-tag.ts";
 import { kartProfile, type KartProfile } from "./kart-profile";
 import { applyKartBuild } from "./kart-build";
@@ -381,7 +382,9 @@ export class KartEnv {
     // The game tunes the catalog spec with the garage build first and applies the speed tier to the result.
     const tuned = applyKartBuild(spec.spec as any, profile.engineGrade, options.kartBuild, this.speedGrade, kartItemId);
     this.vehicleArgs = [
-      vehiclePhysicsParameters(speedTypeSpec(tuned as any, this.speedVersion, this.speedGrade) as any,
+      // The game's speed step also moves the start boost with the level, by the kart file's own start factors.
+      vehiclePhysicsParameters(speedLevelStartForces(speedTypeSpec(tuned as any, this.speedVersion, this.speedGrade) as any,
+        profile.body, this.speedVersion as any, this.speedGrade) as any,
         this.visual, options.engineGrade ?? profile.engineGrade),
       { ...profile.box },
     ];
