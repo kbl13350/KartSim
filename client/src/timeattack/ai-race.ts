@@ -1,4 +1,4 @@
-import { AIFrameClock, AI_TICK_MS, type AIInputRecording } from "./ai-input-file";
+import type { AIFrameClock, AIInputRecording } from "./ai-input-file";
 import type { AIRunResult } from "./ai-runs-api";
 import { encodeRunReplay } from "./ranked-race";
 
@@ -29,7 +29,7 @@ export function resetAIRace(lifecycle: object, selection: unknown, now: number):
   if (!ai) return;
   byLifecycle.set(lifecycle, ai);
   ai.removeVisibilityListener?.();
-  ai.cursor = 0; ai.result = undefined; ai.replay = undefined; ai.error = undefined; ai.clock.reset(now);
+  ai.cursor = 0; ai.result = undefined; ai.replay = undefined; ai.error = undefined; ai.clock.reset(now, ai.input.tickMs);
   if (typeof document !== "undefined") {
     const listener = () => ai.clock.suspend();
     document.addEventListener("visibilitychange", listener);
@@ -49,7 +49,7 @@ export function captureAIResult(host: AIRaceResultHost, cancelled = false): void
   ai.removeVisibilityListener?.(); ai.removeVisibilityListener = undefined;
   const finished = !cancelled && (host.session.lifecycle.finishElapsedMs ?? 0) > 0 && host.session.lifecycle.forcedResult !== "failed";
   const result: AIRunResult = { status: cancelled ? "cancelled" : finished ? "finished" : "unfinished",
-    elapsedMs: finished ? ai.cursor * AI_TICK_MS : 0, runMs: ai.cursor * AI_TICK_MS, runtimeVersion: AI_RUNTIME_VERSION };
+    elapsedMs: finished ? ai.cursor * ai.clock.tickMs : 0, runMs: ai.cursor * ai.clock.tickMs, runtimeVersion: AI_RUNTIME_VERSION };
   try {
     const recorded = host.ghostRecorder?.finish()[0];
     const equipment = host.currentGhostEquipment?.();

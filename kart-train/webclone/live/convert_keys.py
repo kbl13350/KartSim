@@ -19,7 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--duration-ms", type=int, help="原记录结束时间；默认解析中文文件名，否则为最后事件+16ms")
+    parser.add_argument("--duration-ms", type=int, help="原记录结束时间；默认解析中文文件名，否则为最后事件后一帧")
     parser.add_argument("--laps", type=int, default=0, help="默认使用本地赛道圈数")
     args = parser.parse_args()
     if args.duration_ms is not None and args.duration_ms <= 0:

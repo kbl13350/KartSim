@@ -6,7 +6,7 @@ import { DrivingAction, type DrivingInputEvent } from "../input/driving-input";
  * it takes no part in the race. Its owner calls update() once per race frame, so the keys
  * keep step with the picture however the browser paces its own animation callbacks.
  */
-export interface AIKeySource { cursor: number; input: { ticks: DrivingInputEvent[][] } }
+export interface AIKeySource { cursor: number; input: { tickMs?: number; ticks: DrivingInputEvent[][] } }
 
 /** Which keys are down after the first `cursor` ticks of a 指法 file. */
 export class AIKeyState {
@@ -14,7 +14,8 @@ export class AIKeyState {
   /** The tick of each key's latest press: a tap is over within one tick and would never be seen. */
   private readonly pressedAt = new Map<number, number>();
   private applied = 0;
-  constructor(private readonly ticks: DrivingInputEvent[][]) {}
+  /** `tickMs`: the file's tick length, 16 ms unless it says 8. */
+  constructor(private readonly ticks: DrivingInputEvent[][], private readonly tickMs = 16) {}
 
   /** Bring the state to `cursor` executed ticks. A smaller cursor means the race was restarted. */
   advance(cursor: number): void {
@@ -28,8 +29,8 @@ export class AIKeyState {
     }
   }
 
-  /** Down now, or pressed within the last `tapTicks` ticks (6 ticks ≈ 0.1 s). */
-  lit(action: number, tapTicks = 6): boolean {
+  /** Down now, or pressed within the last `tapTicks` ticks (about 0.1 s: 6 ticks of 16 ms, 12 of 8 ms). */
+  lit(action: number, tapTicks = Math.round(96 / this.tickMs)): boolean {
     if (this.held.has(action)) return true;
     const pressed = this.pressedAt.get(action);
     return pressed !== undefined && this.applied - pressed <= tapTicks;
@@ -76,7 +77,7 @@ export class AIKeyOverlay {
   private readonly resize?: ResizeObserver;
 
   private constructor(root: HTMLElement, private readonly source: AIKeySource, title: string) {
-    this.state = new AIKeyState(source.input.ticks);
+    this.state = new AIKeyState(source.input.ticks, source.input.tickMs);
     const used = new Set<number>();
     for (const tick of source.input.ticks) for (const edge of tick) used.add(edge.action);
     const document = root.ownerDocument;

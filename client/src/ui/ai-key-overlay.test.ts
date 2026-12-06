@@ -35,6 +35,15 @@ test("一帧内按下又松开的点按（氮气）也能看见，之后熄灭",
   assert.equal(state.lit(UseItemOrBooster), false);
 });
 
+test("8 毫秒一帧的指法：点按同样亮约 0.1 秒（12 帧）", () => {
+  const ticks = [[down(UseItemOrBooster), up(UseItemOrBooster)], ...Array.from({ length: 20 }, () => [])];
+  const state = new AIKeyState(ticks, 8);
+  state.advance(12);
+  assert.equal(state.lit(UseItemOrBooster), true);
+  state.advance(13);
+  assert.equal(state.lit(UseItemOrBooster), false);
+});
+
 test("比赛重新开始（已执行帧数变小）时按键从头算，超出文件长度不出错", () => {
   const state = new AIKeyState([[down(Forward)], [down(Drift)], [up(Forward)]]);
   state.advance(99);

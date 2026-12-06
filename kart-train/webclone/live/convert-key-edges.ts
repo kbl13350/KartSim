@@ -9,7 +9,9 @@ const source = JSON.parse(readFileSync(input!, "utf8").replace(/^\uFEFF/, ""));
 const c = source.configuration;
 function requireThat(ok: unknown, message: string): asserts ok { if (!ok) throw new Error(message); }
 requireThat(c && /^[A-Za-z0-9_-]+$/.test(c.track) && Number.isSafeInteger(c.kart) && c.kart >= 0, "缺少有效赛道或车型");
-requireThat(c.physicsFrameMs === 16 && c.controlMs === 16, "只支持物理和操作周期均为 16 ms 的记录，不做时间取整");
+// The record's own tick length, 16 or 8 ms (FINGERING_STANDARD.md, 帧长): the events are driven and written at it, never re-timed.
+const tickMs: number = c.physicsFrameMs;
+requireThat((tickMs === 16 || tickMs === 8) && c.controlMs === tickMs, "只支持物理和操作周期相同、均为 16 ms 或 8 ms 的记录，不做时间取整");
 requireThat(c.region === "国服" && c.speed === 7 && c.resourceVersion === "p3553" && c.personalNitro === true &&
   c.startSlot === 0 && c.flyingPet === null && Array.isArray(c.garageParts) && c.garageParts.length === 0,
   "当前转换仅支持国服、速度7、p3553、个人氮气、0号起步位、无飞宠、无改装；不替换未知配置");
@@ -27,8 +29,8 @@ const sourceHeld = new Map<number, boolean>();
 for (const event of source.edges) {
   requireThat(Array.isArray(event) && event.length === 3, "事件应为 [毫秒, DrivingAction, 0或1]");
   const [time, action, down] = event;
-  requireThat(Number.isSafeInteger(time) && time >= 0 && time % 16 === 0 && time >= previous &&
-    Number.isInteger(action) && Object.hasOwn(EDGE_KEY, action) && (down === 0 || down === 1), "事件时间未对齐16 ms、未排序或包含未知按键");
+  requireThat(Number.isSafeInteger(time) && time >= 0 && time % tickMs === 0 && time >= previous &&
+    Number.isInteger(action) && Object.hasOwn(EDGE_KEY, action) && (down === 0 || down === 1), `事件时间未对齐 ${tickMs} ms、未排序或包含未知按键`);
   requireThat((sourceHeld.get(action) ?? false) !== (down === 1), "记录含重复按下或重复松开事件，无法保证与网页输入队列一致");
   sourceHeld.set(action, down === 1);
   previous = time;
@@ -36,9 +38,9 @@ for (const event of source.edges) {
   if (group.some(edge => edge.action === action)) pulseCount++;
   group.push({action,down:down === 1}); groups.set(time,group); edgeCount++;
 }
-const duration = Number(durationArg) || previous + 16;
-requireThat(Number.isSafeInteger(duration) && duration >= previous && duration % 16 === 0 && duration <= 3200000, "结束时间无效或早于最后一次按键");
-const env = new KartEnv({track:`${c.track}-track.1s`,trackId:c.track,param:"practiceV1-param.xml",laps,kartItemId:c.kart,speedGrade:c.speed});
+const duration = Number(durationArg) || previous + tickMs;
+requireThat(Number.isSafeInteger(duration) && duration >= previous && duration % tickMs === 0 && duration <= 3200000, "结束时间无效或早于最后一次按键");
+const env = new KartEnv({track:`${c.track}-track.1s`,trackId:c.track,param:"practiceV1-param.xml",laps,tickMs,kartItemId:c.kart,speedGrade:c.speed});
 requireThat(env.profile.internalId === c.assetName && env.profile.engineGrade === c.engineGrade, "车型资源或引擎等级不匹配");
 const row = (action: number) => {
   const v = env.v, p = v.body.position, u = v.body.linearVelocity;
@@ -54,7 +56,7 @@ const drive = driveByEdges(env), held: any = drive.held;
 let activeEdges: ReplayEdge[] = [];
 const ticks: any[] = [];
 let consumed = 0;
-for (let time = 0; time <= duration; time += 16) {
+for (let time = 0; time <= duration; time += tickMs) {
   activeEdges = groups.get(time) ?? []; consumed += activeEdges.length;
   drive.edges = activeEdges;
   const result = env.step(held);
@@ -64,7 +66,7 @@ for (let time = 0; time <= duration; time += 16) {
   if (result.done) break;
 }
 requireThat(consumed === edgeCount, "本地比赛在全部事件播放前结束，拒绝输出被截断的按键记录");
-const measuredMs = env.raceMs ? env.raceMs - 16 : 0;
+const measuredMs = env.raceMs ? env.raceMs - tickMs : 0;
 const notes = ["车辆状态由本地物理环境按原始有序事件生成，并非来源文件实测轨迹"];
 if (measuredMs !== duration) notes.push(`来源结束时间 ${duration} ms，本地完赛 ${measuredMs || "未完赛"} ms`);
 const converted = {format:"kart-ai-live-trajectory-v1",source:"converted-key-edges",exportedAt:new Date().toISOString(),
@@ -72,7 +74,7 @@ const converted = {format:"kart-ai-live-trajectory-v1",source:"converted-key-edg
     stateProvenance:"local-physics-simulation",measuredRaceMs:measuredMs,finished:env.done === "finished"},
   environment,race:{trackId:c.track,trackName:about.name,kart:{itemId:c.kart,name:`车型 ${c.kart}`},flyingPet:{equipped:false,itemId:null},
     laps,raceMs:measuredMs || duration,ticks:ticks.length,state:env.done || "recording-ended",notes},
-  timing:{tickMs:16,tickHz:62.5,repeat:1,decisionMs:16,decisionHz:62.5,actionGranularity:"per-physics-tick"},start,ticks};
+  timing:{tickMs,tickHz:1000/tickMs,repeat:1,decisionMs:tickMs,decisionHz:1000/tickMs,actionGranularity:"per-physics-tick"},start,ticks};
 parseTrajectory(converted);
 const problems = standardProblems(converted); // the output is a 指法标准 file (FINGERING_STANDARD.md), ready for the game's AI 榜
 requireThat(!problems.length, `转换结果不符合指法标准：${problems.join("；")}`);

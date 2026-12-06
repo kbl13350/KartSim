@@ -3,7 +3,6 @@
 import { activeLicenseItems } from "../license/license-item-race";
 import { activeHazardTraps } from "../item/hazard-traps";
 import { aiRaceForLifecycle } from "./ai-race";
-import { AI_TICK_MS } from "./ai-input-file";
 
 export interface DrivingCommand {
   kind: string;
@@ -101,7 +100,7 @@ export function drainTimeAttackDrivingInput(bridge: DrivingInputBridgeHost,
     if (!ai.result && host.getLifecycle().phase === dependencies.racingPhase &&
         nowMs > (host.getLifecycle().startAtMs ?? nowMs) && ai.cursor < ai.input.ticks.length) {
       host.drivingInput.dispatch(ai.input.ticks[ai.cursor]!, (command) =>
-        bridge.handleDrivingCommand(command as DrivingCommand, nowMs - AI_TICK_MS, inputTime));
+        bridge.handleDrivingCommand(command as DrivingCommand, nowMs - ai.clock.tickMs, inputTime));
     }
     return;
   }

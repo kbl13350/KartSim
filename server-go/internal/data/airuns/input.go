@@ -15,7 +15,21 @@ import (
 
 const MaxFileBytes = 8 << 20
 const MaxDurationMs = 600000
+
+// TickMs is the tick length of a recording that names 16 ms, as every
+// recording did before one could name 8.
 const TickMs = 16
+
+// MinTickMs is the shortest tick length a recording may be written in. Every
+// run's length is a multiple of it.
+const MinTickMs = 8
+
+// ValidTick reports whether a recording may be written in ticks of ms
+// milliseconds (FINGERING_STANDARD.md, 帧长). The browser runs a recording at
+// its own tick length; the same keys in another tick length drive differently.
+func ValidTick(ms int) bool {
+	return ms == TickMs || ms == MinTickMs
+}
 
 var ErrInput = errors.New("invalid AI input recording")
 var trackID = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
@@ -38,7 +52,8 @@ type Config struct {
 }
 
 // Keys is a digest of a file's key timeline alone: which keys go down and up
-// on which tick, in the file's order. Nothing else of the file is in it.
+// on which tick, in the file's order, and the tick length when it is not
+// 16 ms. Nothing else of the file is in it.
 type Keys [sha256.Size]byte
 
 // InputHash names what drives a run: the key timeline and the race it is run
@@ -97,19 +112,26 @@ func ParseKeys(raw []byte) (Config, Keys, error) {
 		return Config{}, Keys{}, ErrInput
 	}
 	c := file.Conversion.Configuration
-	if file.Format != "kart-ai-live-trajectory-v1" || file.Timing.TickMs != TickMs ||
+	tickMs := file.Timing.TickMs
+	if file.Format != "kart-ai-live-trajectory-v1" || !ValidTick(tickMs) ||
 		!trackID.MatchString(file.Race.TrackID) || !strings.EqualFold(file.Race.TrackID, c.Track) ||
 		c.Kart == nil || file.Race.Kart.ItemID == nil || *c.Kart != *file.Race.Kart.ItemID || *c.Kart < 0 || *c.Kart > 65535 ||
 		c.Speed == nil || *c.Speed < 0 || *c.Speed > 9 || c.PersonalNitro == nil ||
 		c.StartSlot == nil || *c.StartSlot < 0 || *c.StartSlot > 8 ||
 		c.Region != "国服" || c.ResourceVersion != "p3553" ||
-		file.Race.Laps < 1 || file.Race.Laps > 9 || len(file.Ticks) < 1 || len(file.Ticks)*TickMs > MaxDurationMs {
+		file.Race.Laps < 1 || file.Race.Laps > 9 || len(file.Ticks) < 1 || len(file.Ticks)*tickMs > MaxDurationMs {
 		return Config{}, Keys{}, ErrInput
 	}
 	digest := sha256.New()
+	// The same events in 8 ms ticks are another timeline than in 16 ms ticks.
+	// A 16 ms file's digest is what it was before a file could name 8: it
+	// starts with an edge count, at most 64, never with this text.
+	if tickMs != TickMs {
+		fmt.Fprintf(digest, "tickMs %d\n", tickMs)
+	}
 	line := make([]byte, 0, 65)
 	for i, tick := range file.Ticks {
-		if tick.Tick == nil || *tick.Tick != i || tick.TimeMs == nil || *tick.TimeMs != i*TickMs || tick.Edges == nil || len(*tick.Edges) > 64 {
+		if tick.Tick == nil || *tick.Tick != i || tick.TimeMs == nil || *tick.TimeMs != i*tickMs || tick.Edges == nil || len(*tick.Edges) > 64 {
 			return Config{}, Keys{}, ErrInput
 		}
 		// One byte for the tick's edge count, then one per edge: the action, with the top bit for down.
@@ -137,5 +159,5 @@ func ParseKeys(raw []byte) (Config, Keys, error) {
 	if !*c.PersonalNitro {
 		booster = 1
 	}
-	return Config{file.Race.TrackID, *c.Kart, file.Race.Laps, *c.Speed, booster, *c.StartSlot, len(file.Ticks) * TickMs}, keys, nil
+	return Config{file.Race.TrackID, *c.Kart, file.Race.Laps, *c.Speed, booster, *c.StartSlot, len(file.Ticks) * tickMs}, keys, nil
 }

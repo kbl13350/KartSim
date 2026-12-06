@@ -206,7 +206,9 @@ func (a *API) completeAIRun(w http.ResponseWriter, r *http.Request) error {
 	if json.Unmarshal([]byte(r.FormValue("result")), &result) != nil {
 		return errAIResult
 	}
-	if !validText(result.RuntimeVersion, 128) || result.RunMs < 0 || result.RunMs > run.DurationMs || result.RunMs%airuns.TickMs != 0 {
+	// A run is a whole number of its recording's ticks. The row does not keep the tick length, so the
+	// shortest one a recording may name is what every run's length has to be a multiple of.
+	if !validText(result.RuntimeVersion, 128) || result.RunMs < 0 || result.RunMs > run.DurationMs || result.RunMs%airuns.MinTickMs != 0 {
 		return errAIResult
 	}
 	switch result.Status {

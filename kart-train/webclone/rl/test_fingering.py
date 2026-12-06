@@ -118,6 +118,49 @@ class UpgradeTest(unittest.TestCase):
         self.assertTrue(fingering.standard_problems(file))
 
 
+class TickLengthTest(unittest.TestCase):
+    """帧长: a file is checked, slimmed and described in its own tick length, 16 or 8 ms."""
+
+    def test_an_8_ms_file_is_a_standard_file_and_keeps_its_tick_length(self):
+        file = case("tick-8-with-diagnostics")
+        self.assertEqual(fingering.standard_problems(file), [])
+        self.assertEqual(fingering.ranking_problems(file), [])
+        self.assertEqual(fingering.tick_ms(file), 8)
+        core = fingering.core(file)
+        self.assertEqual(core["timing"], {"tickMs": 8})
+        self.assertEqual([tick["timeMs"] for tick in core["ticks"]], [0, 8, 16])
+        self.assertEqual(fingering.standard_problems(core), [])
+        report = fingering.describe(file)
+        self.assertEqual((report["tickMs"], report["ticks"], report["seconds"]), (8, 3, 0.024))
+        sixteen = fingering.describe(case("dual-boost-taps-written"))
+        self.assertEqual((sixteen["tickMs"], sixteen["seconds"]), (16, 0.048))
+        self.assertEqual(fingering.core(case("dual-boost-taps-written"))["timing"], {"tickMs": 16})
+
+    def test_ten_minutes_is_the_limit_at_either_tick_length(self):
+        for tick, count, ok in ((16, 37_500, True), (16, 37_501, False), (8, 75_000, True), (8, 75_001, False)):
+            file = case("core-only")
+            file["timing"]["tickMs"] = tick
+            file["ticks"] = [{"tick": index, "timeMs": index * tick, "edges": []} for index in range(count)]
+            self.assertEqual(not fingering.standard_problems(file), ok, (tick, count))
+        self.assertEqual((fingering.max_ticks(16), fingering.max_ticks(8)), (37_500, 75_000))
+
+    def test_only_16_and_8_are_tick_lengths(self):
+        for value in (4, 32, 0, 8.0, "8", None, True):
+            file = case("core-only")
+            file["timing"]["tickMs"] = value
+            self.assertRegex("；".join(fingering.standard_problems(file)), "16 或 8", value)
+            self.assertEqual(fingering.tick_ms(file), 16, value)
+
+    def test_an_older_export_in_8_ms_ticks_is_upgraded_in_8_ms_ticks(self):
+        file = case("legacy-held-keys")
+        file["timing"]["tickMs"] = 8
+        for tick in file["ticks"]:
+            tick["timeMs"] = tick["tick"] * 8
+        upgraded = fingering.upgrade(file)
+        self.assertEqual(upgraded["timing"]["tickMs"], 8)
+        self.assertEqual(fingering.standard_problems(upgraded), [])
+
+
 class RankingTest(unittest.TestCase):
     def test_a_standard_file_over_eight_megabytes_needs_slimming(self):
         file = case("with-diagnostics")

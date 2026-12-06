@@ -19,9 +19,13 @@ import sys
 from pathlib import Path
 
 FORMAT = "kart-ai-live-trajectory-v1"
-TICK_MS = 16
+TICK_MS = 16  # the tick length every export so far has been written in
+# The tick lengths a standard file may be written in. A file is driven at its own: the same key events drive
+# differently at another tick length (FINGERING_STANDARD.md, 帧长), so a file is never re-timed.
+TICKS_MS = (16, 8)
+MAX_MS = 600_000  # the longest race a standard file may hold: ten minutes
 ACTIONS = (0, 1, 2, 3, 4, 5, 6, 8, 11)  # the game's DrivingAction ids a standard file may carry
-MAX_TICKS = 37_500  # ten minutes
+MAX_TICKS = MAX_MS // TICK_MS  # ten minutes of 16 ms ticks
 MAX_EDGES = 64  # per tick
 MAX_BYTES = 8 * 1024 * 1024  # what the AI 榜 accepts
 RESOURCE = "p3553"
@@ -42,6 +46,18 @@ def _integer(value, low, high):
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
 
 
+def tick_ms(data) -> int:
+    """A file's tick length; 16 ms when the file names none of the standard's."""
+    timing = data.get("timing") if isinstance(data, dict) else None
+    value = timing.get("tickMs") if isinstance(timing, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) and value in TICKS_MS else TICK_MS
+
+
+def max_ticks(tick: int) -> int:
+    """How many ticks ten minutes are at a tick length (37,500 at 16 ms, 75,000 at 8 ms)."""
+    return MAX_MS // tick
+
+
 def is_fingering(data) -> bool:
     """A 指法 JSON of any age: the standard, or an export older than it."""
     return isinstance(data, dict) and data.get("format") == FORMAT and isinstance(data.get("ticks"), list) and len(data["ticks"]) > 0
@@ -55,8 +71,12 @@ def standard_problems(data) -> list[str]:
     if data.get("format") != FORMAT:
         problems.append(f"format 应为 {FORMAT}")
     timing = data.get("timing")
-    if not isinstance(timing, dict) or timing.get("tickMs") != TICK_MS or isinstance(timing.get("tickMs"), bool):
-        problems.append(f"timing.tickMs 应为 {TICK_MS}")
+    declared = timing.get("tickMs") if isinstance(timing, dict) else None
+    if not isinstance(declared, int) or isinstance(declared, bool) or declared not in TICKS_MS:
+        problems.append("timing.tickMs 应为 " + " 或 ".join(str(value) for value in TICKS_MS))
+    # A file with another tick length is read as 16 ms ticks for the rest of the check; it is not a standard file either way.
+    tick_length = tick_ms(data)
+    limit = max_ticks(tick_length)
     race = data.get("race") if isinstance(data.get("race"), dict) else {}
     conversion = data.get("conversion")
     source = conversion.get("sourceConfiguration") if isinstance(conversion, dict) else None
@@ -87,10 +107,10 @@ def standard_problems(data) -> list[str]:
         if not _integer(source.get("startSlot"), 0, 8):
             problems.append("conversion.sourceConfiguration.startSlot 应为 0–8 的起步位")
     ticks = data.get("ticks")
-    if not isinstance(ticks, list) or not 1 <= len(ticks) <= MAX_TICKS:
-        return [*problems, f"ticks 应有 1–{MAX_TICKS} 拍（最多 10 分钟）"]
+    if not isinstance(ticks, list) or not 1 <= len(ticks) <= limit:
+        return [*problems, f"ticks 应有 1–{limit} 拍（最多 10 分钟）"]
     for index, tick in enumerate(ticks):
-        if not isinstance(tick, dict) or not _integer(tick.get("tick"), index, index) or not _integer(tick.get("timeMs"), index * TICK_MS, index * TICK_MS):
+        if not isinstance(tick, dict) or not _integer(tick.get("tick"), index, index) or not _integer(tick.get("timeMs"), index * tick_length, index * tick_length):
             return [*problems, f"第 {index + 1} 拍的 tick / timeMs 不连续"]
         edges = tick.get("edges")
         if not isinstance(edges, list):
@@ -209,7 +229,7 @@ def core(data) -> dict:
         raise ValueError(AUTO_DUAL_BOOST_TEXT)
     data = upgrade(data)
     source = data["conversion"]["sourceConfiguration"]
-    return {"format": FORMAT, "timing": {"tickMs": TICK_MS},
+    return {"format": FORMAT, "timing": {"tickMs": tick_ms(data)},
             "conversion": {"sourceConfiguration": {key: source[key] for key in
                                                    ("track", "kart", "region", "speed", "resourceVersion", "personalNitro", "startSlot")}},
             "race": {"trackId": data["race"]["trackId"], "kart": {"itemId": data["race"]["kart"]["itemId"]}, "laps": data["race"]["laps"]},
@@ -237,7 +257,8 @@ def describe(data, size: int | None = None) -> dict:
     return {"fingering": True, "standard": not problems, "ranked": not problems and not ranking, "problems": problems,
             "ranking": ranking, "upgradable": upgradable, "track": race.get("trackId"),
             "kart": race.get("kart", {}).get("itemId") if isinstance(race.get("kart"), dict) else None,
-            "laps": race.get("laps"), "ticks": len(ticks), "seconds": len(ticks) * TICK_MS / 1000, "events": events,
+            "laps": race.get("laps"), "ticks": len(ticks), "tickMs": tick_ms(data), "seconds": len(ticks) * tick_ms(data) / 1000,
+            "events": events,
             "source": data.get("source"), "dualBoostAuto": dual_boost_auto(data), "caveats": caveats(data)}
 
 
@@ -260,7 +281,7 @@ def main(argv=None):
         report = describe(data, len(raw))
         if not report["fingering"]:
             raise SystemExit(report["problems"][0])
-        print(f"{report['track']} · 车型 {report['kart']} · {report['laps']} 圈 · {report['ticks']} 拍（{report['seconds']:.2f} 秒）· {report['events']} 个按键事件")
+        print(f"{report['track']} · 车型 {report['kart']} · {report['laps']} 圈 · {report['ticks']} 拍（每拍 {report['tickMs']} 毫秒，{report['seconds']:.2f} 秒）· {report['events']} 个按键事件")
         if report["standard"]:
             print("符合指法标准。")
             if not report["ranked"]:

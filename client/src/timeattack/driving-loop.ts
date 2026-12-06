@@ -118,7 +118,7 @@ export function updateTimeAttackDriving(
   if (!host.shell.started) return;
 
   host.drainDrivingInput(effectiveNowMs, rawNowMs);
-  // GO establishes the physics anchor; input tick zero advances the following 16 ms.
+  // GO establishes the physics anchor; input tick zero advances the following tick (16 ms, or the recording's 8).
   if (ai && host.session.lifecycle.phase === 2 && effectiveNowMs === host.session.lifecycle.startAtMs) {
     host.getPhysics().synchronizeClock(effectiveNowMs);
     host.ghostRecorder?.update(effectiveNowMs);

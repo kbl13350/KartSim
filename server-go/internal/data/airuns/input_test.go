@@ -71,6 +71,45 @@ func TestAIRunInput(t *testing.T) {
 	}
 }
 
+// A recording in 8 ms ticks is read at its own tick length, and is another
+// 指法 than the same keys in 16 ms ticks.
+func TestAIRunInputTickLength(t *testing.T) {
+	raw := fixture(t, "input.json")
+	swap := func(source []byte, old, next string) []byte {
+		t.Helper()
+		changed := bytes.ReplaceAll(source, []byte(old), []byte(next))
+		if bytes.Equal(source, changed) {
+			t.Fatalf("fixture missing %s", old)
+		}
+		return changed
+	}
+	fine := swap(swap(raw, `"tickMs":16`, `"tickMs":8`), `"timeMs":16`, `"timeMs":8`)
+	c, keys, err := ParseKeys(fine)
+	if err != nil || c != (Config{"village_R01", 1587, 2, 7, 0, 0, 16}) {
+		t.Fatalf("%+v %v", c, err)
+	}
+	base, baseKeys, err := ParseKeys(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if keys == baseKeys || InputHash(c, keys) == InputHash(base, baseKeys) {
+		t.Error("the tick length did not change the hash")
+	}
+	// A file's times are in its own tick length, and only 16 and 8 are tick lengths.
+	for name, bad := range map[string][]byte{
+		"16 ms times in an 8 ms file": swap(raw, `"tickMs":16`, `"tickMs":8`),
+		"8 ms times in a 16 ms file":  swap(raw, `"timeMs":16`, `"timeMs":8`),
+		"4 ms ticks":                  swap(fine, `"tickMs":8`, `"tickMs":4`),
+	} {
+		if _, err := Parse(bad); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	if !ValidTick(16) || !ValidTick(8) || ValidTick(4) || ValidTick(0) || ValidTick(32) || MinTickMs > TickMs {
+		t.Error("incorrect tick lengths")
+	}
+}
+
 // The same keys in the same race are the same 指法, whatever else the file says.
 func TestAIRunInputHash(t *testing.T) {
 	raw := fixture(t, "input.json")

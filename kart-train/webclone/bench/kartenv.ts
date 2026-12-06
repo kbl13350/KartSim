@@ -307,7 +307,8 @@ export class KartEnv {
     this.dualBoost = options.dualBoost ?? options.share?.dualBoost ?? "auto";
     this.kartItemId = options.kartItemId ?? options.share?.kartItemId ?? 0;
     this.trackId = options.trackId ?? "";
-    this.tickMs = options.tickMs ?? 16;
+    // A race on a shared track runs at that track's tick length unless it names its own (16 ms, or the 8 ms of an 8 ms 指法).
+    this.tickMs = options.tickMs ?? options.share?.tickMs ?? 16;
     this.booster = options.booster ?? false;
     this.speedGrade = options.speedGrade ?? 7;
     this.speedVersion = options.version ?? "国服";

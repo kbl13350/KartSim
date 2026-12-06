@@ -836,6 +836,241 @@
    }
   },
   {
+   "name": "tick-8-core",
+   "note": "8 ms 帧的指法（timing.tickMs 为 8，timeMs 按 8 递增）：是标准指法，AI 榜按 8 ms 帧执行",
+   "standard": true,
+   "ranked": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 8
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 8,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 16,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "tick-8-with-diagnostics",
+   "note": "8 ms 帧的完整文件：核心加诊断扩展",
+   "standard": true,
+   "ranked": true,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 8,
+     "tickHz": 125,
+     "repeat": 1,
+     "decisionMs": 8,
+     "decisionHz": 125,
+     "actionGranularity": "per-physics-tick"
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587,
+      "name": "疾影迅"
+     },
+     "laps": 2,
+     "trackName": "城镇 高速公路",
+     "flyingPet": {
+      "equipped": false,
+      "itemId": null
+     },
+     "raceMs": 16,
+     "ticks": 3,
+     "state": "finished",
+     "mode": "个人",
+     "speedVersion": "国服",
+     "speedTier": "标准",
+     "speed": 7,
+     "booster": 0,
+     "dualBoostAuto": false,
+     "dualBoostTaps": 1
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": false,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 3,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 8,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 16,
+      "edges": [],
+      "keys": {
+       "up": true,
+       "down": false,
+       "left": true,
+       "right": false,
+       "drift": false,
+       "boost": false,
+       "exceed": false
+      },
+      "action": 4,
+      "state": [
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       0.5,
+       3
+      ]
+     }
+    ],
+    "source": "training-model",
+    "exportedAt": "2026-12-04T00:00:00.000Z",
+    "start": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     3
+    ]
+   }
+  },
+  {
    "name": "retro-region",
    "note": "是标准文件，但 AI 榜目前只收国服",
    "standard": true,
@@ -1486,6 +1721,207 @@
      {
       "tick": 2,
       "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "tick-8-times-in-16ms-steps",
+   "note": "写了 8 ms 帧，时间却按 16 递增：文件的时间要用它自己的帧长",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 8
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 16,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 32,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "tick-16-times-in-8ms-steps",
+   "note": "",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 16
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 8,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 16,
+      "edges": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "tick-4",
+   "note": "标准只有 16 和 8 两种帧长",
+   "standard": false,
+   "ranked": false,
+   "upgradable": false,
+   "loads": false,
+   "file": {
+    "format": "kart-ai-live-trajectory-v1",
+    "timing": {
+     "tickMs": 4
+    },
+    "conversion": {
+     "sourceConfiguration": {
+      "track": "village_R01",
+      "kart": 1587,
+      "region": "国服",
+      "speed": 7,
+      "resourceVersion": "p3553",
+      "personalNitro": true,
+      "startSlot": 0
+     }
+    },
+    "race": {
+     "trackId": "village_R01",
+     "kart": {
+      "itemId": 1587
+     },
+     "laps": 2
+    },
+    "ticks": [
+     {
+      "tick": 0,
+      "timeMs": 0,
+      "edges": [
+       {
+        "action": 2,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": true
+       },
+       {
+        "action": 5,
+        "down": false
+       }
+      ]
+     },
+     {
+      "tick": 1,
+      "timeMs": 4,
+      "edges": [
+       {
+        "action": 0,
+        "down": true
+       }
+      ]
+     },
+     {
+      "tick": 2,
+      "timeMs": 8,
       "edges": []
      }
     ]

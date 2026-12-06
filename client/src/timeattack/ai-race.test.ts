@@ -17,13 +17,33 @@ import { toggleRacePause } from "../app/application-controls";
 const fixture = () => readFileSync(new URL("../../../testdata/ai-runs/input.json", import.meta.url));
 const parsedFixture = () => JSON.parse(fixture().toString());
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+/** The fixture written in 8 ms ticks: the same key events, on ticks that are half as long. */
+const fixture8 = () => {
+  const file = parsedFixture(); file.timing.tickMs = 8;
+  for (const tick of file.ticks) tick.timeMs = tick.tick * 8;
+  return bytes(file);
+};
 
 test("AI input accepts ordered pulses and ignores imported physics/positions/results", () => {
   const input = parseAIInput(fixture());
   assert.equal(input.trackId, "village_R01"); assert.equal(input.kartId, 1587);
-  assert.equal(input.laps, 2); assert.equal(input.durationMs, 32);
+  assert.equal(input.laps, 2); assert.equal(input.durationMs, 32); assert.equal(input.tickMs, 16);
   assert.deepEqual(input.ticks[0]!.slice(-2), [{ action: 5, down: true }, { action: 5, down: false }]);
   assert.equal("environment" in input, false); assert.equal("raceMs" in input, false); assert.equal("start" in input, false);
+});
+test("AI input accepts a recording in 8 ms ticks and keeps its tick length", () => {
+  const input = parseAIInput(fixture8());
+  assert.equal(input.tickMs, 8); assert.equal(input.durationMs, 16);
+  assert.deepEqual(input.ticks, parseAIInput(fixture()).ticks);
+  // Ten minutes are 75,000 ticks of 8 ms; one more is too long.
+  const long = (ticks: number) => { const file = parsedFixture(); file.timing.tickMs = 8;
+    file.ticks = Array.from({ length: ticks }, (_, tick) => ({ tick, timeMs: tick * 8, edges: [] })); return bytes(file); };
+  assert.equal(parseAIInput(long(75_000)).durationMs, 600_000);
+  assert.throws(() => parseAIInput(long(75_001)));
+  // A file's times have to be in its own tick length: neither 16 ms steps in an 8 ms file, nor the reverse.
+  for (const change of [(f: any) => { f.timing.tickMs = 8; }, (f: any) => { f.ticks[1].timeMs = 8; },
+    (f: any) => { f.timing.tickMs = 4; }, (f: any) => { f.timing.tickMs = "8"; }, (f: any) => { delete f.timing.tickMs; },
+  ]) { const file = parsedFixture(); change(file); assert.throws(() => parseAIInput(bytes(file))); }
 });
 test("AI input rejects malformed timelines, unsupported events/configuration and size", () => {
   for (const change of [
@@ -43,11 +63,11 @@ test("user attachment preserves all 5770 ticks and 2666 edges", { skip: !process
   assert.equal(input.durationMs, 92320); assert.equal(input.kartId, 1587); assert.equal(input.laps, 2);
 });
 
-function harness(finish = true) {
+function harness(finish = true, recording: Uint8Array = fixture()) {
   const lifecycle = new TimeAttackLifecycle(), accumulator = new DrivingInputAccumulator();
   const commands: unknown[] = [], steps: unknown[] = [];
   let lap = 1, returned = 0, saved = 0;
-  const ai: AIRaceRequest = { id: 1, input: parseAIInput(fixture()), cursor: 0, clock: new AIFrameClock(),
+  const ai: AIRaceRequest = { id: 1, input: parseAIInput(recording), cursor: 0, clock: new AIFrameClock(),
     restore() {}, onReturn() {}, onResult() { saved++; } };
   const session = { selection: { aiRace: ai }, lifecycle, coordinator: { run(now: number, snapshot: unknown) {
     if (lifecycle.phase === 2) { steps.push({ now, snapshot: { ...snapshot as object } }); if (finish && steps.length === 2) lap = 3; }
@@ -110,6 +130,28 @@ test("AI race is identical at 30/60/144 Hz and with stalls; human controls canno
   });
   assert.deepEqual(outputs[0],outputs[1]);assert.deepEqual(outputs[1],outputs[2]);
 });
+test("an 8 ms recording runs in 8 ms steps, at any frame rate, and its time counts 8 ms ticks", () => {
+  const outputs = [30,60,144].map(fps => {
+    const h=harness(true,fixture8()); let wall=1000; h.ai.clock.advance(wall,false,h.update);
+    for(let i=0; !h.ai.result && i<5000; i++) {
+      wall+=1000/fps+(i===100?350:0);
+      h.ai.clock.advance(wall,false,now=>{h.update(now);return !h.ai.result;},()=>h.lifecycle.phase===1?h.lifecycle.startAtMs:undefined);
+    }
+    assert.equal(h.ai.clock.tickMs,8); assert.equal(h.ai.error,undefined);
+    assert.equal(h.ai.result?.status,"finished"); assert.equal(h.ai.result?.elapsedMs,16); assert.equal(h.ai.result?.runMs,16);
+    assert.deepEqual(h.steps.map((step:any)=>step.now-h.lifecycle.startAtMs),[8,16]);
+    assert.equal(decodeReplayFile(h.ai.replay!).recording.bestTimeMs,16);
+    return { commands:h.commands,steps:h.steps };
+  });
+  assert.deepEqual(outputs[0],outputs[1]);assert.deepEqual(outputs[1],outputs[2]);
+  // The same key events as the 16 ms fixture, sent to the kart in the same order.
+  const sixteen=harness(); let wall=1000; sixteen.ai.clock.advance(wall,false,sixteen.update);
+  for(let i=0; !sixteen.ai.result && i<5000; i++) { wall+=16;
+    sixteen.ai.clock.advance(wall,false,now=>{sixteen.update(now);return !sixteen.ai.result;},()=>sixteen.lifecycle.phase===1?sixteen.lifecycle.startAtMs:undefined); }
+  assert.equal(sixteen.ai.clock.tickMs,16);
+  assert.deepEqual(sixteen.steps.map((step:any)=>step.now-sixteen.lifecycle.startAtMs),[16,32]);
+  assert.deepEqual(outputs[0]!.commands,sixteen.commands);
+});
 test("exhausted inputs produce an unfinished KSV and cannot enter normal settlement", () => {
   const h=harness(false); h.update(1000);
   for(let now=1016;!h.ai.result && now<9000;now+=now===7992?8:16)h.update(now);
@@ -123,6 +165,11 @@ test("pause/hidden intervals do not consume input budget; restarting clears the 
   clock.advance(1000,false,n=>{times.push(n);});clock.advance(1032,false,n=>{times.push(n);});
   clock.advance(11032,true,()=>assert.fail());clock.suspend();clock.advance(21032,false,()=>assert.fail());
   clock.advance(21048,false,n=>{times.push(n);});assert.deepEqual(times,[1016,1032,1048]);
+  // A clock reset for an 8 ms recording steps in 8 ms; one reset without a tick length is back at 16.
+  clock.reset(2000,8);const fine:number[]=[];
+  clock.advance(2000,false,n=>{fine.push(n);});clock.advance(2020,false,n=>{fine.push(n);});clock.advance(2032,false,n=>{fine.push(n);});
+  assert.deepEqual(fine,[2008,2016,2024,2032]);
+  clock.reset(3000);assert.equal(clock.tickMs,16);clock.reset(3000,5);assert.equal(clock.tickMs,16);
   const h=harness();h.ai.cursor=1;h.ai.error="old";resetAIRace(h.lifecycle,h.host.session.selection,9999);
   assert.equal(h.ai.cursor,0);assert.equal(h.ai.clock.now,9999);assert.equal(h.ai.error,undefined);
   captureAIResult(h.host as AIRaceResultHost,true);assert.equal(h.ai.result?.status,"cancelled");assert.equal(h.ai.replay,undefined);

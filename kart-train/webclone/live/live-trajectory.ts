@@ -4,7 +4,8 @@ import type { DriverKeys } from "./live-driver";
 // The game's AI 榜 (client/src/timeattack/ai-input-file.ts, server-go/internal/data/airuns/input.go), this page,
 // and the panel's exports all use the one file. What makes a file a standard file is its core:
 //   format, timing.tickMs, conversion.sourceConfiguration, race.{trackId, kart.itemId, laps} and, for every
-//   16 ms physics tick, the ordered key events `edges` ({action: the game's DrivingAction id, down}).
+//   physics tick (16 ms, or 8 ms in a file that says so), the ordered key events `edges` ({action: the game's
+//   DrivingAction id, down}).
 // Everything else (held keys, the trainer's action id, the kart's state, tuning) is a diagnostic extension:
 // written when known, checked when present, never needed to replay.
 
@@ -14,10 +15,23 @@ export const EDGE_KEY: Record<number, keyof DriverKeys> = { 0: "left", 1: "right
 /** The order one tick's key changes are dispatched in when only held states are known (KartEnv KEY_ORDER, the page's KEYS). */
 export const EDGE_ORDER = [["up", 2], ["down", 3], ["left", 0], ["right", 1], ["drift", 4], ["boost", 5], ["exceed", 8]] as const;
 export const STANDARD_FORMAT = "kart-ai-live-trajectory-v1";
+/** The tick length of a file that every export so far has been written in. */
 export const STANDARD_TICK_MS = 16;
+/**
+ * The tick lengths a standard file may be written in. A file is driven at its own: the kart's physics runs in 2 ms
+ * slices either way, but the game does part of its work once per tick (the kart's transform state, booster expiry,
+ * lap counting), so the same key events drive differently at another tick length. A file is never re-timed.
+ */
+export const STANDARD_TICKS_MS: readonly number[] = [16, 8];
+/** The longest race a standard file may hold: ten minutes. */
+export const STANDARD_MAX_MS = 600_000;
+/** How many ticks ten minutes are at a tick length (37,500 at 16 ms, 75,000 at 8 ms). */
+export const standardMaxTicks = (tickMs: number): number => Math.floor(STANDARD_MAX_MS / tickMs);
+/** Whether a value is a tick length of the standard. */
+export const isStandardTick = (value: unknown): value is number => typeof value === "number" && STANDARD_TICKS_MS.includes(value);
 /** Every DrivingAction id a standard file may carry: the seven above, 6 (reorder items) and 11 (reset). */
 export const STANDARD_ACTIONS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 8, 11];
-export const STANDARD_MAX_TICKS = 37_500;  // ten minutes
+export const STANDARD_MAX_TICKS = standardMaxTicks(STANDARD_TICK_MS);  // ten minutes of 16 ms ticks
 export const STANDARD_MAX_EDGES = 64;      // per tick
 export const STANDARD_RESOURCE = "p3553";
 export const RESET_ACTION = 11;
@@ -96,7 +110,10 @@ export function standardProblems(value: unknown): string[] {
   const problems: string[] = [];
   if (!isObject(value)) return ["文件不是 JSON 对象"];
   if (value.format !== STANDARD_FORMAT) problems.push(`format 应为 ${STANDARD_FORMAT}`);
-  if (!isObject(value.timing) || value.timing.tickMs !== STANDARD_TICK_MS) problems.push(`timing.tickMs 应为 ${STANDARD_TICK_MS}`);
+  const tickOk = isObject(value.timing) && isStandardTick(value.timing.tickMs);
+  if (!tickOk) problems.push(`timing.tickMs 应为 ${STANDARD_TICKS_MS.join(" 或 ")}`);
+  // A file with another tick length is read as 16 ms ticks for the rest of the check; it is not a standard file either way.
+  const tickMs: number = tickOk ? value.timing.tickMs : STANDARD_TICK_MS, maxTicks = standardMaxTicks(tickMs);
   const race = isObject(value.race) ? value.race : {};
   const source = isObject(value.conversion) && isObject(value.conversion.sourceConfiguration) ? value.conversion.sourceConfiguration : undefined;
   const trackOk = typeof race.trackId === "string" && /^[A-Za-z0-9_]{1,64}$/.test(race.trackId);
@@ -116,11 +133,11 @@ export function standardProblems(value: unknown): string[] {
     if (!isInteger(source.startSlot, 0, 8)) problems.push("conversion.sourceConfiguration.startSlot 应为 0–8 的起步位");
   }
   const ticks = value.ticks;
-  if (!Array.isArray(ticks) || ticks.length < 1 || ticks.length > STANDARD_MAX_TICKS)
-    return [...problems, `ticks 应有 1–${STANDARD_MAX_TICKS} 拍（最多 10 分钟）`];
+  if (!Array.isArray(ticks) || ticks.length < 1 || ticks.length > maxTicks)
+    return [...problems, `ticks 应有 1–${maxTicks} 拍（最多 10 分钟）`];
   for (let i = 0; i < ticks.length; i++) {
     const tick = ticks[i];
-    if (!isObject(tick) || tick.tick !== i || tick.timeMs !== i * STANDARD_TICK_MS) return [...problems, `第 ${i + 1} 拍的 tick / timeMs 不连续`];
+    if (!isObject(tick) || tick.tick !== i || tick.timeMs !== i * tickMs) return [...problems, `第 ${i + 1} 拍的 tick / timeMs 不连续`];
     if (!Array.isArray(tick.edges)) return [...problems, `第 ${i + 1} 拍缺少按键事件 edges（没有事件时写空数组）`];
     if (tick.edges.length > STANDARD_MAX_EDGES) return [...problems, `第 ${i + 1} 拍的按键事件超过 ${STANDARD_MAX_EDGES} 个`];
     for (const edge of tick.edges)
@@ -167,7 +184,7 @@ export function parseTrajectory(value: unknown): Trajectory {
   if (!r || !/^[A-Za-z0-9_-]+$/.test(r.trackId ?? "") || !Number.isSafeInteger(r.kart?.itemId) || r.kart.itemId < 0 ||
       !Number.isSafeInteger(r.laps) || r.laps < 1)
     fail("JSON 缺少有效的赛道、车型或圈数。");
-  if (t?.tickMs !== STANDARD_TICK_MS) fail("JSON 的物理 tick 时长不受支持（当前为每 tick 16 ms）。");
+  if (!isStandardTick(t?.tickMs)) fail(`JSON 的物理 tick 时长不受支持（应为每 tick ${STANDARD_TICKS_MS.join(" 或 ")} ms）。`);
   if (!Array.isArray(data.ticks) || !data.ticks.length || data.ticks.length > 200000) fail("JSON 的 tick 记录为空或过长。");
   const source = data.conversion?.sourceConfiguration;
   if (source !== undefined) {
@@ -286,7 +303,7 @@ export function upgradeTrajectory(value: unknown): any {
 export function standardCore(value: unknown): any {
   if (dualBoostAuto(value)) throw new Error(AUTO_DUAL_BOOST_TEXT);
   const data = upgradeTrajectory(value), source = data.conversion.sourceConfiguration;
-  return { format: STANDARD_FORMAT, timing: { tickMs: STANDARD_TICK_MS },
+  return { format: STANDARD_FORMAT, timing: { tickMs: data.timing.tickMs },
     conversion: { sourceConfiguration: { track: source.track, kart: source.kart, region: source.region, speed: source.speed,
       resourceVersion: source.resourceVersion, personalNitro: source.personalNitro, startSlot: source.startSlot } },
     race: { trackId: data.race.trackId, kart: { itemId: data.race.kart.itemId }, laps: data.race.laps },

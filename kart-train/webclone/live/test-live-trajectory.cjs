@@ -74,9 +74,11 @@ assert.deepEqual(copy(edgesBetween({up:true,boost:true},{up:true,left:true,drift
 
 // 指法标准: the shared cases (also read by webclone/rl/test_fingering.py).
 const {cases}=JSON.parse(fs.readFileSync(path.join(__dirname,'fingering-cases.json'),'utf8'));
-// The game's own AI 榜 parser, when the client sources this project builds on have one.
-const gameParser=path.resolve(__dirname,'../KartSim-src/client/src/timeattack/ai-input-file.ts');
-const parseAIInput=fs.existsSync(gameParser)?load(gameParser).parseAIInput:undefined;
+// The game's own AI 榜 parser: the one of the KartSim repository this project sits in (its client folder, which the
+// build copy follows only after the next setup), else the one of the client sources this project builds on.
+const gameParser=[path.resolve(__dirname,'../../../client/src/timeattack/ai-input-file.ts'),
+  path.resolve(__dirname,'../KartSim-src/client/src/timeattack/ai-input-file.ts')].find(file=>fs.existsSync(file));
+const parseAIInput=gameParser?load(gameParser).parseAIInput:undefined;
 const gameAccepts=file=>{ try { parseAIInput(new TextEncoder().encode(JSON.stringify(file))); return true; } catch { return false; } };
 for(const item of cases) {
   const problems=standardProblems(copy(item.file));
@@ -109,6 +111,31 @@ for(const item of cases) {
     assert.match(upgraded.race.trackId,/^[A-Za-z0-9_]+$/,`${item.name}: the game's track id`);
     if(parseAIInput) assert.equal(gameAccepts(upgraded),true,`${item.name}: upgraded, the game's AI 榜 parser accepts it`);
   } else assert.throws(()=>upgradeTrajectory(copy(item.file)),undefined,item.name);
+}
+// 帧长: a file is read, slimmed and replayed in its own tick length (16 or 8 ms), and the game's parser keeps it too.
+{
+  const fine=cases.find(item=>item.name==='tick-8-with-diagnostics').file, read=parseTrajectory(copy(fine));
+  assert.deepEqual([read.tickMs,read.raceMs,read.seconds,read.ticks.length],[8,16,0.024,3]);
+  assert.equal(standardCore(copy(fine)).timing.tickMs,8,'the slimmed file keeps the tick length');
+  assert.deepEqual(standardCore(copy(fine)).ticks.map(tick=>tick.timeMs),[0,8,16]);
+  assert.equal(standardCore(copy(cases.find(item=>item.name==='dual-boost-taps-written').file)).timing.tickMs,16);
+  if(parseAIInput) {
+    const game=parseAIInput(new TextEncoder().encode(JSON.stringify(fine)));
+    assert.deepEqual([game.tickMs,game.durationMs],[8,24]);
+    assert.equal(parseAIInput(new TextEncoder().encode(JSON.stringify(cases.find(item=>item.name==='core-only').file))).tickMs,16);
+  }
+  // Ten minutes: 37,500 ticks of 16 ms, 75,000 of 8 ms.
+  const long=(tickMs,count)=>({...copy(cases.find(item=>item.name==='core-only').file),timing:{tickMs},
+    ticks:Array.from({length:count},(_,tick)=>({tick,timeMs:tick*tickMs,edges:[]}))});
+  for(const [tickMs,count,ok] of [[16,37500,true],[16,37501,false],[8,75000,true],[8,75001,false]]) {
+    assert.equal(standardProblems(long(tickMs,count)).length===0,ok,`${count} ticks of ${tickMs} ms`);
+    if(parseAIInput) assert.equal(gameAccepts(long(tickMs,count)),ok,`${count} ticks of ${tickMs} ms: the game's parser`);
+  }
+  assert.match(standardProblems(long(4,2)).join(),/16 或 8/);
+  // An export older than the standard that was recorded in 8 ms ticks is upgraded in 8 ms ticks.
+  const old=fixture(); old.timing.tickMs=8; old.ticks.forEach(tick=>{tick.timeMs=tick.tick*8;});
+  const upgraded=upgradeTrajectory(old);
+  assert.deepEqual([upgraded.timing.tickMs,standardProblems(upgraded).length,upgraded.ticks[1].timeMs],[8,0,8]);
 }
 const virtual=upgradeTrajectory(copy(cases.find(item=>item.name==='legacy-virtual-map').file));
 assert.deepEqual([virtual.race.trackId,virtual.race.trainingMap,virtual.conversion.sourceConfiguration.track],
