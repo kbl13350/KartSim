@@ -203,6 +203,98 @@ let the TypeScript tests run without those packages or the private client.
 Full module generation and the older release-oracle tests additionally need
 the original private `recovered/` directory, which is absent in this checkout.
 
+## CN client kernels (2026-12-07)
+
+The section above is the TW 1.3570 x86 client. The same kind of check now runs
+against the CN client: `KartRider.exe` x86-64, PE timestamp 2026-11-23, SHA-256
+`b80b89718e42e4900afd0d0a5be5b827cf2f7b2429900f8cc33d995c480f8e64`. The file is
+Themida-protected, but its `.text` and `.rdata` are plain on disk, so
+`tools/pc-physics/extract-cn-native-oracle.py` loads the sections, runs the
+vehicle functions in an emulator one call at a time and writes
+`fixtures/cn-native-kernels.json`. `cn-native-kernels.test.ts` feeds the same
+inputs to this engine and compares float32 bits (signed zero normalised).
+
+| Function (CN RVA) | Cases | Result |
+| --- | --- | --- |
+| Track collision `0x3ee14b0`: wall, high contact, low-speed steering | 240 | identical |
+| Suspension setup `0x3ec32f6`–`0x3ec33e8` and wheel force `0x3ed05e0` | 40 | identical |
+| Airborne force `0x3edcf90` | 56 | identical |
+| Velocity integration `0x3ede6e0` | 80 | identical |
+| Drive, boost, reverse and brake force `0x3ed0ec0` | 400 | identical |
+| Air and road drag `0x3edd2c0` | 120 | identical |
+| Steering, tire grip and drift transitions `0x3ed3ca0` | 600 | identical |
+| Drift gauge weighting and accumulation `0x3edefd0`–`0x3edf3e4` | 200 | identical |
+
+The drive-force cases cover physics states 0–6 and 8–11, the start boost, the
+transform booster (animation slots 2/4/5/6), drift boost, dual booster, instant
+acceleration, the drift escape force, reverse and both brakes. The steering
+cases cover the ordinary turn, the drift trigger before and during its timer,
+active drift, drift decay, the first drift slice and speeds under 5 m/s. The
+tire road table (six rows of eleven) is produced by running the constructor's
+own code and equals `TIRE_ROAD_TABLE`.
+
+All 1,736 cases are identical after two changes made on 2026-12-07 to follow
+the CN client where the web release differed:
+
+- **Wall yaw impulse cap.** `applyWallContactAngularResponse` limited the scale
+  to 50; the CN client limits it to 30 (`minss` at `0x3ee26f5`), and so does
+  this engine now. The scale is half the wall-normal speed left after the
+  response, so it passes 30 only for a head-on impact above about 120 m/s.
+  Four of the 80 cases generated at up to 260 m/s per axis crossed it.
+- **Drift trigger rear grip.** The CN client computes
+  `(frontGrip * -weight) * (trigFactor * steerAngle)` (`0x3ed4a22`–`0x3ed4ab7`);
+  `applySteeringTireForces` computed `((-weight * frontGrip) * steerAngle) *
+  trigFactor` and now uses the CN order. With arbitrary factors 47 of the 200
+  trigger-phase cases differed, by up to 32 float32 steps in a force or torque
+  component. With the values every kart in the tables has (front grip 5,
+  trigger factor 0.2, 10° steer, mass 100, CN and TW rows alike) both orders
+  give the same float, so nothing changes for them; only the speed profile with
+  a 12.5° steer limit moves, by one float32 step.
+
+The two 指法 files recorded before the change (village_R01, kart 1587, 98.288 s
+at 16 ms and 98.448 s at 8 ms) replay tick for tick to the same states and
+times on the changed engine. The GPU reference in `kart-train/webclone/bench/gpu`
+(`physref.py`, `m2/k_steering.py`, `m4/k_collision.py`) carries the same two
+changes. `src/driving/track-collision.test.ts` and `steering-tires.test.ts`
+compare with the web release, need the private `recovered/` directory and were
+not run; where their cases reach these two expressions they will report them.
+
+Seen in the CN code and not reachable here: physics state 7 gives a boost
+factor of 2 (this engine never sets state 7), and the drag and steering
+functions have one scale each where this engine also has a catch-up scale
+(tested at 1).
+
+Supplied instead of executed: the track geometry query (one contact), rail
+capture, the crash and drift-start notifications, the clock, the road surface
+tag (none, so the `DF` road drag factor is not exercised), and the C runtime's
+`expf`, an import whose DLL is not in the client folder (correctly rounded
+`exp` is used). Protected values go through the client's own getter; only the
+substitution tables it fills at start-up are set, to the identity.
+
+**The drift gauge is only partly checkable.** After its entry tests the
+function at `0x3edec10` jumps into the packed section (`jmp 0xa184849`), which
+has no bytes on disk. That virtualized block computes the slip charge
+(`localRightSpeed² × seconds`, doubled on a rail in this engine) and advances
+the window time; both are supplied by the extractor as this engine computes
+them. What runs after it, the ×3 under 0.2 s, ×1.5 under 0.5 s, ÷(2 × time)
+weighting, the charger factor and the sum into the pending gauge, is ordinary
+code and is what the 200 cases execute. In the vehicle code range only this
+function and the parameter setup `0x3eb9570` jump into the packed section.
+
+Not covered: wheel ray probing, special roads, rails, obstacles, car-to-car
+collisions, orientation integration, motorcycles, dirt and slip roads, and the
+gauges other than the part above. Each case is one function call from a given
+state; no sequence of steps, no track and no running client is involved, so
+this is not full-game parity evidence either.
+
+Reproduce from `client/` (needs `unicorn`; the CN client is read from
+`../../kart/KartRider.exe` unless a path is passed as the argument):
+
+```sh
+python tools/pc-physics/extract-cn-native-oracle.py
+node --import ./src/physics/node-raw-test-hook.mjs --import tsx --test src/physics/cn-native-kernels.test.ts
+```
+
 ## APIs
 
 - `parseKartSpecCsv(text)` validates all 91 columns, CSV quoting, row IDs,

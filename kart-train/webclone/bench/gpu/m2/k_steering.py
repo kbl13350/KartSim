@@ -137,8 +137,9 @@ def steering_kernel(
     tire_env_now = tl.where(in_trigger, 0.0, tire_env_now)
     tire_env_rate_now = tl.where(in_trigger, 0.0, tire_env_rate_now)
     grip_front = tl.where(in_trigger, 0.0, grip_front)
-    trig_rear = mul(mul(mul(mul(gravity, -1.0), tl.load(front_grip_factor + i)),
-                        mul(steer, max_steer)), tl.load(drift_trig_factor + i))
+    # CN client product order (see client/src/driving/steering-tires.ts).
+    trig_rear = mul(mul(mul(gravity, -1.0), tl.load(front_grip_factor + i)),
+                    mul(tl.load(drift_trig_factor + i), mul(steer, max_steer)))
     trig_rear = tl.where(motorcycle_, mul(trig_rear, 1.0800000429153442), trig_rear)
     grip_rear = tl.where(in_trigger, trig_rear, grip_rear)
 

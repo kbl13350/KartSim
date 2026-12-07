@@ -310,7 +310,8 @@ export function applyWallContactAngularResponse(context: TrackCollisionContext,
   const forwardContact = dot(normal, context.body.forward);
   const rightContact = dot(normal, context.body.right);
   const halfImpact = Math.abs(float(dot(normal, context.body.linearVelocity) * float(0.5)));
-  const impulseScale = Math.min(float(50), Math.max(float(1), halfImpact));
+  // The CN client caps this at 30 (x86-64 0x3ee26f5); the web release had 50.
+  const impulseScale = Math.min(float(30), Math.max(float(1), halfImpact));
   const yaw = Math.abs(float(forwardContact * float(0.8))) <= Math.abs(rightContact)
     ? float(float(forwardContact * (rightContact <= 0 ? float(1) : float(-1))) * impulseScale)
     : float(float(rightContact * (forwardContact <= 0 ? float(-1) : float(1))) * impulseScale);

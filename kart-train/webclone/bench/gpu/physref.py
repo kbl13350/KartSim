@@ -797,7 +797,8 @@ def apply_steering_and_tires(v: Vehicle, seconds: float, inp: dict, force: V3, t
             r.tireEnvelope = 0.0
             r.tireEnvelopeRate = 0.0
             front_grip = 0.0
-            rear_grip = f(f(f(-gravity_force * f(tuning["frontGripFactor"])) * f(steer * max_steer)) * f(tuning["driftTrigFactor"]))
+            # CN client product order (see client/src/driving/steering-tires.ts).
+            rear_grip = f(f(-gravity_force * f(tuning["frontGripFactor"])) * f(f(tuning["driftTrigFactor"]) * f(steer * max_steer)))
             if motorcycle:
                 rear_grip = f(rear_grip * f(1.0800000429153442))
             timer_active = r.triggerTimer > 0
@@ -1310,7 +1311,7 @@ def _apply_wall_obstacle_angular_response(v: Vehicle, normal: V3) -> None:
     forward_contact = _dot3(normal, body.forward)
     right_contact = _dot3(normal, body.right)
     half_impact = abs(f(_dot3(normal, body.linear_velocity) * f(0.5)))
-    impulse_scale = min(f(50), max(f(1), half_impact))
+    impulse_scale = min(f(30), max(f(1), half_impact))   # CN client cap
     if abs(f(forward_contact * f(0.8))) <= abs(right_contact):
         yaw = f(f(forward_contact * (f(1) if right_contact <= 0 else f(-1))) * impulse_scale)
     else:

@@ -150,8 +150,10 @@ export function applySteeringTireForces(context: SteeringTireContext, seconds: n
       runtime.tireEnvelope = 0;
       runtime.tireEnvelopeRate = 0;
       frontGrip = 0;
-      rearGrip = float(float(float(-gravityForce * float(tuning.frontGripFactor)) *
-        float(steer * maxSteerRadians)) * float(tuning.driftTrigFactor));
+      // Product order of the CN client (x86-64 0x3ed4a22–0x3ed4ab7): the web
+      // release multiplied by the trigger factor last, which differs in the last bit.
+      rearGrip = float(float(-gravityForce * float(tuning.frontGripFactor)) *
+        float(float(tuning.driftTrigFactor) * float(steer * maxSteerRadians)));
       if (motorcycle) rearGrip = float(rearGrip * float(1.0800000429153442));
       const timerActive = runtime.triggerTimer > 0;
       if (timerActive) {

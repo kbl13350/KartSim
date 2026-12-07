@@ -239,7 +239,7 @@ def collision_kernel(
         fc = dot3(nx, ny, nz, fx, fy, fz)
         rc = dot3(nx, ny, nz, rx, ry, rz)
         half_impact = tl.abs(mul(dot3(nx, ny, nz, vx, vy, vz), 0.5))
-        impulse_scale = tl.minimum(50.0, tl.maximum(1.0, half_impact))
+        impulse_scale = tl.minimum(30.0, tl.maximum(1.0, half_impact))   # CN client cap
         yaw_a = mul(mul(fc, tl.where(rc <= 0.0, 1.0, -1.0)), impulse_scale)
         yaw_b = mul(mul(rc, tl.where(fc <= 0.0, -1.0, 1.0)), impulse_scale)
         wall_yaw = tl.where(tl.abs(mul(fc, 0.800000011920929)) <= tl.abs(rc), yaw_a, yaw_b)
