@@ -489,6 +489,19 @@ export class KartEnv {
     this.rescues++;
   }
 
+  /**
+   * The time the game gives a key event of this tick, which decides whether a press or release of 前进 is still
+   * inside the 起步加速 window (START ± 100 ms; a release there starts the start booster over).
+   *
+   * A player's key is stamped with the frame it is read in, and so is a key of the offline page's AI driver: this
+   * tick's time. The AI 榜 replays a 指法 one tick behind that: tick 0 runs in the first frame after START and is
+   * stamped START itself (client/src/timeattack/driving-input-bridge.ts, `nowMs - ai.clock.tickMs`). Its window
+   * therefore reaches one tick further into the file: at 16 ms, ticks 0 to 6 instead of 0 to 5.
+   */
+  private commandTime(): number {
+    return this.dualBoost === "auto" || this.now <= this.startAt ? this.now : this.now - this.tickMs;
+  }
+
   private route(effect: any): void {
     const v = this.v, snapshot = this.acc.snapshot();
     switch (effect.kind) {
@@ -496,7 +509,7 @@ export class KartEnv {
         v.handleDrivingCommand(effect, snapshot); return;
       case "forward-down": case "forward-up":
         v.handleDrivingCommand(effect, snapshot);
-        if (Math.abs(this.now - this.startAt) <= 100) v.startRaceBooster();
+        if (Math.abs(this.commandTime() - this.startAt) <= 100) v.startRaceBooster();
         return;
       case "use-item-or-booster":
         v.handleDrivingCommand(effect, snapshot); return;
