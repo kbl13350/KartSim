@@ -8,6 +8,7 @@
 # 标签：latest 和当前提交号（如 cc55ba69）。工作区有未提交的改动时拒绝推送（标签要对得上提交），
 # 加 --dirty 强制。推送前先登录：Docker Desktop 里登录，或 docker login。
 # 架构用 KART_PLATFORMS 改，如 KART_PLATFORMS=linux/amd64 ./docker-push.sh。
+# 本机没有 Docker 时，可以在 GitHub 上运行同一个脚本：Actions → Docker images（.github/workflows/docker-images.yml）。
 set -euo pipefail
 cd "$(dirname "$0")"
 

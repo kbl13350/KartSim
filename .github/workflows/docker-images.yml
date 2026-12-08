@@ -1,0 +1,111 @@
+# 构建三个镜像（kartsim-client、kartsim-data、kartsim-node，amd64 与 arm64）并推到 Docker Hub：
+# ./docker-start.sh --pull 拉取的就是它们。只在手动触发时运行：
+#   GitHub 网页 → Actions → Docker images → Run workflow；或 gh workflow run docker-images.yml
+#
+# 推送要用仓库的 secret DOCKERHUB_TOKEN（Docker Hub 的访问令牌，Read & Write）。登录用的用户名默认就是
+# 下面的 namespace；不一样时再加一个 secret DOCKERHUB_USERNAME。把 push 取消勾选可以只构建不推送，
+# 用来检查镜像还能不能构建，这时不需要任何 secret。
+#
+# 构建与打标签由仓库根目录的 docker-push.sh 完成（latest 和当前提交号），这里只准备环境。
+# main 改了游戏资源（mirror/p3553）或客户端以后要重新运行一次，否则 --pull 拉到的镜像会比检出旧，
+# 资源清单对不上（docker-start 会提示）。
+name: Docker images
+
+on:
+  workflow_dispatch:
+    inputs:
+      push:
+        description: 推送到 Docker Hub（取消勾选：只构建，检查能否构建）
+        type: boolean
+        default: true
+      namespace:
+        description: 镜像的命名空间（Docker Hub 用户或组织）
+        type: string
+        default: kbl13350
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-images
+  cancel-in-progress: false
+
+env:
+  # 镜像里用到的 LFS 文件：收音机的歌和本地化图片。游戏资源包 mirror/p3553（约 3.5 GB）不进镜像，不拉取。
+  LFS_PATHS: mirror/ui/radio/*.ogg,client/assets/locale-ui/**
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: 检查推送用的令牌
+        if: ${{ inputs.push }}
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::没有设置 secret DOCKERHUB_TOKEN：在仓库 Settings → Secrets and variables → Actions 里添加 Docker Hub 的访问令牌（Read & Write）。"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: 需要的 LFS 文件有哪些
+        id: lfs
+        run: echo "key=$(git lfs ls-files -l -I "$LFS_PATHS" | cut -d' ' -f1 | sort | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+
+      - name: LFS 文件缓存
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ steps.lfs.outputs.key }}
+
+      - name: 拉取镜像用到的 LFS 文件
+        run: |
+          git lfs pull --include="$LFS_PATHS"
+          # 仍是指针文件的话镜像里的歌和图片就是坏的：这里先拦住。
+          if head -c 64 "$(git ls-files 'mirror/ui/radio/*.ogg' | head -n 1)" | grep -q 'git-lfs'; then
+            echo "::error::LFS 文件没有拉下来（可能是 LFS 流量额度用完了）。"
+            exit 1
+          fi
+          git status --short
+
+      - name: 其他架构的模拟器（arm64 镜像里的 RUN 步骤要用）
+        uses: docker/setup-qemu-action@v3
+
+      - name: 登录 Docker Hub
+        if: ${{ inputs.push }}
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || inputs.namespace }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
+      - name: 构建${{ inputs.push && '并推送' || '（不推送）' }}
+        env:
+          NAMESPACE: ${{ inputs.namespace }}
+        run: |
+          case "$NAMESPACE" in
+            ''|-*|*[!A-Za-z0-9._/-]*) echo "::error::命名空间只能用字母、数字和 . _ - /"; exit 1 ;;
+          esac
+          ./docker-push.sh ${{ inputs.push && ' ' || '--build-only' }} "$NAMESPACE"
+
+      - name: 推送结果
+        if: ${{ inputs.push }}
+        env:
+          NAMESPACE: ${{ inputs.namespace }}
+        run: |
+          tag=$(git rev-parse --short=8 HEAD)
+          {
+            echo "已推送 \`$NAMESPACE/kartsim-client\`、\`$NAMESPACE/kartsim-data\`、\`$NAMESPACE/kartsim-node\`，标签 \`latest\` 和 \`$tag\`。"
+            echo
+            for name in client data node; do
+              echo "- kartsim-$name: $(docker buildx imagetools inspect "$NAMESPACE/kartsim-$name:$tag" --format '{{.Manifest.Digest}}' 2>/dev/null || echo '（没读到摘要）')"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 退出登录
+        if: ${{ always() && inputs.push }}
+        run: docker logout
