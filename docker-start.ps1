@@ -168,6 +168,17 @@ if ($Pull) {
   Write-Host "拉取镜像 $prefix-{client,data,node}:$imageTag …"
   & docker compose pull
   if ($LASTEXITCODE -ne 0) { Fail "拉取镜像失败（网络，或镜像名 KART_IMAGE_PREFIX / 标签 KART_IMAGE_TAG 不对）" }
+  # 镜像是哪个提交、哪天构建的（docker-push.sh 写进镜像的标签），这份检出又是哪个提交：
+  # 资源清单对不上时用来说明是哪一边旧（见脚本末尾）。读不到就留空。
+  $pulledImage = "${prefix}-client:${imageTag}"
+  $imageRevision = ''; $imageCreated = ''; $checkoutRevision = ''
+  try {
+    $labels = (& docker image inspect --format '{{json .Config.Labels}}' $pulledImage 2>$null | Out-String).Trim()
+    if ($labels -and $labels -ne 'null') { $imageRevision = "$(($labels | ConvertFrom-Json).'org.opencontainers.image.revision')" }
+    $imageCreated = (& docker image inspect --format '{{.Created}}' $pulledImage 2>$null | Out-String).Trim()
+    if ($imageCreated.Length -gt 10) { $imageCreated = $imageCreated.Substring(0, 10) }
+  } catch {}
+  try { $checkoutRevision = (& git rev-parse HEAD 2>$null | Out-String).Trim() } catch {}
   Write-Host "启动 KartSim…"
 } else {
   Write-Host "启动 KartSim（第一次构建镜像要几分钟）…"
@@ -245,4 +256,29 @@ Write-Host "  局域网的其他设备连不上时，在 Windows 防火墙放行
 if ($resourceWarning) {
   Write-Host ""
   Write-Host $resourceWarning -ForegroundColor Yellow
+  if ($Pull) {
+    # 上面那段是镜像里的检查脚本说的，它只知道“对不上”。-Pull 时常见的原因是镜像比这份检出旧
+    # （Docker Hub 上的镜像要有人运行 docker-push.sh 才更新），这时 git pull / git lfs pull 帮不上忙。
+    function Short([string]$revision) { if ($revision.Length -gt 8) { return $revision.Substring(0, 8) } return $revision }
+    Write-Host ""
+    $sameRevision = $imageRevision -and ($imageRevision -eq $checkoutRevision)
+    if (-not $imageRevision) {
+      Write-Host "这次用的是拉取的镜像 ${pulledImage}，它不一定是用这份检出构建的。" -ForegroundColor Yellow
+    } elseif ($sameRevision) {
+      Write-Host "拉取的镜像 ${pulledImage} 就是这份检出的提交构建的：检查 mirror\p3553 是否有没提交的改动，或 git lfs pull 是否完整。" -ForegroundColor Yellow
+    } else {
+      $built = if ($imageCreated) { "$imageCreated 构建，" } else { '' }
+      $mine = if ($checkoutRevision) { "是提交 $(Short $checkoutRevision)，" } else { '' }
+      Write-Host "这次用的是拉取的镜像 ${pulledImage}：${built}提交 $(Short $imageRevision)。" -ForegroundColor Yellow
+      Write-Host "这份检出${mine}和镜像不是同一个版本，所以资源清单对不上。" -ForegroundColor Yellow
+    }
+    if (-not $sameRevision) {
+      Write-Host "检出已经是最新（git pull 与 git lfs pull 都没有新内容）时，是镜像旧，再拉也对不上。两种办法任选一种："
+      Write-Host "  docker-start.cmd           去掉 -Pull：在本机用这份检出构建镜像，资源一定对得上（第一次要几分钟）"
+      if ($imageRevision -and $checkoutRevision) {
+        Write-Host "  git checkout $(Short $imageRevision); git lfs pull; docker-start.cmd -Pull"
+        Write-Host "                             让检出退回镜像的那个提交（游戏内容也是那时的）"
+      }
+    }
+  }
 }

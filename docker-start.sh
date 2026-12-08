@@ -161,6 +161,13 @@ if [ -n "$pull" ]; then
   image_tag=$(env_value KART_IMAGE_TAG); export KART_IMAGE_TAG="${image_tag:-latest}"
   say "拉取镜像 $KART_IMAGE_PREFIX-{client,data,node}:$KART_IMAGE_TAG …"
   docker compose pull || die "拉取镜像失败（网络，或镜像名 KART_IMAGE_PREFIX / 标签 KART_IMAGE_TAG 不对）"
+  # 镜像是哪个提交、哪天构建的（docker-push.sh 写进镜像的标签），这份检出又是哪个提交：
+  # 资源清单对不上时用来说明是哪一边旧（见脚本末尾）。读不到就留空。
+  pulled_image="$KART_IMAGE_PREFIX-client:$KART_IMAGE_TAG"
+  image_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$pulled_image" 2>/dev/null || true)
+  image_created=$(docker image inspect --format '{{ .Created }}' "$pulled_image" 2>/dev/null || true)
+  image_created=$(printf '%s' "$image_created" | cut -c1-10)
+  checkout_revision=$(git rev-parse HEAD 2>/dev/null || true)
   say "启动 KartSim…"
 else
   say "启动 KartSim（第一次构建镜像要几分钟）…"
@@ -227,4 +234,26 @@ say "  停止：./docker-stop.sh    日志：docker compose logs -f"
 if [ -n "$resource_warning" ]; then
   say ""
   say "$resource_warning"
+  if [ -n "$pull" ]; then
+    # 上面那段是镜像里的检查脚本说的，它只知道“对不上”。--pull 时常见的原因是镜像比这份检出旧
+    # （Docker Hub 上的镜像要有人运行 docker-push.sh 才更新），这时 git pull / git lfs pull 帮不上忙。
+    say ""
+    case "$image_revision" in
+      '')
+        say "这次用的是拉取的镜像 $pulled_image，它不一定是用这份检出构建的。" ;;
+      "$checkout_revision")
+        say "拉取的镜像 $pulled_image 就是这份检出的提交构建的：检查 mirror/p3553 是否有没提交的改动，或 git lfs pull 是否完整。" ;;
+      *)
+        say "这次用的是拉取的镜像 $pulled_image：${image_created:+$image_created 构建，}提交 $(printf '%s' "$image_revision" | cut -c1-8)。"
+        say "这份检出${checkout_revision:+是提交 $(printf '%s' "$checkout_revision" | cut -c1-8)，}和镜像不是同一个版本，所以资源清单对不上。" ;;
+    esac
+    if [ "$image_revision" != "$checkout_revision" ] || [ -z "$image_revision" ]; then
+      say "检出已经是最新（git pull 与 git lfs pull 都没有新内容）时，是镜像旧，再拉也对不上。两种办法任选一种："
+      say "  ./docker-start.sh          去掉 --pull：在本机用这份检出构建镜像，资源一定对得上（第一次要几分钟）"
+      if [ -n "$image_revision" ] && [ -n "$checkout_revision" ]; then
+        say "  git checkout $(printf '%s' "$image_revision" | cut -c1-8) && git lfs pull && ./docker-start.sh --pull"
+        say "                             让检出退回镜像的那个提交（游戏内容也是那时的）"
+      fi
+    fi
+  fi
 fi
