@@ -15,6 +15,18 @@ export interface KsvReferenceData {
   samples: number[][];
   /** [route progress, x, z] every couple of metres. */
   line: number[][];
+  /**
+   * Clean moments of the run a practice episode can begin in:
+   * [route progress, x, height, z, forward x, forward z, speed m/s, section, lap].
+   * Absent in references made before practice starts existed.
+   */
+  starts?: number[][];
+}
+
+/** One moment of the reference run: where the kart was, which way it went and how fast. */
+export interface KsvStart {
+  progress: number; x: number; y: number; z: number;
+  fx: number; fz: number; speed: number; section: number; lap: number;
 }
 
 function finite(value: unknown, name: string): number {
@@ -32,6 +44,8 @@ export class KsvReference {
   private readonly lineProgress: Float64Array;
   private readonly lineX: Float64Array;
   private readonly lineZ: Float64Array;
+  /** Moments a practice episode can begin in (empty for an older reference). */
+  readonly starts: KsvStart[] = [];
   /** Progress spans where the line jumps or freezes: a shortcut join, not drivable road. */
   private readonly gapSpans: [number, number][] = [];
 
@@ -68,6 +82,15 @@ export class KsvReference {
       this.lineProgress[i] = finite(row[0], `line ${i} progress`);
       this.lineX[i] = finite(row[1], `line ${i} x`);
       this.lineZ[i] = finite(row[2], `line ${i} z`);
+    }
+    for (const [i, row] of (Array.isArray(data.starts) ? data.starts : []).entries()) {
+      if (!Array.isArray(row) || row.length < 9) throw new Error(`KSV reference start ${i} is invalid`);
+      const [progress, x, y, z, fx, fz, speed, section, lap] = row.map((value, k) => finite(value, `start ${i} field ${k}`));
+      const length = Math.hypot(fx!, fz!);
+      if (!(length > 0.5) || !(speed! > 0) || !Number.isInteger(section) || section! < 0 || !Number.isInteger(lap) || lap! < 1)
+        throw new Error(`KSV reference start ${i} is out of range`);
+      this.starts.push({ progress: progress!, x: x!, y: y!, z: z!, fx: fx! / length, fz: fz! / length,
+        speed: speed!, section: section!, lap: lap! });
     }
     // The route progress jumps when a shortcut rejoins the main loop, so the
     // stored line jumps tens of metres between two points two metres apart.

@@ -23,7 +23,7 @@ TEST_GROUPS = [
         ["-m", "unittest", "test_diagnostics", "test_appearance", "test_serve_offline", "test_upstream_src", "test_run_tests", "test_launchers"],
     ]},
     {"name": "rl", "cwd": HERE / "rl", "commands": [
-        ["-m", "unittest", "test_race_options", "test_kart_build", "test_virtual_walls", "test_virtual_maps", "test_model_import", "test_train_farthest", "test_train_device", "test_ksv_reference", "test_process_lifetime", "test_panel_custom", "test_panel_kart", "test_panel_model_export", "test_panel_keys_export", "test_fingering", "test_panel_ksv", "test_panel_spectate", "test_ksv_library", "test_environment_check", "test_panel_updates", "test_panel_overview", "test_panel_replays", "test_panel_sections", "test_panel_partial_replay", "test_autopilot", "test_coach"],
+        ["-m", "unittest", "test_race_options", "test_kart_build", "test_virtual_walls", "test_virtual_maps", "test_model_import", "test_train_farthest", "test_train_device", "test_ksv_reference", "test_process_lifetime", "test_panel_custom", "test_panel_kart", "test_panel_model_export", "test_panel_keys_export", "test_fingering", "test_panel_ksv", "test_panel_spectate", "test_ksv_library", "test_environment_check", "test_panel_updates", "test_panel_overview", "test_panel_replays", "test_panel_sections", "test_panel_partial_replay", "test_autopilot", "test_coach", "test_chain", "test_native_engine", "test_cross_track", "test_demos", "test_imitate"],
         ["node", "test-panel-refresh.mjs"],
     ]},
     {"name": "live", "cwd": HERE / "live", "commands": [
@@ -34,6 +34,7 @@ TEST_GROUPS = [
         ["node", "test-live-hook.cjs", "countdown"],
         ["node", "test-live-hook.cjs", "build"],
         ["node", "test-live-hook.cjs", "plain"],
+        ["node", "test-live-hook.cjs", "record"],
         ["node", "test-live-clock.cjs"],
         ["node", "test-live-driver.cjs"],
         ["node", "test-live-appearance.cjs"],
@@ -48,6 +49,8 @@ TEST_GROUPS = [
         ["node", "test-shortcut-route.cjs"],
         ["node", "test-reverse-guard.cjs"],
         ["node", "test-ksv-reference.cjs"],
+        ["node", "test-ksv-start.cjs"],
+        ["node", "test-weak-start.cjs"],
         ["node", "test-ksv-merge.cjs"],
         ["node", "test-speed-tier.cjs"],
         ["node", "test-kart-build.cjs"],

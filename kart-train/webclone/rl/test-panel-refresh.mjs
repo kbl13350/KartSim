@@ -288,6 +288,13 @@ console.log('PASS running and historical task rows show the seed in a separate b
 run(`S.d.jobs[0].seed=null; renderJobs()`);
 assert.match(element('jobs').innerHTML, /class="seedBadge"[^>]*>默认 1<\/span>/);
 console.log('PASS tasks without an explicit seed show the trainer default clearly');
+// 首次完赛: the hour of a run's first finished timed race, what a 跨赛道起步 run is compared by with a from-scratch one.
+run(`S.d.jobs[0].firstFinish = 0.21; S.d.jobs[0].borrowTrack = 'forest_R02'; S.d.jobs[0].extras = ['跨赛道起步：森林 的模型']; renderJobs()`);
+assert.match(element('jobs').innerHTML, /首次完赛 0\.21 h<\/small>/);
+assert.match(element('jobs').innerHTML, /class="paramChip">跨赛道起步：森林 的模型<\/span>/);
+run(`S.d.jobs[0].firstFinish = null; S.d.jobs[0].borrowTrack = null; S.d.jobs[0].extras = []; renderJobs()`);
+assert.doesNotMatch(element('jobs').innerHTML, /首次完赛/);
+console.log('PASS the task table shows when a run first finished a timed race');
 
 // Model downloads belong to their task rows; the transfer dialog only keeps the global KSV tools.
 run(`const card = jobCardHTML({name:'history-best', map:'village_R01', mapName:'城镇高速公路', kart:0,
@@ -340,10 +347,142 @@ run('S.custom.hours = 0.75; renderCustom()');
 assert.doesNotMatch(element('custom').innerHTML, /class="positionPicker" open/);
 console.log('PASS advanced position settings expand, collapse and retain state across form refreshes');
 
+// KSV 路线学习. A panel program from before it sends no KSV settings, and the block is left out.
 run('S.custom = freshCustom(); renderCustom()');
 assert.doesNotMatch(element('custom').innerHTML, /id="ksvOn"/);
-assert.doesNotMatch(element('custom').innerHTML, /KSV 参考奖励/);
-console.log('PASS KSV reference settings stay hidden and unavailable');
+{
+  const knob = (name, label, high) => ({ name, label, integer: false, standard: 0, low: 0, high, help: `${label}的说明` });
+  const knobsBefore = run('JSON.stringify(S.d.knobs)');
+  run(`S.d.knobs = ${JSON.stringify([knob('--ksv-time-reward', 'KSV 速度奖励', 5), knob('--ksv-route-reward', 'KSV 路线奖励', 5),
+    knob('--ksv-start', 'KSV 走线起步', 1), knob('--entropy', '探索力度', 0.2)])};
+    S.ksvChoices = { track: S.track, loading: false, rows: [{ path: 'vega.ksv', name: 'vega.ksv', player: 'VEGA', seconds: 93.551, kartName: '棉花糖' }] };
+    S.custom = freshCustom(); renderCustom()`);
+  const form = () => element('custom').innerHTML;
+  // Off: the switch alone, its three settings stay out of the ordinary setting boxes and out of the summary.
+  assert.match(form(), /<details class="positionPicker ksvLearning" ><summary>KSV 路线学习/);
+  assert.match(form(), /id="ksvOn" >/);
+  assert.doesNotMatch(form(), /id="ksvPick"|data-knob="--ksv-start"/);
+  assert.equal((form().match(/data-knob="--entropy"/g) || []).length, 1);
+  // The block the user opened stays open across a redraw without touching the course-position block.
+  handlers.document.toggle({ target: { matches: selector => selector === '.ksvLearning', open: true } });
+  run('renderCustom()');
+  assert.match(form(), /class="positionPicker ksvLearning" open/);
+  assert.equal(run('S.custom.positionsOpen'), false);
+  // On: first-try values, the library's recordings of this map, each setting once.
+  handlers.document.change({ target: { id: 'ksvOn', checked: true, dataset: {}, blur() {} } });
+  assert.equal(run('S.custom.values["--ksv-start"]'), '0.5');
+  assert.equal(run('S.custom.values["--ksv-route-reward"]'), '0.3');
+  assert.equal(run('S.custom.values["--ksv-time-reward"]'), undefined);
+  assert.match(form(), /<option value="vega.ksv" >vega.ksv · VEGA · 93.551 秒 · 棉花糖<\/option>/);
+  assert.match(form(), /<option value="__file__">从电脑里选一个 KSV 文件…<\/option>/);
+  for (const flag of ['--ksv-start', '--ksv-route-reward', '--ksv-time-reward'])
+    assert.equal((form().match(new RegExp(`data-knob="${flag}"`, 'g')) || []).length, 1, flag);
+  assert.ok(form().indexOf('data-knob="--ksv-start"') < form().indexOf('data-knob="--ksv-route-reward"'), 'the start share comes first');
+  // Without a reference nothing can be sent.
+  const posts = [], notes = () => element('note').textContent || element('note').innerHTML;
+  context.confirm = () => true;
+  context.fetch = async (path, options) => {
+    posts.push([path, options.headers['Content-Type'], options.headers['Content-Type'] === 'application/json' ? JSON.parse(options.body) : options.body]);
+    return path === '/api/ksv-reference'
+      ? { ok: true, json: async () => ({ ok: true, id: '0123456789ab', name: 'vega.ksv', player: 'VEGA', time: 93.551, starts: 341, track: 'village_R01' }) }
+      : { ok: true, json: async () => ({ ok: true, text: '已派出' }) };
+  };
+  const button = { disabled: false, textContent: '开始' };
+  run('S.custom.hours = 1');
+  context.ksvButton = button;
+  run('customSubmit(ksvButton, S.track, "城镇")');
+  await flush();
+  assert.deepEqual(posts, []);
+  // Picking a library recording asks the panel to read it; the page keeps what came back.
+  handlers.document.change({ target: { id: 'ksvPick', value: 'vega.ksv', dataset: {}, blur() {} } });
+  await flush();
+  assert.deepEqual(posts.shift(), ['/api/ksv-reference', 'application/json', { library: 'vega.ksv', track: run('S.track') }]);
+  assert.equal(run('S.custom.ksv.id'), '0123456789ab');
+  assert.match(form(), /已读取：vega.ksv · VEGA · 93.551 秒 · 341 个起步点/);
+  assert.match(form(), /<option value="vega.ksv" selected>/);
+  assert.match(run('customChanges().join("；")'), /KSV 走线起步 0 → 0.5；.*KSV 参考 vega.ksv|KSV 参考 vega.ksv/);
+  run('customSubmit(ksvButton, S.track, "城镇")');
+  await flush();
+  const [path, , body] = posts.shift();
+  assert.equal(path, '/api/do');
+  assert.equal(body.action, 'custom');
+  assert.equal(body.ksvReference, '0123456789ab');
+  assert.deepEqual([body.settings['--ksv-start'], body.settings['--ksv-route-reward'], body.settings['--ksv-time-reward']], [0.5, 0.3, undefined]);
+  // A recording with no clean moment cannot give starts: the share goes back to 0 and only the line reward is left.
+  context.fetch = async () => ({ ok: true, json: async () => ({ ok: true, id: 'ba9876543210', name: 'drift.ksv', player: '', time: 90, starts: 0 }) });
+  run('setKsvReference({ library: "drift.ksv" })');
+  await flush();
+  assert.equal(run('S.custom.values["--ksv-start"]'), '0');
+  assert.match(form(), /没有可用的起步点/);
+  // Switched off again, the KSV settings and the reference are not sent.
+  handlers.document.change({ target: { id: 'ksvOn', checked: false, dataset: {}, blur() {} } });
+  context.fetch = async (path, options) => { posts.push([path, JSON.parse(options.body)]); return { ok: true, json: async () => ({ ok: true, text: '已派出' }) }; };
+  run('customSubmit(ksvButton, S.track, "城镇")');
+  await flush();
+  const sent = posts.shift()[1];
+  assert.equal(sent.ksvReference, null);
+  assert.deepEqual(Object.keys(sent.settings).filter(flag => flag.startsWith('--ksv')), []);
+  // A reading that fails says why and leaves no reference behind.
+  context.fetch = async () => ({ ok: false, json: async () => ({ error: '这份 KSV 是 beach_R01 的，不是当前地图 village_R01。' }) });
+  run('S.custom.ksvOn = true; setKsvReference({ library: "beach.ksv" })');
+  await flush();
+  assert.equal(run('S.custom.ksv.id'), undefined);
+  assert.match(form(), /这份 KSV 是 beach_R01 的/);
+  run(`S.d.knobs = ${knobsBefore}; S.ksvChoices = null; S.custom = freshCustom(); renderCustom()`);
+}
+console.log('PASS KSV route learning: off by default, picks a library recording, sends its reference with the task');
+
+// 跨赛道起步: models of other tracks are a group of their own in the start picker. They are never picked for you, the
+// run keeps the first step's standard settings, and the form says which kind of start it sends.
+{
+  const posts = [];
+  const custom = () => element('custom').innerHTML;
+  const saved = run('JSON.stringify([S.d.jobs, S.d.crossStarts ?? null])');
+  run(`S.d.jobs = [{name:'normal', kart:S.kart, model:true, best:94, last:true}];
+    S.d.crossStarts = [
+      {job:'village-fast', map:'village_R09', mapName:'老图', kart:S.kart, kartName:'本车型', sameKart:true, seconds:95.5, imported:false, oldRules:false, buildLabel:''},
+      {job:'forest-import', map:'forest_R02', mapName:'森林', kart:1430, kartName:'测试车', sameKart:false, seconds:null, imported:true, oldRules:true, buildLabel:'满改'}];
+    S.custom = freshCustom(); renderCustom()`);
+  assert.equal(run('S.custom.start'), 'normal');  // this map's own model stays the default
+  assert.deepEqual(JSON.parse(run('JSON.stringify(crossStarts())')), [
+    ['cross:village-fast', '老图 · 本车型（本车） · 在那张图 95.50 秒'],
+    ['cross:forest-import', '森林 · 测试车 · 改装 满改 · 导入的模型（未复测） · 旧规则']]);
+  assert.match(custom(), /<optgroup label="其他赛道的模型（跨赛道起步）"><option value="cross:village-fast" >老图/);
+  assert.match(custom(), /比两个任务在任务表里的“首次完赛”/);
+  assert.equal(run('customStandard({ name: "--gauge-reward", standard: 0 })'), 0);  // continuing this map's model
+  // Without a model of this map the form starts from scratch, not from another track.
+  run('S.d.jobs = []; S.custom = freshCustom(); renderCustom()');
+  assert.equal(run('S.custom.start'), '');
+  handlers.document.change({ target: { id: 'customStart', value: 'cross:village-fast', dataset: {}, blur() {} } });
+  assert.equal(run('customCross()'), true);
+  assert.equal(run('customStandard({ name: "--gauge-reward", standard: 0 })'), run('S.d.gauge'));
+  assert.match(run('customDiff()'), /等于“第一步”，只是网络不从零开始，而是继承另一张图的模型/);
+  run('renderCustom()');
+  assert.equal(run('S.custom.start'), 'cross:village-fast');  // a redraw keeps the choice
+  assert.match(custom(), /<option value="cross:village-fast" selected>/);
+  context.confirm = question => { posts.push(question); return true; };
+  context.fetch = async (path, options) => { posts.push([path, JSON.parse(options.body)]); return { ok: true, json: async () => ({ ok: true, text: '已派出' }) }; };
+  context.crossButton = { disabled: false, textContent: '开始' };
+  run('S.custom.hours = 1; customSubmit(crossButton, S.track, "新图")');
+  await flush();
+  assert.match(posts.shift(), /起点：跨赛道起步 · 老图 · 本车型（本车）/);
+  const [path, body] = posts.shift();
+  assert.equal(path, '/api/do');
+  assert.deepEqual([body.action, body.start, body.crossTrack], ['custom', 'village-fast', true]);
+  assert.equal(body.settings['--gauge-reward'], undefined);  // the standard is left to the dispatcher
+  // A model the list no longer offers falls back to the default start.
+  run('S.d.crossStarts = []; renderCustom()');
+  assert.equal(run('S.custom.start'), '');
+  assert.doesNotMatch(custom(), /跨赛道起步/);
+  // This map's own model is sent as before.
+  run(`S.d.jobs = [{name:'normal', kart:S.kart, model:true, best:94, last:true}]; S.custom = freshCustom(); renderCustom(); S.custom.hours = 1;
+    customSubmit(crossButton, S.track, "新图")`);
+  await flush();
+  posts.shift();
+  assert.deepEqual((({ start, crossTrack }) => [start, crossTrack])(posts.shift()[1]), ['normal', false]);
+  run(`[S.d.jobs, S.d.crossStarts] = ${saved}; S.custom = freshCustom(); renderCustom()`);
+}
+console.log('PASS cross-track start: other tracks\' models are offered apart, never by default, and sent with the first step\'s standard');
 
 run(`S.o={...baseOverview,hub:true,serviceStartup:{state:'done'}}; renderChecks()`);
 assert.match(element('checks').innerHTML, /data-act="services-stop" >停止后台服务/);
@@ -657,8 +796,8 @@ assert.ok(mapCardAt >= 0 && mapCardAt < kartCardAt, 'the map and kart cards lead
 assert.ok(taskSetupMarkup.indexOf('id="taskMapPreview"') < taskSetupMarkup.indexOf('id="taskMapName"'), 'map artwork precedes its caption');
 assert.ok(taskSetupMarkup.indexOf('id="taskKartPreview"') < taskSetupMarkup.indexOf('id="taskKartName"'), 'kart artwork precedes its caption');
 assert.match(taskSetupMarkup, /class="taskConfigGrid"/, 'the settings share one compact menu group');
-assert.equal((taskSetupMarkup.match(/<select[^>]*disabled/g) || []).length, 1, 'only the reserved option stays disabled');
-assert.equal((taskSetupMarkup.match(/aria-label="(?:模式|速度版本|操作频率|预留选项)"/g) || []).length, 4, 'each setting menu is labelled');
+assert.equal((taskSetupMarkup.match(/<select[^>]*disabled/g) || []).length, 0, 'no setting menu is disabled in the markup');
+assert.equal((taskSetupMarkup.match(/aria-label="(?:模式|速度版本|操作频率|物理引擎)"/g) || []).length, 4, 'each setting menu is labelled');
 assert.match(taskSetupMarkup, /id="taskModeSelect"[^>]*aria-label="模式"/, 'mode is selectable');
 assert.match(taskSetupMarkup, /id="taskSpeedSelect"[^>]*aria-label="速度版本"/, 'speed version is selectable');
 assert.match(taskSetupMarkup, /class="taskConfigLabel">速度版本<button[^>]*data-act="speed-help-open"/, 'the speed label carries a help button');
@@ -667,7 +806,7 @@ assert.doesNotMatch(taskSetupMarkup, /id="taskSpeedSelect"[^>]*disabled/, 'speed
 assert.match(taskSetupMarkup, /id="taskFreqSelect"[^>]*aria-label="操作频率"/, 'frequency is a live setting');
 assert.doesNotMatch(taskSetupMarkup, /id="taskFreqSelect"[^>]*disabled/, 'frequency can be changed');
 assert.doesNotMatch(taskSetupMarkup, /taskFreqMeta|taskConfigMeta/, 'frequency has no extra row that changes the config-card height');
-assert.match(taskSetupMarkup, /id="taskReserveValue" value="pending">待定</, 'the reserve choice remains unavailable');
+assert.match(taskSetupMarkup, /id="taskEngineSelect"[^>]*aria-label="物理引擎"[^>]*><option value="js">JS（原版）<\/option><option id="taskEngineNative" value="native">C\+\+ 原生（更快）</, 'the fourth menu chooses the physics engine: JS or the native one');
 assert.match(panelSource, /newTaskPage[\s\S]*选好地图和车型后，直接在这里开始训练/, 'the inline page introduces the task form');
 assert.match(panelSource, /模式、速度和操作频率都已参与派单与成绩隔离/, 'the note says race settings and frequency affect dispatch');
 assert.match(panelSource, /\.taskSetupTop \{[^}]*grid-template-columns: minmax\(0, 560px\) minmax\(330px, 1fr\)/, 'map/kart cards and locked settings share the top row');
@@ -1045,7 +1184,7 @@ assert.match(panelSource, /\.runMetric \{ display: grid; grid-template-columns: 
 assert.match(panelSource, /\.runItem \.runActions \{ grid-column: 3; grid-row: 2 \/ 4; \}/, 'legacy list action placement stays scoped away from task-card actions');
 
 const tabModules = [...panelSource.matchAll(/role="tab" data-view="([a-z]+)"/g)].map(match => match[1]);
-assert.deepEqual(tabModules, ["new", "current", "history", "spectate", "dimensions"], "the panel exposes new, current, history, spectate and dimensions in order");
+assert.deepEqual(tabModules, ["new", "current", "history", "spectate", "demos", "dimensions"], "the panel exposes new, current, history, spectate, demos and dimensions in order");
 assert.doesNotMatch(panelSource, /data-view-surface/, "module visibility follows the active tab instead of per-element flags");
 assert.match(panelSource, /\.layout \{ display: block;/, "the page body uses one full-width column");
 assert.doesNotMatch(panelSource, /grid-template-columns: (?:290px|246px)/, "the retired map sidebar no longer reserves a grid column");
@@ -1139,6 +1278,14 @@ assert.match(noviceSide, /先“打基础”约 1 小时[\s\S]*再“提成绩�
 assert.match(noviceSide, /noviceReady ok/, 'a ready computer says so');
 assert.equal(element('novicePlans').innerHTML, '', 'no plan, no progress card');
 
+// 学习链: a panel that sends its chain has the page name the later stages instead of one "提成绩".
+const noviceChain = "[{key:'base',label:'打基础',goal:'学会跑完'},{key:'pace',label:'提速补弱',goal:'把老出事的弯练熟'},{key:'polish',label:'冲成绩',goal:'把动作收细'}]";
+run(`S.o={...S.o,autopilot:{...S.o.autopilot,chain:${noviceChain}}}; renderNovice()`);
+noviceSide = element('noviceSide').innerHTML;
+assert.match(noviceSide, /按学习链连着练：先“打基础”约 1 小时[\s\S]*再用约 2 小时依次练“提速补弱”（把老出事的弯练熟），再“冲成绩”（把动作收细）/, 'the chain is explained stage by stage');
+assert.doesNotMatch(noviceSide, /再“提成绩”约/);
+run("S.o={...S.o,autopilot:{...S.o.autopilot,chain:undefined}}; renderNovice()");
+
 run("setNovicePreset('long')");
 assert.match(element('noviceSide').innerHTML, /aria-checked="true" data-novice-preset="long"[\s\S]*开始训练 · 约 8 小时/);
 run("setNovicePreset('forever')");
@@ -1220,6 +1367,19 @@ assert.match(planCard, /novicePhase done"><i>✓<\/i>打基础[\s\S]*novicePhase
 assert.match(planCard, /目前最好成绩 <b class="noviceBest">1:58:25<\/b>/);
 assert.match(planCard, /data-act="novice-watch" data-job="b"[^>]*>看它现在怎么跑/);
 assert.match(planCard, /正在专心压时间/);
+// A plan that follows the 学习链 shows every stage and ticks them off one by one.
+const chained = "chain:{round:0,labels:['提速补弱','冲成绩'],stages:['pace','polish'],hours:[1,1]}";
+planCard = showPlan(`{${chained},best:118.25,canWatch:true}`);
+assert.match(planCard, /novicePhase on"><i>1<\/i>打基础<\/span><em><\/em><span class="novicePhase "><i>2<\/i>提速补弱<\/span><em><\/em><span class="novicePhase "><i>3<\/i>冲成绩/);
+assert.match(planCard, /会自动进入学习链的下一段“提速补弱”/);
+planCard = showPlan(`{${chained.replace('round:0', 'round:1')},phase:'step2',best:101.5,canWatch:true}`);
+assert.match(planCard, /novicePhase done"><i>✓<\/i>打基础[\s\S]*novicePhase on"><i>2<\/i>提速补弱[\s\S]*novicePhase "><i>3<\/i>冲成绩/);
+planCard = showPlan(`{${chained.replace('round:0', 'round:2')},phase:'step2',best:99.5,canWatch:true}`);
+assert.match(planCard, /novicePhase done"><i>✓<\/i>提速补弱[\s\S]*novicePhase on"><i>3<\/i>冲成绩/);
+planCard = showPlan(`{${chained.replace('round:0', 'round:1')},phase:'step2',continued:true,doneHours:0.05}`);
+assert.match(planCard, /novicePhase on"><i>✓<\/i>已有基础[\s\S]*novicePhase on"><i>2<\/i>提速补弱/, 'a kart with a model starts at the second stage');
+planCard = showPlan(`{${chained.replace('round:0', 'round:2')},state:'done',phase:'step2',doneHours:3,best:97.1,canWatch:true}`);
+assert.match(planCard, /novicePhase done"><i>✓<\/i>打基础[\s\S]*novicePhase done"><i>✓<\/i>提速补弱[\s\S]*novicePhase done"><i>✓<\/i>冲成绩/);
 planCard = showPlan("{message:'它还没学会完整跑完这张图，已自动加练第 1 轮（约 1 小时）。',extra:1}");
 assert.match(planCard, /已自动加练第 1 轮/, 'an extra first step is announced');
 planCard = showPlan("{continued:true,phase:'step2',doneHours:0.05}");
@@ -1479,3 +1639,83 @@ assert.doesNotMatch(coachForm, /sk-typed-by-the-user/);
 noviceClick({ act: 'coach-close' });
 assert.equal(element('coachDialog').open, false);
 console.log('PASS the AI coach is set up in one dialog, leads novice plans, and advises the next round');
+
+// 示范复盘: the page lists the player's recorded races, offers the AI jobs of the same map to compare with, and
+// draws the corner-by-corner comparison the panel sends back.
+{
+  const calls = [];
+  const side = (time, entry, low, exit, driftAt, gauge) => ({ time, entryKmh: entry, minKmh: low, exitKmh: exit, driftAt, driftS: 1.2,
+    drifts: driftAt == null ? 0 : 1, gauge, boosts: [], hits: 0, lostKmh: 0 });
+  const review = { names: ['你', 'AI'], seconds: [101.234, 97.744], lapLength: 3455, laps: 2, notes: ['两场不是同一辆车'],
+    corners: [{ from: 220, to: 375, turn: 87, side: '左' }],
+    segments: [{ lap: 1, kind: 'straight', name: '第 1 圈 · 弯 1 前的直道', from: 0, to: 220, a: side(3.1, 0, 0, 250, null, 0), b: side(3.0, 0, 0, 254, null, 0), delta: 0.1, findings: [] },
+      { lap: 1, kind: 'corner', corner: 1, name: '第 1 圈 · 弯 1（左，约 87°）', from: 220, to: 375, turn: 87, side: '左',
+        a: side(2.4, 240, 180, 230, 6, 0.4), b: side(1.9, 254, 252, 288, -57, 0.8), delta: 0.5, findings: ['你的漂移晚 63 米开始'] },
+      { lap: 2, kind: 'straight', name: '第 2 圈 · 终点前的直道', from: 3455, to: 6910, a: null, b: side(40, 250, 200, 280, null, 0) }],
+    slower: [{ name: '第 1 圈 · 弯 1（左，约 87°）', delta: 0.5, findings: ['你的漂移晚 63 米开始', '<b>出弯速度</b>：你 230，AI 288 km/h'] }], faster: [],
+    totals: { corners: 0.5, straights: 0.1, driftS: [20.1, 31.6], boosts: [18, 32], hits: [3, 2] },
+    profile: { step: 10, gap: [0, 0.05, 0.1, 0.4, 0.6, null] } };
+  context.confirm = () => true;
+  context.fetch = async (path, options) => {
+    calls.push([path, options?.body && typeof options.body === 'string' ? JSON.parse(options.body) : null]);
+    if (path === '/api/demos') return { ok: true, json: async () => ({ folder: '/demos', demos: [
+      { file: 'village_R01-k1587-101.234s-a.json', track: 'village_R01', trackName: '城镇 高速公路', kart: 1587, kartName: '疾影 迅', laps: 2, seconds: 101.234,
+        saved: 1796700000, presses: 812, player: true, build: '', notes: ['发车前就按住了前进'] },
+      { file: 'village_R01-k1587-99.500s-b.json', track: 'village_R01', trackName: '城镇 高速公路', kart: 1587, kartName: '疾影 迅', laps: 2, seconds: 99.5,
+        saved: 1796600000, presses: 790, player: false, build: '', notes: [] }],
+      targets: { village_r01: [{ job: 'other-kart', kart: 1430, kartName: '别的车', best: 95, frequency: '31.25 Hz', oldRules: false },
+        { job: 'ai-fast', kart: 1587, kartName: '疾影 迅', best: 97.744, frequency: '62.5 Hz', oldRules: false }] } }) };
+    return { ok: true, json: async () => ({ ok: true, text: 'done', review }) };
+  };
+  const page = element('demosPage'), body = () => element('demosBody').innerHTML;
+  run('setView("demos")');
+  await flush(); await flush();
+  assert.equal(calls.shift()[0], '/api/demos');
+  assert.match(body(), /城镇 高速公路<\/b>/);
+  assert.match(body(), /<b>1:41:23<\/b><small class="dim">101\.234 秒<\/small>/);
+  assert.match(body(), /data-demo-pick="village_R01-k1587-101\.234s-a\.json" checked/, 'the newest demonstration is picked');
+  assert.match(body(), /导入的文件/);
+  assert.match(body(), /有 1 条说明/);
+  // this kart's AI job first, then other karts, then the other demonstration of the map
+  assert.deepEqual(JSON.parse(run('JSON.stringify(demoTargets(demoPicked()).map(([value]) => value))')),
+    ['job:ai-fast', 'job:other-kart', 'demo:village_R01-k1587-99.500s-b.json']);
+  assert.match(body(), /<option value="job:ai-fast" selected>AI · 疾影 迅（同车） · 1:37:74 · 62\.5 Hz · ai-fast<\/option>/);
+  page.listeners.click({ target: { closest: selector => selector === '#demoReviewButton' ? {} : null } });
+  await flush(); await flush();
+  assert.deepEqual(calls.shift(), ['/api/do', { action: 'demo-review', demo: 'village_R01-k1587-101.234s-a.json', job: 'ai-fast' }]);
+  assert.match(body(), /你 1:41:23（101\.234 秒） · AI 1:37:74（97\.744 秒）/);
+  assert.match(body(), /弯道里你合计慢 0\.50 秒，直道上合计慢 0\.10 秒/);
+  assert.match(body(), /<p class="warnText">两场不是同一辆车<\/p>/);
+  assert.match(body(), /<polyline points="[^"]+" class="demoGap">/);
+  assert.match(body(), /class="demoBand"/);
+  assert.match(body(), /<b>第 1 圈 · 弯 1（左，约 87°）<\/b>：慢 0\.50 秒<ul><li>你的漂移晚 63 米开始<\/li><li>&lt;b&gt;出弯速度&lt;\/b&gt;/, 'findings are shown as text');
+  assert.match(body(), /<td class="num">后 6 m \/ 前 57 m<\/td>/, 'where each began to drift, from the corner');
+  assert.match(body(), /<td class="num demoSlow">\+0\.50<\/td>/);
+  assert.match(body(), /有一场没有跑到这一段/);
+  // comparing with the other demonstration sends its file instead of a job
+  page.listeners.change({ target: { id: 'demoAgainst', value: 'demo:village_R01-k1587-99.500s-b.json', dataset: {} } });
+  assert.doesNotMatch(body(), /demoSummary/, 'another choice clears the old comparison');
+  page.listeners.click({ target: { closest: selector => selector === '#demoReviewButton' ? {} : null } });
+  await flush(); await flush();
+  assert.deepEqual(calls.shift(), ['/api/do', { action: 'demo-review', demo: 'village_R01-k1587-101.234s-a.json', other: 'village_R01-k1587-99.500s-b.json' }]);
+  // picking another demonstration, a failed comparison, and a deletion
+  page.listeners.change({ target: { dataset: { demoPick: 'village_R01-k1587-99.500s-b.json' } } });
+  assert.match(body(), /data-demo-pick="village_R01-k1587-99\.500s-b\.json" checked/);
+  context.fetch = async (path, options) => { calls.push([path, options?.body ? JSON.parse(options.body) : null]);
+    return path === '/api/demos' ? { ok: true, json: async () => ({ demos: [], targets: {} }) } : { ok: true, json: async () => ({ ok: false, text: '另一份指法正在生成，请等它完成后再试。' }) }; };
+  page.listeners.click({ target: { closest: selector => selector === '#demoReviewButton' ? {} : null } });
+  await flush(); await flush();
+  assert.match(body(), /role="alert">另一份指法正在生成/);
+  calls.length = 0;
+  page.listeners.click({ target: { closest: selector => selector === '[data-demo-delete]' ? { dataset: { demoDelete: 'village_R01-k1587-99.500s-b.json' } } : null } });
+  await flush(); await flush(); await flush();
+  assert.deepEqual(calls[0], ['/api/do', { action: 'demo-delete', demo: 'village_R01-k1587-99.500s-b.json' }]);
+  assert.equal(calls[1][0], '/api/demos');
+  assert.match(body(), /还没有示范。.*录制示范/);
+  // a panel program from before this page has no list to give
+  context.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  run('DEMOS.rows = null; void loadDemos()');
+  await flush(); await flush();
+  assert.match(body(), /面板程序还是更新之前开的那个/);
+}
+console.log('PASS demonstration review: lists the recorded races, compares one with an AI job or another race by corner, deletes, and degrades on an old panel');

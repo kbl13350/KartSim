@@ -55,6 +55,7 @@ KartSim/
 │   └── scripts/             MySQL init scripts, dev dependencies (Docker Compose)
 ├── mirror/                  Resources (original release files + p3553 game containers, Git LFS)
 ├── kart-train/              AI training panel (Python + Torch), builds from client/, local use only
+├── kart-native/             The same physics in C++, an optional faster engine for kart-train's training only
 ├── server/                  Legacy Java server (reference only)
 ├── run-full-local.sh        Build and start data service + game node(s) + client locally
 ├── run-lan.sh               Same, served over HTTPS to other devices on the LAN
@@ -176,6 +177,7 @@ KartSim/
 │   └── scripts/             MySQL 初始化脚本、开发依赖（Docker Compose）
 ├── mirror/                  资源（原版发行文件 + p3553 游戏容器，Git LFS）
 ├── kart-train/              AI 训练面板（Python + Torch），从 client/ 构建，仅本地使用
+├── kart-native/             同一套物理的 C++ 实现，kart-train 训练时可选的更快引擎，只用于训练
 ├── server/                  早期 Java 服务端（仅作参考）
 ├── run-full-local.sh        本机构建并启动数据服务 + 游戏节点 + 客户端
 ├── run-lan.sh               同上，并以 HTTPS 提供给局域网设备
@@ -297,6 +299,7 @@ KartSim/
 │   └── scripts/             MySQL 초기화 스크립트, 개발용 의존 서비스(Docker Compose)
 ├── mirror/                  리소스(원본 배포 파일 + p3553 게임 컨테이너, Git LFS)
 ├── kart-train/              AI 학습 패널(Python + Torch), client/로 빌드, 로컬 전용
+├── kart-native/             같은 물리의 C++ 구현, kart-train 학습에서만 선택할 수 있는 더 빠른 엔진
 ├── server/                  초기 Java 서버(참고용)
 ├── run-full-local.sh        데이터 서비스 + 게임 노드 + 클라이언트를 로컬에서 빌드·실행
 ├── run-lan.sh               위와 같으며, 같은 LAN의 다른 기기에 HTTPS로 제공

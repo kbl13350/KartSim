@@ -7,8 +7,10 @@ import { applyFinishDriftDistanceGuard, buildFinishContext, finishContext, FINIS
 import { ExceedRewardTracker } from "./exceed-reward";
 import { rayGridFor, type RayGrid } from "./ray-grid";
 import { shortestBranchForks, type BranchFork } from "./route-shortcuts";
-import type { KsvReference } from "./ksv-reference";
+import type { KsvReference, KsvStart } from "./ksv-reference";
 import { advanceReverseGuard } from "./reverse-guard";
+import { FAILURE_SECONDS, KMH_PER_SECOND_LOST, RESCUE_SECONDS, type WeakSpots } from "./weak-spots";
+import { RaceTelemetry } from "./race-telemetry";
 export { N_ACTIONS } from "./action-space";
 
 interface Vec { x: number; y: number; z: number }
@@ -257,6 +259,18 @@ export interface RlOptions {
   ksvTimeReward?: number;
   /** Extra metres per metre driven near the reference line (0 = off). */
   ksvRouteReward?: number;
+  /**
+   * Share of practice resets that begin in a moment of the reference run: on its line, heading its way, at its
+   * speed (0 or absent = off). The reward is unchanged; the policy simply gets to drive from where the reference was.
+   */
+  ksvStartProb?: number;
+  /**
+   * Share of practice resets that start shortly before the sections where this driver has been losing the most
+   * time (0 or absent = off). The reward is unchanged; the trouble spots simply get driven more often.
+   */
+  weakStartProb?: number;
+  /** The loss record weakStartProb draws from; one per env process, shared by its races. */
+  weakSpots?: WeakSpots;
 }
 
 export class RlEnv {
@@ -267,6 +281,12 @@ export class RlEnv {
   ksvReward = 0;
   /** Diagnostic only: whether each KSV term ran in the last decision. */
   ksvPaceOn = false; ksvLineOn = false;
+  /** Diagnostic only: whether this episode began in a moment of the reference run, and how many did so far. */
+  ksvStarted = false; ksvStartCount = 0;
+  /** Diagnostic only: whether this episode began before a weak section, and how many did so far. */
+  weakStarted = false; weakStartCount = 0;
+  /** 驾驶体检 of the running episode (race-telemetry.ts); never rewarded. */
+  readonly telemetry = new RaceTelemetry();
   private readonly surface: any;
   private readonly rays: Pick<RayGrid, "queryBest">;
   private base = 0; private section = 0; private potential = 0; private start = 0;
@@ -301,7 +321,9 @@ export class RlEnv {
   reset(forceOfficial?: boolean): Float32Array {
     const { rng } = this.options, { starts } = this.info;
     this.official = forceOfficial ?? (starts.length === 0 || rng() < this.options.officialProb);
+    this.ksvStarted = false; this.weakStarted = false;
     if (this.official) this.env.reset();
+    else if (this.resetOnReference()) { this.ksvStarted = true; this.ksvStartCount++; }
     else {
       // A pinned practice section narrows the pool to that section's start (if it has one).
       // No pin: identical to before. Pin to a section without a start: same random pool (safe fallback).
@@ -311,7 +333,11 @@ export class RlEnv {
         ? shortcutPractice ? this.info.shortcutStarts! : starts
         : starts.filter((p: any) => p.section === this.options.startSection);
       const use = pool.length ? pool : starts;
-      const s = use[Math.floor(rng() * use.length) % use.length]!;
+      // 弱点路段多练: no draw at all unless the option is on, so runs without it keep their random sequence.
+      const weak = this.options.weakStartProb && this.options.weakSpots && this.options.startSection === undefined &&
+        !shortcutPractice && rng() < this.options.weakStartProb ? this.options.weakSpots.pick(rng) : -1;
+      if (weak >= 0) { this.weakStarted = true; this.weakStartCount++; }
+      const s = weak >= 0 ? starts[weak]! : use[Math.floor(rng() * use.length) % use.length]!;
       const side = (rng() * 2 - 1) * 2.5, turn = (rng() * 2 - 1) * 0.15;
       const rx = s.forward.z, rz = -s.forward.x;
       let x = s.position.x + rx * side, z = s.position.z + rz * side;
@@ -329,14 +355,7 @@ export class RlEnv {
       if (this.options.flyingStart) {
         const v = this.env.v, speed = (120 + rng() * 100) / 3.6, velocity = v.body.linearVelocity;
         velocity.x = forward.x * speed; velocity.y = 0; velocity.z = forward.z * speed;
-        // The gauge and the booster stock live in the runtime; state.* only mirrors them.
-        v.runtime.committedGauge = Math.fround(rng() * 0.95 * Math.max(v.tuning.driftMaxGauge, 1));
-        for (let k = Math.floor(rng() * 3); k > 0; k--) {
-          const empty = v.runtime.speedSlots.indexOf(-1);
-          if (empty >= 0) v.runtime.speedSlots[empty] = BOOSTER_SLOT;
-        }
-        v.state.boostGauge = v.mainGaugeRatio();
-        v.state.nitro = v.runtime.speedSlots.filter((slot: number) => slot === BOOSTER_SLOT).length;
+        this.stockForFlyingStart();
       }
     }
     this.section = this.env.world.getRouteState(this.env.v).section;
@@ -358,8 +377,52 @@ export class RlEnv {
     this.bestDistance = route.distance;
     this.guardLap = route.lap;
     this.lastRaceMs = this.env.now - this.env.startAt;
+    this.telemetry.reset();
     this.observe();
     return this.obs;
+  }
+
+  /** Mid-race stock for a moving start: some gauge and up to two boosters. */
+  private stockForFlyingStart(): void {
+    const { rng } = this.options, v = this.env.v;
+    // The gauge and the booster stock live in the runtime; state.* only mirrors them.
+    v.runtime.committedGauge = Math.fround(rng() * 0.95 * Math.max(v.tuning.driftMaxGauge, 1));
+    for (let k = Math.floor(rng() * 3); k > 0; k--) {
+      const empty = v.runtime.speedSlots.indexOf(-1);
+      if (empty >= 0) v.runtime.speedSlots[empty] = BOOSTER_SLOT;
+    }
+    v.state.boostGauge = v.mainGaugeRatio();
+    v.state.nitro = v.runtime.speedSlots.filter((slot: number) => slot === BOOSTER_SLOT).length;
+  }
+
+  /**
+   * Begin a practice episode in a moment of the reference run: on its line, heading its way, at its speed and on its
+   * lap. Returns false (having placed nothing) when the option is off, the draw goes the other way, or the moment
+   * has no road under it in this track build; the caller then makes an ordinary practice start.
+   */
+  private resetOnReference(): boolean {
+    const share = this.options.ksvStartProb ?? 0, moments = this.options.ksvReference?.starts;
+    if (!(share > 0) || !moments?.length) return false;
+    const { rng } = this.options;
+    if (rng() >= share) return false;
+    const s: KsvStart = moments[Math.floor(rng() * moments.length) % moments.length]!;
+    // A little spread around the recorded moment, so the policy learns the neighbourhood of the line, not one point.
+    const side = (rng() * 2 - 1) * 0.75, turn = (rng() * 2 - 1) * 0.05, pace = 0.92 + rng() * 0.08;
+    if (s.section >= this.info.gateIn.length) return false;
+    const rx = s.fz, rz = -s.fx;
+    let x = s.x + rx * side, z = s.z + rz * side;
+    let y = floorY(this.surface, x, s.y + 3, z, 8);
+    if (Number.isNaN(y)) { x = s.x; z = s.z; y = floorY(this.surface, x, s.y + 3, z, 8); }
+    if (Number.isNaN(y)) return false;
+    const c = Math.cos(turn), sn = Math.sin(turn);
+    const forward = { x: s.fx * c + rx * sn, y: 0, z: s.fz * c + rz * sn };
+    this.env.resetAt(s.section, { position: { x, y, z }, forward, up: { x: 0, y: 1, z: 0 } });
+    const route = this.env.world.getRouteState(this.env.v);
+    this.env.world.routeStates.set(this.env.v, { ...route, lap: Math.max(1, Math.min(this.env.laps, s.lap)) });
+    const v = this.env.v, speed = s.speed * pace, velocity = v.body.linearVelocity;
+    velocity.x = forward.x * speed; velocity.y = 0; velocity.z = forward.z * speed;
+    this.stockForFlyingStart();
+    return true;
   }
 
   private local(): number {
@@ -397,6 +460,7 @@ export class RlEnv {
       }
     }
     this.section = s;
+    this.options.weakSpots?.visit(s);
   }
 
   /** Returns [reward, done] with done 0 = running, 1 = terminated, 2 = time-limit truncated. */
@@ -466,9 +530,14 @@ export class RlEnv {
     this.bestDistance = guard.bestDistance; this.rescueGrace = guard.rescueGrace;
     this.guardLap = guard.guardLap;
     const reversed = guard.reversed;
-    if (wall && this.options.wallSpeedPenalty) {
-      // this.speedKmh is still the speed before this decision (observe() below refreshes it).
-      reward -= REWARD_PER_M * this.options.wallSpeedPenalty * Math.max(0, this.speedKmh - this.env.v.displaySpeedKmh());
+    // this.speedKmh is still the speed before this decision (observe() below refreshes it).
+    const speedBeforeKmh = this.speedKmh;
+    const lostKmh = wall ? Math.max(0, speedBeforeKmh - this.env.v.displaySpeedKmh()) : 0;
+    if (wall && this.options.wallSpeedPenalty) reward -= REWARD_PER_M * this.options.wallSpeedPenalty * lostKmh;
+    const weakSpots = this.options.weakSpots;
+    if (weakSpots) {
+      if (lostKmh > 0) weakSpots.lose(this.section, lostKmh / KMH_PER_SECOND_LOST);
+      if (rescued) weakSpots.lose(sectionBefore, RESCUE_SECONDS * rescued);
     }
     if (this.options.ksvReference) {
       this.ksvReward = 0;
@@ -580,6 +649,13 @@ export class RlEnv {
     else if (this.steps >= (this.options.finishAware && this.official
       ? Math.max(this.options.maxSteps, Math.trunc(300 / (this.options.repeat * 0.016)))
       : this.options.maxSteps)) { this.outcome = OUTCOME.truncated; done = 2; }
+    if (done === 1 && this.outcome !== OUTCOME.finished) weakSpots?.lose(this.section, FAILURE_SECONDS);
+    const vehicle = this.env.v;
+    this.telemetry.update({ ticks: this.options.repeat, physicsState: vehicle.runtime.physicsState,
+      speedBeforeKmh, speedKmh: this.speedKmh, wall, drifting: !!vehicle.state.drifting,
+      boosters: vehicle.state.nitro, boosterCapacity: vehicle.runtime.speedSlots.length,
+      boostTimeS: vehicle.state.boostTime, progressM: this.progress,
+      raceMs: ended === "finished" ? this.raceMs : raceMs, official: this.official });
     return [reward, done];
   }
 

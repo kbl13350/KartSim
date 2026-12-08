@@ -121,6 +121,16 @@ class TrainWithBuildTest(unittest.TestCase):
         walled = self.argv(race=race_options.normalize(None, None, None, BUILD), virtual_wall_file="/walls/a.json")
         self.assertEqual(walled[34:], ["/walls/a.json", BUILD])
 
+    def test_the_ksv_start_share_follows_both_optional_slots(self):
+        stock = self.argv()
+        self.assertEqual(self.argv(ksv_reference="ref.json"), [*stock[:31], "ref.json", *stock[32:]])
+        self.assertEqual(self.argv(ksv_reference="ref.json", ksv_start=0.5)[34:], ["", "", "0.5"])
+        both = self.argv(race=race_options.normalize(None, None, None, BUILD), virtual_wall_file="/walls/a.json",
+                         ksv_reference="ref.json", ksv_start=0.25)
+        self.assertEqual(both[34:], ["/walls/a.json", BUILD, "0.25"])
+        built = self.argv(race=race_options.normalize(None, None, None, BUILD), ksv_reference="ref.json", ksv_start=1.0)
+        self.assertEqual(built[34:], ["", BUILD, "1.0"])
+
     def test_a_run_is_never_resumed_on_another_build(self):
         saved = {"map": TRACK, "kart": X_KART, "rules": 5, "profile_digest": "d"}
         self.assertIsNone(train.resume_configuration_error(saved, {**saved, "kart_build": ""}))

@@ -16,7 +16,7 @@ class Element {
 }
 const document = { head: new Element(), body: new Element(), documentElement: new Element(), createElement: () => new Element() };
 const events = {};
-const actions = { Forward: 2, Reverse: 3, SteerLeft: 0, SteerRight: 1, Drift: 4, UseItemOrBooster: 5, GaugeState: 8 };
+const actions = { Forward: 2, Reverse: 3, SteerLeft: 0, SteerRight: 1, Drift: 4, UseItemOrBooster: 5, ReorderItems: 6, GaugeState: 8, Reset: 11 };
 const keys = { up: false, down: false, left: false, right: false, drift: false, boost: false, exceed: false };
 const clock = { held: false, hold(ms, step, now) { this.held = true; this.now = now; }, release() { this.held = false; }, stretchNext() {} };
 class Driver { ticks = 0; beforeTick() { this.ticks++; return keys; } afterTick() {} }
@@ -134,7 +134,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     assert.equal(hook.aiAllowsDrivingStep({host},100),true);
     console.log('PASS takeover pauses countdown physics, then settles the kart for the trained 30 ticks');return;
   }
-  assert.deepEqual(descendants(controls).filter(el=>el.dataset.driveMode).map(el=>el.dataset.driveMode),['ai','replay','manual']);
+  assert.deepEqual(descendants(controls).filter(el=>el.dataset.driveMode).map(el=>el.dataset.driveMode),['ai','replay','record','manual']);
   if(mode==='keys-setting') {
     const setting=descendants(controls).find(el=>el.className==='ks-drive-key-setting');
     const checkbox=setting.children[0];assert.equal(checkbox.checked,true);assert.equal(setting.hidden,false);
@@ -338,6 +338,72 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     changeMode('ai'); hook.aiBeforeInput({host},316);
     assert.equal(window.__aiLive.race,undefined,'changing mode mid-race must not retake control');
     console.log('PASS default AI, explicit manual, empty replay, mode switch releases keys and preserves assisted-race exclusion'); return;
+  }
+  if (mode === 'record') {
+    // 录制示范: the player drives; the page writes down what their keys do to every physics tick, and the kart after it.
+    const actionsOf = { ArrowUp: [2], ArrowLeft: [0], ShiftLeft: [4], KeyR: [11], KeyZ: [99] };
+    Object.assign(host.input, { keyboardActions: new Set(), touchActions: new Set(), keyMap: {}, resolveActions: code => actionsOf[code] ?? [] });
+    host.getReadyOptions = () => ({ speed: 7, version: '国服', booster: 0 });
+    host.session.selection.vehicleItemId = 1587;
+    // what the game does with a frame's key records right after the hook has looked at them (GameplayInputQueue.drain)
+    const drain = () => { for (const record of host.input.records.splice(0)) for (const action of actionsOf[record.code] ?? [])
+      if (record.down) host.input.keyboardActions.add(action); else host.input.keyboardActions.delete(action); };
+    const frame = (now, ...records) => { host.input.records.push(...records); hook.aiBeforeInput({ host }, now); drain(); };
+    assert.deepEqual(JSON.parse(JSON.stringify(hook.playerEdges({ records: [{ action: 5, down: true }, { action: 5, down: true }, { code: 'ArrowUp', down: true }],
+      keyboardActions: new Set(), touchActions: new Set(), keyMap: {}, resolveActions: code => actionsOf[code] ?? [] }))),
+      [{ action: 5, down: true }, { action: 2, down: true }], 'a touch button already down is not pressed twice');
+    changeMode('record');
+    assert.equal(window.__aiLive.mode, 'record');
+    hook.aiBeforePlacement(host);
+    assert.equal(host.currentPlayerSlot, 0, 'the same start slot as the drivers');
+    frame(0);                                        // the countdown: the race is taken for recording
+    assert.ok(window.__aiLive.race); assert.equal(clock.held, true, 'the page runs in whole 16 ms steps, as in training');
+    assert.equal(hook.aiKeepsRecord(host), true, 'the player drove: the race stays their own record');
+    frame(84, { code: 'ArrowUp', down: true });      // forward goes down during the countdown and stays down
+    lifecycle.phase = 2;
+    frame(100, { code: 'ArrowLeft', down: true }, { code: 'KeyZ', down: true });   // tick 0
+    assert.equal(transitions.length, 0, 'nothing is pressed for the player');
+    assert.ok(host.input.keyboardActions.has(0), 'and no key is taken away from them');
+    physics.body.position.x = 1;
+    frame(116, { code: 'ShiftLeft', down: true }, { code: 'ShiftLeft', down: false }, { code: 'ShiftLeft', down: true });   // tick 1
+    hook.aiBeforeInput({ host }, 116);               // a display frame without a physics step
+    physics.body.position.x = 2;
+    frame(132, { code: 'ArrowLeft', down: false }, { code: 'KeyR', down: true });   // tick 2
+    physics.body.position.x = 3;
+    lifecycle.phase = 3; lifecycle.finishElapsedMs = 48; lifecycle.finishAtMs = 148;
+    frame(148);
+    const saved = window.__aiLive.last;
+    assert.equal(window.__aiLive.race, undefined); assert.equal(clock.held, false);
+    assert.equal(transitions.length, 0, 'the end of the race lets go of nothing either');
+    assert.equal(saved.race.drivenBy, 'player');
+    assert.deepEqual([saved.race.trackId, saved.race.kart.itemId, saved.race.raceMs, saved.race.ticks, saved.timing.tickMs, saved.timing.repeat],
+      ['test', 1587, 48, 3, 16, 1]);
+    assert.deepEqual(JSON.parse(JSON.stringify(saved.ticks.map(tick => tick.edges))), [
+      [{ action: 2, down: true }, { action: 0, down: true }],                          // held since the countdown, then this frame's press; the unknown key is left out
+      [{ action: 4, down: true }, { action: 4, down: false }, { action: 4, down: true }],   // a pulse inside one tick keeps its order
+      [{ action: 0, down: false }, { action: 11, down: true }]]);                      // the reset key is a driving action too
+    // values made inside the page's context are compared as plain data
+    const plain = value => JSON.parse(JSON.stringify(value));
+    assert.deepEqual(plain(saved.ticks.map(tick => [tick.keys.up, tick.keys.left, tick.keys.drift])), [[true, true, false], [true, true, true], [true, false, true]]);
+    assert.deepEqual(plain(saved.ticks.map(tick => tick.state[0])), [1, 2, 3], 'the kart after each tick');
+    assert.deepEqual(plain(saved.ticks.map(tick => tick.action)), [4, 13, 12], 'the trainer\'s action id of the held keys');
+    assert.match(saved.race.notes.join('；'), /发车前就按住了前进/);
+    assert.match(saved.state, /示范录制完成/);
+    assert.deepEqual(plain(trajectoryModule.exports.standardProblems(plain(saved))), [], 'the recording is a standard 指法 file');
+    assert.equal(trajectoryModule.exports.parseTrajectory(plain(saved)).ticks.length, 3);
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+    assert.equal(posts.at(-1).race.drivenBy, 'player', 'handed to the live server, which keeps finished demonstrations');
+    assert.equal(hook.aiKeepsRecord(host), true);
+    // F8 stops a recording; an unfinished race has no race time, so the server does not keep it.
+    const next = { phase: 1, startAtMs: 1100 }; host.session.lifecycle = next;
+    frame(1000); next.phase = 2; frame(1100, { code: 'ArrowUp', down: true }); frame(1116);
+    events.keydown({ code: 'F8', repeat: false, preventDefault() {} });
+    assert.equal(window.__aiLive.mode, 'manual'); assert.equal(window.__aiLive.race, undefined);
+    assert.deepEqual([window.__aiLive.last.race.raceMs, window.__aiLive.last.race.drivenBy], [0, 'player']);
+    assert.match(window.__aiLive.last.state, /示范录制已停止/);
+    assert.equal(hook.aiKeepsRecord(host), true);
+    console.log('PASS record mode writes the player\'s own key events and the kart of every tick, presses nothing, keeps the record theirs');
+    return;
   }
   if(!mode.startsWith('replay')) changeMode('ai');
   if(mode.startsWith('replay')) {

@@ -7,6 +7,8 @@ like the offline web version does (webclone/rl/serve-ai.py: the game files of we
 the AI replays). On top of that, the driver files of webclone/live/drivers:
   /ai/drivers                 [{id, track, kart, name, laps, seconds, source}]
   /ai/driver/<id>.json        one driver; id is <track> or <track>-k<kart>
+and /ai/race-export, the last race the page wrote down as a 指法 file. A finished race the player drove in the
+page's 录制示范 mode is also kept in webclone/local/demos (rl/demos.py), where the training panel reads it.
 The training panel launches this page on 8895. Legacy standalone servers remain available through their Python commands.
 """
 from __future__ import annotations
@@ -30,6 +32,7 @@ sys.path.insert(0, str(WEBCLONE))
 sys.path.insert(0, str(WEBCLONE / "rl"))
 import config
 import appearance
+import demos
 import frequency
 import race_options
 _spec = importlib.util.spec_from_file_location("serve_ai", WEBCLONE / "rl" / "serve-ai.py")
@@ -161,7 +164,13 @@ class Handler(serve_ai.Handler):
             return self._json(400, {"error": "INVALID_RACE_EXPORT"})
         with EXPORT_LOCK:
             LATEST_EXPORT = payload
-        return self._json(200, {"saved": True, "ticks": len(body["ticks"])})
+        # 录制示范: a finished race the player drove also goes into the panel's 玩家示范 library, on disk.
+        try:
+            demo = demos.save(body)
+        except OSError as error:
+            print(f"玩家示范没有存下来：{error}", flush=True)
+            demo = None
+        return self._json(200, {"saved": True, "ticks": len(body["ticks"]), "demo": demo})
 
     def _static(self, path):
         clean = urllib.parse.unquote(path.split("?")[0])

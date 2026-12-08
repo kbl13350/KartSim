@@ -5,10 +5,15 @@
   python newmap.py machines               训练机器，和它们现在在跑什么
   python newmap.py start 图 机器 [小时]    第一步：带“攒气奖励”训练（默认 1 小时）
   python newmap.py next 图 机器 [小时]     第二步：从这张图目前最好的模型接着练，去掉攒气奖励（默认 2 小时）；可以重复执行
+  python newmap.py chain                  学习链：一键训练依次走的几段，每段的加分、扣分和练法
+  python newmap.py stage 图 机器 段 [小时] [--dry-run]  单独派学习链里的一段（段写 base / pace / polish 或 1 / 2 / 3）；第一段从零开始，
+                                          后面的段从这张图这辆车目前最快的模型接着练（默认 1 小时）；--dry-run 只打印会派什么
   python newmap.py drill 图 机器 段号 [小时] [--flying] [--entropy 值]  专项：--flying 带速起步；--entropy 加大探索（默认 0.01）
-  python newmap.py custom 图 机器 [小时] [--from 任务[:last]] [--tag 备注] [--queue] [--dry-run] [设置…]
+  python newmap.py custom 图 机器 [小时] [--from 任务[:last]] [--cross-track] [--tag 备注] [--queue] [--dry-run] [设置…]
                                           自己配：起点和设置自己定，没给的和上面两步一样（默认 1 小时）。
                                           --from 从这张图某个任务的模型起步，写 任务:last 用它最后的网络，只写任务名用它最好那场；不给就从零开始。
+                                          --cross-track 跨赛道起步：--from 写的是别的赛道上练好的任务。继承它的驾驶操作（漂移、集气、加速），
+                                          这张图的走线和成绩重新练；设置按第一步的标准给（带攒气奖励）。要同操作频率、同模式同速度。
                                           设置是下面 KNOBS、SWITCHES 里的项，例如 --wall-speed-penalty 2 --seed 3。
                                           --tag 写进任务名；--queue 机器在忙就排在后面；--dry-run 只打印会派什么，不真派
   python newmap.py status [图]            每个训练任务的最好成绩
@@ -38,6 +43,7 @@ from pathlib import Path
 
 import frequency
 import kart_build
+import native_engine
 import race_options
 import virtual_walls
 
@@ -71,6 +77,8 @@ KNOBS = [
     ("--shortcut-reward", "近道奖励", float, 0.0, 0, 50, "在岔路口走进较短的那条分支时，一次性记多少米进度。0 是不启用；建议和“岔路同等计分”一起用"),
     ("--ksv-time-reward", "KSV 速度奖励", float, 0.0, 0, 5, "每比参考 KSV 在同一比赛时间多推进 1 米，额外记多少米进度。参考跑完后仍按它的平均速度继续比较，所以超过它以后还能继续学；练习局在车速超过 50 km/h 后按参考经过同一位置的时间对齐比较。0 是不启用"),
     ("--ksv-route-reward", "KSV 路线奖励", float, 0.0, 0, 5, "每前进 1 米按离参考 KSV 走线的距离加减进度：贴线加满这个值，偏离约 4.7 米为 0，再远最多扣这个值；只奖励前进，停在线上不刷分。0 是不启用"),
+    ("--weak-start", "弱点路段多练", float, 0.0, 0, 1, "中途起步的练习局里，有多大比例从“最近丢时间最多的路段”前面 60–360 米处起步。环境自己记每段路撞墙掉了多少速度、掉落、被救援和卡住的次数，折算成丢掉的秒数；不改奖励，只是让它在老出事的地方多练。建议和“带速起步”一起用。0 是不启用"),
+    ("--ksv-start", "KSV 走线起步", float, 0.0, 0, 1, "中途起步的练习局里，有多大比例直接从参考 KSV 的走线上起步：位置、车头方向和车速都取自参考当时的状态（漂移中的时刻不用）。不改奖励，只是让 AI 亲自从高手走过的位置和速度往下开。0 是不启用"),
     ("--entropy", "探索力度", float, 0.01, 0, 0.2, "越大越爱试新按法，成绩也越飘"),
     ("--seed", "随机种子", int, 1, 0, 999999, "别的都不动只换种子再跑一次，用来看结果是不是碰巧"),
     ("--lr", "学习率", float, 3e-4, 1e-6, 0.01, "每轮改动网络的步子。小了稳但慢，大了快但容易练坏"),
@@ -80,6 +88,8 @@ KNOBS = [
     ("--local-section-start", "加罚范围起点", int, -1, -1, 9999, "在赛道图上选择范围的起始位置，以橙色高亮为准"),
     ("--local-section-end", "加罚范围终点", int, -1, -1, 9999, "在赛道图上选择范围的结束位置，以橙色高亮为准"),
 ]
+# The settings that only mean something with a KSV reference (cmd_custom's ksv_reference).
+KSV_KNOBS = ("--ksv-start", "--ksv-time-reward", "--ksv-route-reward")
 # On/off options of a custom run: (train.py option, name, what it does, the only map it works on or None).
 SWITCHES = [
     ("--explore", "探索模式", "允许成绩暂时变差，继续寻找新的跑法；关闭自动回滚并放宽策略变化限制，增加随机尝试。历史最佳成绩仍会保留。", None),
@@ -88,6 +98,79 @@ SWITCHES = [
     ("--flying-start", "带速起步", "中途起步的练习局从行进中开始：有车速，带着一些气和氮气", None),
     ("--equal-branch-progress", "岔路同等计分（实验）", "并行的几条路在汇合处记同样的进度", "village_I02"),
 ]
+# 学习链: the trainings a kart goes through on a map, in order. The first stage starts from scratch; every later one
+# starts from the fastest model the kart has on the map so far. A stage sets the options below; every other option
+# of KNOBS and SWITCHES that some stage of the chain sets goes back to train.py's default, and anything the chain
+# never touches (the seed, a KSV reference, a pinned section…) is kept from the training it continues.
+#   加分: what earns reward in the stage.  扣分: what costs reward.  练法: where practice episodes start and how
+#   boldly the driver experiments.  These texts are shown on the panel; the numbers are in "settings".
+CHAIN = [
+    {"key": "base", "label": "打基础", "goal": "学会跑完全程，学会“漂移 → 集气 → 放氮气”这一套",
+     "settings": {"--gauge-reward": 100.0}, "switches": [],
+     "plus": ["每前进 1 米记 1 米进度", "集满一管氮气槽记 100 米（用掉氮气不扣，所以它会有气就放）"],
+     "minus": ["碰着墙每 0.032 秒扣 0.4 米", "掉出赛道 −100 米、卡住或不前进 −60 米、被救援一次 −2.5 米"],
+     "practice": "四分之一的练习局从正式起点发车，其余从赛道中途随机位置静止起步"},
+    {"key": "pace", "label": "提速补弱", "goal": "去掉集气奖励，改成只看跑得快不快；把老出事的弯练熟",
+     "settings": {"--gauge-reward": 0.0, "--wall-speed-penalty": 0.3, "--weak-start": 0.6, "--official": 0.15},
+     "switches": ["--flying-start"],
+     "plus": ["每前进 1 米记 1 米进度（集气不再单独加分：气只有换成了速度才算数）"],
+     "minus": ["碰着墙每 0.032 秒扣 0.4 米", "撞墙每掉 1 km/h 再扣 0.3 米：蹭一下几乎不扣，一头撞停要扣四十多米",
+               "掉出赛道 −100 米、卡住或不前进 −60 米、被救援一次 −2.5 米"],
+     "practice": "中途练习局带着车速、气和氮气起步；其中六成从“最近丢时间最多的路段”前面起步；正式起点发车占 15%"},
+    {"key": "polish", "label": "冲成绩", "goal": "按计时赛的样子反复整场跑，把动作收细",
+     "settings": {"--gauge-reward": 0.0, "--wall-speed-penalty": 0.3, "--weak-start": 0.4, "--official": 0.3,
+                  "--entropy": 0.005, "--lr": 0.00015},
+     "switches": ["--flying-start"],
+     "plus": ["每前进 1 米记 1 米进度，没有任何附加分"],
+     "minus": ["和上一段完全一样（换段时不改计分，免得它把刚学会的又练乱）：碰墙每 0.032 秒扣 0.4 米，撞墙每掉 1 km/h 再扣 0.3 米",
+               "掉出赛道 −100 米、卡住或不前进 −60 米、被救援一次 −2.5 米"],
+     "practice": "正式起点发车提到 30%（整场彩排，含起步）；中途练习局四成从弱点路段前起步；探索力度和学习率减半，少做大改动"},
+]
+# How the hours after the first stage are shared between the later stages, in order.
+CHAIN_SHARES = (0.5, 0.5)
+CHAIN_KNOBS = sorted({flag for stage in CHAIN for flag in stage["settings"]})
+CHAIN_SWITCHES = sorted({flag for stage in CHAIN for flag in stage["switches"]})
+
+
+def chain_stage(key):
+    """A stage of CHAIN by its key or its 1-based number; None when there is no such stage."""
+    text = str(key).strip().lower()
+    for number, stage in enumerate(CHAIN, 1):
+        if text in (stage["key"], str(number)):
+            return stage
+    return None
+
+
+def chain_tag(stage):
+    """What a stage's trainings carry in their job name: c1, c2…"""
+    return f"c{CHAIN.index(stage) + 1}"
+
+
+def chain_apply(stage, settings, switches):
+    """(settings, switches) of a training of `stage` that continues one with `settings` and `switches`."""
+    kept = {flag: value for flag, value in settings.items() if flag not in CHAIN_KNOBS}
+    return ({**kept, **stage["settings"]},
+            sorted({flag for flag in switches if flag not in CHAIN_SWITCHES} | set(stage["switches"])))
+
+
+def chain_hours(total):
+    """Hours of every stage after the first when they share `total` hours."""
+    hours = [round(total * share, 3) for share in CHAIN_SHARES]
+    hours[-1] = round(total - sum(hours[:-1]), 3)
+    return hours
+
+
+def chain_view():
+    """The chain as the panel shows it."""
+    labels = {name: label for name, label, *_ in KNOBS}
+    switch_labels = {name: label for name, label, *_ in SWITCHES}
+    return [{"key": stage["key"], "label": stage["label"], "goal": stage["goal"], "tag": chain_tag(stage),
+             "plus": stage["plus"], "minus": stage["minus"], "practice": stage["practice"],
+             "settings": [{"flag": flag, "label": labels[flag], "value": value} for flag, value in stage["settings"].items()],
+             "switches": [{"flag": flag, "label": switch_labels[flag]} for flag in stage["switches"]]}
+            for stage in CHAIN]
+
+
 TAG = re.compile(r"[A-Za-z][A-Za-z0-9]{0,15}")
 BLOCKERS = {"moving-road": "有会动的路面", "road-descriptor": "路面数据里有训练环境读不懂的部分", "runtime-object": "有机关",
             "runtime-object:visual-only movables": "有只挂场景、不参与碰撞的机关",
@@ -228,6 +311,19 @@ def kart_of(job):
     return int(option(job, "--kart", "0") or 0)
 
 
+def borrow_track_of(job):
+    """The other track whose model a job started from (跨赛道起步); "" for every other job."""
+    return option(job, "--borrow-track")
+
+
+def continuing(job):
+    """Whether a job is a 第二步 kind of run: it goes on from a model that already drives this map.
+
+    A run that started from another track's model (--borrow-track) inherited the driving, not this map's line:
+    it gets the first step's standard settings and is shown as a first step."""
+    return bool(option(job, "--init")) and not borrow_track_of(job)
+
+
 def repeat_of(job):
     """Physics ticks per decision a job was trained with. Absent/2 = the 31.25 Hz default."""
     try:
@@ -278,13 +374,13 @@ def standard(name, continuing):
 
 def settings_of(job):
     """{option: value} of the KNOBS a job runs with that the standard step of its kind would have set otherwise."""
-    continuing, found = bool(option(job, "--init")), {}
+    second, found = continuing(job), {}
     for name, _, kind, default, *_ in KNOBS:
         try:
             value = kind(float(option(job, name, default)))
         except ValueError:
             continue
-        if value != standard(name, continuing):
+        if value != standard(name, second):
             found[name] = value
     return found
 
@@ -316,6 +412,58 @@ def model_of(start, track, kart, data=None, repeat=None, race=None):
     if not path.is_file():
         raise SystemExit(f"{name} 还没有存下" + ("跑完过整场的模型" if which == "best" else "模型") + "，等它练一会儿再试")
     return name, which, path
+
+
+def cross_start_problem(name, job, track, repeat, race):
+    """Why job `name` cannot lend its model to a run on another track (跨赛道起步); "" when it can.
+
+    The network reads the same 82 inputs on every map and kart (bench/kartrl.ts: the car, the next gates in the
+    car's frame, a boundary lidar), so a model of any map loads. What has to match is what its weights were trained
+    to do with one decision: the decision rhythm, and the race's mode and speed. The kart and its build may differ;
+    this map's line and lap time are learned and earned again.
+    """
+    donor_map = option(job, "--map", "village_R01")
+    if donor_map.lower() == track.lower():
+        return f"{name} 就是这张图的任务：同一张图直接选它接着练，不用跨赛道起步。"
+    if repeat_of(job) != repeat:
+        return (f"{name} 是 {frequency.label(repeat_of(job))} 的任务，不能用于 {frequency.label(repeat)} 的训练；"
+                "请选同频率的模型。")
+    if race_of(job)[:3] != race_options.normalize(*race)[:3]:
+        return (f"{name} 是 {race_options.label(*race_of(job)[:3])} 的任务，不能用于 "
+                f"{race_options.label(*race[:3])} 的训练；请选同模式、同速度的模型。")
+    try:
+        config = json.loads((farm.RUNS / name / "config.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        config = {}
+    if isinstance(config, dict) and config.get("finish_aware") is False:
+        return f"{name} 用的是已停用的旧输入格式，现在的训练读不了它。"
+    if not job.get("imported") and best_seconds(name) is None:
+        return f"{name} 还没有跑完过整场的模型：跨赛道起步要用在自己的图上练好的模型。"
+    return ""
+
+
+def cross_model_of(start, track, data=None, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT):
+    """(job, "best" or "last", model file) for 任务 or 任务:last of ANOTHER track: the start of a 跨赛道起步 run."""
+    name, _, which = start.partition(":")
+    which = which or "best"
+    job = (hub() if data is None else data)["jobs"].get(name)
+    if which not in ("best", "last") or not job:
+        raise SystemExit(f"{start}：要写成 任务名 或 任务名:last，而且得是别的赛道上已有的任务（python newmap.py status 看有哪些）")
+    problem = cross_start_problem(name, job, track, repeat, race)
+    if problem:
+        raise SystemExit(problem)
+    path = farm.RUNS / name / f"{which}.pt"
+    if not path.is_file():
+        raise SystemExit(f"{name} 还没有存下" + ("跑完过整场的模型" if which == "best" else "模型") + "，等它练一会儿再试")
+    return name, which, path
+
+
+def first_finish(job_name):
+    """Hours into a run at which a timed race first reached the finish; None while none has.
+
+    Timed races come every --eval-every rounds, so this is the first check that passed, not the exact moment.
+    It is what a 跨赛道起步 run and a from-scratch run of the same map are compared by."""
+    return next((hours for hours, outcome, _ in races(job_name) if outcome == "finished"), None)
 
 
 def best_job(map_id, kart=0, data=None, repeat=None, race=None):
@@ -403,6 +551,8 @@ def submit(machine, base, args):
     # Persist the new-run default in the job, so queued work has a reviewable mode.
     if not any(flag in args for flag in ("--resume", "--finish-aware", "--no-finish-aware")):
         args = [*args, "--finish-aware"]
+    # The panel's engine choice (物理引擎) rides along with every training; JS, the default, adds nothing.
+    args = native_engine.with_engine(args)
     used = hub()["jobs"]
     job = next(name for name in [base, *(f"{base}-{n}" for n in range(2, 1000))] if name not in used)
     farm.ask({"cmd": "submit", "worker": machine, "job": job, "args": args})
@@ -523,10 +673,12 @@ def cmd_drill(key, machine, section, hours, local, flying=False, entropy=None, k
 
 
 def cmd_custom(key, machine, hours, local, kart=0, start=None, settings=None, switches=(), tag="", queue=False, dry_run=False,
-               repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT, ksv_reference=None):
+               repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT, ksv_reference=None, cross_track=False):
     """自己配的一次训练：从哪起步、练多久、KNOBS 和 SWITCHES 里的设置都自己定，没给的和标准两步一样。
 
     With nothing set it submits exactly what start (no `start`) or next (a `start`) would, under another job name.
+    `cross_track`: `start` is a job of ANOTHER track (跨赛道起步). The run keeps that model's driving and learns this
+    map's line, so what is not set is what the first step gives (the gauge reward stays on).
     """
     row = find_map(key)
     data, settings = hub(), dict(settings or {})
@@ -540,15 +692,21 @@ def cmd_custom(key, machine, hours, local, kart=0, start=None, settings=None, sw
     for name, label, _, only in SWITCHES:
         if name in switches and only and only.lower() != base_track.lower():
             raise SystemExit(f"{label}（{name}）只能用在 {only} 这张图上")
-    source, which, model = model_of(start, row["track"], kart, data, repeat=repeat, race=race) if start else (None, None, None)
+    if cross_track and not start:
+        raise SystemExit("--cross-track 要和 --from 一起用：--from 写别的赛道上练好的任务名。")
+    if cross_track:
+        source, which, model = cross_model_of(start, row["track"], data, repeat=repeat, race=race)
+    else:
+        source, which, model = model_of(start, row["track"], kart, data, repeat=repeat, race=race) if start else (None, None, None)
+    donor = data["jobs"][source] if cross_track else None
     size = free_machine(machine, local, queue)
     waiting = [name for name, entry in data["jobs"].items() if entry["worker"] == machine and entry["status"] in farm.ACTIVE]
-    settings.setdefault("--gauge-reward", standard("--gauge-reward", bool(source)))
-    ksv_weights = (settings.get("--ksv-time-reward", 0) or 0) + (settings.get("--ksv-route-reward", 0) or 0)
+    settings.setdefault("--gauge-reward", standard("--gauge-reward", bool(source) and not cross_track))
+    ksv_weights = sum(settings.get(name, 0) or 0 for name in KSV_KNOBS)
     if ksv_weights > 0 and not ksv_reference:
-        raise SystemExit("KSV 速度奖励或路线奖励大于 0，但没有给 --ksv-reference 参考文件。")
+        raise SystemExit("KSV 走线起步、速度奖励或路线奖励大于 0，但没有给 --ksv-reference 参考文件。")
     if ksv_reference and ksv_weights <= 0:
-        raise SystemExit("选了 KSV 参考文件，但速度奖励和路线奖励都是 0；至少把一项设成大于 0。")
+        raise SystemExit("选了 KSV 参考文件，但走线起步、速度奖励和路线奖励都是 0；至少把一项设成大于 0。")
     if ksv_reference:
         if not re.fullmatch(r"[0-9a-f]{12}", ksv_reference):
             raise SystemExit("KSV 参考编号无效，请在面板里重新上传。")
@@ -559,6 +717,9 @@ def cmd_custom(key, machine, hours, local, kart=0, start=None, settings=None, sw
             raise SystemExit("找不到这次上传的 KSV 参考，请重新上传。") from None
         if str(reference.get("track", "")).lower() != base_track.lower():
             raise SystemExit(f"这份 KSV 是 {reference.get('track')} 的，不是 {base_track}。")
+        if (settings.get("--ksv-start", 0) or 0) > 0 and not reference.get("starts"):
+            raise SystemExit("这份 KSV 参考里没有可用的走线起步点（整场几乎都在漂移，或是旧版本生成的参考）；"
+                             "重新选择 KSV，或把 KSV 走线起步设为 0。")
         stored = farm.PACK / f"ksv-ref-{ksv_reference}.json"
         stored.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(saved, stored)
@@ -569,6 +730,11 @@ def cmd_custom(key, machine, hours, local, kart=0, start=None, settings=None, sw
         args += ["--kart", str(kart)]
     if source:
         args += ["--init", f"{source}.pt" if which == "best" else f"{source}-last.pt"]
+    if cross_track:
+        # Records only (train.py): which track, and which kart when it is another one, the start was trained on.
+        args += ["--borrow-track", option(donor, "--map", "village_R01")]
+        if kart_of(donor) != kart:
+            args += ["--borrow-kart", str(kart_of(donor))]
     if ksv_reference:
         args += ["--ksv-reference", f"ksv-ref-{ksv_reference}.json"]
     for name, _, kind, default, *_ in KNOBS:
@@ -580,6 +746,7 @@ def cmd_custom(key, machine, hours, local, kart=0, start=None, settings=None, sw
                + ([f"KSV 参考 {reference.get('source', ksv_reference)}"] if ksv_reference else []))
     base = f"{row['track']}-x{kart_suffix(kart)}{race_options.tag(*race)}{frequency.tag(repeat)}" \
         + ("-ksv" if ksv_reference else "") \
+        + ("-xt" if cross_track else "") \
         + (f"-{tag}" if tag else "")
     if dry_run:
         print(f"RESULT 只是预演，没有派出去。会派给 {machine} 的任务（名字 {base}，重名就在后面加编号）：{' '.join(args)}")
@@ -591,11 +758,46 @@ def cmd_custom(key, machine, hours, local, kart=0, start=None, settings=None, sw
     seconds = best_seconds(source) if source and which == "best" else None
     origin = ("从零开始" if not source else f"从 {source} " + ("最后的网络" if which == "last" else "最好那场的模型")
               + (f"（{seconds:.2f} 秒）" if seconds is not None else "") + "起步")
+    if cross_track:
+        donor_map = option(donor, "--map", "village_R01")
+        donor_name = next((entry["name"] for entry in maps() if entry["track"].lower() == donor_map.lower()), "") or donor_map
+        origin = (f"跨赛道起步：从 {source}（{donor_name}"
+                  + (f"，在那张图 {seconds:.2f} 秒" if seconds is not None else "") + "）"
+                  + ("最后的网络" if which == "last" else "最好那场的模型") + "起步，继承的是驾驶操作，"
+                  "这张图的走线和成绩要重新练出来；设置按第一步的标准")
     print(f"RESULT 已派给 {machine}：任务 {job}（{row['name']}，自己配的，{hours:g} 小时），{origin}。"
           + (f"和标准做法的差别：{'、'.join(changed)}。" if changed else "设置和标准做法一样。")
           + (f"{machine} 的训练位置已占满，这个任务排队等空位后自动开始。"
              if len(waiting) >= farm.capacity(data["workers"][machine]) else ""))
     print(f"几分钟后用 python newmap.py status {row['track']} 看成绩。")
+
+
+def cmd_chain():
+    for number, stage in enumerate(chain_view(), 1):
+        print(f"第 {number} 段 {stage['label']}（{stage['key']}）：{stage['goal']}")
+        print("  加分：" + "；".join(stage["plus"]))
+        print("  扣分：" + "；".join(stage["minus"]))
+        print("  练法：" + stage["practice"])
+        options = [f"{entry['flag']} {entry['value']:g}" for entry in stage["settings"]] + [entry["flag"] for entry in stage["switches"]]
+        print("  设置：" + " ".join(options))
+
+
+def cmd_stage(key, machine, stage_key, hours, local, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT,
+              seed=None, dry_run=False):
+    """学习链里的一段，单独派出去。第一段从零开始；后面的段从这张图这辆车目前最快的模型接着练。"""
+    stage = chain_stage(stage_key)
+    if not stage:
+        raise SystemExit(f"学习链里没有“{stage_key}”这一段。能写的有：" + "、".join(
+            f"{number}（{entry['key']}，{entry['label']}）" for number, entry in enumerate(CHAIN, 1)))
+    row = find_map(key)
+    settings = dict(stage["settings"])
+    if seed is not None:
+        settings["--seed"] = seed
+    start = None
+    if stage is not CHAIN[0]:
+        start = best_job(row["track"], kart, repeat=repeat, race=race)[1]
+    cmd_custom(key, machine, hours, local, kart, start, settings, list(stage["switches"]), chain_tag(stage),
+               dry_run=dry_run, repeat=repeat, race=race)
 
 
 def cmd_status(key=""):
@@ -607,12 +809,13 @@ def cmd_status(key=""):
             continue
         shown += 1
         timed, best = races(name), best_seconds(name)
-        stage = "第二步" if option(job, "--init") else "第一步"
+        stage = "第二步" if continuing(job) else "第一步·跨赛道起步" if borrow_track_of(job) else "第一步"
         if best is None:
             result = "还没有跑完整场的比赛" + (f"（已练 {timed[-1][0]:.2f} 小时）" if timed else "")
         else:
             hours, outcome, seconds = timed[-1]
-            result = f"已练 {hours:.2f} 小时，最好 {best:.2f} 秒，最近一场 " + (f"{seconds:.2f} 秒" if outcome == "finished" else f"没跑完（{outcome}）")
+            result = (f"已练 {hours:.2f} 小时，首次完赛在第 {first_finish(name):.2f} 小时，最好 {best:.2f} 秒，最近一场 "
+                      + (f"{seconds:.2f} 秒" if outcome == "finished" else f"没跑完（{outcome}）"))
         print(f"{name:<26}{names.get(map_id.lower(), map_id)}  {stage}  {job['worker']}  {status_text(job)}  {result}"
               + ("  （旧规则）" if old_rules(job) else ""))
     if not shown:
@@ -980,7 +1183,7 @@ def main():
         argv = argv[:at] + argv[at + 2:]
     command, *rest = argv or [""]
     seed = None
-    if command in HOURS and "--seed" in rest:
+    if command in (*HOURS, "stage") and "--seed" in rest:
         at = rest.index("--seed")
         if at + 1 >= len(rest):
             raise SystemExit("--seed 后面要给一个 0 到 999999 的整数。")
@@ -999,6 +1202,14 @@ def main():
         cmd_check(rest[0])
     elif command == "machines" and not rest:
         cmd_machines()
+    elif command == "chain" and not rest:
+        cmd_chain()
+    elif command == "stage" and len([word for word in rest if word != "--dry-run"]) in (3, 4):
+        if borrow_kart is not None:
+            raise SystemExit("stage 不跨车型借模型：跨车借走线用 next 加 --borrow-kart。")
+        dry_run, rest = "--dry-run" in rest, [word for word in rest if word != "--dry-run"]
+        cmd_stage(rest[0], rest[1], rest[2], float(rest[3]) if len(rest) == 4 else 1.0, local, kart, repeat, race, seed,
+                  dry_run)
     elif command == "drill":
         flying = "--flying" in rest
         parts = [a for a in rest if a != "--flying"]
@@ -1033,7 +1244,7 @@ def main():
                     raise SystemExit(f"{word} 后面要给一个{'整数' if kinds[word] is int else '数'}，现在是 {value}。")
             elif word in [name for name, *_ in SWITCHES]:
                 switches.append(word)
-            elif word.startswith("--") and word not in ("--queue", "--dry-run"):
+            elif word.startswith("--") and word not in ("--queue", "--dry-run", "--cross-track"):
                 raise SystemExit(f"custom 不认识 {word}。能设置的有：{' '.join([*kinds, *(name for name, *_ in SWITCHES)])}")
             else:
                 parts.append(word)
@@ -1041,7 +1252,8 @@ def main():
         if len(parts) not in (2, 3):
             raise SystemExit(__doc__)
         cmd_custom(parts[0], parts[1], float(parts[2]) if len(parts) == 3 else 1.0, local, kart, chosen["--from"], settings, switches,
-                   chosen["--tag"], "--queue" in flags, "--dry-run" in flags, repeat, race, chosen["--ksv-reference"])
+                   chosen["--tag"], "--queue" in flags, "--dry-run" in flags, repeat, race, chosen["--ksv-reference"],
+                   "--cross-track" in flags)
     elif command in HOURS and len(rest) in (2, 3):
         if borrow_kart == kart and not race_options.build_of(race):
             raise SystemExit("借给自己没意义：--borrow-kart 要填别的车型编号。")

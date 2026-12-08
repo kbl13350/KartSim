@@ -1107,3 +1107,32 @@ section { scroll-margin-top: calc(var(--top-height) + 16px); }
 .novicePlanCoach > i { width: 22px; height: 16px; font-size: 10px; }
 .coachTool.on { border-color: #2f6b52; color: var(--good); }
 @media(max-width:560px) { .nextChoices, .nextChoices.three, .coachFields { grid-template-columns: minmax(0, 1fr); } .continueDialog .continueSlider { grid-template-columns: minmax(0, 1fr) 150px; } }
+
+/* 示范复盘 (panel-demos.js): the player's recorded races and their corner-by-corner comparison with an AI run. */
+.demosPage .tableWrap { margin-top: 14px; }
+.demoList tr.demoPicked td { background: #4c9aff14; }
+.demoList small, .demoTable small { display: block; font-size: 11.5px; }
+.demosPage a.buttonLink { display: inline-block; padding: 4px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: inherit; text-decoration: none; font-size: 12px; }
+.demosPage a.buttonLink:hover { border-color: #4c9aff; }
+.demoCompare { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.demoCompare select { min-width: min(520px, 100%); flex: 1 1 320px; }
+.demoCompare .dim { flex-basis: 100%; font-size: 12px; }
+.demoSummary { margin-top: 16px; display: grid; gap: 4px; }
+.demoSummary b { font-size: 15px; }
+.demoSummary span { color: var(--dim); font-size: 12.5px; }
+.demoChart { margin: 14px 0 0; }
+.demoChart svg { display: block; width: 100%; height: 150px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #0b1119; }
+.demoChart figcaption { margin-top: 5px; color: var(--dim); font-size: 12px; }
+.demoBand { fill: #f0a03a1f; }
+.demoLap { stroke: #7de59a88; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.demoZero { stroke: #5b6b80; stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.demoGap { fill: none; stroke: #7db1ff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.demoColumns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-top: 14px; }
+.demoFindings h4 { margin: 0 0 6px; font-size: 13.5px; }
+.demoFindings ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; }
+.demoFindings ul { margin: 3px 0 0; padding-left: 18px; color: var(--dim); font-size: 12.5px; }
+.demoTable { margin-top: 16px; }
+.demoTable summary { cursor: pointer; font-size: 13px; }
+.demoTable tr.demoCorner td:first-child { font-weight: 600; }
+.demoTable td.demoSlow { color: var(--warn); }
+.demoTable td.demoFast { color: var(--good); }

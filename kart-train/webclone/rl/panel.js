@@ -283,7 +283,7 @@ async function convertTrajectory(mode) {
   finally { S.ksvBusy = false; renderKsvFile(); }
 }
 
-const PAGE_VIEWS = ["new", "current", "history", "spectate", "dimensions"];
+const PAGE_VIEWS = ["new", "current", "history", "spectate", "demos", "dimensions"];
 const isTaskSetupView = () => S.view === "new";
 function setView(view, focus = false) {
   S.view = PAGE_VIEWS.includes(view) ? view : "new";
@@ -296,7 +296,7 @@ function setView(view, focus = false) {
     if (selected && focus) tab.focus();
   }
   const modulePages = { new: "newTaskPage", current: "activeJobs", history: "globalTasks",
-    spectate: "spectatePage", dimensions: "dimensionsPage" };
+    spectate: "spectatePage", demos: "demosPage", dimensions: "dimensionsPage" };
   for (const [moduleView, id] of Object.entries(modulePages)) {
     const page = $("#" + id);
     if (page) page.hidden = S.view !== moduleView;
@@ -309,6 +309,8 @@ function setView(view, focus = false) {
     if (S.d) { renderTaskFilters(); renderJobs(); if (S.d.game) drawProgress(); }
   }
   if (S.view === "dimensions") renderDimensionsPage();
+  // 示范复盘 lives in panel-demos.js; a panel program from before it serves no such script.
+  if (S.view === "demos" && typeof loadDemos === "function") void loadDemos();
   if (S.view === "spectate") {
     renderSpectatePage();
     void loadSpectateReplays();
@@ -562,6 +564,16 @@ function customStarts() {
     job.last ? [job.name + ":last", job.imported ? `导入 · ${job.imported.filename}（最后模型，未复测）` : `${job.name} · 最后的网络`] : null]).filter(Boolean);
 }
 
+// 跨赛道起步: [value, label] of the models of OTHER tracks a run here can start from. The value carries CROSS so the
+// form tells them from this map's own models; a panel program from before this feature sends no list.
+const CROSS = "cross:";
+function crossStarts() {
+  return (S.d?.crossStarts || []).map(entry => [CROSS + entry.job, [entry.mapName, entry.kartName + (entry.sameKart ? "（本车）" : ""),
+    entry.buildLabel ? `改装 ${entry.buildLabel}` : null,
+    entry.imported ? "导入的模型（未复测）" : `在那张图 ${sec(entry.seconds)} 秒`, entry.oldRules ? "旧规则" : null].filter(Boolean).join(" · ")]);
+}
+const customCross = () => String(S.custom.start || "").startsWith(CROSS);
+
 async function importModel(file) {
   if (!file) return;
   const button = $("#importModelButton");
@@ -590,23 +602,77 @@ async function importModel(file) {
     $("#importModelFile").value = "";
   }
 }
+// KSV 路线学习: the reference comes from a file of the KSV library (by its path there) or from a file picked here.
+async function setKsvReference(source) {
+  const c = S.custom, name = source.library ? source.library.split("/").pop() : source.file?.name;
+  if (!name) return;
+  c.ksv = { uploading: true, name };
+  renderCustom();
+  try {
+    if (source.file && (!source.file.size || source.file.size > 32 * 1024 * 1024)) throw new Error("KSV 文件为空或超过 32 MB。");
+    const response = await fetch("/api/ksv-reference", source.library
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ library: source.library, track: S.track }) }
+      : { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Track": encodeURIComponent(S.track),
+          "X-KSV-Filename": encodeURIComponent(source.file.name) }, body: source.file });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || "KSV 读取失败");
+    c.ksv = { id: result.id, name: result.name, player: result.player, time: result.time, starts: result.starts, library: source.library || null };
+    if (!result.starts && Number(c.values["--ksv-start"] || 0) > 0) c.values["--ksv-start"] = "0";
+    note(true, `KSV 已读取：${ksvReferenceLabel(c.ksv)}。`);
+  } catch (error) {
+    c.ksv = { error: error.message, name };
+    note(false, error.message);
+  } finally {
+    if ($("#ksvFile")) $("#ksvFile").value = "";
+    renderCustom();
+  }
+}
+const ksvReferenceLabel = ksv => [ksv.name, ksv.player, `${Number(ksv.time || 0).toFixed(3)} 秒`,
+  ksv.starts == null ? null : ksv.starts ? `${ksv.starts} 个起步点` : "没有可用的起步点"].filter(Boolean).join(" · ");
+// The KSV library's recordings of this map with one driver, fastest first; read once per map.
+async function loadKsvChoices() {
+  if (S.ksvChoices?.track === S.track) return;
+  const track = S.track;
+  S.ksvChoices = { track, loading: true, rows: [] };
+  let rows = [];
+  try {
+    const response = await fetch(`/api/ksv-reference-choices?track=${encodeURIComponent(track)}`);
+    const result = await response.json();
+    if (response.ok && result.ok) rows = result.choices;
+  } catch { /* the list stays empty; a file can still be picked from the computer */ }
+  if (S.ksvChoices?.track !== track) return;
+  S.ksvChoices = { track, loading: false, rows };
+  if (S.track === track && S.d && S.custom.ksvOn && isTaskSetupView()) renderCustom();
+}
+function setKsvLearning(on) {
+  const c = S.custom;
+  c.ksvOn = on;
+  if (on) {
+    // What a first try should use: half of the mid-track practice on the reference's line, a light pull to its line.
+    for (const [flag, value] of [["--ksv-start", "0.5"], ["--ksv-route-reward", "0.3"]])
+      if (c.values[flag] == null || c.values[flag] === "") c.values[flag] = value;
+    loadKsvChoices();
+  }
+}
 const customMachines = () => panelMachines(S.o).filter(m => m.approved && m.online);
 // The value the standard steps give a setting: only the gauge reward depends on where the run starts.
-const customStandard = knob => knob.name === "--gauge-reward" ? (S.custom.start ? 0 : S.d.gauge) : knob.standard;
+// A run that starts from another track's model still has this map to learn: it gets the first step's standard.
+const customStandard = knob => knob.name === "--gauge-reward" ? (S.custom.start && !customCross() ? 0 : S.d.gauge) : knob.standard;
 const customValue = knob => { const text = S.custom.values[knob.name]; return text == null || text === "" ? null : Number(text); };
 const customChanged = knob => customValue(knob) != null
   && (knob.name === "--seed" || customValue(knob) !== customStandard(knob));
 // What the form changes, in words.
 function customChanges() {
-  return [...S.d.knobs.filter(customChanged).map(knob => knob.name === "--seed"
+  return [...S.d.knobs.filter(knob => customChanged(knob) && (!KSV_FLAGS.includes(knob.name) || S.custom.ksvOn)).map(knob => knob.name === "--seed"
             ? `${knob.label}：${customValue(knob)}` : POSITION_FLAGS.includes(knob.name)
               ? `${knob.label}：${positionLabel(customValue(knob))}` : `${knob.label} ${customStandard(knob)} → ${customValue(knob)}`),
-          ...S.d.switches.filter(item => S.custom.switches[item.name]).map(item => item.label)];
+          ...S.d.switches.filter(item => S.custom.switches[item.name]).map(item => item.label),
+          ...(S.custom.ksvOn && S.custom.ksv?.id ? [`KSV 参考 ${S.custom.ksv.name}`] : [])];
 }
 function customDiff() {
   const rows = customChanges();
   return rows.length ? `和标准做法的差别（${rows.length} 处）：<b>${rows.map(esc).join("；")}</b>`
-    : `现在和标准做法完全一样：${S.custom.start ? "等于“接着练（第二步）”，只是起点由你选" : "等于“第一步”"}。`;
+    : `现在和标准做法完全一样：${customCross() ? "等于“第一步”，只是网络不从零开始，而是继承另一张图的模型" : S.custom.start ? "等于“接着练（第二步）”，只是起点由你选" : "等于“第一步”"}。`;
 }
 // Typing in a box updates the summary line and the 已改 marks only: the form is never redrawn under the cursor.
 function customNote() {
@@ -620,6 +686,8 @@ function customNote() {
 
 const POSITION_FLAGS = ["--start-section", "--local-section-start", "--local-section-end"];
 const POSITION_LABELS = ["中途练习起点", "加罚范围起点", "加罚范围终点"];
+// The settings of KSV 路线学习, shown in its own block; they only count while it is switched on.
+const KSV_FLAGS = ["--ksv-start", "--ksv-route-reward", "--ksv-time-reward"];
 const positionValue = flag => { const text = S.custom.values[flag]; return text == null || text === "" ? -1 : Number(text); };
 const courseData = () => S.course?.track === S.track ? S.course.data : null;
 function positionLabel(id) {
@@ -737,21 +805,42 @@ function choosePosition(id) {
 }
 
 function renderCustom() {
-  const d = S.d, c = S.custom, starts = customStarts(), machines = customMachines();
+  const d = S.d, c = S.custom, starts = customStarts(), cross = crossStarts(), machines = customMachines();
   if (d.outdated) return put("custom", `<h2>自己配一个训练</h2><p class="warnText" style="margin-top:8px">面板程序还是更新之前开的那个：把面板的黑窗口关掉，再双击 start.bat 打开，这一块和任务表里的新按钮才能用。训练不受影响。</p>`);
-  if (c.start === undefined || (c.start && !starts.some(([value]) => value === c.start))) c.start = starts.length ? starts[0][0] : "";
+  // Another track's model is never picked for you: without a model of this map the form starts from scratch.
+  if (c.start === undefined || (c.start && ![...starts, ...cross].some(([value]) => value === c.start))) c.start = starts.length ? starts[0][0] : "";
   if (!machines.some(m => m.name === c.machine)) c.machine = (machines.find(m => freeSlots(m) > 0) || machines[0] || {}).name || null;
   const machineOptions = machines.map(m => `<option value="${esc(m.name)}" ${m.name === c.machine ? "selected" : ""}>${esc(workerAddress(m) || "本机")} · ${esc(m.name)} · ${freeSlots(m) > 0 ? `有 ${freeSlots(m)} 个空位` : "位置已满，新任务排队"}</option>`).join("") || `<option value="">本机 worker 未在线</option>`;
   const box = knob => `<label class="field ${customChanged(knob) ? "changed" : ""}"><b>${esc(knob.label)}</b>
       <input type="number" step="any" min="${knob.low}" max="${knob.high}" data-knob="${esc(knob.name)}" value="${esc(c.values[knob.name] ?? "")}" placeholder="${knob.name === "--seed" ? "自动随机" : `标准 ${customStandard(knob)}`}">
       <span>${esc(knob.help)}</span></label>`;
+  // A panel program from before this block has no KSV settings: the block is then left out.
+  const ksvKnobs = KSV_FLAGS.map(flag => d.knobs.find(k => k.name === flag)).filter(Boolean);
+  const ksvRows = S.ksvChoices?.track === S.track ? S.ksvChoices.rows : [];
+  const ksvStatus = c.ksv?.uploading ? "正在读取 KSV…" : c.ksv?.error ? c.ksv.error
+    : c.ksv?.id ? `已读取：${ksvReferenceLabel(c.ksv)}${c.ksv.starts === 0 ? "。这份录像几乎全程在漂移，走线起步用不了，只能用路线奖励" : ""}`
+    : S.ksvChoices?.loading ? "正在读取 KSV 文件库…"
+    : ksvRows.length ? "从 KSV 文件库里选一份这张图的录像，或者从电脑里选一个文件。"
+    : "KSV 文件库里还没有这张图的单人录像：从电脑里选一个文件，或先到“赛事观看 → KSV 文件库”导入。";
+  const ksvBlock = !ksvKnobs.length ? "" : `<details class="positionPicker ksvLearning" ${c.ksvOn || c.ksvOpen ? "open" : ""}><summary>KSV 路线学习（让 AI 跟一份录像学走线，默认关）</summary>
+      <label class="switch"><input type="checkbox" id="ksvOn" ${c.ksvOn ? "checked" : ""}><span><b>跟一份 KSV 学走线</b>选一份这张图的 KSV（比如高手的录像）。练习局会有一部分直接从它的走线上起步：位置、方向、车速都取自它当时的状态，AI 从那里往下开；还可以按离它走线的远近加减分。计时评测不变，仍从正式起点跑整场。建议从已经能完赛的模型接着练。</span></label>
+      ${c.ksvOn ? `<div class="fields"><div class="field"><label for="ksvPick"><b>参考 KSV（必须是当前地图）</b></label>
+          <select id="ksvPick" ${c.ksv?.uploading ? "disabled" : ""}><option value="">${c.ksv?.id && !c.ksv.library ? `已选：${esc(c.ksv.name)}` : "请选择…"}</option>
+            ${ksvRows.map(row => `<option value="${esc(row.path)}" ${c.ksv?.library === row.path ? "selected" : ""}>${esc([row.name, row.player, row.seconds != null ? `${Number(row.seconds).toFixed(3)} 秒` : null, row.kartName].filter(Boolean).join(" · "))}</option>`).join("")}
+            <option value="__file__">从电脑里选一个 KSV 文件…</option></select>
+          <input type="file" id="ksvFile" accept=".ksv" hidden>
+          <span class="${c.ksv?.error ? "warnText" : ""}" id="ksvStatus">${esc(ksvStatus)}</span></div></div>
+        <div class="fields">${ksvKnobs.map(box).join("")}</div>
+        <p>参考车和训练车不是同一辆也可以，学的是走线；车差得越远，越适合把路线奖励调小。这是实验功能：先派一个开着它的任务和一个没开的对照，比两边的“近 ${d.recent} 场中位数”。</p>` : ""}
+    </details>`;
   put("custom", `<div class="row between"><h2>自己配一个训练</h2></div>
     <p class="dim">${d.finishVersion === 1 ? "新建任务默认启用终点信息，可从旧模型接着练。已有任务续训保留原观测；是否实际启用、过线库存及末段用时可在下方任务表查看。" : "面板服务尚未同步终点用气展示，请关闭面板黑窗口并重新打开 start.bat；现有训练不受影响。"}</p>
     <p class="dim">上面两个按钮是固定做法。这里从哪起步、练多久、奖励怎么给都由你定：除随机种子外，空着的格子就是标准值；种子留空时每次派单自动随机，填整数可复现。用的还是同一个训练程序。想知道某一项有没有用，就只改这一项派一个，再派一个什么都不改的当对照，比两个任务的“近 ${d.recent} 场中位数”。只比“最好”容易被运气骗：同一个任务里，各场计时赛的成绩能差好几秒。</p>
     <div class="fields">
       <div class="field"><div class="fieldHead"><label for="customStart"><b>从哪个模型接着练</b></label><button class="small" data-act="custom-refresh" aria-label="刷新模型列表" ${S.listsRefreshing ? "disabled" : ""}>${S.listsRefreshing ? "刷新中…" : "刷新"}</button></div><select id="customStart"><option value="" ${c.start === "" ? "selected" : ""}>从零开始（和第一步一样）</option>
-        ${starts.map(([value, label]) => `<option value="${esc(value)}" ${value === c.start ? "selected" : ""}>${esc(label)}</option>`).join("")}</select>
-        <span>默认从最好那场的模型继续；也可选择导入的 PT 或最后模型。</span></div>
+        ${starts.map(([value, label]) => `<option value="${esc(value)}" ${value === c.start ? "selected" : ""}>${esc(label)}</option>`).join("")}
+        ${cross.length ? `<optgroup label="其他赛道的模型（跨赛道起步）">${cross.map(([value, label]) => `<option value="${esc(value)}" ${value === c.start ? "selected" : ""}>${esc(label)}</option>`).join("")}</optgroup>` : ""}</select>
+        <span>默认从最好那场的模型继续；也可选择导入的 PT 或最后模型。${cross.length ? "选“其他赛道的模型”是跨赛道起步：继承它已经会的漂移、集气和加速，这张图的走线和成绩重新练，空着的设置按第一步的标准给。有没有用要看对照：再派一个“从零开始”的，比两个任务在任务表里的“首次完赛”、完赛的场次和最好成绩。" : ""}</span></div>
       <div class="field"><div class="fieldHead"><label for="customMachine"><b>本机训练位置</b></label><button class="small" data-act="custom-refresh" aria-label="刷新本机 worker 状态" ${S.listsRefreshing ? "disabled" : ""}>${S.listsRefreshing ? "刷新中…" : "刷新"}</button></div><select id="customMachine">${machineOptions}</select>
         <span>本机位置在忙也能派：任务排队，前一个结束后自动开始。</span></div>
       <label class="field"><b>练多久（小时）</b><input type="number" id="customHours" min="0.05" max="24" step="0.5" value="${esc(isFinite(c.hours) ? c.hours : "")}">
@@ -759,8 +848,9 @@ function renderCustom() {
       <label class="field"><b>备注（可不填）</b><input id="customTag" maxlength="16" value="${esc(c.tag)}" placeholder="比如 wsp2">
         <span>会写进任务名，方便以后认出来。只能用字母和数字，字母开头。</span></label>
     </div>
-    <div class="fields">${d.knobs.filter(k => !POSITION_FLAGS.includes(k.name) && k.name !== "--local-wall-penalty").map(box).join("")}</div>
+    <div class="fields">${d.knobs.filter(k => !POSITION_FLAGS.includes(k.name) && k.name !== "--local-wall-penalty" && !KSV_FLAGS.includes(k.name)).map(box).join("")}</div>
     <details class="positionPicker" ${c.positionsOpen ? "open" : ""}><summary>高级设置：赛道起点与局部加罚</summary><div id="customPositions"></div></details>
+    ${ksvBlock}
     ${d.switches.map(item => `<label class="switch"><input type="checkbox" data-switch="${esc(item.name)}" ${c.switches[item.name] ? "checked" : ""}><span><b>${esc(item.label)}</b>${esc(item.help)}</span></label>`).join("")}
     <p id="customDiff">${customDiff()}</p>
     <div class="row"><button data-act="custom-reset">全部恢复标准</button><span class="taskControlHint">用右下角按钮开始进阶训练</span></div>`);
@@ -783,6 +873,7 @@ async function refreshTrainingLists() {
 function customSubmit(button, track, name) {
   const d = S.d, c = S.custom, settings = {}, problems = [];
   for (const knob of d.knobs) {
+    if (!c.ksvOn && KSV_FLAGS.includes(knob.name)) continue;
     const value = customValue(knob);
     if (value == null) continue;
     if (!isFinite(value) || value < knob.low || value > knob.high || (knob.integer && !Number.isInteger(value)))
@@ -792,20 +883,31 @@ function customSubmit(button, track, name) {
   if (!(c.hours >= 0.05 && c.hours <= 24)) problems.push("练多久要填 0.05 到 24 之间的小时数");
   if (c.tag && !/^[A-Za-z][A-Za-z0-9]{0,15}$/.test(c.tag)) problems.push("备注只能用字母和数字，字母开头，最多 16 个字符");
   if (positionProblem()) problems.push(positionProblem());
+  if (c.ksvOn) {
+    if (!c.ksv?.id) problems.push("KSV 路线学习开着：先选一份参考 KSV，并等它读取完成");
+    else if (KSV_FLAGS.reduce((sum, flag) => sum + Number(c.values[flag] || 0), 0) <= 0)
+      problems.push("KSV 走线起步、路线奖励和速度奖励至少要有一项大于 0");
+    else if (c.ksv.starts === 0 && Number(c.values["--ksv-start"] || 0) > 0)
+      problems.push("这份 KSV 没有可用的起步点，把“KSV 走线起步”改成 0 或换一份 KSV");
+  }
   if (problems.length) return note(false, problems.join("；") + "。");
   const machine = panelMachines(S.o).find(m => m.name === c.machine), rows = customChanges();
-  const start = c.start ? (customStarts().find(([value]) => value === c.start) || [c.start, c.start])[1] : "从零开始";
-  act(button, { action: "custom", track, machine: c.machine, hours: c.hours, kart: S.kart, start: c.start || null, settings,
+  const crossTrack = customCross();
+  const start = c.start ? (crossTrack ? "跨赛道起步 · " : "") + ([...customStarts(), ...crossStarts()].find(([value]) => value === c.start) || [c.start, c.start])[1] : "从零开始";
+  act(button, { action: "custom", track, machine: c.machine, hours: c.hours, kart: S.kart,
+                start: crossTrack ? c.start.slice(CROSS.length) : c.start || null, crossTrack, settings,
                 repeat: taskRepeatNow(), ...taskRaceNow(),
+                ksvReference: c.ksvOn ? (c.ksv?.id || null) : null,
                 switches: d.switches.filter(item => c.switches[item.name]).map(item => item.name), tag: c.tag, queue: Boolean(machine && freeSlots(machine) === 0) },
     `在本机开始一个自己配的训练？\n《${name}》 · ${kartName()} · ${taskRaceLabel()} · ${c.hours} 小时 · ${taskFrequencyNow()} Hz\n起点：${start}\n`
       + (rows.length ? `和标准做法的差别：${rows.join("；")}` : "设置和标准做法一样")
+      + (c.ksvOn && c.ksv?.id ? `\nKSV 参考：${ksvReferenceLabel(c.ksv)}` : "")
       + (machine && freeSlots(machine) === 0 ? "\n本机训练位置已占满，这个任务排队等空位后自动开始。" : ""));
 }
 
 // Fill the form from a job of the table. like: its own start and settings, so that changing one box gives a run that
 // differs from it in that one thing; otherwise: continue from its model with the settings it changed.
-function customCopy(name, like) {
+function customCopy(name, like, ksv = false) {
   const job = allDetailJobs().find(row => row.name === name), c = S.custom;
   if (!job) return;
   const crossKart = job.kart !== S.kart;
@@ -827,11 +929,17 @@ function customCopy(name, like) {
   else if (!job.init) c.start = "";
   else {
     const value = job.start ? (job.start[1] === "last" ? job.start[0] + ":last" : job.start[0]) : null;
-    if (value && customStarts().some(([known]) => known === value)) c.start = value;
+    // A 跨赛道起步 run started from another map's model: the same model is offered again only while it is still
+    // that map's fastest of its kart.
+    const crossValue = job.borrowTrack && job.start ? CROSS + job.start[0] : null;
+    if (crossValue && crossStarts().some(([known]) => known === crossValue)) c.start = crossValue;
+    else if (value && customStarts().some(([known]) => known === value)) c.start = value;
     else missing = true;
   }
   c.values = Object.fromEntries(Object.entries(job.settings).map(([flag, value]) => [flag, String(value)]));
   c.switches = Object.fromEntries(job.switches.filter(flag => S.d.switches.some(item => item.name === flag)).map(flag => [flag, true]));
+  c.ksv = job.ksvReference ? { ...job.ksvReference, library: null } : null;
+  setKsvLearning(Boolean(job.ksvReference) || ksv);
   S.taskDraft = { ...defaultTaskDraft(S.track, S.kart), ...(S.taskDraft || {}), track: S.track, kart: S.kart,
     freq: taskFrequencyFromRepeat(job.repeat ?? 2), mode: job.mode || TASK_DEFAULTS.mode,
     speedVersion: job.speedVersion || TASK_DEFAULTS.speedVersion, speedTier: job.speedTier || TASK_DEFAULTS.speedTier };
@@ -839,6 +947,11 @@ function customCopy(name, like) {
   if ($("#custom").contains(document.activeElement)) document.activeElement.blur();
   renderCustom();
   $("#custom").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (ksv && !job.ksvReference) {
+    $(".ksvLearning")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return note(!missing, missing ? "已打开“KSV 路线学习”，但这个任务的模型现在用不了，起点请自己选；再选一份参考 KSV。"
+      : `已填好：从 ${name} 接着练，并打开了“KSV 路线学习”。选一份参考 KSV，再点右下角的按钮开始。`);
+  }
   note(!missing, missing ? (crossKart
     ? `已把 ${jobKartName(job)} 的训练设置复制到 ${kartName()}。跨车型不能直接复用模型，当前从零开始；如果要借用走线，请用“接着练”里的借车选项。`
     : `${name} 改过的设置已照抄，但它的起点（${job.init}）不是这张图这辆车现在还留着模型的任务，起点请自己选。`)
@@ -1627,6 +1740,7 @@ function renderJobs() {
       ${!job.active && (job.model || job.last) ? `<button class="small" data-act="continue-open" data-job="${esc(job.name)}" title="选这次的最好成绩或最后的状态当起点，沿用设置或让 AI 教练调整，再练一轮">下一轮训练…</button>` : ""}
       <button class="small" data-act="lineage" data-job="${esc(job.name)}">查看继承链与参数</button>
       <button class="small" data-act="custom-like" data-job="${esc(job.name)}">照抄训练设置</button>
+      ${(job.model || job.last) && S.d.knobs.some(knob => knob.name === "--ksv-start") ? `<button class="small" data-act="custom-ksv" data-job="${esc(job.name)}" title="从这个任务的模型接着练，并让 AI 跟一份 KSV 录像学走线">跟 KSV 学走线…</button>` : ""}
       ${hasBest ? `<button class="small" data-act="replay-job" data-job="${esc(job.name)}" data-kart="${job.kart}" data-which="best" ${exporting ? "disabled" : ""}>回放 · 最好模型</button>` : ""}
       ${job.last ? `<button class="small" data-act="replay-job" data-job="${esc(job.name)}" data-kart="${job.kart}" data-which="last" ${exporting ? "disabled" : ""}>回放 · 最后模型</button>` : ""}
       ${resourceDetails(job.resources)}<div class="tags">${tags.map(esc).join("<br>")}${paceOf(job)}</div></div></details>`;
@@ -1634,7 +1748,7 @@ function renderJobs() {
     return `<tr><td><b>${esc(jobKartName(job))}</b><small class="dim">#${job.kart}</small></td><td class="jobIdentity"><div>${swatch}<span>${esc(job.name)}</span></div><small>${esc(job.machine || "未分配")} · 第 ${job.stage} 步</small>${!job.active ? `<small>开始 ${startedLabel(job)}</small>` : ""}</td>
       <td class="jobParameters"><span class="jobOrigin">${esc(from)}</span><div class="jobParameterTags"><span class="seedBadge" title="${job.seed == null ? "任务参数没有记录 --seed，训练程序使用默认值 1" : "训练随机种子"}">${job.seed == null ? "默认 1" : `种子 ${job.seed}`}</span>${job.extras?.length ? job.extras.map(extra => `<span class="paramChip">${esc(extra)}</span>`).join("") : `<span class="paramDefault">标准参数</span>`}<span class="paramChip" title="以训练配置或启动日志为准；旧任务续训保留原观测，新建任务默认启用终点信息。">${esc(finishModeLabel(job.finishMode))}</span></div></td>
       <td><span class="state ${jobStatusTone(job.status)}"${job.error ? ` title="${esc(job.error)}"` : ""}>${esc(job.statusText)}</span>${job.active && job.pace ? `<span class="pace" title="完整模拟进度在“更多”里">${job.pace.speedup}× 模拟速度</span>` : ""}</td>
-      <td class="num">${job.hours.toFixed(2)} <span class="dim">/ ${job.planned} h</span><span class="bar" role="img" aria-label="训练计划完成 ${Math.round(Math.min(job.hours / (job.planned || 1) * 100, 100))}%"><i style="width:${Math.max(0, Math.min(job.hours / (job.planned || 1) * 100, 100))}%"></i></span></td>
+      <td class="num">${job.hours.toFixed(2)} <span class="dim">/ ${job.planned} h</span><span class="bar" role="img" aria-label="训练计划完成 ${Math.round(Math.min(job.hours / (job.planned || 1) * 100, 100))}%"><i style="width:${Math.max(0, Math.min(job.hours / (job.planned || 1) * 100, 100))}%"></i></span>${job.firstFinish != null ? `<small class="dim" title="第一场跑完整场的计时赛出现在训练的第几小时（计时赛每隔若干轮才有一场，所以是第一次检查通过的时刻）。跨赛道起步的任务和从零开始的任务比这个数。">首次完赛 ${Number(job.firstFinish).toFixed(2)} h</small>` : ""}</td>
       <td class="num jobScore" title="${job.best == null ? "没有成绩" : sec(job.best) + " 秒"}">${raceTime(job.best)}${job.best == null ? "" : collisionLabel(job.collisions?.best) + resourceSummary(job.resources?.best)}${job.oldRules ? "<small>旧规则</small>" : ""}</td>
       <td class="num">${raceTime(recent.median)}${recent.finished < recent.races ? `<small>${recent.races} 场完赛 ${recent.finished}</small>` : ""}${job.resources?.recent?.recorded ? `<small class="finishInfo" title="只统计近 ${S.d.recent} 场评估中有库存记录的完赛场次；缺失记录不计为零。">零库存 ${job.resources.recent.zero} / ${job.resources.recent.recorded} 场</small>` : ""}</td>
       <td class="num">${!last ? "—" : (last[1] === "finished" ? raceTime(last[2]) : `<span class="dim">未完赛</span>`) + collisionLabel(job.collisions?.last) + resourceSummary(job.resources?.last)}</td>
@@ -2224,6 +2338,7 @@ document.addEventListener("click", event => {
       "coach-ask": () => nextAskCoach(data.force === "1"),
       "novice-coach-toggle": () => toggleNoviceCoach(),
       "custom-like": () => customCopy(data.job, true),
+      "custom-ksv": () => customCopy(data.job, false, true),
       lineage: () => openLineage(data.job),
       "lineage-close": () => { S.lineage = null; $("#lineageDialog").close(); },
       "update-guide": () => openUpdateGuide(),
@@ -2354,6 +2469,7 @@ document.addEventListener("change", event => {
   else if (event.target.dataset?.build) { const field = event.target.dataset.build, value = event.target.value; event.target.blur(); changeKartBuild(field, value); }
   else if (event.target.id === "bestKsvJob") { S.transferJob = event.target.value; event.target.blur(); renderKsvTools(); }
   else if (event.target.id === "taskFreqSelect") { setTaskFrequency(event.target.value); event.target.blur(); refreshTrainingLists(); }
+  else if (event.target.id === "taskEngineSelect") { const value = event.target.value; event.target.blur(); setTaskEngine(value); }
   else if (event.target.id === "taskModeSelect" || event.target.id === "taskSpeedSelect") {
     const race = taskRaceNow();
     const mode = event.target.id === "taskModeSelect" ? event.target.value : race.mode;
@@ -2363,6 +2479,14 @@ document.addEventListener("change", event => {
     refreshTrainingLists();
   }
   else if (event.target.id === "importModelFile") { importModel(event.target.files[0]); }
+  else if (event.target.id === "ksvFile") { setKsvReference({ file: event.target.files[0] }); }
+  else if (event.target.id === "ksvOn") { setKsvLearning(event.target.checked); event.target.blur(); renderCustom(); }
+  else if (event.target.id === "ksvPick") {
+    const value = event.target.value;
+    event.target.blur();
+    if (value === "__file__") { renderCustom(); $("#ksvFile")?.click(); }
+    else if (value) setKsvReference({ library: value });
+  }
   else if (event.target.id === "importTrajectoryFile") { renderKsvFile(); checkFingering(); }
   else if (event.target.id === "replaySelect") { S.replay = event.target.value; event.target.blur(); loadTraces(); }
   else if (event.target.id === "borrowSelect") {
@@ -2398,6 +2522,10 @@ $("#speedHelpDialog").addEventListener("cancel", event => {
   closeSpeedHelp();
 });
 document.addEventListener("toggle", event => {
+  if (event.target.matches(".ksvLearning")) {
+    S.custom.ksvOpen = event.target.open;
+    return;
+  }
   if (event.target.matches(".positionPicker")) {
     S.custom.positionsOpen = event.target.open;
     return;
@@ -2436,5 +2564,6 @@ function startCountdownTicker() {
   setTimeout(startCountdownTicker, 1000);
 }
 startCountdownTicker();
+loadTaskEngine();
 refresh();
 setInterval(refresh, 5000);

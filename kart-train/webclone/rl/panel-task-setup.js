@@ -1,4 +1,31 @@
 // Task selection: picker paging, map/kart dialogs and the new-task dialog.
+// 物理引擎: a panel-wide choice kept by the panel program (rl/native_engine.py); every training dispatched from
+// here runs on it. An older panel process has no /api/engine: the menu then stays on JS and cannot be changed.
+const taskEngine = { value: "js", available: false, detail: "", loaded: false };
+function renderTaskEngine() {
+  const select = $("#taskEngineSelect");
+  if (!select) return;
+  const native = $("#taskEngineNative");
+  if (native) native.disabled = !taskEngine.available && taskEngine.value !== "native";
+  select.value = taskEngine.value;
+  select.disabled = !taskEngine.loaded;
+  select.title = "训练时模拟比赛用哪个物理引擎。两种引擎逐拍算出的结果相同，C++ 原生快几倍"
+    + (taskEngine.detail ? `。${taskEngine.detail}` : "");
+}
+function applyTaskEngine(data) {
+  Object.assign(taskEngine, { value: data.engine === "native" ? "native" : "js", available: !!data.available,
+    detail: data.detail || "", loaded: true });
+  renderTaskEngine();
+}
+async function loadTaskEngine() {
+  try { applyTaskEngine(await get("/api/engine")); }
+  catch { renderTaskEngine(); }
+}
+async function setTaskEngine(value) {
+  try { applyTaskEngine(await postJson("/api/engine", { engine: value })); }
+  catch (error) { taskEngine.detail = `没有保存：${error.message}`; renderTaskEngine(); }
+  if (typeof refresh === "function") refresh();
+}
 const taskFrequencyNow = () => taskFrequency((S.taskDraft || TASK_DEFAULTS).freq).value;
 const taskRepeatNow = () => taskRepeat(taskFrequencyNow());
 const taskRaceNow = () => {
@@ -70,6 +97,7 @@ function renderTaskPickers() {
       `<option value="${row.value}"${row.value === entry.value ? ' id="taskFreqValue" selected' : ''}>${esc(taskFrequencyLabel(row))}</option>`).join("");
     freqSelect.value = entry.value;
   }
+  renderTaskEngine();
   const mapPreview = $("#taskMapPreview"), kartPreview = $("#taskKartPreview");
   mapPreview.className = `taskSelectionPreview${track ? "" : " empty"}`;
   mapPreview.innerHTML = track

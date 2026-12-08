@@ -21,7 +21,7 @@ import { Observer, buildLiveTrack } from "./live-observe";
 import { Driver, type DriverKeys } from "./live-driver";
 import { DrivingAction } from "./src/input/driving-input";
 import { START_OBSTACLE_PHASE_MS } from "./src/timeattack/lifecycle";
-import { parseTrajectory, TrajectoryDriver, trajectoryDifference, edgesBetween, standardConfiguration, EDGE_KEY, type ReplayEdge, type Trajectory } from "./live-trajectory";
+import { parseTrajectory, TrajectoryDriver, trajectoryDifference, edgesBetween, standardConfiguration, actionOf, EDGE_KEY, type ReplayEdge, type Trajectory } from "./live-trajectory";
 
 /** What the game takes from the kart model and the training environment has as numbers. */
 interface Rules {
@@ -63,9 +63,49 @@ const COUNTDOWN = 1, RACING = 2;
 const DEFAULT_REPEAT = 2;
 const repeatOf = (file?: { repeat?: number }) => file?.repeat ?? DEFAULT_REPEAT;
 
+// ---- 录制示范: the player drives, the page writes the race down as a 指法 file ----
+/** The driving actions a 指法 file may carry (FINGERING_STANDARD.md): the seven keys, 6 reorder items, 11 reset. */
+const RECORDED = new Set<number>([...DRIVING, DrivingAction.ReorderItems, DrivingAction.Reset]);
+/** What stands where a driver file would while the player's own race is recorded. */
+interface DemoFile { mode: "record"; track: string; kart: number; laps: number; tickMs: number; repeat: number; name: string; kartName: string }
+/** The player at the wheel: nothing is pressed for them, only the ticks are counted. */
+class DemoDriver {
+  ticks = 0;
+  action = 0;
+  beforeTick(): undefined { this.ticks++; return undefined; }
+  afterTick(_v: unknown): void {}
+}
+
+/**
+ * The key events the game is about to take from the player's keyboard and touch buttons for the coming physics
+ * tick, in the order it will dispatch them: what GameplayInputQueue.drain() makes of its pending records, worked
+ * out on copies so nothing is taken from the queue. `first`: the keys already held when the race starts come first,
+ * as presses, because a recording starts from nothing pressed.
+ */
+export function playerEdges(input: any, first = false): ReplayEdge[] {
+  const keyboard = new Set<number>(input.keyboardActions ?? []), touch = new Set<number>(input.touchActions ?? []);
+  const edges: ReplayEdge[] = [];
+  if (first) for (const [, action] of KEYS) if (keyboard.has(action) || touch.has(action)) edges.push({ action, down: true });
+  for (const record of (input.records ?? []) as any[]) {
+    if ("code" in record) {
+      for (const action of input.resolveActions(record.code, input.keyMap) as number[]) {
+        if (record.down) keyboard.add(action); else keyboard.delete(action);
+        if (!touch.has(action)) edges.push({ action, down: !!record.down });
+      }
+    } else {
+      if (touch.has(record.action) === !!record.down) continue;
+      if (record.down) touch.add(record.action); else touch.delete(record.action);
+      if (!keyboard.has(record.action)) edges.push({ action: record.action, down: !!record.down });
+    }
+  }
+  return edges.filter(edge => RECORDED.has(edge.action));
+}
+
 interface Race {
-  host: any; lifecycle: any; startAtMs: number; file: DriverFile | Trajectory; driver: Driver | TrajectoryDriver;
+  host: any; lifecycle: any; startAtMs: number; file: DriverFile | Trajectory | DemoFile; driver: Driver | TrajectoryDriver | DemoDriver;
   replay?: Trajectory;
+  /** 录制示范: the player drives this race and it is written down; nothing is pressed and no key is taken away. */
+  demo?: boolean;
   environment: { tuning: Record<string, number | boolean>; rules: Rules };
   firstDifference?: string;
   v: any;
@@ -136,9 +176,9 @@ const driverRace = (file: DriverFile) => {
     + (file.build ? ` · 改装 ${file.buildLabel ?? file.build}` : "");
 };
 const selectedKart = (host: any): number => host.session.selection?.vehicleItemId ?? 0;
-const kartName = (file: DriverFile | Trajectory) => file.kartName ?? "练习用卡丁车 V1";
+const kartName = (file: DriverFile | Trajectory | DemoFile) => file.kartName ?? "练习用卡丁车 V1";
 let loading = "正在读 AI 司机…";
-type DriveMode = "manual" | "ai" | "replay";
+type DriveMode = "manual" | "ai" | "replay" | "record";
 /**
  * Whether the page was opened for AI driving: the training panel's "AI 驾驶" link adds ?ai to the address.
  * Only then are the 驾驶模式 panel and the AI driver list on the page, and only then may a driver or a recording
@@ -347,6 +387,8 @@ function showIdle(): void {
 }
 function idleText(): string {
   if (!enabled) return "自己开：由你控制车辆，正常保存个人成绩。F8 可切换 AI / 手动。";
+  if (driveMode === "record") return `录制示范：下一场计时赛由你自己开，页面逐拍记下按键和车辆状态。\n` +
+    `跑完后自动存进训练面板的“玩家示范”，成绩照常记入你的个人记录。${last ? `\n上一场：${last.state}` : ""}\n按 F8 停止录制。`;
   if (driveMode === "replay" && !imported) return "指法重放：先选择 JSON 文件，再点击“一键开始重放”。";
   if (driveMode === "replay" && imported) return `按键重放：${imported.name} · ${kartName(imported)} · #${imported.kart}\n` +
     `${imported.ticks.length} 拍 · ${imported.laps} 圈 · 飞宠 ${imported.flyingPet.equipped ? imported.flyingPet.itemId : "无"}` +
@@ -464,10 +506,10 @@ export async function aiStartRace(host: any, selection: any): Promise<void> {
 function selectMode(mode: DriveMode): void {
   if (launching) return;
   if (mode === driveMode) { updateControls(); showIdle(); return; }
-  if (race) leave("已切换驾驶模式，自动驾驶已松手；本场不计个人成绩");
+  if (race) leave(race.demo ? "已切换驾驶模式，示范录制已停止（这场没有跑完，不存入示范）" : "已切换驾驶模式，自动驾驶已松手；本场不计个人成绩");
   driveMode = mode;
   enabled = mode !== "manual";
-  if (enabled) lastAutoMode = mode;
+  if (mode === "ai" || mode === "replay") lastAutoMode = mode;
   updateControls();
   showIdle();
 }
@@ -483,7 +525,7 @@ function mountImport(): void {
     .ks-ai-import button:focus-visible{outline:2px solid #78b8ff;outline-offset:2px}
     .ks-ai-import button:disabled{opacity:.5;cursor:default}
     .ks-drive-files .ks-replay-start{margin-top:8px;background:#315d8d;border-color:#70b3ff;color:white}
-    .ks-drive-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+    .ks-drive-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
     .ks-drive-modes button{padding:7px 4px;white-space:nowrap}
     .ks-drive-modes button[aria-pressed=true]{background:#315d8d;border-color:#70b3ff;color:white}
     .ks-drive-result{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;
@@ -508,7 +550,7 @@ function mountImport(): void {
   const modes = document.createElement("div"); modes.className = "ks-drive-modes";
   modes.setAttribute("role", "group"); modes.setAttribute("aria-label", "选择驾驶方式");
   const buttons = new Map<DriveMode, HTMLButtonElement>();
-  for (const [mode, label] of [["ai", "AI 开"], ["replay", "指法重放"], ["manual", "自己开"]] as const) {
+  for (const [mode, label] of [["ai", "AI 开"], ["replay", "指法重放"], ["record", "录制示范"], ["manual", "自己开"]] as const) {
     const button = document.createElement("button"); button.type = "button"; button.textContent = label;
     button.dataset.driveMode = mode; button.addEventListener("click", () => { importError = ""; selectMode(mode); });
     modes.appendChild(button); buttons.set(mode, button);
@@ -559,6 +601,7 @@ function mountImport(): void {
     toggle.textContent = collapsed ? "展开" : "收起";
     toggle.setAttribute("aria-expanded", String(!collapsed));
     status.textContent = importError || (driveMode === "manual" ? "方向键驾驶，Shift 漂移，Ctrl 氮气，Space 超越。个人成绩与回放正常保存。"
+      : driveMode === "record" ? "你自己开，页面把每一拍的按键和车辆状态记下来。进入计时赛准备界面，选好地图和车，照常发车即可；跑到终点后自动存进训练面板的“玩家示范”，可以和 AI 逐弯对比。\n录制时页面按训练环境的节奏走（每拍 16 毫秒），并关掉“自动前进”和“氮气连喷”；成绩照常记入个人记录。按 F8 停止录制。"
       : driveMode === "ai" ? `${launchMessage || loading || `已准备 ${drivers.size} 个 AI 司机。点击左下角“进入并观看”，自动选图、选车并开始计时赛。`}\nAI 从下一场发车接管；按 F8 随时松手。本场由 AI 开过则不计个人成绩。`
       : imported ? `已载入：${imported.name} / ${imported.track} / k${imported.kart} / ${imported.laps} 圈 / 飞宠 ${imported.flyingPet.equipped ? imported.flyingPet.itemId : "无"}。\n${launchMessage || "点击“一键开始重放”，自动选图、选车并开始计时赛。"}${imported.environment ? "" : "旧记录无车辆参数，将检查起步状态和轨迹偏差。"}`
       : "选择本地逐 tick 指法 JSON，导入后可一键开始重放。未导入文件时不会自动驾驶。");
@@ -593,7 +636,7 @@ export function aiReadyShown(controller?: any): void {
   if (typeof document === "undefined") return;
   if (controller) readyController = controller;
   void refreshKeyStyle();
-  if (race) leave("已返回准备界面，AI 已松手（不计个人成绩）");
+  if (race) leave(race.demo ? "已返回准备界面，示范录制已停止（这场没有跑完，不存入示范）" : "已返回准备界面，AI 已松手（不计个人成绩）");
   showKeys();
   shown = "";
   showIdle();
@@ -724,6 +767,52 @@ function begin(host: any, lifecycle: any, file: DriverFile | Trajectory, nowMs: 
       speed: model?.speed ?? 7, booster: model?.booster ?? (model?.mode === "组队" ? 1 : 0) } };
 }
 
+/** 录制示范: the same start as a driver's race (the held clock, the middle start slot), with the player at the wheel. */
+function beginDemo(host: any, lifecycle: any, nowMs: number): Race {
+  const v = host.getPhysics(), track = host.getTrack();
+  const notes: string[] = [];
+  const trackId = String(track.data.trackId ?? ""), kartId = selectedKart(host);
+  const options = host.getReadyOptions?.() ?? {};
+  const speed = Number(options.settingSpeed ?? options.speed ?? 7), speedVersion = String(options.version ?? "国服");
+  const booster = Number(options.booster ?? 0);
+  const known = [...drivers.values()].find(file => (file.kart ?? 0) === kartId)?.kartName;
+  const file: DemoFile = { mode: "record", track: trackId, kart: kartId, laps: track.data.lapTarget, tickMs: 16, repeat: 1,
+    name: String(track.data.trackName ?? track.data.name ?? trackId), kartName: known ?? (kartId ? `车型 #${kartId}` : "练习用卡丁车 V1") };
+  kart = pageRules(host, v);
+  // Options of the touch layout that change what a key press does: a 指法 file cannot say they were on.
+  if (host.autoForward?.enabled) { host.autoForward.setEnabled(false); notes.push("已关掉“自动前进”"); }
+  if (host.nitroSeamless && host.nitroSeamless.mode !== "off") { host.nitroSeamless.setMode("off"); notes.push("已关掉“氮气连喷”"); }
+  // Keys held from the menu are let go: every press from here on is seen and written down.
+  host.input.cancelGameplayInput();
+  exportMessage = "";
+  clock.hold(file.tickMs, () => { if (race && !race.host.paused && ++race.idle > 120) leave("比赛中断，示范录制已停止"); }, nowMs);
+  return { host, lifecycle, startAtMs: lifecycle.startAtMs, file, driver: new DemoDriver(), demo: true,
+    environment: { tuning: { ...v.tuning }, rules: kart }, v, dualBoostAuto: !!v.dualBoostAuto,
+    held: {}, pending: false, trace: [], tickKeys: [], tickEdges: [], pendingEdges: [], keyChanges: [], keyFlips: 0, start: [], state: "countdown", idle: 0, notes,
+    metadata: { trackId, trackName: file.name, kart: { itemId: kartId, name: file.kartName },
+      flyingPet: (() => { const id = Number(host.userProfile?.equipment?.itemIds?.[52] ?? 0); return { equipped: id > 0, itemId: id > 0 ? id : null }; })(),
+      laps: track.data.lapTarget, tickMs: file.tickMs, repeat: file.repeat,
+      mode: booster ? "组队" : "个人", speedVersion, ...(speedVersion === "国服" && speed === 7 ? { speedTier: "标准" } : {}), speed, booster } };
+}
+
+/** 录制示范: writes down what the player's keys do to the coming tick. Nothing is pressed and nothing is taken away. */
+function capture(current: Race, first: boolean): void {
+  const input = current.host.input;
+  const edges = playerEdges(input, first);
+  // A file starts from nothing pressed, so a key held through the countdown is written as a press on the first tick.
+  // For the forward key that is not the same thing: a press right at the start can earn the start boost.
+  if (first && (input.keyboardActions?.has(DrivingAction.Forward) || input.touchActions?.has(DrivingAction.Forward)))
+    current.notes.push("发车前就按住了前进：指法里记成第 1 拍按下，重放时起步可能和这场不同");
+  for (const edge of edges) {
+    const key = EDGE_KEY[edge.action];
+    if (key) current.held[key] = edge.down;
+  }
+  current.pendingEdges = edges;
+  recordKeyChange(current);
+  showKeys(current.held);
+  current.driver.action = actionOf(Object.fromEntries(KEYS.map(([name]) => [name, !!current.held[name]])) as unknown as DriverKeys);
+}
+
 function recordKeyChange(current: Race): void {
   let flips = 0;
   KEYS.forEach(([name], index) => {
@@ -779,7 +868,8 @@ function leave(why: string, ms = 0): void {
   const current = race;
   if (!current) return;
   race = undefined;
-  try { press(current, undefined); } catch { /* the race is gone */ }
+  // A driver's keys are let go; the player's own keys are theirs and stay as they are.
+  if (!current.demo) try { press(current, undefined); } catch { /* the race is gone */ }
   try { current.restoreDualBoost?.(); } catch { /* the race is gone */ }
   showKeys();
   clock.release();
@@ -796,13 +886,14 @@ function leave(why: string, ms = 0): void {
   // A 指法标准 file (FINGERING_STANDARD.md): the race it was driven in and every tick's ordered key events are
   // the core; held keys, the trainer's action id and the kart's state are diagnostic extensions.
   const raced = current.metadata, built = (raced as { build?: string }).build;
+  // 录制示范: race.drivenBy says the player drove; the live server keeps a finished one in the panel's 玩家示范.
   last = { format: "kart-ai-live-trajectory-v1", source: "web-live", exportedAt: new Date().toISOString(),
     conversion: { sourceConfiguration: standardConfiguration({ trackId: raced.trackId, kart: raced.kart.itemId,
       region: raced.speedVersion, speed: raced.speed, booster: raced.booster, startSlot: 0 }) },
     environment: current.environment, playback: current.replay ? { firstDifference: current.firstDifference ?? null, expectedTicks: current.replay.ticks.length } : undefined,
     // dualBoostAuto true: the kart armed its dual boosters by itself and the file has no key presses for them. The
     // game's AI 榜 turns that off; the panel writes the taps into such a file before it hands it out (指法标准, 双喷).
-    race: { ...current.metadata, dualBoostAuto: current.dualBoostAuto, state: why, raceMs: ms, ticks: current.trace.length,
+    race: { ...current.metadata, ...(current.demo ? { drivenBy: "player" } : {}), dualBoostAuto: current.dualBoostAuto, state: why, raceMs: ms, ticks: current.trace.length,
       // The garage build (改装) travels as race.build; the game's AI 榜 drives stock karts only.
       notes: built ? [...current.notes, `用改装后的车辆跑出（改装码 ${built}）：游戏的 AI 榜只用原厂车，上榜后走线和成绩会不同`] : current.notes }, timing,
     keyChanges: current.keyChanges,
@@ -811,9 +902,13 @@ function leave(why: string, ms = 0): void {
       edges: current.tickEdges[tick] ?? [] })),
     track: current.file.name, state: why, ms, tickCount: current.trace.length, trace: current.trace, start: current.start, notes: current.notes };
   if (current.trace.length) void fetch("/ai/race-export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(last) })
-    .then(response => {
+    .then(async response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       console.info(`AI trajectory export saved (${current.trace.length} ticks)`);
+      if (!current.demo) return;
+      // The server says whether the demonstration went into the panel's library (a finished race) and under which name.
+      const saved = await response.json().catch(() => undefined);
+      if (saved?.demo) { exportMessage = `示范已存入训练面板：${saved.demo}`; updateControls(); }
     })
     .catch(error => console.warn("AI trajectory export failed:", error));
   updateControls();
@@ -858,23 +953,25 @@ function beforeInput(stage: any, nowMs: number): void {
     if (!enabled) return;
     const id = String(host.getTrack().data.trackId ?? "");
     const kartId = selectedKart(host);
-    const file = driveMode === "replay" ? imported
+    const file = driveMode === "record" ? undefined : driveMode === "replay" ? imported
       : driverFor(id, kartId, host.getReadyOptions?.(), host.getPhysics?.());
     if (driveMode === "replay" && !file) { showIdle(); return; }
-    if (!file) {
+    if (driveMode !== "record" && !file) {
       show(`AI 司机：${loading || `这张图（${id}）没有当前车型（${kartId || "练习用卡丁车 V1"}）的 AI 司机`}，这场你自己开`);
       return;
     }
-    race = begin(host, lifecycle, file, nowMs);
+    race = file ? begin(host, lifecycle, file, nowMs) : beginDemo(host, lifecycle, nowMs);
     updateControls();
     showKeys(race.held);
-    touched = { lifecycle, startAtMs: lifecycle.startAtMs };
+    // A race the player drove themselves stays theirs: only a driver's or a replay's race is kept out of the records.
+    if (!race.demo) touched = { lifecycle, startAtMs: lifecycle.startAtMs };
     if (typeof document !== "undefined") document.documentElement.classList.add("ks-ai-race-screen");
   }
   const current = race, v = host.getPhysics(), { driver, file } = current;
   current.idle = 0;
-  dropPlayerKeys(host.input);
-  const head = current.replay ? `按键重放：${file.name} · ${kartName(file)}` : `AI 司机：${file.name} · ${kartName(file)}（基准成绩 ${seconds(file.seconds * 1000)}）`, notes = current.notes.length ? `\n注意：${current.notes.join("；")}` : "";
+  if (!current.demo) dropPlayerKeys(host.input);
+  const head = current.demo ? `录制示范：${file.name} · ${kartName(file)}`
+    : current.replay ? `按键重放：${file.name} · ${kartName(file)}` : `AI 司机：${file.name} · ${kartName(file)}（基准成绩 ${seconds((file as DriverFile).seconds * 1000)}）`, notes = current.notes.length ? `\n注意：${current.notes.join("；")}` : "";
   if (phase === COUNTDOWN) {
     current.nowMs = nowMs;
     // One step has to land exactly on the start instant: the 7 s countdown is not a whole number of steps.
@@ -888,7 +985,7 @@ function beforeInput(stage: any, nowMs: number): void {
       v.synchronizeClock(nowMs);
       if (nowMs >= warmupAt) current.warmupStarted = true;
     }
-    show(`${head}\n倒计时结束后 AI 开车（按 F8 改成自己开）${notes}`);
+    show(current.demo ? `${head}\n倒计时结束后由你开车，全程录制（按 F8 停止录制）${notes}` : `${head}\n倒计时结束后 AI 开车（按 F8 改成自己开）${notes}`);
     return;
   }
   // A frame in which the page clock stood still (the display refreshes faster than the steps): no physics step came
@@ -912,7 +1009,11 @@ function beforeInput(stage: any, nowMs: number): void {
   if (phase !== RACING) {
     const ms: number = lifecycle.finishElapsedMs;
     // The page's race clock is at 0 on the tick of the start instant, training's at 16 ms: one tick less here.
-    const expected = current.replay ? current.replay.raceMs : Math.round(file.seconds * 1000) - file.tickMs;
+    if (current.demo) {
+      leave(lifecycle.finishAtMs ? `示范录制完成：${seconds(ms)}（成绩照常记入你的个人记录）` : "比赛结束，示范没有跑完（不存入示范）", lifecycle.finishAtMs ? ms : 0);
+      return;
+    }
+    const expected = current.replay ? current.replay.raceMs : Math.round((file as DriverFile).seconds * 1000) - file.tickMs;
     const same = current.replay
       ? !current.replay.timed ? "" : ms === expected ? "，用时与原记录一致" : `，原记录用时 ${seconds(expected)}`
       : ms === expected ? "，和训练时一模一样，网页的表比训练端少记一拍"
@@ -921,7 +1022,8 @@ function beforeInput(stage: any, nowMs: number): void {
     return;
   }
   if (host.shell.halted) return;
-  if (current.state === "countdown") {
+  const first = current.state === "countdown";
+  if (first) {
     current.state = "driving"; current.start = row(v, 0);
     if (current.replay?.start) {
       const difference = trajectoryDifference(current.start, current.replay.start);
@@ -931,9 +1033,19 @@ function beforeInput(stage: any, nowMs: number): void {
   if (current.replay && driver.ticks >= current.replay.ticks.length) {
     leave("按键记录播放完毕，已松手（未到终点）"); return;
   }
+  if (current.demo) {
+    // The player's own keys reach the kart untouched; this only writes down what they do to the coming tick.
+    // 双喷: the rule in force when the race starts is the one the file names (a setting changed in the countdown counts).
+    if (first) current.dualBoostAuto = !!v.dualBoostAuto;
+    driver.beforeTick(v, 0);
+    capture(current, first);
+    current.pending = true;
+    if (driver.ticks % 8 === 1) show(`${head}\n正在录制 · ${seconds((nowMs - lifecycle.startAtMs))}（按 F8 停止录制）${notes}`);
+    return;
+  }
   const forward = !!current.held.up;
   const route = host.getTrack().getRouteState(v);
-  const keys = driver.beforeTick(v, route.section, route);
+  const keys = driver.beforeTick(v, route.section, route) as DriverKeys;
   // The game's start-boost window is one frame longer than the training environment's: the frame 112 ms after the
   // start still counts here. A driver that first presses forward on exactly that frame gets a boost only here.
   if (!current.replay && driver.ticks === 7 && keys.up !== forward && v.runtime.physicsState === 0)
@@ -946,7 +1058,7 @@ function beforeInput(stage: any, nowMs: number): void {
 /** Called by the game where a race puts the kart on the start grid, before it works out the slot's place. */
 export function aiBeforePlacement(host: any): void {
   try {
-    if (enabled && (driveMode === "replay" ? !!imported && String(host.getTrack().data.trackId).toLowerCase() === imported.track.toLowerCase() && selectedKart(host) === imported.kart
+    if (enabled && (driveMode === "record" ? true : driveMode === "replay" ? !!imported && String(host.getTrack().data.trackId).toLowerCase() === imported.track.toLowerCase() && selectedKart(host) === imported.kart
       : [...drivers.values()].some(file => file.track.toLowerCase() === String(host.getTrack().data.trackId ?? "").toLowerCase()
         && (file.kart ?? 0) === selectedKart(host) && raceMatches(file, host.getReadyOptions?.())))) host.currentPlayerSlot = 0;
   } catch (error) { console.error("AI driver, start grid:", error); }

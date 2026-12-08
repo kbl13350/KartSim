@@ -33,6 +33,7 @@ import torch.nn as nn
 
 import kart_build
 import race_options
+import native_engine
 import virtual_walls
 from action_space import HEADS, checkpoint_heads, encode_actions, policy_weights, observation_weights
 
@@ -46,7 +47,7 @@ SOURCES = ["action-space.ts", "finish-context.ts", "kart-profile.ts", "kart-buil
            "stationary-roads.ts", "rail-config.ts", "exceed-reward.ts", "ray-grid.ts", "reverse-guard.ts",
            "ksv.ts", "ksv-info.ts",
            "ksv-graft.ts", "ksv-reference.ts", "ksv-merge.ts", "env-server.ts", "rho-extract.ts", "track-info.ts",
-           "obstacle-scene.ts",
+           "obstacle-scene.ts", "weak-spots.ts", "race-telemetry.ts",
            "virtual-walls.mjs"]
 TICK_S = 0.016
 EVAL_WALL_SECONDS = 30
@@ -231,13 +232,18 @@ def prepare(map_id):
 
 
 class Worker:
+    # "native" starts the C++ env server (kart-native) where the race allows it; set once from --engine.
+    engine = "js"
+    # The engines this process's workers really run on: a race the native engine cannot run falls back to JS.
+    engines_used = set()
+
     def __init__(self, track, n, seed, mode, repeat, max_steps, official, laps, gauge_reward=0.0, flying=False, wall_penalty=0.4,
                  start_section=-1, kart=0, local_wall_penalty=0.0, local_section_start=-1, local_section_end=-1, env=None,
                  equal_branch_progress=False, wall_speed_penalty=0.0, steer_choices=3, finish_aware=False, finish_drift_guard=True,
                  mini_boost_reward=0.0, low_speed_exceed_reward=0.0, reverse_start=False, shortcut_reward=0.0,
                  shortcut_penalty=0.0, shortcut_practice=0.0, shortcut_walls=False,
                  race=race_options.DEFAULT, ksv_reference="", ksv_time_reward=0.0, ksv_route_reward=0.0,
-                 virtual_wall_file="", remote=None):
+                 virtual_wall_file="", remote=None, ksv_start=0.0, weak_start=0.0):
         # kart=0 is the practice kart (original path); a positive itemId selects an ordinary kart from the CSV catalog.
         # Position 14 of the argv is read by env-server.ts as kartArg; 0/absent keeps byte-for-byte old behaviour.
         argv = [track, "practiceV1-param.xml", str(n), str(seed), mode,
@@ -248,6 +254,7 @@ class Worker:
                 str(shortcut_penalty), str(shortcut_practice), str(int(shortcut_walls)),
                 str(race_options.booster(race[0])), str(race_options.speed(*race)), str(race[1]),
                 ksv_reference, str(ksv_time_reward), str(ksv_route_reward)]
+        fixed = len(argv)
         # The kart's garage build travels with the race; the stock kart adds nothing to the argv.
         build = race_options.build_of(race)
         if virtual_wall_file:
@@ -260,20 +267,43 @@ class Worker:
             argv.append("")
         if build:
             argv.append(build)
+        if ksv_start > 0:
+            # ksvStart follows the two optional slots above; fill them so it lands in its own place.
+            argv += [""] * (fixed + 2 - len(argv))
+            argv.append(str(ksv_start))
+        if weak_start > 0:
+            # weakStart is the slot after ksvStart; the empty slots before it read as "not set".
+            argv += [""] * (fixed + 3 - len(argv))
+            argv.append(str(weak_start))
         # A remote env process is the same env-server, started by `--sim-for` on another computer and reached over TCP.
         self.sock = remote
         if remote is None:
             configured = os.environ.get("KART_ENV_SERVER")
             command = (["node", "env-server.mjs"] if not configured else
                        [part.strip('"') for part in shlex.split(configured, posix=False)])
-            self.proc = subprocess.Popen([*command, *argv],
-                                         cwd=CLIENT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env,
-                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            # Same arguments, same answers: the native server only needs its scene file in front of them.
+            native = native_engine.command(CLIENT, argv, env) if Worker.engine == "native" and not configured else None
+            launch = lambda start: subprocess.Popen([*start, *argv],
+                                                    cwd=CLIENT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env,
+                                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.proc = launch(native or command)
+            if native:
+                header = self.read_bytes(20)
+                if len(header) == 20 and header[:4] == b"KRL1":
+                    Worker.engines_used.add("native")
+                else:
+                    native_engine.tell("start", "C++ 引擎没有启动成功（原因见上面的输出）；这次训练改用 JS 引擎。")
+                    self.proc.kill()
+                    self.proc.wait(timeout=10)
+                    native, self.proc = None, launch(command)
+            if not native:
+                Worker.engines_used.add("js" if not configured else "custom")
+                header = self.read_bytes(20)
         else:
             self.proc = None
             payload = json.dumps(argv).encode()
             remote.sendall(SIM_MAGIC + struct.pack("<i", len(payload)) + payload)
-        header = self.read_bytes(20)
+            header = self.read_bytes(20)
         if len(header) != 20 or header[:4] != b"KRL1":
             self.close()
             raise SystemExit(f"env server did not start (track {track}); run it by hand with mode 'bench' to see why")
@@ -309,6 +339,16 @@ class Worker:
         if len(data) != 4 * count:
             raise SystemExit("env server exited unexpectedly")
         return np.frombuffer(data, dtype=np.float32)
+
+    def telemetry(self):
+        """驾驶体检 of the first race's last finished episode: {field: value} (bench/race-telemetry.ts)."""
+        self.send(b"T")
+        head = self.read_bytes(4)
+        if len(head) != 4:
+            raise SystemExit("env server exited unexpectedly")
+        count = struct.unpack("<i", head)[0]
+        values = self.read(count) if count else []
+        return dict(zip(TELEMETRY_FIELDS, (float(value) for value in values))) if count == len(TELEMETRY_FIELDS) else {}
 
     def close(self):
         try:
@@ -555,6 +595,18 @@ def encode(action):
     return encode_actions(action.cpu().numpy())
 
 
+# 驾驶体检 the environment counts during a race, in the order of bench/race-telemetry.ts TELEMETRY_FIELDS:
+# (name, digits shown in the RACE line). Nothing here is rewarded; it says where a model wins or loses time.
+TELEMETRY = (("boost_pct", 1), ("dual_pct", 1), ("wall_kmh", 0), ("slow_s", 2), ("path_ratio", 4), ("start_s", 2),
+             ("start_boost", 0), ("drifts", 0), ("drift_s", 3), ("full_s", 2), ("cut_s", 2), ("top_kmh", 0), ("avg_kmh", 1))
+TELEMETRY_FIELDS = tuple(name for name, _ in TELEMETRY)
+
+
+def telemetry_text(values):
+    """The part of a RACE line that carries the telemetry: ' name=value …', empty when the server sent none."""
+    return "".join(f" {name}={values[name]:.{digits}f}" for name, digits in TELEMETRY if name in values)
+
+
 # Positions in the observation (kartrl.ts observe()): what the kart is doing, for the race summary.
 OBS_DRIFTING, OBS_WALL, OBS_MINI_BOOST, OBS_BOOSTER, OBS_EXCEEDING = 7, 15, 16, 17, 21
 
@@ -643,6 +695,9 @@ def drive_race(policy, env, device, deterministic, repeat):
                     return "na" if value is None else f"{value:.3f}"
                 did += (f" last_charge_remaining_m={metric(last_charge)} last_use_remaining_m={metric(last_use)}"
                         f" final_500_s={metric(elapsed - final_500_at if outcome == 'finished' and final_500_at is not None else None)}")
+            # A stand-in env (tests, older helpers) has no telemetry to ask for; the summary is then as before.
+            ask = getattr(env.workers[0], "telemetry", None) if getattr(env, "workers", None) else None
+            did += telemetry_text(ask()) if ask else ""
             return outcome, float(seconds), float(tail[0, 3]), did
 
 
@@ -705,6 +760,9 @@ def main():
     ap.add_argument("--borrow-kart", type=int,
                     help="RECORD ONLY: itemId of the kart whose network weights this run started from (0 = practice kart). "
                          "Does not affect physics or reward; best time always starts fresh and is earned by this kart")
+    ap.add_argument("--borrow-track", default="",
+                    help="RECORD ONLY: id of the other track the --init network was trained on (跨赛道起步). "
+                         "Does not affect physics or reward; the run learns this map's line and its best time starts fresh")
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--gamma", type=float, default=None,
                     help="discount per decision (default 0.997 at --repeat 2, scaled to the same horizon in seconds)")
@@ -773,8 +831,16 @@ def main():
                     help="extra metres per metre gained against the KSV at the same race time (0 = off)")
     ap.add_argument("--ksv-route-reward", type=float, default=0.0,
                     help="extra metres per metre driven near the KSV line (0 = off)")
+    ap.add_argument("--ksv-start", type=float, default=0.0,
+                    help="share of practice resets that begin in a moment of the KSV run: on its line, at its speed (0 = off)")
+    ap.add_argument("--weak-start", type=float, default=0.0,
+                    help="share of practice episodes that start shortly before the sections where this driver has been "
+                         "losing the most time (walls, falls, rescues, stalls), 0–1; the reward is unchanged (0 = off)")
     ap.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto",
                     help="compute device (default: CUDA when available, else the Apple GPU for the network update, else CPU)")
+    ap.add_argument("--engine", choices=native_engine.ENGINES, default=os.environ.get("KART_ENGINE", "js"),
+                    help="physics engine of the env processes: js (node env-server.mjs) or native (the C++ env server of "
+                         "kart-native: the same results, several times faster; a race it cannot run uses js)")
     args = ap.parse_args()
     try:
         race_setting = race_options.normalize(args.mode, args.speed_version, args.speed_tier, args.kart_build)
@@ -824,8 +890,12 @@ def main():
 
     if args.ksv_time_reward < 0 or args.ksv_route_reward < 0:
         ap.error("KSV reward weights must be zero or positive")
-    if not args.ksv_reference and (args.ksv_time_reward > 0 or args.ksv_route_reward > 0):
-        ap.error("--ksv-time-reward / --ksv-route-reward need --ksv-reference")
+    if not 0 <= args.ksv_start <= 1:
+        ap.error("--ksv-start must be between 0 and 1")
+    if not 0 <= args.weak_start <= 1:
+        ap.error("--weak-start must be between 0 and 1")
+    if not args.ksv_reference and (args.ksv_time_reward > 0 or args.ksv_route_reward > 0 or args.ksv_start > 0):
+        ap.error("--ksv-time-reward / --ksv-route-reward / --ksv-start need --ksv-reference")
     if args.ksv_reference:
         reference_path = Path(args.ksv_reference)
         if not reference_path.is_absolute():
@@ -846,10 +916,15 @@ def main():
         if (not isinstance(reference, dict)
                 or str(reference.get("track", "")).lower() != virtual_walls.base_track(args.map).lower()):
             ap.error(f"KSV reference must be for {virtual_walls.base_track(args.map)}")
+        if args.ksv_start > 0 and not reference.get("starts"):
+            ap.error("--ksv-start needs a KSV reference with practice starts; make the reference again from the KSV")
         # A packed worker runs beside the reference file; a direct local run
         # needs its absolute path because env-server starts in the client dir.
         if not PACKED:
             args.ksv_reference = str(reference_path.resolve())
+        print(f"KSV reference {reference.get('source') or reference_path.name}: {(reference.get('timeMs') or 0) / 1000:.3f} s, "
+              f"practice starts {len(reference.get('starts') or [])} (share {args.ksv_start:g}), "
+              f"line reward {args.ksv_route_reward:g}, pace reward {args.ksv_time_reward:g}", flush=True)
 
     name = args.name or args.map
     out = HERE / "runs" / name
@@ -907,6 +982,7 @@ def main():
             ap.error("cannot change --equal-branch-progress on resume; use --init and a new --name")
     out.mkdir(parents=True, exist_ok=True)
     track, about = prepare(args.map)
+    Worker.engine = args.engine
     try:
         virtual_wall_file = virtual_walls.wall_file(args.map)
     except FileNotFoundError as error:
@@ -1014,7 +1090,7 @@ def main():
                       shortcut_penalty=args.shortcut_penalty, shortcut_practice=args.shortcut_practice,
                       shortcut_walls=args.shortcut_walls, race=race_setting,
                       ksv_reference=args.ksv_reference, ksv_time_reward=args.ksv_time_reward,
-                      ksv_route_reward=args.ksv_route_reward,
+                      ksv_route_reward=args.ksv_route_reward, ksv_start=args.ksv_start, weak_start=args.weak_start,
                       virtual_wall_file=str(virtual_wall_file) if virtual_wall_file else "", remote=remote)
 
     remote = accept_remote(args.remote_port, args.remote_workers, args.remote_wait, out / "STOP") if args.remote_workers else []
@@ -1024,6 +1100,7 @@ def main():
     groups = pipeline_groups(len(env.workers), args.pipeline)
     spans = [(lo * env.n, hi * env.n) for lo, hi in groups]
     print(f"map={args.map} track={track} lapLength={env.lap_length:.0f} m envs={B} obsDim={D} device={device} "
+          f"engine={'+'.join(sorted(Worker.engines_used)) or 'js'} "
           f"decision={args.repeat * TICK_S * 1000:.0f} ms "
           f"race={race_options.label(*race_setting)} "
           f"actions={args.steer_choices * 24} heads={heads} "

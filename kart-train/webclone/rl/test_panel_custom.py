@@ -110,7 +110,40 @@ class NewmapCustomTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             newmap.cmd_custom(TRACK, "worker", 1.0, False, settings={"--ksv-time-reward": 1.0})
         with self.assertRaises(SystemExit):
+            newmap.cmd_custom(TRACK, "worker", 1.0, False, settings={"--ksv-start": 0.5})
+        with self.assertRaises(SystemExit):
             newmap.cmd_custom(TRACK, "worker", 1.0, False, ksv_reference="0123456789ab")
+
+    def custom_with_reference(self, reference, settings):
+        ident = "0123456789ab"
+        with tempfile.TemporaryDirectory() as folder:
+            state, pack = Path(folder) / "state", Path(folder) / "pack"
+            (state / "ksv-references").mkdir(parents=True)
+            pack.mkdir()
+            (state / "ksv-references" / f"{ident}.json").write_text(json.dumps(reference), encoding="utf-8")
+            with patch.object(newmap.farm, "STATE", state), patch.object(newmap.farm, "PACK", pack):
+                newmap.cmd_custom(TRACK, "worker", 1.0, False, start="first", settings=settings, ksv_reference=ident)
+
+    def test_ksv_practice_starts_alone_are_enough_for_a_reference(self):
+        self.custom_with_reference({"track": TRACK, "source": "mine.ksv", "starts": [[100, 0, 0, 0, 1, 0, 70, 3, 1]]},
+                                   {"--ksv-start": 0.5})
+        base, args = self.submitted[0]
+        self.assertTrue(base.endswith("-ksv"))
+        self.assertEqual(args[args.index("--ksv-start") + 1], "0.5")
+        self.assertEqual(args[args.index("--ksv-reference") + 1], "ksv-ref-0123456789ab.json")
+        for flag in ("--ksv-time-reward", "--ksv-route-reward"):
+            self.assertNotIn(flag, args)
+
+    def test_ksv_practice_starts_need_a_reference_that_has_them(self):
+        with self.assertRaises(SystemExit):
+            self.custom_with_reference({"track": TRACK, "source": "old.ksv"}, {"--ksv-start": 0.5})
+        with self.assertRaises(SystemExit):
+            self.custom_with_reference({"track": TRACK, "source": "drift.ksv", "starts": []},
+                                       {"--ksv-start": 0.5, "--ksv-route-reward": 0.3})
+        self.assertEqual(self.submitted, [])
+        # The line reward alone still works with such a reference.
+        self.custom_with_reference({"track": TRACK, "source": "old.ksv"}, {"--ksv-route-reward": 0.3})
+        self.assertEqual(len(self.submitted), 1)
 
 
 class SettingsTest(unittest.TestCase):
@@ -197,18 +230,91 @@ class PanelCustomTest(unittest.TestCase):
             panel.act({"action": "continue-job", "job": "old", "hours": 1.5})
         self.ran.assert_called_once_with("custom", TRACK, "worker", "1.5", "--from", "old:last", "--seed", "9")
 
-    def test_continue_job_drops_hidden_ksv_weights_and_their_reference(self):
-        ident = "0123456789ab"
-        old = {"worker": "worker", "status": "done", "args": [
-            "--map", TRACK, "--kart", "1430", "--hours", "1", "--seed", "5",
-            "--ksv-reference", f"ksv-ref-{ident}.json",
-            "--ksv-time-reward", "2", "--ksv-route-reward", "2"]}
-        with patch.object(panel, "hub_data", return_value={"jobs": {"old": old}, "workers": {"worker": {}}}), \
+    def references(self, **stored):
+        """Stored KSV references by id, in a folder of their own."""
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for ident, reference in stored.items():
+            (folder / f"{ident}.json").write_text(json.dumps(reference), encoding="utf-8")
+        self.enterContext(patch.object(panel, "KSV_REFERENCES", folder))
+        panel.CACHE.clear()
+        self.addCleanup(panel.CACHE.clear)
+
+    KSV_JOB = {"worker": "worker", "status": "done", "args": [
+        "--map", TRACK, "--kart", "1430", "--hours", "1", "--seed", "5",
+        "--ksv-reference", "ksv-ref-0123456789ab.json",
+        "--ksv-start", "0.5", "--ksv-route-reward", "0.3"]}
+
+    def test_continue_job_keeps_its_ksv_reference_and_settings(self):
+        self.references(**{"0123456789ab": {"track": TRACK, "source": "vega.ksv", "starts": [[1] * 9]}})
+        with patch.object(panel, "hub_data", return_value={"jobs": {"old": self.KSV_JOB}, "workers": {"worker": {}}}), \
                 patch.object(panel.newmap, "model_of", return_value=("old", "best", Path("model.pt"))):
             panel.act({"action": "continue-job", "job": "old", "hours": 2})
         args = self.ran.call_args.args
-        for flag in ("--ksv-reference", "--ksv-time-reward", "--ksv-route-reward"):
+        self.assertEqual(args[args.index("--ksv-reference") + 1], "0123456789ab")
+        self.assertEqual(args[args.index("--ksv-start") + 1], "0.5")
+        self.assertEqual(args[args.index("--ksv-route-reward") + 1], "0.3")
+
+    def test_continue_job_whose_reference_is_gone_goes_on_without_ksv(self):
+        self.references()
+        with patch.object(panel, "hub_data", return_value={"jobs": {"old": self.KSV_JOB}, "workers": {"worker": {}}}), \
+                patch.object(panel.newmap, "model_of", return_value=("old", "best", Path("model.pt"))):
+            self.assertTrue(panel.act({"action": "continue-job", "job": "old", "hours": 2}))
+        args = self.ran.call_args.args
+        for flag in ("--ksv-reference", "--ksv-start", "--ksv-time-reward", "--ksv-route-reward"):
             self.assertNotIn(flag, args)
+        self.assertEqual(args[args.index("--seed") + 1], "5")
+
+    def test_custom_sends_a_stored_ksv_reference(self):
+        self.references(**{"0123456789ab": {"track": TRACK, "source": "vega.ksv", "starts": [[1] * 9]},
+                           "ba9876543210": {"track": TRACK, "source": "drift.ksv", "starts": []},
+                           "cccccccccccc": {"track": "beach_R01", "source": "beach.ksv", "starts": [[1] * 9]}})
+        panel.act({**self.body, "ksvReference": "0123456789ab", "settings": {"--ksv-start": 0.5, "--ksv-route-reward": 0.3}})
+        args = self.ran.call_args.args
+        self.assertEqual(args[args.index("--ksv-reference") + 1], "0123456789ab")
+        self.assertEqual(args[args.index("--ksv-start") + 1], "0.5")
+        self.ran.reset_mock()
+        for wrong in ({"ksvReference": "0123456789ab"},                                       # nothing to do with it
+                      {"ksvReference": "ffffffffffff", "settings": {"--ksv-start": 0.5}},     # not stored
+                      {"ksvReference": "../secret", "settings": {"--ksv-start": 0.5}},
+                      {"ksvReference": "cccccccccccc", "settings": {"--ksv-start": 0.5}},     # another map
+                      {"ksvReference": "ba9876543210", "settings": {"--ksv-start": 0.5}},     # no clean moment in it
+                      {"settings": {"--ksv-start": 0.5}}):                                    # no reference
+            self.assertFalse(panel.act({**self.body, **wrong})["ok"], wrong)
+        self.ran.assert_not_called()
+        # The line reward alone works with a recording that has no clean moment.
+        self.assertTrue(panel.act({**self.body, "ksvReference": "ba9876543210", "settings": {"--ksv-route-reward": 0.3}}))
+        self.ran.assert_called_once()
+
+    def test_job_rows_name_their_ksv_reference(self):
+        self.references(**{"0123456789ab": {"track": TRACK, "source": "vega.ksv", "player": "VEGA", "timeMs": 93551,
+                                            "starts": [[1] * 9, [2] * 9]}})
+        self.assertEqual(panel.ksv_reference_of(self.KSV_JOB),
+                         {"id": "0123456789ab", "name": "vega.ksv", "player": "VEGA", "time": 93.551, "starts": 2})
+        self.assertIsNone(panel.ksv_reference_of(job()))
+        races = {"behind": [(0.5, "finished", 98.288)], "ahead": [(0.5, "finished", 93.0)], "none": []}
+        data = {"workers": {}, "jobs": {name: dict(self.KSV_JOB) for name in races}}
+        with patch.object(panel.newmap, "races", side_effect=lambda name: races[name]), \
+                patch.object(panel.newmap, "race_collision_counts", return_value=[]), \
+                patch.object(panel, "pace", return_value=None):
+            rows = {row["name"]: row for row in panel.jobs(data)}
+        self.assertEqual(rows["behind"]["ksvReference"]["id"], "0123456789ab")
+        self.assertIn("KSV 参考 vega.ksv（93.551 秒，最好成绩还差 4.74 秒）", rows["behind"]["extras"])
+        self.assertIn("KSV 参考 vega.ksv（93.551 秒，最好成绩已快过它 0.55 秒）", rows["ahead"]["extras"])
+        self.assertIn("KSV 参考 vega.ksv（93.551 秒）", rows["none"]["extras"])
+        self.assertIn("KSV 走线起步 0.5", rows["none"]["extras"])
+
+    def test_reference_choices_are_this_maps_single_driver_recordings(self):
+        def entry(path, track, seconds, players=1, **more):
+            return {"path": path, "name": path, "ok": True, "track": track, "bestSeconds": seconds, "playerCount": players,
+                    "participants": [{"name": f"车手{n}", "kart": 1430} for n in range(players)], **more}
+        scan = {"entries": [entry("slow.ksv", TRACK, 99.5), entry("fast.ksv", "Village_r01", 93.551),
+                            entry("copy.ksv", TRACK, 93.551, duplicateOf="fast.ksv"), entry("many.ksv", TRACK, 90.0, players=3),
+                            entry("other.ksv", "beach_R01", 80.0), {**entry("bad.ksv", TRACK, None), "ok": False}]}
+        with patch.object(panel.ksv_library, "scan", return_value=scan):
+            choices = panel.ksv_reference_choices(TRACK)["choices"]
+        self.assertEqual([row["path"] for row in choices], ["fast.ksv", "slow.ksv"])
+        self.assertEqual(choices[0], {"path": "fast.ksv", "name": "fast.ksv", "player": "车手0", "kart": 1430,
+                                      "kartName": "测试车", "seconds": 93.551})
 
     def test_continue_job_without_ksv_never_adds_ksv_rewards(self):
         old = {"worker": "worker", "status": "done", "args": [

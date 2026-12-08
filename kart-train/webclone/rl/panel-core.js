@@ -21,7 +21,7 @@ const raceTime = value => {
 };
 // 自己配一个训练, as the form holds it. start: undefined until the map's jobs are known, "" from scratch, a job's name for
 // its best model, 任务:last for its last network. values: the setting boxes as typed; an empty box is the standard value.
-const freshCustom = () => ({ start: undefined, machine: null, hours: 1, tag: "", values: {}, switches: {}, pick: "--start-section", positionsOpen: false });
+const freshCustom = () => ({ start: undefined, machine: null, hours: 1, tag: "", values: {}, switches: {}, pick: "--start-section", positionsOpen: false, ksvOn: false, ksvOpen: false, ksv: null });
 const rememberedChoice = (key, choices, fallback) => { const value = localStorage.getItem(key); return choices.includes(value) ? value : fallback; };
 const S = { o: null, staticCatalog: null, staticTrack: null, d: null, environment: null, track: localStorage.getItem("panel.track") || "village_R01", machine: null, hours: { start: 1, next: 2 }, replay: null, lap: 0, progressZoom: 1,
              jobFilter: ["all", "running", "history"].includes(localStorage.getItem("panel.jobFilter")) ? localStorage.getItem("panel.jobFilter") : "running",

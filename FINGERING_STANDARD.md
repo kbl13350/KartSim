@@ -111,6 +111,7 @@
 | `race.build` | 用改装后的车辆跑出时的改装码（`kart-train/webclone/rl/kart_build.py`）；原厂车不写 |
 | `race.dualBoostAuto` | `false`：按“双喷要按出来”的规则跑出；`true`：开着自动双喷跑出，上 AI 榜前要先补上双喷按键 |
 | `race.dualBoostTaps` | 导出或转换时替驾驶者补上的氮气键点按次数 |
+| `race.drivenBy` | `"player"`：这一场是玩家自己开的（离线驾驶页的“录制示范”逐帧记下的按键）；AI 或指法重放跑出的不写。训练面板的“玩家示范”库只收带这个标记并且跑到终点的文件 |
 | `race.flyingPet` | 飞宠配置 |
 | `timing.repeat`、`timing.decisionMs`、`timing.decisionHz`、`timing.actionGranularity` | 模型每几帧决策一次 |
 | `start`、`ticks[i].state` | 车辆状态（位置、速度、气量等 11 个数），用于重放时逐帧核对 |

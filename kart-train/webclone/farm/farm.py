@@ -629,7 +629,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 # Python modules the packed trainer imports next to train.py.
-PACK_PYTHON = ("action_space.py", "race_options.py", "kart_build.py", "farm_benchmark.py", "virtual_walls.py")
+PACK_PYTHON = ("action_space.py", "race_options.py", "kart_build.py", "farm_benchmark.py", "virtual_walls.py",
+               "native_engine.py")
 
 
 def pack(maps):
@@ -649,6 +650,12 @@ def pack(maps):
         shutil.copyfile(train.CLIENT / name, PACK / name)
     for name in PACK_PYTHON:
         shutil.copyfile(HERE.parent / "rl" / name, PACK / name)
+    # The C++ env server and its scene dumper, when this computer has them (rl/native_engine.py). A pack
+    # without them trains with the JS engine whatever a job asks for.
+    try:
+        train.native_engine.pack(train.CLIENT, PACK, (train.CLIENT / "env-server.mjs").stat().st_mtime)
+    except OSError as error:
+        print(f"WARNING the native engine was not packed: {error}", flush=True)
     # Virtual maps are data, not code: one small JSON per wall set.  The pack
     # is flat because workers reject archives that contain directories, so the
     # wall files sit next to train.py under their map ID.

@@ -37,6 +37,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 import config
 import appearance
+import native_engine
 import autopilot as autopilot_plans
 import coach as coach_ai
 import newmap  # noqa: E402  (puts webclone/farm on the path)
@@ -55,6 +56,9 @@ import panel_updates
 import process_lifetime
 import spectate
 import ksv_library
+import ksv_reference
+import demos
+import demo_review
 from replay_library import ReplayLibrary
 from viewer_build import build as build_viewers
 sys.path.append(str(HERE.parent / "live"))
@@ -84,6 +88,7 @@ PAGE_NOVICE = HERE / "panel-novice.js"
 PAGE_COACH = HERE / "panel-coach.js"
 PAGE_REPLAYS = HERE / "panel-replays.js"
 PAGE_SPECTATE = HERE / "panel-spectate.js"
+PAGE_DEMOS = HERE / "panel-demos.js"
 PAGE_JS = HERE / "panel.js"
 RACE_INDEX = config.RACE_VIEWER / "index.html"
 RACE_STYLE = config.RACE_VIEWER / "style.css"
@@ -92,7 +97,7 @@ MAP_BUNDLE = config.CACHE / "workspace" / "maps" / "viewer.js"
 OWN_ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
 KNOB_NAMES = {flag: label for flag, label, *_ in newmap.KNOBS}
 HIDDEN_SETTINGS = {"--shortcut-reward", "--shortcut-penalty", "--shortcut-practice", "--shortcut-walls",
-                   "--equal-branch-progress", "--ksv-time-reward", "--ksv-route-reward"}
+                   "--equal-branch-progress"}
 
 
 def visible_setting(flag):
@@ -353,6 +358,115 @@ def keys_export(name):
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), live_export_filename(data)
 
 
+# 玩家示范复盘: an AI job's best model driven once, as a 指法 dict: {job: (best.pt's stamp, the file)}. Driving it takes a
+# node process and some seconds, and a review may be asked for again and again; a new best model is driven anew.
+JOB_FINGERING = {}
+
+
+def job_fingering(name):
+    version = stamp(farm.RUNS / name / "best.pt")
+    hit = JOB_FINGERING.get(name)
+    if hit and hit[0] == version:
+        return hit[1]
+    data = json.loads(keys_export(name)[0])
+    JOB_FINGERING[name] = (version, data)
+    return data
+
+
+def demo_rows(track=""):
+    """The 玩家示范 library as the page lists it: every demonstration, or one map's."""
+    kart_names = {entry["id"]: entry["name"] for entry in karts()}
+    rows = demos.listing(track=track or None)
+    map_names = track_labels() if rows else {}
+    for row in rows:
+        row["kartName"] = kart_names.get(row["kart"], row["kartName"] or f"车型 {row['kart']}")
+        # the page writes the track id where it has no name for the map; the panel's track table has one
+        row["trackName"] = map_names.get(row["track"].lower()) or row["trackName"] or row["track"]
+    # The AI jobs a demonstration can be compared with: finished models of its map (a virtual-wall map is the map
+    # it is built on), the fastest first.
+    wanted, targets = {row["track"].lower() for row in rows}, {}
+    for job in jobs(hub_data()) if wanted else []:
+        base = newmap.virtual_walls.base_track(job["map"]).lower()
+        if base in wanted and job["model"] and job["best"] is not None:
+            targets.setdefault(base, []).append({"job": job["name"], "kart": job["kart"], "best": job["best"],
+                                                 "kartName": kart_names.get(job["kart"], f"车型 {job['kart']}"),
+                                                 "frequency": job["frequency"], "oldRules": job["oldRules"]})
+    for found in targets.values():
+        found.sort(key=lambda entry: entry["best"])
+    return {"demos": rows, "targets": targets, "folder": str(demos.FOLDER)}
+
+
+def demo_review_of(name, job=None, other=None):
+    """One demonstration against an AI job's best run (`job`) or against another demonstration (`other`), by corner."""
+    first = demos.load(name)
+    info = demos.summary(first)
+    track = info["track"]
+    notes = []
+    if job:
+        row = next((candidate for candidate in jobs(hub_data()) if candidate["name"] == job), None)
+        if row is None:
+            raise ValueError("没有这个训练任务，请刷新面板后再试。")
+        if newmap.virtual_walls.base_track(row["map"]).lower() != track.lower():
+            raise ValueError(f"这个任务练的是 {row['map']}，示范是 {track}：要选同一张图的任务。")
+        second, names = job_fingering(job), ("你", "AI")
+        against = {"job": job, "kart": row["kart"], "seconds": row["best"]}
+    elif other:
+        if other == name:
+            raise ValueError("要选另一份示范来对比。")
+        second, names = demos.load(other), ("这一场", "另一场")
+        against = {"demo": other, **{key: demos.summary(second)[key] for key in ("kart", "seconds")}}
+    else:
+        raise ValueError("请选择要对比的 AI 任务或另一份示范。")
+    theirs = demos.summary(second)
+    if theirs["track"].lower() != track.lower():
+        raise ValueError(f"两场不是同一张图（{track} 和 {theirs['track']}）。")
+    if theirs["laps"] != info["laps"]:
+        raise ValueError(f"两场圈数不同（{info['laps']} 圈和 {theirs['laps']} 圈）。")
+    if theirs["kart"] != info["kart"] or theirs["build"] != info["build"]:
+        notes.append("两场不是同一辆车（或改装不同）：速度上的差别有一部分来自车，走线、漂移和喷气的位置仍然可以比。")
+    if (theirs["region"], theirs["speed"], theirs["personalNitro"]) != (info["region"], info["speed"], info["personalNitro"]):
+        notes.append("两场的速度档或模式不同，用时不能直接比。")
+    try:
+        doc = track_sections(next(entry["track"] for entry in tracks() if entry["track"].lower() == track.lower()))
+    except StopIteration:
+        raise ValueError(f"面板的赛道表里没有 {track}，不能按路程对比。") from None
+    result = demo_review.review(first, second, doc, names)
+    result.update(text=demo_review.text(result), demo={"file": name, **info}, against=against, notes=notes)
+    return result
+
+
+def demo_action(body):
+    """玩家示范: compare one by corner, or delete one."""
+    action = body.get("action")
+    try:
+        if action == "demo-delete":
+            demos.delete(body.get("demo"))
+            return {"ok": True, "text": "已删除这份示范。"}
+        review = demo_review_of(body.get("demo"), body.get("job") or None, body.get("other") or None)
+        return {"ok": True, "text": review["text"], "review": review}
+    except KeysExportBusy as error:
+        return {"ok": False, "text": str(error)}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "text": "让 AI 跑一场用来对比时超时了，请稍后重试。"}
+    except (ValueError, FileNotFoundError, RuntimeError, OSError) as error:
+        return {"ok": False, "text": str(error)}
+
+
+def demo_upload(payload):
+    """A 指法 file the user picks becomes a demonstration: any finished race that carries the kart's state of every tick."""
+    try:
+        data = json.loads(payload.decode("utf-8-sig"))
+    except (UnicodeError, ValueError):
+        raise ValueError("文件不是有效的 JSON。") from None
+    reason = demos.problem(data)
+    if reason:
+        raise ValueError(reason)
+    name = demos.save(data, player_only=False)
+    return {"ok": True, "file": name, **demos.summary(data),
+            "text": f"已存入玩家示范：{name}"
+                    + ("" if demos.summary(data)["player"] else "（文件没有标明是玩家自己开的，按你的选择收下）")}
+
+
 def fingering_file(payload, mode):
     """指法标准 for one uploaded file: a report (mode check), or the standard / slimmed file to download.
 
@@ -390,6 +504,106 @@ def fingering_file(payload, mode):
 def ksv_node():
     bundled = config.TOOLS / "node" / ("node.exe" if os.name == "nt" else "node")
     return str(bundled) if bundled.is_file() else shutil.which("node")
+
+
+KSV_REFERENCES = farm.STATE / "ksv-references"
+KSV_REFERENCE_ID = re.compile(r"[0-9a-f]{12}")
+
+
+def ksv_reference_make(payload, track, filename):
+    """Validate one KSV of this map and store the compact reference the trainer reads (KSV 路线学习)."""
+    if not payload or len(payload) > 32 * 1024 * 1024:
+        raise ValueError("KSV 文件为空或超过 32 MB。")
+    if track not in {row["track"] for row in tracks()}:
+        raise ValueError("这张地图不能训练，请刷新面板后重试。")
+    node = ksv_node()
+    if not node:
+        raise RuntimeError("找不到 Node.js，请重新运行项目安装程序后再试。")
+    import train
+    base_track = newmap.virtual_walls.base_track(track)
+    train.prepare(track)
+    with tempfile.TemporaryDirectory(prefix="kart-ksv-ref-") as scratch_name:
+        scratch = Path(scratch_name)
+        source, stamps_path = scratch / "reference.ksv", scratch / "stamps.json"
+        source.write_bytes(payload)
+        info = subprocess.run([node, "ksv-info.mjs", str(source), base_track, str(stamps_path)],
+                              cwd=newmap.CLIENT, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=60)
+        if info.returncode:
+            raise ValueError("这个文件读不出来，它可能不是 KSV 录像。")
+        found_track = re.search(r"\btrack=(\S+)", info.stdout)
+        found_time = re.search(r"\btime=([0-9.]+) s", info.stdout)
+        found_stamps = re.search(r"\bstamps=(\d+)", info.stdout)
+        found_player = re.search(r'\bplayer=("(?:[^"\\]|\\.)*")', info.stdout)
+        if not found_track or not found_time or not found_stamps:
+            raise ValueError("KSV 读取结果不完整，请重新导出后再试。")
+        if found_track.group(1).lower() != base_track.lower():
+            raise ValueError(f"这份 KSV 是 {found_track.group(1)} 的，不是当前地图 {base_track}。")
+        if int(found_stamps.group(1)) < 10:
+            raise ValueError("KSV 里的采样点太少，无法作为参考。")
+        try:
+            stamps = json.loads(stamps_path.read_text("utf-8"))
+        except (OSError, ValueError):
+            raise ValueError("KSV 的轨迹读不出来，请重新导出后再试。") from None
+    name = Path(str(filename or "")).name or "reference.ksv"
+    reference = ksv_reference.build(base_track, name, round(float(found_time.group(1)) * 1000), stamps,
+                                    track_sections(track)["sections"])
+    try:
+        reference["player"] = json.loads(found_player.group(1)) if found_player else ""
+    except ValueError:
+        reference["player"] = ""
+    ident = hashlib.sha256(payload).hexdigest()[:12]
+    KSV_REFERENCES.mkdir(parents=True, exist_ok=True)
+    saved = KSV_REFERENCES / f"{ident}.json"
+    temporary = saved.with_name(saved.name + ".tmp")
+    temporary.write_text(json.dumps(reference, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    temporary.replace(saved)
+    return {"ok": True, **ksv_reference_summary(ident, reference), "track": base_track,
+            "stamps": reference["stampCount"], "progress": reference["finishProgress"], "points": len(reference["line"])}
+
+
+def ksv_reference_choices(track):
+    """The KSV library's single-driver recordings of this map, fastest first: what a reference can be picked from."""
+    base = newmap.virtual_walls.base_track(str(track or "")).lower()
+    names = {entry["id"]: entry["name"] for entry in karts()}
+    rows = []
+    for entry in ksv_library.scan()["entries"]:
+        if (not entry.get("ok") or entry.get("duplicateOf") or str(entry.get("track", "")).lower() != base
+                or entry.get("playerCount") != 1):
+            continue
+        driver = entry["participants"][0]
+        rows.append({"path": entry["path"], "name": entry["name"], "player": driver.get("name") or "",
+                     "kart": driver.get("kart"), "kartName": names.get(driver.get("kart"), ""),
+                     "seconds": entry.get("bestSeconds")})
+    rows.sort(key=lambda row: (row["seconds"] is None, row["seconds"] or 0, row["name"]))
+    return {"ok": True, "choices": rows}
+
+
+def ksv_reference_summary(ident, reference):
+    """What the page shows of a stored reference."""
+    return {"id": ident, "name": reference.get("source") or "reference.ksv", "player": reference.get("player") or "",
+            "time": (reference.get("timeMs") or 0) / 1000, "starts": len(reference.get("starts") or [])}
+
+
+def ksv_reference_stored(ident):
+    """The stored reference with this id, or None."""
+    if not isinstance(ident, str) or not KSV_REFERENCE_ID.fullmatch(ident):
+        return None
+    try:
+        reference = json.loads((KSV_REFERENCES / f"{ident}.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    return reference if isinstance(reference, dict) else None
+
+
+def ksv_reference_of(job):
+    """The reference a job trains with: {id, name, player, time, starts}, or None."""
+    match = re.fullmatch(r"ksv-ref-([0-9a-f]{12})\.json", newmap.option(job, "--ksv-reference", "") or "")
+    if not match:
+        return None
+    reference = cached(("ksv_reference", match.group(1)), stamp(KSV_REFERENCES / f"{match.group(1)}.json"),
+                       lambda: ksv_reference_stored(match.group(1)))
+    return ksv_reference_summary(match.group(1), reference or {})
 
 
 def ksv_host(track, folder, kart=None):
@@ -1177,6 +1391,7 @@ def pace(name, job):
 def jobs(data):
     rows = []
     evolution_chains = {}
+    map_names = None  # read once, and only when a job names another track
     for name, job in data["jobs"].items():
         races = cached(("races", name), stamp(farm.RUNS / name / "log.txt"), lambda: newmap.races(name))
         collisions = cached(("collisions", name), stamp(farm.RUNS / name / "log.txt"),
@@ -1214,13 +1429,29 @@ def jobs(data):
             evolution = spectate.evolution_count(name, data, evolution_chains)
         except ValueError:
             evolution = 0
+        reference = ksv_reference_of(job)
+        if reference:
+            # How far the job's best race is from the recording it learns from (another kart's time is only a guide).
+            best = min(finished, default=None)
+            gap = "" if best is None or not reference["time"] else (
+                f"，最好成绩还差 {best - reference['time']:.2f} 秒" if best > reference["time"]
+                else f"，最好成绩已快过它 {reference['time'] - best:.2f} 秒")
+            extras.append(f"KSV 参考 {reference['name']}（{reference['time']:.3f} 秒{gap}）")
+        borrow_track = newmap.borrow_track_of(job)
+        if borrow_track:
+            map_names = track_labels() if map_names is None else map_names
+            extras.append(f"跨赛道起步：{track_label(borrow_track, map_names)} 的模型")
         rows.append({"name": name, "map": newmap.option(job, "--map", "village_R01"), "kart": newmap.kart_of(job),
-                     "repeat": repeat, "frequency": frequency.label(repeat),
+                     "repeat": repeat, "frequency": frequency.label(repeat), "ksvReference": reference,
                      "mode": race[0], "speedVersion": race[1], "speedTier": race[2],
                      "build": race_options.build_of(race),
                      "buildLabel": kart_build.label(race_options.build_of(race)) if race_options.build_of(race) else "",
                      "speed": race_options.label(*race[:3]),
-                     "stage": 2 if newmap.option(job, "--init") else 1,
+                     "stage": 2 if newmap.continuing(job) else 1,
+                     # 跨赛道起步: the other track this run's start was trained on; its own first finished timed race
+                     # (hours into the run) is what it is compared by with a from-scratch run of the same map.
+                     "borrowTrack": borrow_track or None,
+                     "firstFinish": next((hours for hours, outcome, _ in races if outcome == "finished"), None),
                      "machine": job["worker"], "status": status, "statusText": "已导入" if job.get("imported") else newmap.status_text(job),
                      "error": job.get("error"),
                      "imported": job.get("imported"),
@@ -1246,7 +1477,8 @@ def overview_job(row, kart_names, map_names):
         "name", "map", "kart", "machine", "status", "statusText", "active", "planned",
         "hours", "best", "seed", "started", "ended", "stage", "recent", "collisions", "resources",
         "oldRules", "model", "last", "imported", "extras", "finishMode", "repeat", "frequency", "error",
-        "mode", "speedVersion", "speedTier", "build", "buildLabel", "speed", "evolution")}
+        "mode", "speedVersion", "speedTier", "build", "buildLabel", "speed", "evolution", "ksvReference",
+        "borrowTrack", "firstFinish")}
     result.update({
         "kartName": kart_names.get(row["kart"], f"车型 {row['kart']}"),
         "mapName": map_names.get(row["map"].lower(), row["map"]),
@@ -1784,7 +2016,7 @@ def overview(kart=0, global_only=False, race=race_options.DEFAULT):
                         "stage", "status", "statusText", "extras", "finishMode", "pace", "recent",
                         "collisions", "resources", "oldRules", "init", "start", "imported", "last",
                         "model", "lastUpdate", "repeat", "frequency", "mode", "speedVersion", "speedTier",
-                        "build", "buildLabel", "speed", "evolution")}
+                        "build", "buildLabel", "speed", "evolution", "borrowTrack", "firstFinish")}
                     | {"active": True, "lastRace": row["races"][-1] if row.get("races") else None,
                        "races": row.get("races") or [],
                        "recentTimes": [seconds for _, outcome, seconds in (row.get("races") or [])
@@ -1947,6 +2179,43 @@ def borrowable(track, kart, repeat=frequency.DEFAULT_REPEAT, race=race_options.D
             for k, s in sorted(by_kart.items(), key=lambda item: (item[0] != kart, item[1]))]
 
 
+def track_labels():
+    """{track id in lower case: its name as the picker shows it}; a track the table has no name for is left out."""
+    return {row["track"].lower(): row["name"] for row in newmap.maps() if row.get("name")}
+
+
+def track_label(track, names=None):
+    """A track's name; its id when the table has no name for it."""
+    return (track_labels() if names is None else names).get(str(track).lower()) or str(track)
+
+
+def cross_starts(track, kart, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT, data=None, rows=None):
+    """Models of OTHER tracks a run on this track can start from (跨赛道起步): the fastest job of every map and kart.
+
+    newmap.cross_start_problem() decides what qualifies: a finished (or imported) model of the same decision
+    rhythm, mode and speed. This kart's models come first, then the others, each group in map order.
+    """
+    data = hub_data() if data is None else data
+    race = race_options.normalize(*race)
+    kart_names = {entry["id"]: entry["name"] for entry in karts()}
+    map_names = track_labels()
+    best = {}
+    for row in jobs(data) if rows is None else rows:
+        name, job = row["name"], data["jobs"].get(row["name"])
+        if not job or not row.get("model") or newmap.cross_start_problem(name, job, track, repeat, race):
+            continue
+        key = (row["map"].lower(), row["kart"])
+        seconds = row["best"] if row.get("best") is not None else math.inf
+        if key not in best or seconds < best[key][0]:
+            best[key] = (seconds, row)
+    found = [{"job": row["name"], "map": row["map"], "mapName": track_label(row["map"], map_names), "kart": row["kart"],
+              "kartName": kart_names.get(row["kart"], f"车型 {row['kart']}"), "sameKart": row["kart"] == kart,
+              "seconds": row.get("best"), "imported": bool(row.get("imported")), "oldRules": bool(row.get("oldRules")),
+              "buildLabel": row.get("buildLabel") or ""}
+             for _, row in best.values()]
+    return sorted(found, key=lambda entry: (not entry["sameKart"], entry["mapName"], entry["kartName"]))
+
+
 def replay_job(ms, names):
     """The job a replay was driven by, when it is one of `names`: newmap.py replay leaves the model it raced beside the
     replay as <job>-<seconds>s.pt."""
@@ -1959,7 +2228,8 @@ def detail(track, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEF
     row = next(row for row in tracks() if row["track"] == track)
     holds, current, own = own_recording(track)
     data = hub_data()
-    all_map_rows = [job for job in jobs(data) if job["map"].lower() == track.lower()]
+    every_row = jobs(data)
+    all_map_rows = [job for job in every_row if job["map"].lower() == track.lower()]
     race_rows = [job for job in all_map_rows if row_race(job) == race]
     rows = [job for job in race_rows if job["kart"] == kart]
     kart_names = {entry["id"]: entry["name"] for entry in karts()}
@@ -2003,6 +2273,7 @@ def detail(track, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEF
             "probe": {"replays": probes, "eligible": bool(first_checkpoint), "source": first_checkpoint},
             "latestFirst": {"name": first, "seconds": newmap.best_seconds(first)} if first else None,
             "borrowable": borrowable(track, kart, repeat, race),
+            "crossStarts": cross_starts(track, kart, repeat, race, data, every_row),
             "game": {"holds": holds, "file": current.name if current else None, "backups": len(newmap.game_recording(track)[1]),
                      "ai": seconds_of(current, track) if holds == "ai" else None, "own": seconds_of(own, track) if own else None}}
 
@@ -2140,7 +2411,7 @@ def coach():
 
 def coach_job_settings(job):
     """({setting: value} a job ran with, the switches it had on), of what the coach may change."""
-    continuing = bool(newmap.option(job, "--init"))
+    continuing = newmap.continuing(job)
     settings = {}
     for flag, _, kind, *_ in coach().knobs:
         standard = newmap.standard(flag, continuing)
@@ -2189,7 +2460,9 @@ def coach_gather(name):
             "lapLengthM": int(lap[1]) if lap else None,
             "kart": kart_names.get(row["kart"], f"车型 {row['kart']}"), "race": row["speed"],
             "decisionsPerSecond": row["frequency"],
-            "stage": "从零开始（第一步）" if row["stage"] == 1 else "从已有模型接着练",
+            "stage": (f"第一步，跨赛道起步：网络来自 {track_label(row['borrowTrack'])} 上练好的模型，"
+                      "继承了驾驶操作，这张图的走线要重新学" if row.get("borrowTrack")
+                      else "从零开始（第一步）" if row["stage"] == 1 else "从已有模型接着练"),
             "startedFrom": origin, "status": row["statusText"],
             "trainedHours": row["hours"], "plannedHours": row["planned"]}
     settings, switches = coach_job_settings(job)
@@ -2204,7 +2477,9 @@ def coach_gather(name):
     history = []
     for other in earlier:
         own_settings, own_switches = coach_job_settings(data["jobs"][other["name"]])
-        history.append({"job": other["name"], "stage": "第一步" if other["stage"] == 1 else "接着练",
+        history.append({"job": other["name"],
+                        "stage": ("第一步（跨赛道起步）" if other.get("borrowTrack")
+                                  else "第一步" if other["stage"] == 1 else "接着练"),
                         "startedFrom": other["start"][0] if other.get("start") else None,
                         "hours": other["hours"], "bestS": other["best"],
                         "recentMedianS": (other.get("recent") or {}).get("median"),
@@ -2300,7 +2575,10 @@ def autopilot():
                 best_job=autopilot_best_job, job_best=newmap.best_seconds,
                 coach_ready=lambda: coach().configured(),
                 coach_ask=lambda name: coach().request(name, lambda: coach_gather(name)),
-                coach_state=coach_status)
+                coach_state=coach_status,
+                # 学习链: the stages a plan without a coach goes through after 打基础 (newmap.py CHAIN).
+                chain=[{"key": stage["key"], "label": stage["label"], "goal": stage["goal"]} for stage in newmap.CHAIN[1:]],
+                chain_hours=newmap.chain_hours)
         return AUTOPILOT
 
 
@@ -2312,7 +2590,7 @@ def coach_summary():
 
 def autopilot_view(rows):
     return {"plans": autopilot().view({row["name"]: row for row in rows}), "presets": autopilot_plans.presets(),
-            "watching": AUTOPILOT_WATCHING}
+            "watching": AUTOPILOT_WATCHING, "chain": newmap.chain_view()}
 
 
 def autopilot_action(body):
@@ -2342,7 +2620,9 @@ def autopilot_action(body):
         return {"ok": False, "text": f"{error} 刷新网页后再试。"}
     return autopilot().start(track, kart, str(body.get("preset") or autopilot_plans.DEFAULT_PRESET), repeat, race,
                              names={"track": row.get("name") or track, "kart": kart_row.get("name") or ""},
-                             coach=body.get("coach") is True)
+                             coach=body.get("coach") is True,
+                             # The 学习链 is how a plan trains unless the page asks for the two classic steps.
+                             chain=body.get("chain") is not False)
 
 
 def launch(what):
@@ -2407,6 +2687,8 @@ def act(body):
         return autopilot_action(body)
     if str(body.get("action") or "") in ("coach-advise", "coach-test"):
         return coach_action(body)
+    if str(body.get("action") or "") in ("demo-review", "demo-delete"):
+        return demo_action(body)
     action, track, data = body.get("action"), body.get("track"), hub_data()
     if action == "job-replay":
         source = str(body.get("source") or "best")
@@ -2482,10 +2764,23 @@ def act(body):
             if not advised:
                 return {"ok": False, "text": "没有找到 AI 教练对这次训练的建议：先点“让教练分析”。"}
             settings, switches = coach_ai.apply(advised["advice"], settings, switches)
+        staged = None
+        if body.get("stage") is not None:
+            # A stage of the 学习链 (一键训练): that stage's rewards, penalties and practice starts on the job's own settings.
+            staged = newmap.chain_stage(body["stage"])
+            if not staged or staged is newmap.CHAIN[0]:
+                return {"ok": False, "text": "学习链里没有这一段可以接着练，刷新网页后再试。"}
+            settings, switches = newmap.chain_apply(staged, settings, switches)
+        # A job that learns from a KSV keeps its reference; without one its KSV settings mean nothing.
+        reference = ksv_reference_of(job)
+        if not reference or not ksv_reference_stored(reference["id"]):
+            reference = None
+            settings = {flag: value for flag, value in settings.items() if flag not in newmap.KSV_KNOBS}
         result = act({"action": "custom", "track": job_track, "machine": machine, "hours": hours, "kart": kart,
                       "start": start, "settings": settings, "switches": switches, "repeat": repeat,
+                      "ksvReference": reference["id"] if reference else None,
                       **race_options.fields(race),
-                      **({"tag": "coach"} if advised else {})})
+                      **({"tag": "coach"} if advised else {"tag": newmap.chain_tag(staged)} if staged else {})})
         if advised and result.get("ok"):
             created = autopilot_plans.DISPATCHED.search(result.get("text") or "")
             if created:
@@ -2600,6 +2895,15 @@ def act(body):
             if name not in data["jobs"] or which not in ("", "last"):
                 return {"ok": False, "text": "起点任务面板不认识，刷新网页再选一次。"}
             args += ["--from", str(body["start"])]
+        if body.get("crossTrack"):
+            # 跨赛道起步: only a model the form's list offers; newmap.py custom checks it once more.
+            name = str(body.get("start") or "").partition(":")[0]
+            if not name:
+                return {"ok": False, "text": "跨赛道起步要先选一个其他赛道上练好的模型。"}
+            problem = newmap.cross_start_problem(name, data["jobs"][name], track, repeat, race)
+            if problem:
+                return {"ok": False, "text": problem}
+            args.append("--cross-track")
         kinds = {flag: kind for flag, _, kind, *_ in newmap.KNOBS}
         settings = dict(body.get("settings") or {})
         if any(not visible_setting(flag) for flag in settings):
@@ -2611,8 +2915,21 @@ def act(body):
                     or (kinds[flag] is int and value != int(value))):
                 return {"ok": False, "text": "有一项设置面板不认识，或者填的不是数，刷新网页再填一次。"}
             args += [flag, str(int(value)) if kinds[flag] is int else repr(float(value))]
-        if body.get("ksvReference"):
-            return {"ok": False, "text": "KSV 参考奖励已关闭，请刷新网页后再派单。"}
+        reference_id = str(body.get("ksvReference") or "")
+        ksv_weight = sum(float(settings.get(flag, 0) or 0) for flag in newmap.KSV_KNOBS)
+        if reference_id:
+            reference = ksv_reference_stored(reference_id)
+            if not reference:
+                return {"ok": False, "text": "找不到这份 KSV 参考，请在“KSV 路线学习”里重新选择。"}
+            if str(reference.get("track", "")).lower() != newmap.virtual_walls.base_track(track).lower():
+                return {"ok": False, "text": f"这份 KSV 属于 {reference.get('track')}，不是当前地图。"}
+            if ksv_weight <= 0:
+                return {"ok": False, "text": "选了 KSV 参考，但走线起步、路线奖励和速度奖励都是 0；至少把一项设成大于 0。"}
+            if float(settings.get("--ksv-start", 0) or 0) > 0 and not reference.get("starts"):
+                return {"ok": False, "text": "这份 KSV 里没有可用的走线起步点（整场几乎都在漂移）；把“KSV 走线起步”设为 0，或换一份 KSV。"}
+            args += ["--ksv-reference", reference_id]
+        elif ksv_weight > 0:
+            return {"ok": False, "text": "KSV 走线起步或奖励大于 0，但还没有选择参考 KSV。"}
         for flag in body.get("switches") or []:
             if flag not in {name for name, *_ in newmap.SWITCHES} or not visible_setting(flag):
                 return {"ok": False, "text": "有一个开关面板不认识，刷新网页再选一次。"}
@@ -2758,6 +3075,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, PAGE_REPLAYS.read_bytes(), "text/javascript; charset=utf-8")
             elif url.path == "/panel-spectate.js":
                 self.reply(200, PAGE_SPECTATE.read_bytes(), "text/javascript; charset=utf-8")
+            elif url.path == "/panel-demos.js":
+                self.reply(200, PAGE_DEMOS.read_bytes(), "text/javascript; charset=utf-8")
             elif url.path == "/panel.js":
                 self.reply(200, PAGE_JS.read_bytes(), "text/javascript; charset=utf-8")
             elif url.path == "/api/panel-health":
@@ -2768,12 +3087,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, static_catalog())
             elif url.path == "/api/ksv-library":
                 self.reply(200, ksv_library.scan(force=query.get("force") == "1"))
+            elif url.path == "/api/ksv-reference-choices":
+                self.reply(200, ksv_reference_choices(query.get("track", "")))
             elif url.path == "/api/overview":
                 self.reply(200, overview(kart, "kart" not in query, query_race(query)))
             elif url.path == "/api/environment":
                 self.reply(200, environment_status())
             elif url.path == "/api/appearance":
                 self.reply(200, {"settings": appearance.load(), "catalog": appearance.catalog()})
+            elif url.path == "/api/engine":
+                # 物理引擎: which env server the trainings dispatched from here run on (rl/native_engine.py).
+                self.reply(200, native_engine.status(newmap.CLIENT))
             elif url.path == "/api/updates":
                 self.reply(200, panel_updates.status())
             elif url.path == "/api/update-guide":
@@ -2909,6 +3233,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200 if found else 404, found or {"error": "没有这个录像"})
             elif url.path == "/api/sections":
                 self.reply(200, track_sections(query.get("track", "")))
+            elif url.path == "/api/demos":
+                self.reply(200, demo_rows(query.get("track", "")))
+            elif url.path == "/api/demo-download":
+                try:
+                    file = demos.path_of(query.get("demo", ""))
+                except ValueError as error:
+                    return self.reply(404, {"error": str(error)})
+                data = file.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{quote(file.name, safe="._-")}"')
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
             elif url.path == "/api/coach":
                 self.reply(200, coach().public())
             elif url.path == "/api/coach-advice":
@@ -3008,6 +3347,17 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, UnicodeError) as error:
                     return self.reply(400, {"error": str(error)})
                 return self.reply(200, {"settings": settings})
+            if self.path == "/api/engine":
+                if (origin and origin not in OWN_ORIGINS) or self.headers.get_content_type() != "application/json":
+                    return self.reply(403, {"error": "forbidden"})
+                try:
+                    size = int(self.headers.get("Content-Length", 0))
+                    if not 0 < size <= 256:
+                        raise ValueError("引擎设置请求大小无效。")
+                    native_engine.save_setting(json.loads(self.rfile.read(size)).get("engine"))
+                except (ValueError, UnicodeError, AttributeError) as error:
+                    return self.reply(400, {"error": str(error)})
+                return self.reply(200, native_engine.status(newmap.CLIENT))
             if self.path == "/api/appearance":
                 if (origin and origin not in OWN_ORIGINS) or self.headers.get_content_type() != "application/json":
                     return self.reply(403, {"error": "forbidden"})
@@ -3055,7 +3405,29 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/ksv-reference":
                 if origin and origin not in OWN_ORIGINS:
                     return self.reply(403, {"error": "请求来源不正确，请从本机面板重试。"})
-                return self.reply(400, {"error": "KSV 参考奖励已关闭，不再接受上传。"})
+                # The page sends either the file itself, or the name of one already in the KSV library.
+                try:
+                    size = int(self.headers.get("Content-Length", 0))
+                    if size <= 0 or size > 32 * 1024 * 1024:
+                        return self.reply(413, {"error": "KSV 文件为空或超过 32 MB。"})
+                    kind = self.headers.get("Content-Type", "").split(";")[0]
+                    payload = self.rfile.read(size)
+                    if len(payload) != size:
+                        return self.reply(400, {"error": "上传内容不完整，请重试。"})
+                    if kind == "application/json":
+                        request = json.loads(payload)
+                        if not isinstance(request, dict):
+                            return self.reply(400, {"error": "请求格式不正确。"})
+                        path = ksv_library._safe_path(request.get("library"))
+                        if not path.is_file():
+                            return self.reply(400, {"error": "KSV 文件库里没有这个文件，请重新扫描后再选。"})
+                        return self.reply(200, ksv_reference_make(path.read_bytes(), str(request.get("track") or ""), path.name))
+                    if kind != "application/octet-stream":
+                        return self.reply(400, {"error": "请上传 KSV 文件。"})
+                    return self.reply(200, ksv_reference_make(payload, unquote(self.headers.get("X-Track", "")),
+                                                              unquote(self.headers.get("X-KSV-Filename", ""))))
+                except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+                    return self.reply(400, {"error": str(error) or "KSV 参考读取失败。"})
             if self.path == "/api/replay-delete":
                 if origin and origin not in OWN_ORIGINS:
                     return self.reply(403, {"error": "请求来源不正确，请从本机面板重试。"})
@@ -3235,6 +3607,21 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, RuntimeError) as error:
                     return self.reply(500, {"error": str(error)})
                 return self.reply(200, result)
+            if self.path == "/api/demo-upload":
+                if origin and origin not in OWN_ORIGINS:
+                    return self.reply(403, {"error": "请求来源不正确，请从本机面板重试。"})
+                try:
+                    size = int(self.headers.get("Content-Length", 0))
+                    if size <= 0 or size > demos.MAX_BYTES:
+                        return self.reply(413, {"error": "指法文件为空或超过 32 MB。"})
+                    payload = self.rfile.read(size)
+                    if len(payload) != size:
+                        return self.reply(400, {"error": "上传内容不完整，请重试。"})
+                    return self.reply(200, demo_upload(payload))
+                except ValueError as error:
+                    return self.reply(400, {"error": str(error)})
+                except OSError as error:
+                    return self.reply(500, {"error": str(error)})
             if self.path == "/api/fingering":
                 if origin and origin not in OWN_ORIGINS:
                     return self.reply(403, {"error": "请求来源不正确，请从本机面板重试。"})

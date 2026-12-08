@@ -50,7 +50,10 @@ RACE_FIELD = re.compile(r"(\w+)=(-?[\d.]+)%?(?=\s|$)")
 # log name -> name in the digest
 RACE_FIELDS = {"boosters": "boosters", "mini_boosts": "miniBoosts", "exceeds": "exceeds", "drifting": "driftingPct",
                "collisions": "collisions", "end_nitro": "endNitro", "end_gauge": "endGauge",
-               "final_500_s": "final500S"}
+               "final_500_s": "final500S",
+               # 驾驶体检 (train.py TELEMETRY): where the race won or lost its time.
+               "boost_pct": "boostPct", "wall_kmh": "wallKmh", "slow_s": "slowS", "path_ratio": "pathRatio",
+               "start_s": "startS", "full_s": "fullS", "cut_s": "cutS", "avg_kmh": "avgKmh"}
 
 
 class CoachError(Exception):
@@ -199,7 +202,7 @@ def system_prompt(knobs, switches):
 记录里的字段：
 - task：这次训练的基本情况。settings：它用的设置。switchesOn：打开的开关。
 - result：计时赛汇总（秒）。firstQuarterMedianS 和 lastQuarterMedianS 是前四分之一和后四分之一完赛成绩的中位数，两者接近说明后半程没有进步。
-- timeline：按时间抽样的计时赛。h 训练到第几小时，s 用时秒，m 跑了多少米，boosters 用氮气次数，miniBoosts 小喷次数，exceeds 三段加速成功次数，driftingPct 漂移时间占比，collisions 碰墙的拍数（一拍 0.032 秒），endNitro 和 endGauge 是过线时剩下的氮气瓶数和气槽（剩得多说明最后一段浪费了），final500S 是最后 500 米用时。
+- timeline：按时间抽样的计时赛。h 训练到第几小时，s 用时秒，m 跑了多少米，boosters 用氮气次数，miniBoosts 小喷次数，exceeds 三段加速成功次数，driftingPct 漂移时间占比，collisions 碰墙的拍数（一拍 0.032 秒），endNitro 和 endGauge 是过线时剩下的氮气瓶数和气槽（剩得多说明最后一段浪费了），final500S 是最后 500 米用时。较新的训练还有“驾驶体检”：boostPct 全场处于氮气加速的时间占比（%），wallKmh 全场撞墙掉的车速总和（km/h，一次撞停大约掉 130，约等于丢 1.2 秒），slowS 低于本场中位车速六成的秒数，pathRatio 实际行驶路程÷赛道路程（越小走线越短，好的走线会小于 1），startS 从发车到跑出 200 米的用时，fullS 氮气瓶存满的秒数（存满时再集的气是白集的），cutS 被提前断掉的氮气秒数，avgKmh 平均车速。
 - recentAverages：最近 {RECENT} 场计时赛这些数字的平均。bestRace：最快那一场。
 - learning：训练过程抽样。entropy 是策略熵（越低动作越固定，降得很低说明它不再尝试新跑法），kl 是每轮策略的变化量，fell 和 stalled 是练习局里掉出赛道和卡住的比例，episodeMps 是练习局平均速度（米/秒）。
 - rollbacks：触发了几次回滚。

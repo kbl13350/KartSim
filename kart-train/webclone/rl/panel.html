@@ -17,6 +17,7 @@
     <button type="button" role="tab" data-view="current" aria-selected="false">当前任务</button>
     <button type="button" role="tab" data-view="history" aria-selected="false">历史任务</button>
     <button type="button" role="tab" data-view="spectate" aria-selected="false">赛事观看</button>
+    <button type="button" role="tab" data-view="demos" aria-selected="false">示范复盘</button>
     <button type="button" role="tab" data-view="dimensions" aria-selected="false">当前维度</button>
   </nav>
   <div class="pageTools"><div class="liveTop" id="liveTop" aria-label="游戏本体与 AI 司机"><div class="liveTopControls off"><span class="liveTopState"><i></i><b>游戏本体 / AI 司机</b><span>读取中…</span></span></div></div><button type="button" class="pageTool coachTool" id="coachTool" data-act="coach-open" title="接入 DeepSeek / OpenAI，让 AI 分析训练成绩、安排下一轮">AI 教练</button><button type="button" class="pageTool" data-act="maps-open">地图分段</button><button type="button" class="pageTool" data-act="diagnostics-open">服务诊断</button><button type="button" class="pageTool" data-act="appearance-open">外观设置</button></div>
@@ -51,11 +52,11 @@
           <label class="taskConfigItem"><span>模式</span><select id="taskModeSelect" aria-label="模式" title="个人赛或组队赛；组队赛会启用组队加速物理"><option value="个人">个人</option></select></label>
           <label class="taskConfigItem"><span class="taskConfigLabel">速度版本<button type="button" class="taskHelp" data-act="speed-help-open" aria-label="查看速度版本说明" title="查看速度版本说明">?</button></span><select id="taskSpeedSelect" aria-label="速度版本" title="速度档位会同时影响训练物理、AI 司机和回放"></select></label>
           <label class="taskConfigItem"><span>操作频率</span><select id="taskFreqSelect" aria-label="操作频率" title="每拍决策覆盖的物理时间；越低越省算力，但越难跑细"></select></label>
-          <label class="taskConfigItem"><span>预留选项</span><select id="taskReserveSelect" aria-label="预留选项" title="暂未开放" disabled><option id="taskReserveValue" value="pending">待定</option></select></label>
+          <label class="taskConfigItem"><span>物理引擎</span><select id="taskEngineSelect" aria-label="物理引擎" title="训练时模拟比赛用哪个物理引擎。两种引擎逐拍算出的结果相同，C++ 原生快几倍"><option value="js">JS（原版）</option><option id="taskEngineNative" value="native">C++ 原生（更快）</option></select></label>
         </div>
         <div class="noviceSide" id="noviceSide" aria-label="训练时长与开始" hidden></div>
       </div>
-      <p class="taskDraftNote">模式、速度和操作频率都已参与派单与成绩隔离；车辆改装在“选车”里设置，同样参与隔离；预留选项暂未开放。</p>
+      <p class="taskDraftNote">模式、速度和操作频率都已参与派单与成绩隔离；车辆改装在“选车”里设置，同样参与隔离；物理引擎只决定训练跑得多快，两种引擎逐拍算出的结果相同，成绩不分开，选了以后新派出的训练都用它。</p>
       <details class="noviceHelp" id="noviceHelp" hidden>
         <summary>第一次用？一分钟看懂</summary>
         <div class="noviceHelpBody">
@@ -136,6 +137,13 @@
       <div class="spectateNotice">可一次添加多份同地图 KSV。人数上限来自 KSV 的单字节起跑位字段（256 位）；多人录像仅限网页观看，官服计时赛仍限制 8 个影子。KSV 只记录位置与朝向，速度、圈数、车身动作和完赛时间由录制帧推算，画面细节以游戏内为准。</div>
       <div class="spectateRecentHead"><div><h3>最近本机回放</h3><span class="dim">点“观看”打开赛场播放器</span></div><button type="button" class="small" id="spectateRefresh">刷新列表</button></div>
       <div id="replayList" class="replayList" role="status"></div>
+    </section>
+    <section class="card demosPage" id="demosPage" hidden aria-labelledby="demosTitle">
+      <div class="spectateHead">
+        <div><h2 id="demosTitle">示范复盘</h2><p>你自己跑的计时赛（玩家示范）和 AI 的跑法，按弯对比：每个弯谁快、入弯和出弯速度、从哪里开始漂移、集了多少气、在哪里喷气。示范在游戏页的“录制示范”模式里录：逐拍记下按键和车辆状态，跑到终点自动存到这里。</p></div>
+        <div class="ksvLibraryActions"><button type="button" class="small" id="demosRefresh">刷新</button><button type="button" id="demosUpload" title="导入一份带逐拍车辆状态的指法 JSON（比如游戏页“导出上一场指法”得到的文件）">导入指法 JSON</button><input type="file" id="demosFile" accept=".json,application/json" hidden></div>
+      </div>
+      <div id="demosBody" role="status"><div class="taskLoading">面板程序还是更新之前开的那个：关掉面板窗口重新打开后，这一页才能用。</div></div>
     </section>
     <section class="card dimensionsPage" id="dimensionsPage" hidden><div id="dimensionsBody" role="status">正在读取当前观测维度…</div></section>
   </main>
@@ -259,6 +267,7 @@
 <script src="/panel-coach.js"></script>
 <script src="/panel-replays.js"></script>
 <script src="/panel-spectate.js"></script>
+<script src="/panel-demos.js"></script>
 <script src="/panel.js"></script>
 </body>
 </html>

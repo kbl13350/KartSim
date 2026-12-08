@@ -5,6 +5,12 @@ things from it: how far along the route the reference kart was at a race time,
 and the line it drove.  Both are stored in track metres so the trainer can
 compare them with its own route distance without decoding the KSV per step.
 
+A third part, `starts`, lists moments of the run where the kart was driving
+cleanly (nose along its travel, not jumping the route): where it was, which way
+it went and how fast.  The trainer can begin practice episodes in those states, so the
+policy gets to drive the reference's line at the reference's speed instead of
+only being told about it through a reward.
+
 The KSV itself is still the source of truth.  This module is offline: the panel
 validates the upload, converts it once, and puts the small JSON beside the
 training package.
@@ -16,6 +22,12 @@ import math
 FORMAT = "kart-ksv-reference-v1"
 LINE_STEP_M = 2.0
 MAX_SPEED_MS = 120.0
+# Practice starts taken from the run: after the launch has settled, before the
+# finish, moving at a real pace, and with the kart pointing where it travels.
+START_AFTER_MS = 3000
+START_BEFORE_FINISH_MS = 2000
+START_MIN_SPEED_MS = 20.0
+START_MAX_SLIP_DEG = 15.0
 
 
 def _point_on(points, x, z):
@@ -65,7 +77,7 @@ def _sections(sections):
 
 
 def project(stamps, sections):
-    """[(time_ms, x, z, progress_m, section_id)] from the first posed stamp.
+    """[(time_ms, x, z, progress_m, section_id, stamp)] from the first posed stamp.
 
     The first stamp of a game recording is often a placeholder at the origin;
     a large jump to the next pose identifies it.  Progress starts at zero on
@@ -74,10 +86,10 @@ def project(stamps, sections):
     by_id, incoming = _sections(sections)
     if not by_id:
         raise ValueError("赛道没有可用的分段路线")
-    poses = [(int(stamp.get("time", 0)) * 100, stamp["x"] / 10.0, -stamp["y"] / 10.0)
+    poses = [(int(stamp.get("time", 0)) * 100, stamp["x"] / 10.0, -stamp["y"] / 10.0, stamp)
              for stamp in stamps]
     while len(poses) > 2 and abs(poses[0][1]) < 1e-6 and abs(poses[0][2]) < 1e-6 \
-            and (poses[0][0] == poses[1][0] or math.dist(poses[0][1:], poses[1][1:]) > 100):
+            and (poses[0][0] == poses[1][0] or math.dist(poses[0][1:3], poses[1][1:3]) > 100):
         poses.pop(0)
     if len(poses) < 3:
         raise ValueError("KSV 里的采样点太少")
@@ -90,10 +102,10 @@ def project(stamps, sections):
         raise ValueError("KSV 的起点不在赛道分段上")
     completed = -float(by_id[current]["length"]) if current in starts - {first_id} else 0.0
     previous = max(0.0, completed + local)
-    grid = poses[0][1:]
+    grid = poses[0][1:3]
     moved = None
     rows = []
-    for time_ms, x, z in poses:
+    for time_ms, x, z, stamp in poses:
         allowed = {current, *by_id[current].get("next", ()), *incoming.get(current, ())}
         distance, candidate, local = _nearest(by_id, x, z, allowed)
         if distance > 10.0:
@@ -109,7 +121,7 @@ def project(stamps, sections):
                 completed = float(by_id[candidate]["distance"])
             current = candidate
         progress = max(previous, completed + local)
-        rows.append((time_ms, x, z, progress, current))
+        rows.append((time_ms, x, z, progress, current, stamp))
         previous = progress
         if moved is None and time_ms >= 0 and math.dist((x, z), grid) > 0.5:
             moved = len(rows) - 1
@@ -159,6 +171,80 @@ def _position(points, progress):
             points[lo][2] + (points[hi][2] - points[lo][2]) * f)
 
 
+def _heading(stamp):
+    """World (x, z) the kart's nose points along, or None when the stamp has no rotation.
+
+    A KSV keeps the body rotation as a quaternion scaled by 10^4 in the file's
+    own axes (x = world x, y = -world z, z = up); the nose is minus its Y axis.
+    """
+    try:
+        w, qx, qy, qz = (float(stamp[key]) / 1e4 for key in ("w", "qx", "qy", "qz"))
+    except (KeyError, TypeError, ValueError):
+        return None
+    norm = w * w + qx * qx + qy * qy + qz * qz
+    if not 0.5 < norm < 1.5:
+        return None
+    x, z = -2 * (qx * qy - w * qz) / norm, 1 - 2 * (qx * qx + qz * qz) / norm
+    length = math.hypot(x, z)
+    return (x / length, z / length) if length > 0.5 else None
+
+
+def _height(stamp):
+    """World height of a stamp (the file stores (height - 590) * 50), or None."""
+    value = stamp.get("z")
+    return value / 50.0 + 590.0 if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def practice_starts(rows, start_ms, finish_ms, start_progress, lap_length):
+    """[[progress, x, height, z, forward x, forward z, speed m/s, section, lap]] of clean moments.
+
+    Speed and direction come from the stamps either side (0.2 s apart).  A
+    stamp is left out while the kart slides sideways (mid-drift its nose is
+    tens of degrees off its travel, a state the trainer cannot put a fresh
+    kart into; the file's own drift flag also covers the shallow ends of a
+    drift, which are fine), while the route progress jumps (a shortcut join),
+    and near a lap line, where the lap a start belongs to would depend on
+    rounding.
+    """
+    starts = []
+    for index in range(1, len(rows) - 1):
+        before, row, after = rows[index - 1], rows[index], rows[index + 1]
+        time_ms, x, z, progress, section, stamp = row
+        if time_ms < start_ms + START_AFTER_MS or time_ms > finish_ms - START_BEFORE_FINISH_MS:
+            continue
+        seconds = (after[0] - before[0]) / 1000.0
+        if not 0.1 <= seconds <= 0.5:
+            continue
+        dx, dz = after[1] - before[1], after[2] - before[2]
+        travelled = math.hypot(dx, dz)
+        speed = travelled / seconds
+        if not START_MIN_SPEED_MS <= speed <= MAX_SPEED_MS:
+            continue
+        forward = (dx / travelled, dz / travelled)
+        nose = _heading(stamp)
+        if nose is not None:
+            slip = math.degrees(math.acos(max(-1.0, min(1.0, nose[0] * forward[0] + nose[1] * forward[1]))))
+            if slip > START_MAX_SLIP_DEG:
+                continue
+        gained = after[3] - before[3]
+        if not 0.3 * travelled <= gained <= 1.5 * travelled + 1.0:
+            continue
+        along = progress - start_progress
+        if along <= 0:
+            continue
+        lap = 1
+        if lap_length > 0:
+            lap, inside = 1 + int(along // lap_length), along % lap_length
+            if inside < 5.0 or inside > lap_length - 5.0:
+                continue
+        height = _height(stamp)
+        if height is None:
+            continue
+        starts.append([round(along, 1), round(x, 2), round(height, 2), round(z, 2),
+                       round(forward[0], 4), round(forward[1], 4), round(speed, 2), section, lap])
+    return starts
+
+
 def build(track, source, best_ms, stamps, sections):
     """Return the compact reference JSON for one completed KSV."""
     if not isinstance(best_ms, int) or best_ms <= 0:
@@ -175,7 +261,7 @@ def build(track, source, best_ms, stamps, sections):
         raise ValueError("KSV 的终点进度不合理")
 
     samples, kept = [[0, 0.0]], [(0.0, start[1], start[2])]
-    for time_ms, x, z, progress, _ in rows[moved:]:
+    for time_ms, x, z, progress, *_ in rows[moved:]:
         if time_ms > finish_ms:
             break
         t = time_ms - start_ms
@@ -217,6 +303,8 @@ def build(track, source, best_ms, stamps, sections):
         x, z = _position(kept, finish_progress)
         line.append([round(finish_progress, 1), round(x, 2), round(z, 2)])
 
+    lap_length = sum(float(section.get("length") or 0) for section in sections
+                     if section.get("distance") is not None)
     return {
         "format": FORMAT,
         "track": track,
@@ -228,4 +316,5 @@ def build(track, source, best_ms, stamps, sections):
         "stampCount": len(stamps),
         "samples": samples,
         "line": line,
+        "starts": practice_starts(rows, start_ms, finish_ms, start_progress, lap_length),
     }
