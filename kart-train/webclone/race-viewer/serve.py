@@ -78,9 +78,12 @@ def make_handler(resource_root, bundle, replay_path, node=None):
                 return
             target = files.get(route)
             if target is None and route.startswith(('/p3553/', '/__p3553/', '/assets/')):
+                rel = route.lstrip('/')
+                mount = rel.split('/', 1)[0]
                 for directory in resource_dirs:
-                    candidate = (directory / route.lstrip('/')).resolve()
-                    if candidate.is_relative_to(directory.resolve()) and candidate.is_file():
+                    mount_root = (directory / mount).resolve()
+                    candidate = (directory / rel).resolve()
+                    if (candidate.is_relative_to(directory.resolve()) or candidate.is_relative_to(mount_root)) and candidate.is_file():
                         target = candidate
                         break
             if target is None or not target.is_file():

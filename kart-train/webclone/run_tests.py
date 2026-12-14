@@ -69,6 +69,7 @@ TEST_GROUPS = [
         ["node", "test-race-audio.mjs"],
         ["node", "test-mechanic-track.mjs"],
         ["node", "test-key-track.mjs"],
+        ["node", "test-broadcast-hud.mjs"],
         ["node", "test-native-presentation.mjs"],
         ["node", "test-detail-policy.mjs"],
         ["node", "test-extras-state.mjs"],

@@ -179,7 +179,8 @@ body.embed-mode main{height:calc(100dvh - 92px)}
 body.has-key-rail main{height:calc(100vh - 391px)}
 body.game-fullscreen .key-hud{left:16px;bottom:16px}
 body.embed-mode .key-hud{left:12px;bottom:12px;padding:8px 9px}
-body.embed-mode footer{grid-template-columns:auto auto auto auto minmax(0,1fr) auto;grid-template-areas:"play camera sound keys timeline speed"}
+body.embed-mode footer{grid-template-columns:auto auto auto auto auto minmax(0,1fr) auto;grid-template-areas:"play camera sound broadcast keys timeline speed"}
+body.embed-mode #broadcast-toggle{grid-area:broadcast;min-width:74px;padding:7px 8px;white-space:nowrap}
 body.embed-mode #keys-toggle{grid-area:keys;min-width:66px;padding:7px 8px;white-space:nowrap}
 body.embed-mode .key-rail{--rail-label:0px;height:31px;margin:1px 0 0;padding:3px}
 body.embed-mode .key-rail-labels{display:none}
@@ -187,3 +188,246 @@ body.embed-mode.has-key-rail footer{height:124px}
 body.embed-mode.has-key-rail main{height:calc(100dvh - 124px)}
 @media(max-width:800px){.key-hud,body.embed-mode .key-hud{left:10px;top:84px;bottom:auto;width:268px;max-width:calc(100% - 20px)}
   body.has-key-rail main{height:auto}body.embed-mode.has-key-rail main{height:calc(100dvh - 124px)}.key-rail{--rail-label:38px}}
+
+/* Broadcast AI Telemetry & Tactical Commentary HUD */
+#broadcast-hud[hidden]{display:none}
+body.broadcast-hud-on .stage>.hud,
+body.broadcast-hud-on #key-hud,
+body.broadcast-hud-on #mechanic-hud,
+body.broadcast-hud-on .stage-note{display:none!important}
+body.render-mode>.back-link,
+body.render-mode>header,
+body.render-mode>footer,
+body.render-mode aside,
+body.render-mode .stage-note,
+body.render-mode .stage>.hud,
+body.render-mode .stage .draft-status,
+body.render-mode #key-hud,
+body.render-mode #mechanic-hud,
+body.render-mode #countdown{display:none!important}
+body.broadcast-hud-on #countdown{display:none!important}
+body.render-mode.solo-render #racer-names{display:none!important}
+body.render-mode{overflow:hidden}
+body.render-mode main{display:block;height:100dvh;min-height:0}
+body.render-mode .stage{position:fixed;inset:0;width:100vw;height:100dvh;min-height:0;z-index:100;background:#5d8b9c}
+body.game-fullscreen #broadcast-hud{display:block}
+body.game-fullscreen #broadcast-hud[hidden]{display:none}
+
+#broadcast-toggle[aria-pressed="true"]{background:#123344;border-color:#38bdf8;color:#e0f2fe}
+
+.broadcast-hud{position:absolute;inset:0;z-index:8;pointer-events:none;user-select:none;
+  container-type:inline-size;font-family:Inter,"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+
+/* Post-Finish Summary Card (upper-center, clear of official HUD and AI corner cards) */
+.bc-finish{position:absolute;top:clamp(56px,11.5cqh,132px);left:50%;transform:translateX(-50%);
+  width:clamp(340px,36.5cqw,700px);padding:clamp(14px,1.4cqw,24px) clamp(18px,1.9cqw,32px);
+  border-radius:clamp(14px,1.25cqw,20px);
+  background:linear-gradient(165deg,rgba(8,26,38,.90),rgba(11,18,32,.92));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(52,211,153,.48);
+  box-shadow:0 0 36px rgba(16,185,129,.22),0 18px 46px rgba(2,6,23,.62),inset 0 1px 0 rgba(255,255,255,.12);
+  display:flex;flex-direction:column;align-items:center;gap:clamp(6px,0.65cqw,10px);text-align:center;color:#e2e8f0}
+.bc-finish[hidden]{display:none}
+.bc-finish-top{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.bc-finish-eyebrow{font-size:clamp(11px,0.95cqw,15px);font-weight:800;letter-spacing:.6px;color:#34d399}
+.bc-finish-badge{padding:3px 10px;border-radius:999px;font-size:clamp(10px,0.82cqw,13px);font-weight:700;
+  background:rgba(16,185,129,.18);border:1px solid rgba(52,211,153,.52);color:#6ee7b7}
+.bc-finish-time{font-size:clamp(34px,3.6cqw,62px);font-weight:900;font-style:italic;line-height:1.05;
+  letter-spacing:-1px;color:#f8fafc;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 26px rgba(52,211,153,.52),0 4px 14px rgba(2,6,23,.7)}
+.bc-finish-splits{font-size:clamp(12px,1.02cqw,16px);font-weight:700;color:#fde68a;font-variant-numeric:tabular-nums}
+.bc-finish-metrics{width:100%;padding-top:clamp(6px,0.6cqw,10px);border-top:1px solid rgba(148,163,184,.2);
+  font-size:clamp(11px,0.9cqw,14px);font-weight:600;color:#cbd5e1;font-variant-numeric:tabular-nums}
+.bc-finish-tech{width:100%;padding:4px 12px;border-radius:8px;background:rgba(34,211,238,.11);
+  border:1px solid rgba(56,189,248,.30);font-size:clamp(10px,0.82cqw,12.5px);font-weight:600;
+  color:#7dd3fc;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-finish-tech[hidden]{display:none}
+.bc-finish-sub{font-size:clamp(10px,0.8cqw,12px);color:#94a3b8}
+
+/* Pixel-Aligned 2-Column Floating Strip above Bottom-Left Keycap Card (272 + 12 + 184 = 468px) */
+.bc-feed-dock{position:absolute;left:clamp(12px,1.25cqw,24px);
+  bottom:calc(clamp(10px,1.1cqw,20px) + clamp(186px,12.2cqw,234px) + 10px);
+  width:clamp(270px,24.4cqw,468px);height:clamp(84px,5.4cqw,104px);
+  display:grid;grid-template-columns:minmax(0,272fr) minmax(0,184fr);gap:clamp(6px,0.62cqw,12px);
+  align-items:end;pointer-events:none;z-index:2}
+.bc-feed{width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;
+  align-items:flex-start;gap:7px;min-width:0}
+.bc-feed-item{position:relative;display:inline-flex;align-items:center;justify-content:space-between;gap:12px;
+  min-width:clamp(138px,9.4cqw,182px);max-width:100%;height:clamp(23px,1.46cqw,28px);
+  padding:0 11px 0 15px;border-radius:8px;background:rgba(9,15,27,.72);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(148,163,184,.16);box-shadow:0 4px 12px rgba(2,6,23,.38);
+  color:#e2e8f0;white-space:nowrap}
+.bc-feed-item.is-newest{color:#f8fafc}
+.bc-feed-item::before{content:"";position:absolute;left:5px;top:50%;transform:translateY(-50%);
+  width:3px;height:16px;border-radius:999px;background:var(--accent,#38bdf8);
+  box-shadow:0 0 8px var(--accent,#38bdf8)}
+.bc-feed-label{font-size:clamp(10px,0.65cqw,12.2px);font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.bc-feed-meta{font-size:clamp(9px,0.58cqw,10.8px);font-weight:600;color:#94a3b8;
+  font-variant-numeric:tabular-nums;flex:none}
+.bc-combo{position:relative;width:100%;padding:8px 11px;border-radius:10px;background:rgba(9,15,27,.72);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(148,163,184,.20);box-shadow:0 5px 14px rgba(2,6,23,.42);
+  display:flex;flex-direction:column;gap:6px;transition:opacity .12s ease-out}
+.bc-combo[hidden]{display:none}
+.bc-combo::before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;
+  background:linear-gradient(90deg,rgba(125,211,252,0),rgba(186,230,253,.42),rgba(125,211,252,0))}
+.bc-combo-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bc-combo-eyebrow{display:flex;flex-direction:column;line-height:1.15}
+.bc-combo-eyebrow strong{font-size:clamp(9px,0.58cqw,11px);font-weight:800;color:#7dd3fc;letter-spacing:.5px}
+.bc-combo-eyebrow span{font-size:clamp(8px,0.5cqw,9.5px);font-weight:600;color:#94a3b8}
+.bc-combo-num{font-size:clamp(20px,1.62cqw,31px);font-weight:900;font-style:italic;line-height:1;
+  font-variant-numeric:tabular-nums;transform-origin:right center;
+  background:linear-gradient(180deg,#7dd3fc,#34d399);-webkit-background-clip:text;color:transparent}
+.bc-combo-bar{width:100%;height:2.5px;border-radius:999px;background:rgba(148,163,184,.14);overflow:hidden}
+.bc-combo-bar i{display:block;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#38bdf8,#34d399,#fde047)}
+.bc-combo-streaks{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:nowrap}
+.bc-combo-pill{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:999px;
+  font-size:clamp(8.5px,0.54cqw,10.2px);font-weight:800;line-height:1.3;white-space:nowrap;
+  border:1px solid transparent;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* Bottom Corner Dock: Left AI Key Card + Right AI Commentary Card (leaves center clear for official tachometer) */
+.bc-bottom{position:absolute;left:clamp(12px,1.25cqw,24px);right:clamp(12px,1.25cqw,24px);
+  bottom:clamp(10px,1.1cqw,20px);display:flex;align-items:flex-end;justify-content:space-between;
+  gap:clamp(10px,1.4cqw,22px)}
+
+.bc-card{position:relative;width:clamp(270px,24.4cqw,468px);height:clamp(186px,12.2cqw,234px);
+  padding:clamp(9px,0.85cqw,13px) clamp(12px,1.05cqw,16px);
+  border-radius:clamp(10px,0.9cqw,14px);background:rgba(9,15,27,.78);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(148,163,184,.22);
+  box-shadow:0 12px 34px rgba(2,6,23,.54);
+  display:flex;flex-direction:column;justify-content:space-between;gap:clamp(5px,0.5cqw,8px);color:#e2e8f0}
+.bc-card::before{content:"";position:absolute;top:0;left:14px;right:14px;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(125,211,252,0),rgba(186,230,253,.38) 25%,rgba(248,250,252,.52) 50%,rgba(186,230,253,.38) 75%,rgba(125,211,252,0))}
+.bc-timeline-card{width:clamp(300px,26.6cqw,510px)}
+
+.bc-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.bc-card-title{display:inline-flex;align-items:center;gap:7px;font-weight:700;
+  font-size:clamp(12px,1.05cqw,16px);color:#7dd3fc;letter-spacing:.2px;white-space:nowrap}
+.bc-kbd-icon{width:clamp(16px,1.3cqw,20px);height:auto;color:#7dd3fc;flex:none}
+.bc-card-sub{font-size:clamp(10px,0.85cqw,13px);color:#94a3b8;font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Keycap Grid */
+.bc-key-grid{display:grid;grid-template-columns:1.18fr 1fr;gap:clamp(8px,0.9cqw,14px);align-items:stretch}
+.bc-keys-mod{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(5px,0.55cqw,9px)}
+.bc-cap-shift{grid-column:1 / span 2;grid-row:1}
+.bc-cap-ctrl{grid-column:1;grid-row:2}
+.bc-cap-space{grid-column:2;grid-row:2}
+
+.bc-keys-arrows{position:relative;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:clamp(5px,0.55cqw,9px)}
+.bc-quickpull-bridge{position:absolute;left:32%;right:32%;bottom:calc(clamp(36px,2.75cqw,50px) / 2 - 8px);height:16px;
+  display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3;transition:opacity .08s ease-out}
+.bc-quickpull-bridge[hidden]{display:none}
+.bc-quickpull-bridge::before{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:2.5px;transform:translateY(-50%);
+  background:linear-gradient(90deg,#38bdf8,#22d3ee,#818cf8);box-shadow:0 0 12px rgba(34,211,238,.92);border-radius:999px}
+.bc-quickpull-bridge span{position:relative;padding:1px 7px;border-radius:999px;background:rgba(8,38,54,.96);
+  border:1px solid #22d3ee;color:#67e8f9;font-size:10px;font-weight:800;line-height:1.3;
+  box-shadow:0 0 10px rgba(34,211,238,.55)}
+.bc-cap-up{grid-column:2;grid-row:1}
+.bc-cap-left{grid-column:1;grid-row:2}
+.bc-cap-down{grid-column:2;grid-row:2}
+.bc-cap-right{grid-column:3;grid-row:2}
+
+.bc-cap{position:relative;height:clamp(36px,2.75cqw,50px);border-radius:clamp(6px,0.55cqw,8px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  background:linear-gradient(180deg,rgba(22,33,54,.90),rgba(13,21,37,.92));
+  border:1px solid rgba(148,163,184,.22);color:#cbd5e1;
+  box-shadow:0 3px 0 rgba(2,6,23,.94),inset 0 1px 0 rgba(255,255,255,.08);
+  transition:background .10s ease-out,border-color .10s ease-out,box-shadow .10s ease-out,color .10s ease-out,opacity .10s ease-out}
+.bc-cap-down:not(.is-active){opacity:.42}
+.bc-cap.is-active{filter:brightness(calc(.82 + .18 * var(--lv,1)))}
+.bc-cap-main{font-size:clamp(10px,0.94cqw,14.5px);font-weight:700;line-height:1.1;letter-spacing:.2px}
+.bc-cap-sub{font-size:clamp(8.5px,0.66cqw,10px);color:#94a3b8;line-height:1.1;font-weight:600}
+
+/* Keycap Active States (3D compressed lip + unified 5-color telemetry palette) */
+.bc-cap-shift.is-active{background:linear-gradient(180deg,#b566ff,#9333ea);border-color:#e9d5ff;color:#fff;
+  box-shadow:0 1px 0 #581c87,0 0 20px rgba(168,85,247,.78),inset 0 1px 0 rgba(255,255,255,.42)}
+.bc-cap-ctrl.is-active{background:linear-gradient(180deg,#fb923c,#ea580c);border-color:#fed7aa;color:#fff;
+  box-shadow:0 1px 0 #7c2d12,0 0 20px rgba(249,115,22,.80),inset 0 1px 0 rgba(255,255,255,.42)}
+.bc-cap-space.is-active{background:linear-gradient(180deg,#fb7185,#e11d48);border-color:#fecdd3;color:#fff;
+  box-shadow:0 1px 0 #881337,0 0 20px rgba(244,63,94,.80),inset 0 1px 0 rgba(255,255,255,.42)}
+.bc-cap-up.is-active{background:linear-gradient(180deg,#4ade80,#16a34a);border-color:#bbf7d0;color:#052e16;
+  box-shadow:0 1px 0 #14532d,0 0 18px rgba(74,222,128,.74),inset 0 1px 0 rgba(255,255,255,.46)}
+.bc-cap-left.is-active,.bc-cap-down.is-active{background:linear-gradient(180deg,#38bdf8,#0284c7);border-color:#bae6fd;color:#fff;
+  box-shadow:0 1px 0 #0c4a6e,0 0 18px rgba(56,189,248,.76),inset 0 1px 0 rgba(255,255,255,.42)}
+.bc-cap-right.is-active{background:linear-gradient(180deg,#818cf8,#4f46e5);border-color:#c7d2fe;color:#fff;
+  box-shadow:0 1px 0 #312e81,0 0 18px rgba(129,140,248,.78),inset 0 1px 0 rgba(255,255,255,.42)}
+.bc-cap.is-active .bc-cap-sub{color:rgba(255,255,255,.92)}
+.bc-cap-up.is-active .bc-cap-sub{color:#052e16;font-weight:800}
+
+/* Special Gold Mini-Boost Flash on Up Keycap */
+.bc-cap-up.is-mini{background:linear-gradient(180deg,#fde047,#facc15)!important;border-color:#fef9c3!important;
+  color:#0f172a!important;box-shadow:0 1px 0 #854d0e,0 0 24px rgba(250,204,21,.90),inset 0 1px 0 rgba(255,255,255,.6)!important}
+.bc-cap-up.is-mini .bc-cap-sub{color:#0f172a!important;font-weight:800}
+
+/* 2-Row Hand-Speed Telemetry Strip inside Bottom-Left Card */
+.bc-keys-telemetry{display:flex;flex-direction:column;gap:clamp(4px,0.45cqw,7px);
+  padding-top:clamp(5px,0.45cqw,7px);border-top:1px solid rgba(148,163,184,.16)}
+.bc-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:clamp(9.5px,0.78cqw,12px);min-width:0}
+.bc-keys-chips{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;overflow:hidden;min-width:0}
+.bc-chip{display:inline-flex;align-items:center;padding:1.5px 7.5px;border-radius:5.5px;font-weight:700;
+  font-size:clamp(9.5px,0.74cqw,11.5px);line-height:1.35;white-space:nowrap;border:1px solid transparent}
+.bc-status-badge{padding:2px 9px;border-radius:999px;font-weight:800;transition:opacity .08s ease-out}
+.bc-keys-count{color:#94a3b8;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.bc-kps-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bc-kps-readout{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+.bc-kps-label{font-size:clamp(8.5px,0.68cqw,10.5px);font-weight:700;color:#64748b;letter-spacing:.4px}
+.bc-kps-value{font-size:clamp(10px,0.8cqw,12.5px);font-weight:700;font-variant-numeric:tabular-nums;color:#7dd3fc;transition:color .22s ease}
+.bc-kps-wave{display:block;width:clamp(104px,7.1cqw,136px);height:clamp(15px,0.95cqw,18px);flex:none}
+
+/* Bottom-Right Dual-Track Rolling Timeline + Slip Gauge */
+.bc-tl-icon{width:clamp(14px,1.1cqw,18px);height:auto;flex:none}
+.bc-tl-head-right{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.bc-tech-badge{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font-size:clamp(8.5px,0.68cqw,10.5px);
+  font-weight:800;line-height:1.45;white-space:nowrap;border:1px solid transparent;flex:none}
+.bc-tech-badge[hidden]{display:none}
+.bc-tl-scale{font-weight:600;color:#94a3b8}
+.bc-tl-scale em{font-style:normal;color:#7dd3fc}
+.bc-timeline-wrap{position:relative;flex:1 1 auto;min-height:96px;width:100%}
+.bc-timeline-canvas{display:block;width:100%;height:100%}
+.bc-slip-compact{padding-top:clamp(4px,0.4cqw,6px);border-top:1px solid rgba(148,163,184,.16)}
+
+/* 4-Zone Slip Angle Gauge */
+.bc-slip-box{display:flex;flex-direction:column;gap:clamp(4px,0.45cqw,7px)}
+.bc-slip-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.bc-slip-label{font-size:clamp(9px,0.75cqw,12px);color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-slip-readout{font-size:clamp(11px,0.92cqw,14px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.bc-slip-readout[data-color="sky"]{color:#38bdf8}
+.bc-slip-readout[data-color="amber"]{color:#fbbf24}
+.bc-slip-readout[data-color="emerald"]{color:#34d399}
+.bc-slip-readout[data-color="rose"]{color:#fb7185}
+
+.bc-slip-bar{position:relative;height:clamp(6px,0.62cqw,9px);border-radius:999px;display:flex;
+  overflow:visible;background:rgba(15,23,42,.9)}
+.bc-slip-seg{height:100%}
+.bc-seg-grip{width:28%;background:#0ea5e9;border-radius:999px 0 0 999px}
+.bc-seg-mid{width:38%;background:linear-gradient(90deg,#92400e,#f59e0b)}
+.bc-seg-golden{width:12%;background:#10b981;box-shadow:0 0 10px rgba(16,185,129,.45)}
+.bc-seg-over{width:22%;background:#f43f5e;border-radius:0 999px 999px 0}
+.bc-slip-needle{position:absolute;top:50%;left:0;width:clamp(4px,0.35cqw,6px);height:clamp(14px,1.25cqw,19px);
+  transform:translate(-50%,-50%);border-radius:999px;background:#fff;
+  box-shadow:0 0 10px rgba(255,255,255,.95),0 0 4px rgba(15,23,42,.9);pointer-events:none;
+  transition:left .05s linear}
+
+.bc-footer-left{color:#7dd3fc;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-footer-right{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;color:#34d399}
+.bc-footer-right[data-tone="emerald"]{color:#34d399}
+.bc-footer-right[data-tone="amber"]{color:#fbbf24}
+.bc-footer-right[data-tone="rose"]{color:#fb7185}
+
+/* Responsive adjustments inside narrower stages */
+@container (max-width: 860px){
+  .bc-card{width:clamp(224px,31cqw,310px);padding:9px 11px;gap:6px}
+  .bc-slip-label{max-width:56%}
+}
+@container (max-width: 680px){
+  .bc-card{width:calc(46% - 6px)}
+}
+@container (max-width: 520px){
+  .bc-keys{display:none}
+  .bc-decision{width:100%}
+}
