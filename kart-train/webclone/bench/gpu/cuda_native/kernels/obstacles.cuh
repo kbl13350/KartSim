@@ -51,7 +51,8 @@
 
 #ifdef __CUDACC__
 #define KART_OBS_HD __host__ __device__
-#define KART_OBS_INLINE __forceinline__
+#define KART_OBS_INLINE inline
+#define KART_OBS_NOINLINE __noinline__ inline
 #else
 #define KART_OBS_HD
 #if defined(_MSC_VER)
@@ -61,6 +62,7 @@
 #else
 #define KART_OBS_INLINE inline
 #endif
+#define KART_OBS_NOINLINE inline
 #endif
 
 namespace kart_gpu { namespace obstacles {
@@ -448,7 +450,7 @@ KART_OBS_HD KART_OBS_INLINE int32_t obs_npio2_hw(int idx) {
   }
 }
 
-KART_OBS_HD KART_OBS_INLINE int obs_rem_pio2(double x, double& y0, double& y1) {
+KART_OBS_HD KART_OBS_NOINLINE int obs_rem_pio2(double x, double& y0, double& y1) {
   const double half = 0.5;
   const double invpio2 = 6.36619772367581382433e-01;
   const double pio2_1 = 1.57079632673412561417e+00;
@@ -531,7 +533,7 @@ KART_OBS_HD KART_OBS_INLINE int obs_rem_pio2(double x, double& y0, double& y1) {
 
 }  // namespace detail
 
-KART_OBS_HD KART_OBS_INLINE double obs_js_sin(double x) {
+KART_OBS_HD KART_OBS_NOINLINE double obs_js_sin(double x) {
   const int32_t ix = obs_high_word(x) & 0x7fffffff;
   if (ix <= 0x3fe921fb) return detail::obs_kernel_sin(x, 0.0, 0);
   if (ix >= 0x7ff00000) return obs_dsub_rn(x, x);
@@ -545,7 +547,7 @@ KART_OBS_HD KART_OBS_INLINE double obs_js_sin(double x) {
   }
 }
 
-KART_OBS_HD KART_OBS_INLINE double obs_js_cos(double x) {
+KART_OBS_HD KART_OBS_NOINLINE double obs_js_cos(double x) {
   const int32_t ix = obs_high_word(x) & 0x7fffffff;
   if (ix <= 0x3fe921fb) return detail::obs_kernel_cos(x, 0.0);
   if (ix >= 0x7ff00000) return obs_dsub_rn(x, x);
@@ -771,7 +773,7 @@ KART_OBS_HD KART_OBS_INLINE double obs_scale_quat_norm(double norm, double estim
   return obs_f32_mul(estimate, factor);
 }
 
-KART_OBS_HD KART_OBS_INLINE void obs_approximate_quaternion(
+KART_OBS_HD KART_OBS_NOINLINE void obs_approximate_quaternion(
     double output[4], const double* first, const double* second, double ratio) {
   const double a0 = first[0], a1 = first[1], a2 = first[2], a3 = first[3];
   const double b0 = second[0], b1 = second[1], b2 = second[2], b3 = second[3];
@@ -846,7 +848,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_quaternion_basis(double out_basis[9], const
   out_basis[8] = obs_f32_sub(1.0, obs_f32_mul(2.0, obs_f32_add(obs_d2f_mul(b, b), obs_d2f_mul(c, c))));
 }
 
-KART_OBS_HD KART_OBS_INLINE void obs_sample_rotation(
+KART_OBS_HD KART_OBS_NOINLINE void obs_sample_rotation(
     double out_basis[9], const PrsTrackABI& track, const double* pool, double time) {
   if (track.rotation_kind == KART_PRS_ROT_QUATERNION) {
     const PrsChannelABI& ch = track.quaternion;
@@ -889,7 +891,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_sample_rotation(
 }
 
 // Column-major 4x4 local matrix (`obstacles.cpp:188-210`).
-KART_OBS_HD KART_OBS_INLINE void obs_local_matrix(
+KART_OBS_HD KART_OBS_NOINLINE void obs_local_matrix(
     double m[16],
     const ObstacleNodeABI& node,
     const PrsTrackABI* track,
@@ -956,7 +958,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_mat4_mul(double out[16], const double a[16]
 }
 
 // Evaluates a contiguous preorder node range `[node_start, node_start + node_count)` for one env.
-KART_OBS_HD KART_OBS_INLINE void obs_render_node_range(
+KART_OBS_HD KART_OBS_NOINLINE void obs_render_node_range(
     int32_t env_id,
     const ObstaclesSceneView& scene,
     ObstaclesEnvView& env,
@@ -985,7 +987,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_render_node_range(
   }
 }
 
-KART_OBS_HD KART_OBS_INLINE void obs_render_all_models(
+KART_OBS_HD KART_OBS_NOINLINE void obs_render_all_models(
     int32_t env_id, const ObstaclesSceneView& scene, ObstaclesEnvView& env, double time_ms) {
   for (int32_t m = 0; m < scene.num_models; ++m) {
     const ObstacleModelABI& model = scene.models[m];
@@ -1036,7 +1038,7 @@ struct HazardVehicleState {
   double staged_ext_force[3];
 };
 
-KART_OBS_HD KART_OBS_INLINE void obs_update_track_hazards(
+KART_OBS_HD KART_OBS_NOINLINE void obs_update_track_hazards(
     int32_t env_id, const ObstaclesSceneView& scene, ObstaclesEnvView& env,
     HazardVehicleState& kart, double now_ms, double dt_ms, bool item_game_mode, int32_t steer_mask) {
   if (scene.num_hazards <= 0 || !env.hazard_states) return;
@@ -1217,11 +1219,11 @@ KART_OBS_HD KART_OBS_INLINE double obs_point_dist_sq_f64(const float pt[3], cons
 
 // Resets one environment's obstacle, rail, and trigger runtime state (`obstacles.cpp:261-275`).
 // Note: `anim.center`, `anim.radius`, and `bind.normal` persist across `reset()`, matching JS/C++!
-KART_OBS_HD KART_OBS_INLINE void obs_update_moving_roads(
+KART_OBS_HD KART_OBS_NOINLINE void obs_update_moving_roads(
     int32_t env_id, const ObstaclesSceneView& scene, ObstaclesEnvView& env,
     double time_ms, bool rebase);
 
-KART_OBS_HD KART_OBS_INLINE void obs_reset_env(
+KART_OBS_HD KART_OBS_NOINLINE void obs_reset_env(
     int32_t env_id, const ObstaclesSceneView& scene, ObstaclesEnvView& env, double reset_time_ms) {
   if (env_id < 0 || env_id >= env.num_envs) return;
 
@@ -1326,7 +1328,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_reset_env(
   obs_update_moving_roads(env_id, scene, env, reset_time_ms, true);
 }
 
-KART_OBS_HD KART_OBS_INLINE void obs_update_model_triangles(
+KART_OBS_HD KART_OBS_NOINLINE void obs_update_model_triangles(
     int32_t env_id,
     int32_t model_idx,
     const ObstaclesSceneView& scene,
@@ -1424,7 +1426,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_update_model_triangles(
   anim.last_update_ms = now_u32;
 }
 
-KART_OBS_HD KART_OBS_INLINE void obs_update_moving_roads(
+KART_OBS_HD KART_OBS_NOINLINE void obs_update_moving_roads(
     int32_t env_id, const ObstaclesSceneView& scene, ObstaclesEnvView& env,
     double time_ms, bool rebase) {
   if (env_id < 0 || env_id >= env.num_envs || scene.num_moving_road_triangles <= 0 || !env.moving_road_tris ||
@@ -1869,7 +1871,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_moving_road_bounds_overlap_obb(
            state.bounds_max[2] < box.center.z - ez - margin || box.center.z + ez + margin < state.bounds_min[2]);
 }
 
-KART_OBS_HD KART_OBS_INLINE bool obs_hook_moving_road_ray(
+KART_OBS_HD KART_OBS_NOINLINE bool obs_hook_moving_road_ray(
     int32_t env_id, const ObstaclesSceneView& scene, const ObstaclesEnvView& env,
     float ox, float oy, float oz, float mx, float my, float mz, bool include_walls,
     float* best_fraction, int32_t* best_index) {
@@ -2111,7 +2113,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_capture_vehicle_rail(
     double seconds);
 
 // Resolves kart secondary OBB against committed `ObstacleSurface` (`driving_contact.cpp:482-548`).
-KART_OBS_HD KART_OBS_INLINE bool obs_resolve_vehicle_obstacle_collisions(
+KART_OBS_HD KART_OBS_NOINLINE bool obs_resolve_vehicle_obstacle_collisions(
     int32_t env_id,
     const ObstaclesSceneView& scene,
     ObstaclesEnvView& env,
@@ -2270,7 +2272,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_load_visual_pulse_kf(
   }
 }
 
-KART_OBS_HD KART_OBS_INLINE void obs_update_vehicle_scale_mode(
+KART_OBS_HD KART_OBS_NOINLINE void obs_update_vehicle_scale_mode(
     ObstacleKartStateABI& kart, double now_ms) {
   const double now = static_cast<double>(obs_to_uint32(now_ms));
 
@@ -2387,7 +2389,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_request_vehicle_motion_mode(
 //   - DJ: `params[0..2] = (vx, vz_game, -vy_game)`
 //   - BH: `params[0] = strength`, `params[1..3] = target.(x, y, z)`
 //   - MZ: `params[0] = strength`, `params[1..3] = target.(x, 0, z)`
-KART_OBS_HD KART_OBS_INLINE void obs_apply_pad_consumer(
+KART_OBS_HD KART_OBS_NOINLINE void obs_apply_pad_consumer(
     const PadConsumerABI& pad,
     RailEnvStateABI* rail_state,
     ObstacleKartStateABI& kart,
@@ -2648,7 +2650,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_associate_route(
   return true;
 }
 
-KART_OBS_HD KART_OBS_INLINE void obs_enter_vehicle_rail_mode(
+KART_OBS_HD KART_OBS_NOINLINE void obs_enter_vehicle_rail_mode(
     RailEnvStateABI& rail, const ObstacleKartStateABI& kart) {
   if (rail.motion_mode == KART_RAIL_MODE_LOCKED_ENTRY ||
       rail.motion_mode == KART_RAIL_MODE_LOCKED_CRUISE) {
@@ -3030,7 +3032,7 @@ KART_OBS_HD KART_OBS_INLINE ObsMat3 integrate_orient(
 }  // namespace rail_orient
 
 // Full 3D rail substep force/torque/velocity dynamics (`driving_state.cpp:950-1055`).
-KART_OBS_HD KART_OBS_INLINE void obs_apply_vehicle_rail_dynamics(
+KART_OBS_HD KART_OBS_NOINLINE void obs_apply_vehicle_rail_dynamics(
     const ObstaclesSceneView& scene,
     RailEnvStateABI& rail,
     ObstacleKartStateABI& kart,
@@ -3256,7 +3258,7 @@ KART_OBS_HD KART_OBS_INLINE int32_t obs_route_gate_crossing(
 }
 
 // Updates route section across forward/reverse gates & triggers rail surface enter/exit (`world.cpp:333-418`).
-KART_OBS_HD KART_OBS_INLINE void obs_update_route_sections(
+KART_OBS_HD KART_OBS_NOINLINE void obs_update_route_sections(
     const ObstaclesSceneView& scene,
     RailEnvStateABI& rail,
     ObstacleKartStateABI& kart,
@@ -3340,7 +3342,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_update_route_sections(
 }
 
 // Completes jump-to-rail contact landing onto an outgoing rail section (`world.cpp:488-530`).
-KART_OBS_HD KART_OBS_INLINE bool obs_complete_rail_contact_landing(
+KART_OBS_HD KART_OBS_NOINLINE bool obs_complete_rail_contact_landing(
     const ObstaclesSceneView& scene, RailEnvStateABI& rail, ObstacleKartStateABI& kart) {
   if (rail.route_section < 0 || rail.route_section >= scene.num_rail_sections) return false;
   const RailSectionABI& cur_sec = scene.rail_sections[rail.route_section];
@@ -3435,7 +3437,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_trigger_vehicle_event_gravity(
 }
 
 // Updates animated trigger poses (with the same `<333ms` distance throttle as `MovingTrackEvent`).
-KART_OBS_HD KART_OBS_INLINE void obs_update_dynamic_triggers(
+KART_OBS_HD KART_OBS_NOINLINE void obs_update_dynamic_triggers(
     int32_t env_id,
     const ObstaclesSceneView& scene,
     ObstaclesEnvView& env,
@@ -3551,7 +3553,7 @@ KART_OBS_HD KART_OBS_INLINE void obs_update_dynamic_triggers(
 }
 
 // Evaluates secondary OBB against dynamic triggers with 3000ms `EventCollisionLatch`.
-KART_OBS_HD KART_OBS_INLINE void obs_resolve_vehicle_track_events(
+KART_OBS_HD KART_OBS_NOINLINE void obs_resolve_vehicle_track_events(
     int32_t env_id,
     const ObstaclesSceneView& scene,
     ObstaclesEnvView& env,
@@ -3616,7 +3618,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_scene_is_empty(const ObstaclesSceneView* sc
 }
 
 // [Reset Hook] Call on episode reset (`startAt + tickMs - 464.0`) or section rescue (`now_ms + tick_ms`).
-KART_OBS_HD KART_OBS_INLINE void obs_hook_env_reset(
+KART_OBS_HD KART_OBS_NOINLINE void obs_hook_env_reset(
     int32_t env_id,
     const ObstaclesSceneView* scene,
     ObstaclesEnvView* env,
@@ -3639,7 +3641,7 @@ KART_OBS_HD KART_OBS_INLINE int32_t obs_decode_ray_idx(int32_t idx) {
 
 // Direct adapter for `collision.cuh::obstacle_ray_query_hook<ALLOW_WALLS>`:
 // updates `*inout_best_frac` and sets `*inout_best_idx = -(obs_best + 2)` iff `obs_frac < static_frac`.
-KART_OBS_HD KART_OBS_INLINE bool obs_hook_ray_query_idx_f32(
+KART_OBS_HD KART_OBS_NOINLINE bool obs_hook_ray_query_idx_f32(
     int32_t env_id,
     const ObstaclesSceneView* scene,
     const ObstaclesEnvView* env,
@@ -3706,7 +3708,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_hook_ray_override_f32(
 
 // [Hook 2 / 3] Substep Secondary-OBB Obstacle, Crusher & Dynamic Trigger Resolution
 // (`driving_core.cpp:257-263`). Call once per 2ms substep immediately after primary track OBB.
-KART_OBS_HD KART_OBS_INLINE bool obs_hook_substep_collide(
+KART_OBS_HD KART_OBS_NOINLINE bool obs_hook_substep_collide(
     int32_t env_id,
     const ObstaclesSceneView* scene,
     ObstaclesEnvView* env,
@@ -3730,7 +3732,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_hook_substep_collide(
 
 // [Hook 3 / 3] End-of-Tick (`8ms` or `16ms`) Animator Pose Update, 8-Animator Pairing,
 // Snapshot Commit & Next-Tick PRS Matrix Evaluation (`env.cpp:518-524`).
-KART_OBS_HD KART_OBS_INLINE void obs_hook_tick_advance_f32(
+KART_OBS_HD KART_OBS_NOINLINE void obs_hook_tick_advance_f32(
     int32_t env_id,
     const ObstaclesSceneView* scene,
     ObstaclesEnvView* env,

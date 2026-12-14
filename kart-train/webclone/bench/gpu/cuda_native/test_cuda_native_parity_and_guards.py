@@ -516,6 +516,32 @@ class AuditFeatureCpuContracts(unittest.TestCase):
                 self.assertTrue(torch.equal(safe_i, saved_i))
                 self.assertTrue(torch.equal(safe_f, saved_f))
 
+    def test_obstacles_header_guards_against_cuda_forceinline_explosion(self):
+        obstacles = _read("kernels/obstacles.cuh")
+        self.assertIn("#define KART_OBS_INLINE inline", obstacles)
+        self.assertIn("#define KART_OBS_NOINLINE __noinline__ inline", obstacles)
+        self.assertNotIn("#define KART_OBS_INLINE __forceinline__", obstacles)
+        for hub in (
+            "obs_rem_pio2",
+            "obs_js_sin",
+            "obs_js_cos",
+            "obs_sample_rotation",
+            "obs_local_matrix",
+            "obs_render_node_range",
+            "obs_render_all_models",
+            "obs_update_track_hazards",
+            "obs_update_moving_roads",
+            "obs_apply_vehicle_rail_dynamics",
+            "obs_hook_ray_query_idx_f32",
+            "obs_hook_substep_collide",
+            "obs_hook_tick_advance_f32",
+        ):
+            self.assertRegex(
+                obstacles,
+                rf"KART_OBS_HD\s+KART_OBS_NOINLINE\s+[^\n;]*\b{hub}\s*\(",
+                f"{hub} must remain KART_OBS_NOINLINE to prevent CUDA 13 cicc/ptxas IR explosion",
+            )
+
     def test_no_crlf_in_cuda_native_text(self):
         for p in ROOT.rglob("*"):
             if p.is_file() and p.suffix in {".py", ".cu", ".cuh", ".cpp", ".h"} and not any(part.startswith("tmp") for part in p.relative_to(ROOT).parts):
