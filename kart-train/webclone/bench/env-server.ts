@@ -1,6 +1,6 @@
 // Vectorised race server for training: hosts N races on one loaded track and talks to the
 // trainer over stdin/stdout (binary). Run from webclone/KartSim-src/client:
-//   node env-server.mjs <track.1s> <param.xml> <numEnvs> <seed> <train|eval|bench> [repeat=2] [maxSteps=1000] [officialProb=0.25] [laps=2] [gaugeReward=0] [flyingStart=0] [wallPenalty=0.4] [startSection=-1] [kart=0] [localWallPenalty=0] [localSectionStart=-1] [localSectionEnd=-1] [equalBranches=0] [wallSpeedPenalty=0] [finishAware=0] [miniBoostReward=0] [lowSpeedExceedReward=0] [reverseStart=0] [shortcutReward=0] [shortcutPenalty=0] [shortcutPractice=0] [shortcutWalls=0] [raceBooster=0] [raceSpeed=7] [raceVersion=国服] [ksvReference=] [ksvTimeReward=0] [ksvRouteReward=0] [virtualWalls=] [kartBuild=] [ksvStart=0] [weakStart=0]
+//   node env-server.mjs <track.1s> <param.xml> <numEnvs> <seed> <train|eval|bench> [repeat=2] [maxSteps=1000] [officialProb=0.25] [laps=2] [gaugeReward=0] [flyingStart=0] [wallPenalty=0.4] [startSection=-1] [kart=0] [localWallPenalty=0] [localSectionStart=-1] [localSectionEnd=-1] [equalBranches=0] [wallSpeedPenalty=0] [finishAware=0] [miniBoostReward=0] [lowSpeedExceedReward=0] [reverseStart=0] [shortcutReward=0] [shortcutPenalty=0] [shortcutPractice=0] [shortcutWalls=0] [raceBooster=0] [raceSpeed=7] [raceVersion=国服] [ksvReference=] [ksvTimeReward=0] [ksvRouteReward=0] [virtualWalls=] [kartBuild=] [ksvStart=0] [weakStart=0] [arcWastePenalty=0] [driftOverflowPenalty=0] [nitroIdlePenalty=0]
 // Protocol: on start the server writes a header ("KRL1", int32 numEnvs, int32 obsDim, int32 nActions, float32 lapLength).
 //   'R'               -> float32[numEnvs*obsDim]                      (reset all)
 //   'S' + numEnvs u8  -> float32[numEnvs*(2*obsDim + 6)]              (step all)
@@ -14,14 +14,18 @@ import { KartEnv } from "./kartenv";
 import { RlEnv, OBS_DIM, N_ACTIONS, buildTrackInfo } from "./kartrl";
 import { GhostRecorder } from "./ksv";
 import { encodeAction } from "./action-space";
-import { FINISH_OBS_DIM } from "./finish-context";
+import { FINISH_OBS_DIM, OBS_V2_DIM } from "./finish-context";
 import { loadRailRegistry } from "./rail-config";
 import { KsvReference } from "./ksv-reference";
 import { WeakSpots } from "./weak-spots";
 
 // kartArg: 0/absent = practice kart (original path); positive = ordinary kart's itemId from the CSV catalog.
-const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, finishArg, driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg] = process.argv.slice(2);
-const finishAware = true, obsDim = FINISH_OBS_DIM;
+const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, finishArg, driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg, arcWastePenaltyArg, driftOverflowPenaltyArg, nitroIdlePenaltyArg] = process.argv.slice(2);
+const finishAware = true;
+const obsV2 = process.env.KART_OBS_V2 === "1";
+const histFrames = Math.max(1, Math.trunc(Number(process.env.KART_HIST_FRAMES || 1)) || 1);
+const frameObsDim = obsV2 ? OBS_V2_DIM : FINISH_OBS_DIM;
+const obsDim = frameObsDim * histFrames;
 const N = Number(nArg ?? 8), repeat = Number(repeatArg ?? 2), maxSteps = Number(maxArg ?? 1000);
 const evalMode = mode === "eval";
 let seed = (Number(seedArg ?? 1) * 2654435761) >>> 0;
@@ -29,7 +33,9 @@ const rng = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imu
 
 const railConfig = await loadRailRegistry(track!);
 const trackId = track!.replace(/^.*[\\/]/, "").replace(/-track\.1s$/i, "");
-const shared = new KartEnv({ track: track!, trackId,
+const tickMs = Number(process.env.KART_TICK_MS || 16);
+const tickSec = tickMs / 1000;
+const shared = new KartEnv({ track: track!, trackId, tickMs,
   param: param!, laps: evalMode || finishAware ? Number(lapsArg ?? 2) : 1_000_000,
   kartItemId: Number(kartArg ?? 0), kartBuild: kartBuildArg || undefined, shortcutWalls: shortcutWallsArg === "1" && mode !== "eval",
   booster: raceBoosterArg === "1", speedGrade: Number(raceSpeedArg ?? 7), version: raceVersionArg || "国服",
@@ -70,7 +76,11 @@ const envs = Array.from({ length: N }, () => new RlEnv(shared, info,
       miniBoostReward: Number(miniBoostRewardArg ?? 0), lowSpeedExceedReward: Number(lowSpeedExceedRewardArg ?? 0),
       reverseStart: reverseStartArg === "1", shortcutReward: Number(shortcutRewardArg ?? 0),
       shortcutPenalty: Number(shortcutPenaltyArg ?? 0), shortcutPractice: Number(shortcutPracticeArg ?? 0),
-      ksvReference, ksvTimeReward, ksvRouteReward, ksvStartProb, weakStartProb, weakSpots }));
+      ksvReference, ksvTimeReward, ksvRouteReward, ksvStartProb, weakStartProb, weakSpots,
+      arcWastePenalty: evalMode ? 0 : Number(arcWastePenaltyArg ?? 0),
+      driftOverflowPenalty: evalMode ? 0 : Number(driftOverflowPenaltyArg ?? 0),
+      nitroIdlePenalty: evalMode ? 0 : Number(nitroIdlePenaltyArg ?? 0),
+      obsV2, histFrames }));
 
 function shortcutSummary(): string {
   const entries = new Map<number, number>(), choices = new Map<number, number>();
@@ -109,7 +119,7 @@ if (mode === "bench") {
     }
   }
   const sec = (performance.now() - t0) / 1000;
-  console.log(`RESULT decisions=${steps} in ${sec.toFixed(1)} s = ${(steps / sec).toFixed(0)}/s (${(steps / sec * repeat * 0.016).toFixed(0)}x real time) episodes=${episodes} meanProgress=${(progress / Math.max(1, episodes)).toFixed(0)} m nonFinite=${bad}`);
+  console.log(`RESULT decisions=${steps} in ${sec.toFixed(1)} s = ${(steps / sec).toFixed(0)}/s (${(steps / sec * repeat * tickSec).toFixed(0)}x real time) episodes=${episodes} meanProgress=${(progress / Math.max(1, episodes)).toFixed(0)} m nonFinite=${bad}`);
   if (ksvReference) console.log(`KSVREWARD mean=${(ksvSum / Math.max(1, steps)).toFixed(5)} per decision  pace=${(100 * ksvPace / Math.max(1, steps)).toFixed(1)}% line=${(100 * ksvLine / Math.max(1, steps)).toFixed(1)}%`);
   if (weakStartProb > 0) console.log(`WEAKSTART episodes=${envs.reduce((sum, e) => sum + e.weakStartCount, 0)}/${episodes} worst=${weakSpots?.summary() || "none"}`);
   if (ksvStartProb > 0) console.log(`KSVSTART moments=${ksvReference!.starts.length} episodes=${ksvEpisodes}/${episodes} meanProgress=${(ksvProgress / Math.max(1, ksvEpisodes)).toFixed(0)} m`);
@@ -126,7 +136,7 @@ if (mode === "bench") {
       e.step(3);
       const before = line();
       let wall = 0;
-      for (let i = 0; i < Math.round(1000 / (repeat * 16)); i++) { e.step(3); wall += e.env.obs(false).wall ? 1 : 0; }
+      for (let i = 0; i < Math.round(1000 / (repeat * tickMs)); i++) { e.step(3); wall += e.env.obs(false).wall ? 1 : 0; }
       const mid = line();
       for (let i = 0; i < 3; i++) e.step(3 + 18);
       console.log(`RESULT practice start ${k}: ${before} -> after 1 s forward: ${mid} wallSteps=${wall} -> booster key: state=${e.env.v.runtime.physicsState} boosters=${e.env.v.state.nitro}`);
