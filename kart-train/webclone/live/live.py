@@ -42,9 +42,9 @@ PORT = config.LIVE_PORT
 DRIVER_VERSION = 8
 # copied next to the game client and bundled there, like the training environment (train.prepare)
 SOURCES = ["action-space.ts", "finish-context.ts", "route-shortcuts.ts", "stationary-roads.ts", "rail-config.ts",
-           "live-policy.ts", "live-observe.ts", "live-driver.ts", "live-ref.ts", "obstacle-scene.ts",
+           "live-policy.ts", "live-observe.ts", "live-driver.ts", "repeat-action.ts", "repeat-policy.ts", "live-ref.ts", "live-trajectory.ts", "obstacle-scene.ts",
            "virtual-walls.mjs"]
-PAGE_SOURCES = ["live-clock.ts", "live-hook.ts", "live-appearance.ts", "live-policy.ts", "live-observe.ts", "live-driver.ts", "live-trajectory.ts",
+PAGE_SOURCES = ["live-clock.ts", "live-hook.ts", "live-appearance.ts", "live-policy.ts", "live-observe.ts", "live-driver.ts", "repeat-action.ts", "repeat-policy.ts", "live-trajectory.ts",
                 "live-replays.ts", "action-space.ts", "finish-context.ts", "vite.ai.config.ts"]
 
 
@@ -207,8 +207,12 @@ def _cmd_driver(key, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.
         ref = json.loads(Path(f"{prefix}-ref.json").read_text("utf-8"))
         # the same observations through the trainer's own torch code: does the page's arithmetic pick the same keys?
         seen = np.fromfile(f"{prefix}-obs.bin", dtype="<f4").reshape(len(ref["actions"]), -1)
-        torch_actions = encode_actions(export_policy.reference(model, seen)).tolist()
+        torch_choices = export_policy.reference(model, seen)
+        torch_actions = encode_actions(np.asarray(torch_choices)[:, :5]).tolist()
         other = sum(1 for a, b in zip(torch_actions, ref["policyActions"]) if a != b)
+        if ref.get("repeatChoices") is not None:
+            repeat_choices = [a[5] for a in torch_choices]
+            other += sum(a != b for a, b in zip(repeat_choices, ref["repeatChoices"]))
         print(f"RESULT torch 对照：{len(torch_actions)} 次决定里，按键和训练端算法不同的有 {other} 次")
         if other:
             raise SystemExit("没做成：页面的算法和训练端的算法在同样的输入下按了不同的键。")
@@ -226,6 +230,41 @@ def _cmd_driver(key, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.
 
 def failed_note(ident):
     return DRIVERS / f"{ident}.failed"
+
+
+def cmd_repeat_driver(checkpoint, output, track, kart, laps):
+    """Build an explicitly trained repeat-v2 checkpoint through the normal live loader."""
+    import numpy as np
+    import train
+    from repeat_distill import load_checkpoint
+    load_checkpoint(checkpoint)
+    spec = importlib.util.spec_from_file_location("_kart_repeat_export", HERE / "export_policy.py")
+    exporter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exporter)
+    output = Path(output).resolve()
+    with driver_build_lock(), tempfile.TemporaryDirectory(prefix="repeat_driver_") as directory:
+        track_file, _ = train.prepare(track)
+        bundle_reference(train)
+        draft, prefix = Path(directory) / "driver.json", Path(directory) / "reference"
+        metadata = {"kart": kart, "kartName": kart_name(kart), "speed": 7, "booster": 0,
+                    "speedVersion": "国服", "speedTier": "标准", "mode": "个人",
+                    "profileDigest": driver_profile_digest(kart), "finishDriftGuard": False,
+                    "driverVersion": DRIVER_VERSION, "builderDigest": driver_builder_digest()}
+        exporter.export(checkpoint, draft, track, track, laps, 0, Path(checkpoint).name, metadata)
+        run = subprocess.run(["node", "live-ref.mjs", track_file, "practiceV1-param.xml", str(draft), str(laps), str(prefix)],
+                             cwd=CLIENT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        print(run.stdout.strip(), flush=True)
+        if run.returncode:
+            raise SystemExit("Repeat driver reference did not finish with matching observations and events.\n" + run.stderr[-2000:])
+        reference = json.loads(Path(f"{prefix}-ref.json").read_text("utf-8"))
+        obs = np.fromfile(f"{prefix}-obs.bin", dtype="<f4").reshape(-1, 176)
+        choices = np.asarray(exporter.reference(checkpoint, obs))
+        if (encode_actions(choices[:, :5]).tolist() != reference["policyActions"] or
+                choices[:, 5].tolist() != reference["repeatChoices"]):
+            raise SystemExit("Repeat driver Python/TypeScript decisions differ")
+        exporter.export(checkpoint, output, track, track, laps, reference["seconds"], Path(checkpoint).name,
+                        {**metadata, "tuning": reference["tuning"], "rules": reference["rules"]})
+    print(f"RESULT repeat-v2 driver: {output}", flush=True)
 
 
 def driver_builder_digest():
@@ -515,6 +554,17 @@ def main():
             cmd_driver(args.track, args.kart, args.repeat, race)
         else:
             cmd_selftest(args.track, args.uncapped, args.kart, args.hz60, args.repeat, race)
+    elif command == "repeat-driver":
+        parser = argparse.ArgumentParser(prog="live.py repeat-driver")
+        parser.add_argument("checkpoint", type=Path)
+        parser.add_argument("output", type=Path)
+        parser.add_argument("--track", default="village_R01")
+        parser.add_argument("--kart", type=int, default=1636)
+        parser.add_argument("--laps", type=int, default=2)
+        args = parser.parse_args(rest)
+        if args.kart < 0 or not 1 <= args.laps <= 9:
+            parser.error("kart must be nonnegative and laps must be 1..9")
+        cmd_repeat_driver(args.checkpoint, args.output, args.track, args.kart, args.laps)
     elif command == "drivers" and not rest:
         cmd_drivers()
     elif command == "build" and not rest:

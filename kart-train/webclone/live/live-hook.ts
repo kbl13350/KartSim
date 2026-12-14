@@ -19,6 +19,7 @@ import { startWithAppearance } from "./live-appearance";
 import { Policy, type PolicyFile } from "./live-policy";
 import { Observer, buildLiveTrack } from "./live-observe";
 import { Driver, type DriverKeys } from "./live-driver";
+import { installOrderedTouchDispatch } from "./repeat-policy";
 import { DrivingAction } from "./src/input/driving-input";
 import { START_OBSTACLE_PHASE_MS } from "./src/timeattack/lifecycle";
 import { parseTrajectory, TrajectoryDriver, trajectoryDifference, edgesBetween, standardConfiguration, actionOf, EDGE_KEY, type ReplayEdge, type Trajectory } from "./live-trajectory";
@@ -111,6 +112,7 @@ interface Race {
   v: any;
   /** 双喷: whether the kart armed its dual booster by itself in this race (the export says so), and how to put the player's setting back. */
   dualBoostAuto: boolean; restoreDualBoost?: () => void;
+  restoreOrderedInput?: () => void;
   /** The page time of the last frame the driver acted in. */
   nowMs?: number;
   held: Record<string, boolean>;
@@ -743,20 +745,23 @@ function begin(host: any, lifecycle: any, file: DriverFile | Trajectory, nowMs: 
   // taps arm the dual booster) or the automatic one. A driver keeps the player's setting, and the export names it.
   const playerDualBoost = !!v.dualBoostAuto;
   let restoreDualBoost: (() => void) | undefined;
-  if (replay && replay.dualBoostAuto !== playerDualBoost && typeof v.setDualBoostAuto === "function") {
-    v.setDualBoostAuto(replay.dualBoostAuto, selectedKart(host));
+  const requiredDualBoost = replay?.dualBoostAuto ?? (model?.actionSchema === "kart-action-repeat-v2" ? false : undefined);
+  if (requiredDualBoost !== undefined && requiredDualBoost !== playerDualBoost && typeof v.setDualBoostAuto === "function") {
+    v.setDualBoostAuto(requiredDualBoost, selectedKart(host));
     restoreDualBoost = () => v.setDualBoostAuto(playerDualBoost, selectedKart(host));
-    notes.push(replay.dualBoostAuto ? "这份指法依赖自动双喷，本场按开着自动双喷重放" : "这份指法按 AI 榜的规则记录，本场关闭自动双喷重放");
+    notes.push(requiredDualBoost ? "这份指法依赖自动双喷，本场按开着自动双喷重放" : "本场按司机的按键执行双喷");
   }
   // Keys the player was holding are let go, so the driver starts from nothing pressed like in training.
   host.input.cancelGameplayInput();
+  const restoreOrderedInput = model?.actionSchema === "kart-action-repeat-v2"
+    ? installOrderedTouchDispatch(host.input) : undefined;
   exportMessage = "";
   clock.hold(file.tickMs, () => { if (race && !race.host.paused && ++race.idle > 120) leave("比赛中断，AI 已松手"); }, nowMs);
   const driver = replay ? new TrajectoryDriver(replay) : new Driver(new Policy(model!),
     new Observer(track.surface, buildLiveTrack(track.data.sections, track.surface, track.data.trackId, track.data.firstSection),
       model!.obsDim, file.laps, model!.finishDriftGuard === true));
   return { host, lifecycle, startAtMs: lifecycle.startAtMs, file, driver, replay,
-    environment: { tuning: { ...v.tuning }, rules: kart }, v, dualBoostAuto: !!v.dualBoostAuto, restoreDualBoost,
+    environment: { tuning: { ...v.tuning }, rules: kart }, v, dualBoostAuto: !!v.dualBoostAuto, restoreDualBoost, restoreOrderedInput,
     held: {}, pending: false, trace: [], tickKeys: [], tickEdges: [], pendingEdges: [], keyChanges: [], keyFlips: 0, start: [], state: "countdown", idle: 0, notes,
     metadata: { trackId: String(track.data.trackId ?? ""), trackName: String(track.data.trackName ?? track.data.name ?? track.data.trackId ?? ""),
       kart: { itemId: selectedKart(host), name: file.kartName ?? kartName(file) },
@@ -870,6 +875,7 @@ function leave(why: string, ms = 0): void {
   race = undefined;
   // A driver's keys are let go; the player's own keys are theirs and stay as they are.
   if (!current.demo) try { press(current, undefined); } catch { /* the race is gone */ }
+  try { current.restoreOrderedInput?.(); } catch { /* the race is gone */ }
   try { current.restoreDualBoost?.(); } catch { /* the race is gone */ }
   showKeys();
   clock.release();
@@ -1050,7 +1056,7 @@ function beforeInput(stage: any, nowMs: number): void {
   // start still counts here. A driver that first presses forward on exactly that frame gets a boost only here.
   if (!current.replay && driver.ticks === 7 && keys.up !== forward && v.runtime.physicsState === 0)
     current.notes.push("起步喷火的时机落在网页和训练环境判定不同的那一帧，成绩可能和训练端不同");
-  press(current, keys, driver instanceof TrajectoryDriver ? driver.edges : undefined);
+  press(current, keys, driver.edges);
   current.pending = true;
   if (driver.ticks % 8 === 1) show(`${head}\nAI 正在开车 · ${seconds((nowMs - lifecycle.startAtMs))}（按 F8 改成自己开）${notes}`);
 }

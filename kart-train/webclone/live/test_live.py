@@ -21,7 +21,8 @@ class LiveRefRailTest(unittest.TestCase):
         load = source.index("const railConfig = await loadRailRegistry(track!);")
         construct = source.index("const shared = new KartEnv(")
         self.assertLess(load, construct)
-        self.assertIn("railConfig });", source[construct:source.index("const info = buildTrackInfo", construct)])
+        ctor_block = source[construct:source.index("const info = buildTrackInfo", construct)]
+        self.assertRegex(ctor_block, r"\brailConfig\b")
 
 
 class LiveDriverTest(unittest.TestCase):

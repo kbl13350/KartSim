@@ -3,7 +3,7 @@
 // can run inside the page. The training code is not touched; live-ref.ts runs both side by side and fails unless
 // every number is identical. If the observation in kartrl.ts ever changes, change this file the same way.
 
-import { applyFinishDriftDistanceGuard, buildFinishContext, finishContext, FINISH_OBS_DIM } from "./finish-context";
+import { applyFinishDriftDistanceGuard, buildFinishContext, finishContext, FINISH_OBS_DIM, OBS_V2_DIM } from "./finish-context";
 import { decodeAction, encodeAction } from "./action-space";
 interface Vec { x: number; y: number; z: number }
 interface Gate { c: Vec; n: Vec }
@@ -55,7 +55,8 @@ export class Observer {
 
   constructor(private readonly surface: any, private readonly track: LiveTrack,
     obsDim = FINISH_OBS_DIM, private readonly laps = 1, private readonly finishDriftGuard = false) {
-    if (obsDim !== FINISH_OBS_DIM) throw new Error(`Driver observation size ${obsDim} is obsolete; expected ${FINISH_OBS_DIM}`);
+    if (obsDim !== OBS_V2_DIM && obsDim !== FINISH_OBS_DIM && obsDim !== 82)
+      throw new Error(`Driver observation size ${obsDim} is obsolete; expected ${OBS_V2_DIM}, ${FINISH_OBS_DIM} or 82`);
     this.obs = new Float32Array(obsDim);
   }
 
@@ -108,8 +109,13 @@ export class Observer {
     const airborne = Math.min(1, Math.max(0, (p.y - ground) / 5));
     o[i++] = this.track.jumpHint
       ? Math.max(airborne, this.track.jumpHint[section] ?? 0) : airborne;
-    for (let g = 0, s = section; g < N_GATES; g++, s = this.track.next[s]!) {
-      const gate = this.track.gateOut[s]!, dx = gate.c.x - p.x, dz = gate.c.z - p.z;
+    let sGate = section;
+    let nx0 = 0, nz0 = 1, x2 = p.x, y2 = p.y, z2 = p.z, nx3 = 0, nz3 = 1;
+    for (let g = 0; g < N_GATES; g++, sGate = this.track.next[sGate]!) {
+      const gate = this.track.gateOut[sGate]!, dx = gate.c.x - p.x, dz = gate.c.z - p.z;
+      if (g === 0) { nx0 = gate.n.x; nz0 = gate.n.z; }
+      else if (g === 2) { x2 = gate.c.x; y2 = gate.c.y; z2 = gate.c.z; }
+      else if (g === 3) { nx3 = gate.n.x; nz3 = gate.n.z; }
       o[i++] = Math.max(-4, Math.min(4, (dx * fx + dz * fz) / 100));
       o[i++] = Math.max(-4, Math.min(4, (dx * rx + dz * rz) / 100));
       o[i++] = Math.max(-2, Math.min(2, (gate.c.y - p.y) / 30));
@@ -146,8 +152,97 @@ export class Observer {
       o[i + k] = Math.min(hit, range) / 80; o[i + rays + k] = drop;
     }
     if (!route || !this.track.finish) throw new Error("Finish observations require the current route state");
-    const [last, metres] = finishContext(this.track.finish, route, this.laps);
+    const fin = this.track.finish;
+    const [last, metres] = finishContext(fin, route, this.laps);
     o[80] = last; o[81] = metres / 1000;
+    if (o.length >= 160) {
+      let x5 = x2, y5 = y2, z5 = z2, nx6 = nx3, nz6 = nz3, x9 = x2, y9 = y2, z9 = z2, nx9 = nx3, nz9 = nz3;
+      for (let gi = 0; gi < 5; gi++, sGate = this.track.next[sGate]!) {
+        const gate = this.track.gateOut[sGate]!, dx = gate.c.x - p.x, dz = gate.c.z - p.z;
+        if (gi === 0) { x5 = gate.c.x; y5 = gate.c.y; z5 = gate.c.z; }
+        else if (gi === 1) { nx6 = gate.n.x; nz6 = gate.n.z; }
+        else if (gi === 4) { x9 = gate.c.x; y9 = gate.c.y; z9 = gate.c.z; nx9 = gate.n.x; nz9 = gate.n.z; }
+        const off = 82 + gi * 5;
+        o[off] = Math.max(-4, Math.min(4, (dx * fx + dz * fz) / 100));
+        o[off + 1] = Math.max(-4, Math.min(4, (dx * rx + dz * rz) / 100));
+        o[off + 2] = Math.max(-2.5, Math.min(2.5, (gate.c.y - p.y) / 40));
+        o[off + 3] = gate.n.x * fx + gate.n.z * fz;
+        o[off + 4] = gate.n.x * rx + gate.n.z * rz;
+      }
+      const FAR_HOPS = [2, 3, 4, 5, 6, 8];
+      let x19 = x9, y19 = y9, z19 = z9, nx19 = nx9, nz19 = nz9;
+      for (let fi = 0; fi < 6; fi++) {
+        for (let hIdx = 0; hIdx < FAR_HOPS[fi]!; hIdx++) sGate = this.track.next[sGate]!;
+        const gate = this.track.gateOut[sGate]!, dx = gate.c.x - p.x, dz = gate.c.z - p.z;
+        if (fi === 2) { x19 = gate.c.x; y19 = gate.c.y; z19 = gate.c.z; nx19 = gate.n.x; nz19 = gate.n.z; }
+        const off = 107 + fi * 5;
+        o[off] = Math.max(-3, Math.min(3, (dx * fx + dz * fz) / 350));
+        o[off + 1] = Math.max(-3, Math.min(3, (dx * rx + dz * rz) / 350));
+        o[off + 2] = Math.max(-2.5, Math.min(2.5, (gate.c.y - p.y) / 60));
+        o[off + 3] = gate.n.x * fx + gate.n.z * fz;
+        o[off + 4] = gate.n.x * rx + gate.n.z * rz;
+      }
+      const regFirst = fin.regular[fin.first]!;
+      const regCur = fin.regular[route.section]! - route.localDistance;
+      const gpsOk = Number.isFinite(regFirst) && regFirst > 1 && Number.isFinite(regCur) &&
+        Math.abs(regFirst) < 1e20 && Math.abs(regCur) < 1e20;
+      const lapFrac = gpsOk ? (1 - Math.max(0, Math.min(regFirst, regCur)) / regFirst) : 0;
+      const theta = 6.283185307179586 * lapFrac;
+      const HARMONICS = [1, 2, 4, 8, 12, 16];
+      for (let hi = 0; hi < 6; hi++) {
+        const ang = HARMONICS[hi]! * theta;
+        o[137 + hi * 2] = Math.sin(ang);
+        o[138 + hi * 2] = Math.cos(ang);
+      }
+      const grade = (xa: number, ya: number, za: number, xb: number, yb: number, zb: number, minD: number) =>
+        Math.max(-1, Math.min(1, (yb - ya) / Math.max(minD, Math.hypot(xb - xa, zb - za)))) * 3;
+      const turn = (nxa: number, nza: number, nxb: number, nzb: number) =>
+        Math.atan2(nxb * nza - nzb * nxa, nxb * nxa + nzb * nza + 1e-12) / 3.141592653589793;
+      o[149] = grade(p.x, p.y, p.z, x2, y2, z2, 10);
+      o[150] = grade(x2, y2, z2, x5, y5, z5, 10);
+      o[151] = grade(x5, y5, z5, x9, y9, z9, 10);
+      o[152] = grade(x9, y9, z9, x19, y19, z19, 20);
+      const t03 = turn(nx0, nz0, nx3, nz3), t36 = turn(nx3, nz3, nx6, nz6),
+        t69 = turn(nx6, nz6, nx9, nz9), t919 = turn(nx9, nz9, nx19, nz19);
+      o[153] = t03; o[154] = t36; o[155] = t69; o[156] = t919;
+      o[157] = lapFrac;
+      o[158] = Math.min(3, st.nitro + Math.min(Math.max(st.boostGauge, 0), 1)) / 3;
+      o[159] = Math.min(2, Math.abs(t03) + Math.abs(t36) + Math.abs(t69)) / 2;
+    }
+    if (o.length >= OBS_V2_DIM) {
+      const rt = v.runtime;
+      const b44 = Number(rt.driftLifecycleB44) || 0;
+      const b50 = Number(rt.driftLifecycleB50) || 0;
+      const dualSt = Number(rt.dualBoosterState) || 0;
+      const dualRem = Number(rt.dualReadyRemainingMs) || 0;
+      const s0 = rt.speedSlots?.[0] ?? -1;
+      const d0 = !!rt.speedSlotDisabled?.[0];
+      const slot0Ready = !v.itemMode && !d0 && (s0 === 6 || (s0 === 14 && !!v.teamBooster));
+      const drElap = Number(rt.driftGaugeElapsed) || 0;
+      const gcapV2 = Math.max(Number(v.tuning.driftMaxGauge) || 0, 1);
+      const pendV2 = Number(rt.pendingGauge) || 0;
+      const drDec = Number(rt.driftDecay) || 0;
+      const actDr = !!rt.activeDrift;
+      const exReady = !rt.instantAccelerationActive && exceedCapacity > 0 &&
+        (Number(rt.instantGauge) || 0) >= (Number(v.tuning.instAccelGaugeMinUsable) || 0);
+      const spdKmhV2 = Number(rt.cachedDisplaySpeedKmh) || 0;
+      o[160] = Math.min(1, Math.max(0, b44));
+      o[161] = Math.min(1, Math.max(0, b50));
+      o[162] = b50 > 0 ? 1 : 0;
+      o[163] = Math.min(1, Math.max(0, dualSt / 10));
+      o[164] = dualSt === 8 ? 1 : 0;
+      o[165] = dualSt === 6 ? 1 : 0;
+      o[166] = Math.min(1, Math.max(0, dualRem / 1000));
+      o[167] = d0 ? 1 : 0;
+      o[168] = slot0Ready ? 1 : 0;
+      o[169] = Math.min(1, Math.max(0, (Number(rt.stateRemainingMs) || 0) / 500));
+      o[170] = Math.min(1, Math.max(0, drElap));
+      o[171] = Math.min(1, Math.max(0, pendV2 / gcapV2));
+      o[172] = Math.min(1, Math.max(0, drDec));
+      o[173] = actDr ? 1 : 0;
+      o[174] = exReady ? 1 : 0;
+      o[175] = Math.min(1.5, Math.max(0, spdKmhV2 / 300));
+    }
     return below;
   }
 }

@@ -91,14 +91,26 @@ const isInteger = (value: unknown, min: number, max: number): value is number =>
 
 /** The trainer's action id for a set of held keys (bench/action-space.ts encodeAction, kept in step by test). */
 export function actionOf(keys: DriverKeys): number {
-  const accel = keys.up ? 1 : keys.down ? 2 : 0, rest = +keys.drift, boost = +keys.boost, exceed = +keys.exceed;
+  const accel = keys.upPulse ? 0 : keys.up ? 1 : keys.down ? 2 : 0, rest = +keys.drift, boost = +keys.boost, exceed = +keys.exceed;
   return keys.left && keys.right ? 72 + accel + 3 * rest + 6 * boost + 12 * exceed
     : (keys.left ? 1 : keys.right ? 2 : 0) + 3 * accel + 9 * rest + 18 * boost + 36 * exceed;
 }
 
 /** The key events that turn one tick's held keys into the next tick's, in the order they are dispatched. */
 export function edgesBetween(before: Partial<DriverKeys>, after: Partial<DriverKeys>): ReplayEdge[] {
-  return EDGE_ORDER.filter(([key]) => !!before[key] !== !!after[key]).map(([key, action]) => ({ action, down: !!after[key] }));
+  const out: ReplayEdge[] = [];
+  for (const [key, action] of EDGE_ORDER) {
+    if (
+      (key === "up" && after.upPulse && !!before.up && !!after.up) ||
+      (key === "boost" && after.boostPulse && !!before.boost && !!after.boost) ||
+      (key === "exceed" && after.exceedPulse && !!before.exceed && !!after.exceed)
+    ) {
+      out.push({ action, down: false }, { action, down: true });
+      continue;
+    }
+    if (!!before[key] !== !!after[key]) out.push({ action, down: !!after[key] });
+  }
+  return out;
 }
 
 /**

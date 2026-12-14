@@ -198,10 +198,19 @@ def upgrade(data) -> dict:
     if not all(isinstance(tick.get("edges"), list) for tick in ticks):
         before, upgraded = dict.fromkeys(KEYS, False), []
         for index, tick in enumerate(ticks):
-            held = _held(tick, index)
-            edges = [{"action": action, "down": held[key]} for key, action in EDGE_ORDER if held[key] != before[key]]
-            upgraded.append({**tick, "edges": edges})
-            before = held
+            raw_edges = tick.get("edges")
+            if isinstance(raw_edges, list):
+                held = dict(before)
+                for edge in raw_edges:
+                    if isinstance(edge, dict) and edge.get("action") in EDGE_KEY and isinstance(edge.get("down"), bool):
+                        held[EDGE_KEY[edge["action"]]] = edge["down"]
+                upgraded.append(dict(tick))
+                before = held
+            else:
+                held = _held(tick, index)
+                edges = [{"action": action, "down": held[key]} for key, action in EDGE_ORDER if held[key] != before[key]]
+                upgraded.append({**tick, "edges": edges})
+                before = held
         result["ticks"] = upgraded
     conversion = dict(data["conversion"]) if isinstance(data.get("conversion"), dict) else {}
     if not isinstance(conversion.get("sourceConfiguration"), dict):

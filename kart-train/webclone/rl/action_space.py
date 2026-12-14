@@ -60,8 +60,24 @@ def policy_weights(checkpoint, heads, expand=False):
 
 
 def observation_weights(weights, obs_dim, expand=False):
-    """Load only the current 82-input observation contract; old layouts are retired."""
+    """Load current 160-input V10 layout, or zero-pad 82-input checkpoints cleanly when expand=True."""
     old_dim = len(weights["obs_mean"])
     if old_dim == obs_dim:
         return weights
+    if expand and old_dim == 82 and obs_dim > old_dim:
+        updated = dict(weights)
+        for key in ("actor.0.weight", "critic.0.weight"):
+            old_w = weights[key]
+            new_w = old_w.new_zeros((old_w.shape[0], obs_dim))
+            new_w[:, :old_dim] = old_w
+            updated[key] = new_w
+        old_m = weights["obs_mean"]
+        new_m = old_m.new_zeros((obs_dim,))
+        new_m[:old_dim] = old_m
+        updated["obs_mean"] = new_m
+        old_v = weights["obs_var"]
+        new_v = old_v.new_ones((obs_dim,))
+        new_v[:old_dim] = old_v
+        updated["obs_var"] = new_v
+        return updated
     raise ValueError(f"cannot load {old_dim} observations; that layout is retired (current runs require {obs_dim} inputs)")
