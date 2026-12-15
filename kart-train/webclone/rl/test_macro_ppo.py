@@ -1974,6 +1974,23 @@ class TestV22EndToEndMockTraining(unittest.TestCase):
                                 )
         self.assertTrue(checked_rollout)
 
+    def test_resumed_sil_buffer_policy_version_prevents_startup_seed_pruning(self) -> None:
+        """Regression: --resume must align sil_buffer.policy_version to start_round before pre-seeding."""
+        buf = V22SelfImitationBuffer(max_episodes=4, gamma=0.99, allow_pre_finish=True)
+        buf.policy_version = 20
+        obs = torch.zeros((8, V22_OBS_DIM), dtype=torch.float32)
+        act = torch.zeros((8, V22_NUM_HEADS), dtype=torch.float32)
+        rew = torch.ones((8,), dtype=torch.float32)
+        self.assertTrue(buf.add_episode(obs, act, rew, score=100.0, dist_m=100.0, clean_finish=True))
+        # Advancing to round 21 with max_policy_age=5 must retain the startup seed (age == 1 <= 5)
+        buf.policy_version = 21
+        removed = buf.prune_stale(current_policy_version=21, max_policy_age=5)
+        self.assertEqual(removed, 0)
+        self.assertEqual(len(buf.episodes), 1)
+        # Verify run_training sets sil_buffer.policy_version = int(start_round)
+        src = (_RL_DIR / "train_macro_ppo.py").read_text(encoding="utf-8")
+        self.assertIn("sil_buffer.policy_version = int(start_round)", src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

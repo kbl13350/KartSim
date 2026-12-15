@@ -5025,6 +5025,7 @@ def run_training(
         allow_pre_finish=bool(getattr(args, "sil_allow_pre_finish", False)),
         device=device,
     )
+    sil_buffer.policy_version = int(start_round)
 
     # Optional V22.8 / V23 PBRS Time-Residual Shaper + Dense Go-Explore Seeding + Startup SIL Pre-Seeding (STRICT Scheme A)
     pbrs_shaper: V22PBRSTimeShaper | None = None
