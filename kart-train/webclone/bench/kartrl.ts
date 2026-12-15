@@ -3,7 +3,7 @@
 // between the track's own gates. No human reference line is used.
 import { KartEnv, type Keys } from "./kartenv";
 import { decodeAction, encodeAction, steerObservation } from "./action-space";
-import { applyFinishDriftDistanceGuard, buildFinishContext, finishContext, FINISH_OBS_DIM } from "./finish-context";
+import { applyFinishDriftDistanceGuard, buildFinishContext, finishContext, FINISH_OBS_DIM, OBS_V2_DIM } from "./finish-context";
 import { ExceedRewardTracker } from "./exceed-reward";
 import { rayGridFor, type RayGrid } from "./ray-grid";
 import { shortestBranchForks, type BranchFork } from "./route-shortcuts";
@@ -259,6 +259,18 @@ export interface RlOptions {
   ksvTimeReward?: number;
   /** Extra metres per metre driven near the reference line (0 = off). */
   ksvRouteReward?: number;
+  /** Metres charged per metre of 3D path excess (ds3D - dPotential); negative excess (inner apex) earns a bonus (0 = off). */
+  arcWastePenalty?: number;
+  /** Scale for penalizing drift slip while nitro inventory is saturated (dynamic 2/3 maxSlots) or inefficient drag-drift > 0.45s (0 = off). */
+  driftOverflowPenalty?: number;
+  /** Scale for penalizing staying in physicsState=0 while holding >=1 nitro above 130 km/h (0 = off). */
+  nitroIdlePenalty?: number;
+  /** Metres-per-second pace opportunity cost charged per elapsed second to incentivize pure time minimization (0 = off). */
+  timePenalty?: number;
+  /** V17.0 extended 176-dim observation (default false -> legacy 160-dim). */
+  obsV2?: boolean;
+  /** V17.0 newest-first observation history stack length (default 1; V17 = 4). */
+  histFrames?: number;
   /**
    * Share of practice resets that begin in a moment of the reference run: on its line, heading its way, at its
    * speed (0 or absent = off). The reward is unchanged; the policy simply gets to drive from where the reference was.
@@ -275,6 +287,8 @@ export interface RlOptions {
 
 export class RlEnv {
   readonly obs: Float32Array;
+  readonly frameObsDim: number;
+  readonly histFrames: number;
   readonly env: KartEnv;
   steps = 0; progress = 0; outcome = 0; raceMs = 0; speedKmh = 0;
   /** Diagnostic only: the KSV part of the last decision's reward. */
@@ -311,7 +325,9 @@ export class RlEnv {
   private readonly down7: Vec = { x: 0, y: -7, z: 0 }; private readonly downFall: Vec = { x: 0, y: -FALL_PROBE_M, z: 0 };
 
   constructor(shared: KartEnv, readonly info: TrackInfo, readonly options: RlOptions) {
-    this.obs = new Float32Array(FINISH_OBS_DIM);
+    this.frameObsDim = options.obsV2 ? OBS_V2_DIM : FINISH_OBS_DIM;
+    this.histFrames = Math.max(1, Math.trunc(options.histFrames ?? 1));
+    this.obs = new Float32Array(this.frameObsDim * this.histFrames);
     this.env = new KartEnv({ track: "", param: "", laps: shared.laps, share: shared });
     this.surface = shared.world.surface;
     this.rays = rayGridFor(this.surface);
@@ -353,9 +369,26 @@ export class RlEnv {
         this.env.world.routeStates.set(this.env.v, { ...route, lap: 1 + Math.floor(rng() * this.env.laps) });
       }
       if (this.options.flyingStart) {
-        const v = this.env.v, speed = (120 + rng() * 100) / 3.6, velocity = v.body.linearVelocity;
+        const v = this.env.v, uf1 = rng(), uf2 = rng(), uf3 = rng();
+        const speedKmh = 180 + uf1 * 115, speed = speedKmh / 3.6, velocity = v.body.linearVelocity;
         velocity.x = forward.x * speed; velocity.y = 0; velocity.z = forward.z * speed;
-        this.stockForFlyingStart();
+        v.runtime.localForwardSpeed = Math.fround(speed);
+        v.runtime.bodySpeed = Math.fround(speed);
+        v.runtime.cachedDisplaySpeedKmh = Math.fround(speedKmh);
+        v.state.forwardSpeed = v.runtime.localForwardSpeed;
+        // The gauge and the booster stock live in the runtime; state.* only mirrors them.
+        v.runtime.committedGauge = Math.fround(uf2 * 0.95 * Math.max(v.tuning.driftMaxGauge, 1));
+        const instCap = Math.max(0, Number(v.tuning.instAccelGaugeLength) || 0);
+        if (instCap > 0) {
+          const uInst = (uf1 + uf2) >= 1 ? (uf1 + uf2) - 1 : (uf1 + uf2);
+          v.runtime.instantGauge = Math.fround(uInst * 0.95 * instCap);
+        }
+        for (let k = Math.floor(uf3 * 3); k > 0; k--) {
+          const empty = v.runtime.speedSlots.indexOf(-1);
+          if (empty >= 0) v.runtime.speedSlots[empty] = BOOSTER_SLOT;
+        }
+        v.state.boostGauge = v.mainGaugeRatio();
+        v.state.nitro = v.runtime.speedSlots.filter((slot: number) => slot === BOOSTER_SLOT).length;
       }
     }
     this.section = this.env.world.getRouteState(this.env.v).section;
@@ -379,6 +412,10 @@ export class RlEnv {
     this.lastRaceMs = this.env.now - this.env.startAt;
     this.telemetry.reset();
     this.observe();
+    if (this.histFrames > 1) {
+      const frame0 = this.obs.subarray(0, this.frameObsDim);
+      for (let h = 1; h < this.histFrames; h++) this.obs.set(frame0, h * this.frameObsDim);
+    }
     return this.obs;
   }
 
@@ -472,13 +509,100 @@ export class RlEnv {
 
   step(action: number): [number, number] {
     action = this.actionFor(action);
-    const [steer, accel, drift, boost, exceed] = decodeAction(action);
-    const keys: Keys = { left: steer === 1 || steer === 3, right: steer === 2 || steer === 3, up: accel === 1, down: accel === 2, drift: drift === 1, boost: boost === 1,
-      exceed: exceed === 1 };
+    const [steer, rawAccel, drift, boost, rawExceed] = decodeAction(action);
+    const v8ZeroDrop = !this.options.reverseStart;
+    const rtPre = this.env.v.runtime;
+    const psPre = rtPre.physicsState ?? 0;
+    const hasNitroPre = (this.obs[12] ?? 0) >= 0.49;
+    const hasTwoNitro = (this.obs[12] ?? 0) >= 0.99;
+    const gaugePre = this.obs[11] ?? 0;
+    const remNorm = this.obs[13] ?? 0;
+    const driftingPre = (this.obs[7] ?? 0) > 0.5;
+    const absSlip = Math.abs(this.obs[10] ?? 0);
+    const spdKmh = this.env.v.displaySpeedKmh();
+    const obsStartWin = (this.obs[26] ?? 0) > 0.5;
+    const canStartRetap = obsStartWin && (psPre === 0 || psPre === 1);
+    const canCwCancel =
+      (psPre !== 3 && psPre !== 4 && psPre !== 10) ||
+      remNorm <= 0.065 ||
+      (remNorm <= 0.16 && hasNitroPre) ||
+      (!driftingPre && absSlip <= 0.78 && remNorm <= 0.72 && (hasTwoNitro || (hasNitroPre && gaugePre >= 0.45))) ||
+      (remNorm <= 0.42 && hasTwoNitro && gaugePre >= 0.65) ||
+      ((this.obs[80] ?? 0) > 0.5 && (this.obs[81] ?? 1) < 0.26 && hasNitroPre && remNorm <= 0.45);
+    const straightEnoughForMini = !driftingPre || absSlip <= 0.88;
+    const notBlockingNitro = !(boost === 1 && hasNitroPre && psPre === 0);
+    const canRLink = psPre === 2 && (rtPre.driftLifecycleB44 ?? 0) <= 0.08 && (rtPre.driftLifecycleB50 ?? 0) > 0;
+    const canWcTail = psPre === 2 && (rtPre.driftLifecycleB44 ?? 0) <= 0.14 && boost === 1 && hasNitroPre;
+    const canPulse =
+      canStartRetap ||
+      ((rtPre.driftLifecycleB50 ?? 0) > 0 && canCwCancel && straightEnoughForMini && notBlockingNitro) ||
+      canRLink ||
+      canWcTail;
+    const accel = v8ZeroDrop && (rawAccel === 2 || (rawAccel === 0 && !canPulse)) ? 1 : rawAccel;
+    const canExceed = !v8ZeroDrop ||
+      (spdKmh < 200.0 && absSlip <= 1.02) ||
+      (absSlip <= 1.02 && (psPre === 2 || psPre === 3 || psPre === 4 || psPre === 10)) ||
+      (this.obs[80]! > 0.5 && this.obs[81]! < 0.18);
+    const exceed = rawExceed === 1 && canExceed ? 1 : 0;
+    const keys: Keys = {
+      left: steer === 1 || steer === 3,
+      right: steer === 2 || steer === 3,
+      up: v8ZeroDrop ? true : accel === 1,
+      down: v8ZeroDrop ? false : accel === 2,
+      drift: drift === 1,
+      boost: boost === 1,
+      exceed: exceed === 1,
+      upPulse: v8ZeroDrop && accel === 0,
+    };
     const sectionBefore = this.section;
-    let wall = false, ended = "";
+    const p0 = this.env.v.body.position;
+    const bx = p0.x, by = p0.y, bz = p0.z;
+    const ps0 = this.env.v.runtime.physicsState ?? 0;
+    const b50_0 = this.env.v.runtime.driftLifecycleB50 ?? 0;
+    const prevAcc0 = this.prev[1]!;
+    const drifting0 = !!this.env.v.state.drifting;
+    if (v8ZeroDrop) {
+      // V15.0 Gated 0ms BOOST_RETAP & EXCEED_RETAP via KartEnv.applyKeys (matches live-driver.ts 0-ULP)
+      const heldObj = (this.env as any).held as Record<string, boolean> | undefined;
+      if (heldObj) {
+        if (keys.boost && heldObj.boost && !this.env.v.itemMode) {
+          const inStartWinNow = Math.abs((rtPre.raceMotionLocked ? this.env.now + this.env.tickMs : this.env.now) - this.env.startAt) <= 100;
+          const psAfterUp = (keys.upPulse && heldObj.up)
+            ? (b50_0 > 0 && !(this.env.v.speedRaceMode?.kind === "grip")
+                ? 2
+                : ((psPre >= 13 && psPre <= 16) ? psPre : (inStartWinNow ? 1 : 0)))
+            : psPre;
+          const s0 = rtPre.speedSlots?.[0] ?? -1;
+          const d0 = !!rtPre.speedSlotDisabled?.[0];
+          const isTeam = s0 === 14 && !!this.env.v.teamBooster;
+          const slotReadyBs = (psAfterUp === 0 || psAfterUp === 18) && !d0 && (s0 === BOOSTER_SLOT || isTeam);
+          const dualArmBs = !!this.env.v.tuning.dualBoosterEnabled && !this.env.v.dualBoostAuto &&
+            (psAfterUp === 3 || psAfterUp === 4) && rtPre.dualBoosterState === 8;
+          if (slotReadyBs || dualArmBs) keys.boostPulse = true;
+        }
+        if (
+          keys.exceed &&
+          heldObj.exceed &&
+          !rtPre.instantAccelerationActive &&
+          !rtPre.raceMotionLocked &&
+          (this.env.v.tuning.instAccelGaugeLength ?? 0) > 0 &&
+          (rtPre.instantGauge ?? 0) >= (this.env.v.tuning.instAccelGaugeMinUsable ?? 0)
+        ) {
+          keys.exceedPulse = true;
+        }
+      }
+    }
+    let wall = false, ended = "", nitroGrants = 0;
     for (let i = 0; i < this.options.repeat; i++) {
+      if (i > 0) { keys.upPulse = false; keys.boostPulse = false; keys.exceedPulse = false; }
+      const nBefore = this.env.v.state.nitro;
+      const usedBefore = this.env.v.runtime.resultBoosterCount >>> 0;
+      const rescuesBefore = this.env.rescues;
       const o = this.env.step(keys);
+      if (this.env.rescues === rescuesBefore && !this.env.v.itemMode) {
+        const spent = ((this.env.v.runtime.resultBoosterCount >>> 0) - usedBefore) >>> 0;
+        nitroGrants += Math.max(0, (this.env.v.state.nitro - nBefore) + spent);
+      }
       wall ||= o.wall;
       this.follow();
       if (o.done) { ended = o.done; this.raceMs = o.raceMs; break; }
@@ -510,9 +634,98 @@ export class RlEnv {
     const localWall = wall && localStart >= 0 && localEnd >= localStart &&
       ((sectionBefore >= localStart && sectionBefore <= localEnd) ||
        (this.section >= localStart && this.section <= localEnd));
+    const tickScale = 16 / this.env.tickMs;
+    const tickSec = this.env.tickMs / 1000;
+    const curSpdAfter = this.env.v.displaySpeedKmh();
+    const spdDropAfter = Math.max(0, this.speedKmh - curSpdAfter);
+    const rtAfter = this.env.v.runtime;
+    const chgCapAfter = this.env.v.tuning.chargerSystemBoosterUseCount >>> 0;
+    const isChargerRub = wall && chgCapAfter > 0 && !!rtAfter.chargerEnabled && !!rtAfter.chargerActive && spdDropAfter < 9.5 && curSpdAfter > 185.0;
+    const isLightGraze = wall && !isChargerRub && spdDropAfter < 6.0 && curSpdAfter > 195.0;
+    const rubScale = isChargerRub ? 0.10 : isLightGraze ? 0.25 : 1.0;
     const wallPenalty = ((this.options.wallPenalty ?? WALL_PENALTY_M) +
-      (localWall ? (this.options.localWallPenalty ?? 0) : 0)) * this.options.repeat / PENALTY_TICKS;
+      (localWall ? (this.options.localWallPenalty ?? 0) : 0)) * (this.options.repeat * tickSec / 0.032) * rubScale;
     let reward = REWARD_PER_M * (potential - this.potential) - (wall ? REWARD_PER_M * wallPenalty : 0);
+    const dtSec = this.options.repeat * tickSec;
+    if (this.options.timePenalty) {
+      reward -= REWARD_PER_M * this.options.timePenalty * dtSec;
+    }
+    if (!rescued && this.options.arcWastePenalty) {
+      const p1 = this.env.v.body.position;
+      const ds3D = Math.hypot(p1.x - bx, p1.y - by, p1.z - bz);
+      const dPot = potential - this.potential;
+      if (Math.abs(dPot) < dtSec * 120) {
+        const clampM = 1.5 * this.options.repeat * (tickSec / 0.016);
+        const arcExcess = Math.max(-clampM, Math.min(clampM, ds3D - dPot));
+        // V10.3 Inner-Curb & Apex Line: 3.2x penalty on S18-22 (S20-21 curb), S08-12, S38-59!
+        const inKeyCornerArc = (this.section >= 18 && this.section <= 22) || (this.section >= 8 && this.section <= 12) || (this.section >= 38 && this.section <= 59);
+        const arcMul = arcExcess > 0 ? (inKeyCornerArc ? 3.2 : 2.2) : 1.0;
+        reward -= REWARD_PER_M * this.options.arcWastePenalty * arcMul * arcExcess;
+      }
+    }
+    if (this.options.driftOverflowPenalty && this.env.v.state.drifting) {
+      const st = this.env.v.state, rt = this.env.v.runtime;
+      const maxSlots = Math.max(1, rt.speedSlots?.length ?? 2);
+      const activeKuaila = Math.abs(this.prev[0] ?? 0) > 1.5 && rt.driftGaugeElapsed <= 0.28;
+      const overStockDual = (ps0 === 10 && st.nitro >= maxSlots && st.boostGauge >= 0.55) ? 0.9 : 0;
+      const saturated = (st.nitro >= maxSlots && st.boostGauge >= 0.85) ? 1 : 0;
+      const dragWaste = (!activeKuaila && rt.driftGaugeElapsed > 0.24 && Math.abs(st.slipAngle) < 0.85) ? 0.95 : 0;
+      const isStraightSec = (this.obs.length >= 160 && Math.abs(this.obs[153] ?? 1) < 0.085) ||
+        this.section === 32 || this.section === 33 || this.section === 1 || this.section === 2;
+      const straightDrag = (isStraightSec && !activeKuaila && rt.driftGaugeElapsed > 0.185)
+        ? Math.min(3.2, 1.2 + 4.5 * (rt.driftGaugeElapsed - 0.185))
+        : 0;
+      const penFactor = Math.max(saturated, overStockDual, dragWaste, straightDrag);
+      if (penFactor > 0) reward -= REWARD_PER_M * this.options.driftOverflowPenalty * 16.0 * dtSec * penFactor;
+    }
+    if (this.options.nitroIdlePenalty) {
+      const spdNow = curSpdAfter, rtNow = this.env.v.runtime;
+      const psNow = rtNow.physicsState ?? 0;
+      const nitNow = this.env.v.state.nitro;
+      if (psNow === 0 && nitNow >= 1 && spdNow > 130) {
+        reward -= REWARD_PER_M * this.options.nitroIdlePenalty * 18.0 * dtSec;
+      }
+      const b44Now = rtNow.driftLifecycleB44 ?? 0;
+      const exActive = !!rtNow.instantAccelerationActive;
+      const driftingNow = !!this.env.v.state.drifting;
+      // Penalize no-Shift L+R dual-steer 0.43 deg grip-lock (eliminates 11.5s useless dual-steer & S52/S55 wall hits)
+      if (Math.abs(this.prev[0] ?? 0) > 1.5 && (this.prev[2] ?? 0) < 0.5 && !driftingNow) {
+        reward -= REWARD_PER_M * 3.2 * dtSec;
+      }
+      const slipAbsNow = Math.abs(this.env.v.state.slipAngle ?? 0);
+      const spdScale = Math.min(1.35, Math.max(0, spdNow / 270));
+      const effectiveMini = psNow === 2 && slipAbsNow <= 1.08;
+      if (effectiveMini) {
+        const exMul = exActive ? 1.55 : 1.0;
+        reward += REWARD_PER_M * 7.5 * exMul * spdScale * dtSec;
+      }
+      if (psNow === 10 && ps0 !== 10) reward += REWARD_PER_M * 2.5;
+      if (psNow === 10) reward += REWARD_PER_M * 6.5 * spdScale * dtSec;
+      // Reward Exceed in >290 km/h resonance (S25-26 334.6), <202 km/h 2.58x Double-Exceed (S47), and pre-uphill S15!
+      if (exActive && slipAbsNow <= 1.02) {
+        if (spdNow > 290) reward += REWARD_PER_M * 0.45 * (spdNow - 290) * dtSec;
+        else if (spdNow > 150 && spdNow < 202) reward += REWARD_PER_M * 5.5 * dtSec;
+        if (this.obs.length >= 160 && (this.obs[150] ?? 0) > 0.35 && (this.obs[149] ?? 0) < 0.25) {
+          reward += REWARD_PER_M * 4.5 * dtSec;
+        }
+      }
+      const validWcCancel = ps0 === 2 && (psNow === 3 || psNow === 4) && b44Now <= 0.14;
+      if (validWcCancel) reward += REWARD_PER_M * 2.0;
+      if (effectiveMini && ps0 === 0 && b50_0 > 0) {
+        reward += REWARD_PER_M * 0.8;
+      }
+      if (!this.options.reverseStart) {
+        // V8/V15: accel === 0 is a 0ms UP_RETAP pulse. Exempt valid t<=12 96ms start-boost retaps!
+        const validStartRetap = obsStartWin && (ps0 === 0 || ps0 === 1);
+        if (accel === 0 && b50_0 <= 0 && !validWcCancel && !validStartRetap) {
+          if (ps0 === 2 || ps0 === 3 || ps0 === 4 || ps0 === 10) {
+            reward -= REWARD_PER_M * this.options.nitroIdlePenalty * 4.5;
+          } else if (spdNow > 40) {
+            reward -= REWARD_PER_M * this.options.nitroIdlePenalty * 0.45;
+          }
+        }
+      }
+    }
     if (rescued) {
       reward -= REWARD_PER_M * RESCUE_PENALTY_M * rescued;
       // The rescue teleports the kart back to the section start; that jump is
@@ -532,8 +745,10 @@ export class RlEnv {
     const reversed = guard.reversed;
     // this.speedKmh is still the speed before this decision (observe() below refreshes it).
     const speedBeforeKmh = this.speedKmh;
-    const lostKmh = wall ? Math.max(0, speedBeforeKmh - this.env.v.displaySpeedKmh()) : 0;
-    if (wall && this.options.wallSpeedPenalty) reward -= REWARD_PER_M * this.options.wallSpeedPenalty * lostKmh;
+    const lostKmh = wall ? spdDropAfter : 0;
+    if (wall && this.options.wallSpeedPenalty) {
+      reward -= REWARD_PER_M * this.options.wallSpeedPenalty * rubScale * spdDropAfter;
+    }
     const weakSpots = this.options.weakSpots;
     if (weakSpots) {
       if (lostKmh > 0) weakSpots.lose(this.section, lostKmh / KMH_PER_SECOND_LOST);
@@ -544,7 +759,7 @@ export class RlEnv {
       this.ksvPaceOn = false; this.ksvLineOn = false;
       // One decision can cover at most repeat * 16 ms at 432 km/h.  A larger
       // route jump is a reset/teleport, not driving, and must not print reward.
-      const cap = this.options.repeat * 0.016 * 120;
+      const cap = dtSec * 120;
       const aiDelta = Math.max(-cap, Math.min(cap, routeDistance - this.lastRouteDistance));
       if (this.options.ksvTimeReward && !this.official && Number.isNaN(this.ksvAnchorMs)) {
         // Practice resets put the kart at a standstill somewhere on the lap, so
@@ -583,8 +798,11 @@ export class RlEnv {
           // Signed line score: +1 on the line, 0 about 4.7 m away, -1 far off.
           // A one-sided bonus made ignoring the line free, so the policy kept
           // its own faster-but-wide line.
-          const closeness = 2 * Math.exp(-(distance * distance) / (2 * 4 * 4)) - 1;
-          const extra = REWARD_PER_M * this.options.ksvRouteReward * aiDelta * closeness;
+          const linearTail = 0.08 * Math.max(0, Math.min(25, distance - 3.5));
+          const closeness = 2 * Math.exp(-(distance * distance) / (2 * 4 * 4)) - 1 - linearTail;
+          const curbCornerMul = ((this.section >= 18 && this.section <= 22) || (this.section >= 8 && this.section <= 12) ||
+            (this.section >= 38 && this.section <= 42) || (this.section >= 52 && this.section <= 58)) ? 1.85 : 1.0;
+          const extra = REWARD_PER_M * this.options.ksvRouteReward * curbCornerMul * aiDelta * closeness;
           reward += extra;
           this.ksvReward += extra;
           this.ksvLineOn = true;
@@ -595,9 +813,10 @@ export class RlEnv {
       this.ksvPaceOn = false; this.ksvLineOn = false;
     }
     if (this.options.gaugeReward) {
-      // A gauge that fills turns into a booster (no net change); spending a booster is not a loss.
+      // Count actual nitro slot insertions (`placed`), fixing same-decision spend+refill kuaila (matches k_obs_rl.py 0-ULP).
       const st = this.env.v.state, gauge = Math.min(st.boostGauge, 1), boosters = st.nitro;
-      reward += REWARD_PER_M * this.options.gaugeReward * (gauge - this.gauge + Math.max(0, boosters - this.boosters));
+      const granted = rescued === 0 ? nitroGrants : 0;
+      reward += REWARD_PER_M * this.options.gaugeReward * (gauge - this.gauge + granted);
       this.gauge = gauge; this.boosters = boosters;
     }
     const miniBoostActive = this.env.v.runtime.physicsState === 2;
@@ -606,7 +825,7 @@ export class RlEnv {
     this.miniBoostActive = miniBoostActive;
     const exceeding = !!this.env.v.runtime.instantAccelerationActive;
     reward += REWARD_PER_M * this.exceedReward.update(exceeding, this.speedKmh,
-      this.env.v.displaySpeedKmh(), this.options.repeat, this.options.lowSpeedExceedReward ?? 0);
+      this.env.v.displaySpeedKmh(), this.options.repeat, this.options.lowSpeedExceedReward ?? 0, tickSec);
     this.exceeding = exceeding;
     reward += this.shortcutBonus;
     this.shortcutBonus = 0;
@@ -615,18 +834,27 @@ export class RlEnv {
     this.lastRaceMs = raceMs;
     this.progress = potential - this.start;
     if (rescued) this.creepProgress = this.progress;
-    const creepWindow = decisionsFor(CREEP_TICKS, this.options.repeat);
+    const creepWindow = decisionsFor(CREEP_TICKS * tickScale, this.options.repeat);
     const creeped = this.steps - this.creepStep >= creepWindow &&
       this.progress - this.creepProgress < CREEP_MIN_M;
     if (this.steps - this.creepStep >= creepWindow) {
       this.creepStep = this.steps; this.creepProgress = this.progress;
     }
     if (potential > this.best + 1) { this.best = potential; this.bestStep = this.steps; }
+    if (this.histFrames > 1) {
+      this.obs.copyWithin(this.frameObsDim, 0, this.frameObsDim * (this.histFrames - 1));
+    }
     const below = this.observe();
     this.missingGroundSteps = below <= 1 ? 0 : this.missingGroundSteps + 1;
     let done = 0;
-    if (ended === "finished") { this.outcome = OUTCOME.finished; done = 1; }
-    else if (ended === "fell" || this.missingGroundSteps > decisionsFor(MISSING_GROUND_GRACE_TICKS, this.options.repeat)) {
+    if (ended === "finished") {
+      if (this.options.nitroIdlePenalty && this.env.v.state.nitro >= 1) {
+        reward -= REWARD_PER_M * 16.0 * this.env.v.state.nitro;
+      }
+      this.outcome = OUTCOME.finished;
+      done = 1;
+    }
+    else if (ended === "fell" || this.missingGroundSteps > decisionsFor(MISSING_GROUND_GRACE_TICKS * tickScale, this.options.repeat)) {
       this.outcome = OUTCOME.fell; reward -= FALL_PENALTY; done = 1;
     }
     else if (rescued && this.rescues >= RESCUE_LIMIT) {
@@ -638,7 +866,7 @@ export class RlEnv {
       this.outcome = OUTCOME.stuck; reward -= STALL_PENALTY; done = 1;
     }
     else if (ended === "stuck") { this.outcome = OUTCOME.stuck; reward -= STALL_PENALTY; done = 1; }
-    else if (this.steps - this.bestStep > decisionsFor(STALL_TICKS, this.options.repeat)) {
+    else if (this.steps - this.bestStep > decisionsFor(STALL_TICKS * tickScale, this.options.repeat)) {
       this.outcome = OUTCOME.noProgress; reward -= STALL_PENALTY; done = 1;
     }
     else if (creeped) {
@@ -647,7 +875,7 @@ export class RlEnv {
       this.outcome = OUTCOME.noProgress; reward -= STALL_PENALTY; done = 1;
     }
     else if (this.steps >= (this.options.finishAware && this.official
-      ? Math.max(this.options.maxSteps, Math.trunc(300 / (this.options.repeat * 0.016)))
+      ? Math.max(this.options.maxSteps, Math.trunc(300 / dtSec))
       : this.options.maxSteps)) { this.outcome = OUTCOME.truncated; done = 2; }
     if (done === 1 && this.outcome !== OUTCOME.finished) weakSpots?.lose(this.section, FAILURE_SECONDS);
     const vehicle = this.env.v;
@@ -695,8 +923,13 @@ export class RlEnv {
     o[i++] = this.prev[4]!;
     const airborne = Math.min(1, Math.max(0, (p.y - ground) / 5));
     o[i++] = Math.max(airborne, this.info.jumpHint?.[this.section] ?? 0);
-    for (let g = 0, s = this.section; g < N_GATES; g++, s = this.info.next[s]!) {
-      const gate = this.info.gateOut[s]!, dx = gate.c.x - p.x, dz = gate.c.z - p.z;
+    let sGate = this.section;
+    let nx0 = 0, nz0 = 1, x2 = p.x, y2 = p.y, z2 = p.z, nx3 = 0, nz3 = 1;
+    for (let g = 0; g < N_GATES; g++, sGate = this.info.next[sGate]!) {
+      const gate = this.info.gateOut[sGate]!, dx = gate.c.x - p.x, dz = gate.c.z - p.z;
+      if (g === 0) { nx0 = gate.n.x; nz0 = gate.n.z; }
+      else if (g === 2) { x2 = gate.c.x; y2 = gate.c.y; z2 = gate.c.z; }
+      else if (g === 3) { nx3 = gate.n.x; nz3 = gate.n.z; }
       o[i++] = Math.max(-4, Math.min(4, (dx * fx + dz * fz) / 100));
       o[i++] = Math.max(-4, Math.min(4, (dx * rx + dz * rz) / 100));
       o[i++] = Math.max(-2, Math.min(2, (gate.c.y - p.y) / 30));
@@ -732,8 +965,98 @@ export class RlEnv {
       }
       o[i + k] = Math.min(hit, range) / 80; o[i + rays + k] = drop;
     }
-    const [last, metres] = finishContext(this.info.finish!, env.world.getRouteState(v), env.laps);
+    const routeNow = env.world.getRouteState(v);
+    const fin = this.info.finish!;
+    const [last, metres] = finishContext(fin, routeNow, env.laps);
     o[80] = last; o[81] = metres / 1000;
+    if (o.length >= 160) {
+      let x5 = x2, y5 = y2, z5 = z2, nx6 = nx3, nz6 = nz3, x9 = x2, y9 = y2, z9 = z2, nx9 = nx3, nz9 = nz3;
+      for (let gi = 0; gi < 5; gi++, sGate = this.info.next[sGate]!) {
+        const gate = this.info.gateOut[sGate]!, dx = gate.c.x - p.x, dz = gate.c.z - p.z;
+        if (gi === 0) { x5 = gate.c.x; y5 = gate.c.y; z5 = gate.c.z; }
+        else if (gi === 1) { nx6 = gate.n.x; nz6 = gate.n.z; }
+        else if (gi === 4) { x9 = gate.c.x; y9 = gate.c.y; z9 = gate.c.z; nx9 = gate.n.x; nz9 = gate.n.z; }
+        const off = 82 + gi * 5;
+        o[off] = Math.max(-4, Math.min(4, (dx * fx + dz * fz) / 100));
+        o[off + 1] = Math.max(-4, Math.min(4, (dx * rx + dz * rz) / 100));
+        o[off + 2] = Math.max(-2.5, Math.min(2.5, (gate.c.y - p.y) / 40));
+        o[off + 3] = gate.n.x * fx + gate.n.z * fz;
+        o[off + 4] = gate.n.x * rx + gate.n.z * rz;
+      }
+      const FAR_HOPS = [2, 3, 4, 5, 6, 8];
+      let x19 = x9, y19 = y9, z19 = z9, nx19 = nx9, nz19 = nz9;
+      for (let fi = 0; fi < 6; fi++) {
+        for (let hIdx = 0; hIdx < FAR_HOPS[fi]!; hIdx++) sGate = this.info.next[sGate]!;
+        const gate = this.info.gateOut[sGate]!, dx = gate.c.x - p.x, dz = gate.c.z - p.z;
+        if (fi === 2) { x19 = gate.c.x; y19 = gate.c.y; z19 = gate.c.z; nx19 = gate.n.x; nz19 = gate.n.z; }
+        const off = 107 + fi * 5;
+        o[off] = Math.max(-3, Math.min(3, (dx * fx + dz * fz) / 350));
+        o[off + 1] = Math.max(-3, Math.min(3, (dx * rx + dz * rz) / 350));
+        o[off + 2] = Math.max(-2.5, Math.min(2.5, (gate.c.y - p.y) / 60));
+        o[off + 3] = gate.n.x * fx + gate.n.z * fz;
+        o[off + 4] = gate.n.x * rx + gate.n.z * rz;
+      }
+      const regFirst = fin.regular[fin.first]!;
+      const regCur = fin.regular[routeNow.section]! - routeNow.localDistance;
+      const gpsOk = Number.isFinite(regFirst) && regFirst > 1 && Number.isFinite(regCur) &&
+        Math.abs(regFirst) < 1e20 && Math.abs(regCur) < 1e20;
+      const lapFrac = gpsOk ? (1 - Math.max(0, Math.min(regFirst, regCur)) / regFirst) : 0;
+      const theta = 6.283185307179586 * lapFrac;
+      const HARMONICS = [1, 2, 4, 8, 12, 16];
+      for (let hi = 0; hi < 6; hi++) {
+        const ang = HARMONICS[hi]! * theta;
+        o[137 + hi * 2] = Math.sin(ang);
+        o[138 + hi * 2] = Math.cos(ang);
+      }
+      const grade = (xa: number, ya: number, za: number, xb: number, yb: number, zb: number, minD: number) =>
+        Math.max(-1, Math.min(1, (yb - ya) / Math.max(minD, Math.hypot(xb - xa, zb - za)))) * 3;
+      const turn = (nxa: number, nza: number, nxb: number, nzb: number) =>
+        Math.atan2(nxb * nza - nzb * nxa, nxb * nxa + nzb * nza + 1e-12) / 3.141592653589793;
+      o[149] = grade(p.x, p.y, p.z, x2, y2, z2, 10);
+      o[150] = grade(x2, y2, z2, x5, y5, z5, 10);
+      o[151] = grade(x5, y5, z5, x9, y9, z9, 10);
+      o[152] = grade(x9, y9, z9, x19, y19, z19, 20);
+      const t03 = turn(nx0, nz0, nx3, nz3), t36 = turn(nx3, nz3, nx6, nz6),
+        t69 = turn(nx6, nz6, nx9, nz9), t919 = turn(nx9, nz9, nx19, nz19);
+      o[153] = t03; o[154] = t36; o[155] = t69; o[156] = t919;
+      o[157] = lapFrac;
+      o[158] = Math.min(3, st.nitro + Math.min(Math.max(st.boostGauge, 0), 1)) / 3;
+      o[159] = Math.min(2, Math.abs(t03) + Math.abs(t36) + Math.abs(t69)) / 2;
+    }
+    if (this.frameObsDim >= OBS_V2_DIM) {
+      const rt = v.runtime;
+      const b44 = Number(rt.driftLifecycleB44) || 0;
+      const b50 = Number(rt.driftLifecycleB50) || 0;
+      const dualSt = Number(rt.dualBoosterState) || 0;
+      const dualRem = Number(rt.dualReadyRemainingMs) || 0;
+      const s0 = rt.speedSlots?.[0] ?? -1;
+      const d0 = !!rt.speedSlotDisabled?.[0];
+      const slot0Ready = !v.itemMode && !d0 && (s0 === BOOSTER_SLOT || (s0 === 14 && !!v.teamBooster));
+      const drElap = Number(rt.driftGaugeElapsed) || 0;
+      const gcapV2 = Math.max(Number(v.tuning.driftMaxGauge) || 0, 1);
+      const pendV2 = Number(rt.pendingGauge) || 0;
+      const drDec = Number(rt.driftDecay) || 0;
+      const actDr = !!rt.activeDrift;
+      const exReady = !rt.instantAccelerationActive && exceedCapacity > 0 &&
+        (Number(rt.instantGauge) || 0) >= (Number(v.tuning.instAccelGaugeMinUsable) || 0);
+      const spdKmhV2 = Number(rt.cachedDisplaySpeedKmh) || 0;
+      o[160] = Math.min(1, Math.max(0, b44));
+      o[161] = Math.min(1, Math.max(0, b50));
+      o[162] = b50 > 0 ? 1 : 0;
+      o[163] = Math.min(1, Math.max(0, dualSt / 10));
+      o[164] = dualSt === 8 ? 1 : 0;
+      o[165] = dualSt === 6 ? 1 : 0;
+      o[166] = Math.min(1, Math.max(0, dualRem / 1000));
+      o[167] = d0 ? 1 : 0;
+      o[168] = slot0Ready ? 1 : 0;
+      o[169] = Math.min(1, Math.max(0, (Number(rt.stateRemainingMs) || 0) / 500));
+      o[170] = Math.min(1, Math.max(0, drElap));
+      o[171] = Math.min(1, Math.max(0, pendV2 / gcapV2));
+      o[172] = Math.min(1, Math.max(0, drDec));
+      o[173] = actDr ? 1 : 0;
+      o[174] = exReady ? 1 : 0;
+      o[175] = Math.min(1.5, Math.max(0, spdKmhV2 / 300));
+    }
     return below;
   }
 }
