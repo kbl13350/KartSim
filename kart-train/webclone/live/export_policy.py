@@ -25,6 +25,10 @@ def packed(tensor):
 
 def export(model, out, track, name, laps, seconds, source, extra=None):
     ckpt = torch.load(model, map_location="cpu", weights_only=False)
+    if ckpt.get("actionSchema") is not None:
+        from repeat_distill import export_checkpoint
+        return export_checkpoint(model, out, extra={"track": track, "name": name, "laps": int(laps),
+            "seconds": round(float(seconds), 3), "source": source, **(extra or {})})
     heads = checkpoint_heads(ckpt)
     state = ckpt["policy"]
     layers = []
@@ -36,8 +40,9 @@ def export(model, out, track, name, laps, seconds, source, extra=None):
         raise SystemExit(f"{model} is not a driver this page understands (outputs {layers[-1]['rows']}, inputs {obs_dim})")
     # the same expression as Policy.norm(), evaluated in 32-bit like the trainer does
     scale = state["obs_var"].sqrt() + 1e-6
+    tick_ms = int(ckpt.get("args", {}).get("tick_ms", 16))
     file = {"format": 1, "track": track, "name": name, "laps": int(laps), "seconds": round(float(seconds), 3),
-            "source": source, "repeat": int(ckpt.get("args", {}).get("repeat", 2)), "tickMs": 16, "obsDim": obs_dim,
+            "source": source, "repeat": int(ckpt.get("args", {}).get("repeat", 2)), "tickMs": tick_ms, "obsDim": obs_dim,
             "heads": heads, "mean": packed(state["obs_mean"]), "scale": packed(scale), "layers": layers}
     file.update(extra or {})
     out = Path(out)
@@ -49,6 +54,11 @@ def export(model, out, track, name, laps, seconds, source, extra=None):
 def reference(model, obs):
     """What the trainer's own code does with these observations: [[steer, accel, drift, booster, exceed], ...]."""
     ckpt = torch.load(model, map_location="cpu", weights_only=False)
+    if ckpt.get("actionSchema") is not None:
+        from repeat_distill import load_checkpoint
+        policy, _ = load_checkpoint(model)
+        with torch.no_grad():
+            return policy.act(torch.as_tensor(np.asarray(obs, dtype=np.float32))).tolist()
     state = ckpt["policy"]
     x = torch.from_numpy(np.asarray(obs, dtype=np.float32))
     x = ((x - state["obs_mean"]) / (state["obs_var"].sqrt() + 1e-6)).clamp(-8, 8)

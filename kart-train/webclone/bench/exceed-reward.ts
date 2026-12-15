@@ -15,8 +15,8 @@ export class ExceedRewardTracker {
   }
 
   update(active: boolean, speedBeforeKmh: number, speedAfterKmh: number,
-    repeat: number, rewardPerKmh: number): number {
-    const decisionSeconds = Math.max(0.016, repeat * 0.016);
+    repeat: number, rewardPerKmh: number, tickSec = 0.016): number {
+    const decisionSeconds = Math.max(tickSec, repeat * tickSec);
     if (active && !this.active && this.cooldownSteps === 0) {
       this.windowSteps = Math.max(1, Math.ceil(0.4 / decisionSeconds));
       this.cooldownSteps = Math.ceil(1 / decisionSeconds);

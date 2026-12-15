@@ -16,6 +16,8 @@ const context = vm.createContext({
       encodeAction: values => values[0] ? 1 : 0,
       steerObservation: steer => steer,
     };
+    if (name === './repeat-action') return { REPEAT_SCHEMA: 'repeat-action-v2' };
+    if (name === './repeat-policy') return { executeRepeatChoice: () => { throw new Error('unused in legacy repeat test'); } };
     throw new Error(`unexpected import ${name}`);
   },
 });

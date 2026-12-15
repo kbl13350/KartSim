@@ -171,6 +171,8 @@ class TrackMeta:
                     continue
                 completed = f(completed + section["length"])
                 to = edge["section"]
+                if to == section_index:
+                    self_loop = True
                 section_index = to
                 if to == self.first or (
                         edge["gate"].get("final") and self.lap_target is not None
@@ -183,8 +185,6 @@ class TrackMeta:
                 }
                 moved_forward = True
                 crossed = True
-                if to == section_index:
-                    self_loop = True
                 break
             if not crossed or self_loop:
                 break

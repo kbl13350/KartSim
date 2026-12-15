@@ -13,3 +13,5 @@ client/docker/** text eol=lf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 design/xyy/tripo/*.glb filter=lfs diff=lfs merge=lfs -text
+kart-train/webclone/bench/gpu/m4/gpu_vec_env.py text eol=lf
+kart-train/webclone/bench/gpu/m4/macro_toggle_adapter.py text eol=lf
