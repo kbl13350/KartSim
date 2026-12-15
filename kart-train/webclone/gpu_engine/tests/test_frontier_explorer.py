@@ -37,14 +37,16 @@ from rl.train_macro_ppo import build_parser, compute_pure_time_reward
 
 
 _FLYWHEEL_PATH = WEBCLONE_DIR / "local" / "cloud_v3" / "exit_16ms_single_gpu_flywheel.py"
-_FLYWHEEL_SPEC = importlib.util.spec_from_file_location("single_gpu_flywheel", _FLYWHEEL_PATH)
-if _FLYWHEEL_SPEC is None or _FLYWHEEL_SPEC.loader is None:
-  raise RuntimeError(f"Unable to load flywheel runner from {_FLYWHEEL_PATH}")
-_FLYWHEEL_MODULE = importlib.util.module_from_spec(_FLYWHEEL_SPEC)
-_FLYWHEEL_SPEC.loader.exec_module(_FLYWHEEL_MODULE)
+_FLYWHEEL_MODULE = None
+if _FLYWHEEL_PATH.is_file():
+  _FLYWHEEL_SPEC = importlib.util.spec_from_file_location("single_gpu_flywheel", _FLYWHEEL_PATH)
+  if _FLYWHEEL_SPEC is not None and _FLYWHEEL_SPEC.loader is not None:
+    _FLYWHEEL_MODULE = importlib.util.module_from_spec(_FLYWHEEL_SPEC)
+    _FLYWHEEL_SPEC.loader.exec_module(_FLYWHEEL_MODULE)
 
 
 class TestFrontierExplorer(unittest.TestCase):
+  @unittest.skipIf(_FLYWHEEL_MODULE is None, "Optional local/cloud_v3 flywheel runner is not present in clean checkout")
   def test_flywheel_ppo_command_matches_policy_shape_and_strict_sil_gates(self) -> None:
     cmd = _FLYWHEEL_MODULE.build_ppo_command(
       python_exe="python",
@@ -119,7 +121,7 @@ class TestFrontierExplorer(unittest.TestCase):
       torch.tensor([0.0, 0.04, 0.08, 0.15, 0.25, 0.4, 0.6, 0.0, 0.04, 0.08]),
     )
     cfg = torch.zeros((5, 10), dtype=torch.float32)
-    cfg[:, 5] = 0.045
+    cfg[:, 3] = 0.045
     actions = torch.zeros((5, 8), dtype=torch.uint8)
     actions[0, [0, 2]] = 1
     actions[1, 1] = 1
@@ -128,14 +130,17 @@ class TestFrontierExplorer(unittest.TestCase):
     rows = torch.tensor([0, 1, 2, 3], dtype=torch.long)
     policy_actions_to_macro_proposals(cfg, actions, rows)
     self.assertEqual(int(cfg[0, 0]), M_DRIFT_L)
-    self.assertEqual(int(cfg[0, 1]), M_CUT_R)
+    self.assertEqual(float(cfg[0, 1]), 0.0)
+    self.assertEqual(float(cfg[0, 2]), 1.0)
+    self.assertAlmostEqual(float(cfg[0, 3]), 0.045, places=5)
+    self.assertEqual(float(cfg[0, 4]), 1.0)
     self.assertEqual(int(cfg[1, 0]), M_STEER_R)
     self.assertEqual(int(cfg[2, 0]), M_DRIFT_L)
-    self.assertEqual(int(cfg[2, 2]), OV_NITRO)
+    self.assertEqual(int(cfg[2, 5]), OV_NITRO)
     self.assertEqual(int(cfg[3, 0]), M_STRAIGHT)
-    self.assertEqual(int(cfg[3, 2]), OV_EXCEED)
+    self.assertEqual(int(cfg[3, 5]), OV_EXCEED)
     self.assertEqual(int(cfg[4, 0]), 0)
-    self.assertIn(int(cfg[2, 2]), (OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH))
+    self.assertIn(int(cfg[2, 5]), (OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH))
 
   def test_closed_loop_policy_sampling_uses_stratified_temps_and_structured_quarter(self) -> None:
     explorer = FrontierExplorer.__new__(FrontierExplorer)

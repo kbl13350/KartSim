@@ -1587,41 +1587,56 @@ class MacroBeamSearcher:
         rng: np.random.Generator,
         device: torch.device,
     ) -> torch.Tensor:
-        """Build ``(B, 10)`` macro configuration matrix matching ``V19_MACRO_CFG_DIM == 10``."""
+        """Build ``(B, 10)`` macro configuration matrix matching ``macro_step.cuh`` / ``V19_MACRO_CFG_DIM == 10``.
+
+        Column schema:
+        ``[0: macro_id, 1: cfg_slip, 2: rlink_en, 3: rlink_b44, 4: dual_en,
+           5: ov_id, 6: k_period, 7: retap_tick, 8: seg_len, 9: fin_burn_dist]``.
+        """
         B = int(n_envs)
         cfg = np.zeros((B, 10), dtype=np.float32)
         pool = list(range(N_ALL_MACROS)) if has_seed else list(range(N_CORE_MACROS + 1)) + [27, 28]
         m1 = rng.choice(pool, size=B)
-        m2 = rng.choice(pool, size=B)
         if has_seed:
             m1[0] = M_SEED_HINT
-            m2[0] = M_SEED_HINT
         else:
             m1[0] = M_GATE_TRACK
-            m2[0] = M_GATE_TRACK
+        is_non_seed = (m1 != M_SEED_HINT).astype(np.float32)
         cfg[:, 0] = m1
-        cfg[:, 1] = m2
-        cfg[:, 2] = rng.choice([OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH], size=B)
-        cfg[:, 3] = rng.choice([OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH], size=B)
-        cfg[:, 4] = (m1 != M_SEED_HINT).astype(np.float32)
-        cfg[:, 5] = 0.045
-        cfg[:, 6] = rng.uniform(-0.04, 0.04, size=B).astype(np.float32)
-        cfg[:, 7] = rng.choice([2, 3, 4], size=B)
-        cfg[:, 8] = float(self.segment_ticks // 2)
-        cfg[:, 9] = 12.0
-        cfg[0, 2:4] = OV_KEEP
-        cfg[0, 6] = 0.0
-        joint = build_joint_rlink_kuaila_candidates(ddir=1, enable=True)
+        cfg[:, 1] = rng.choice([0.0, 0.36, 0.42, 0.48, 0.56, 0.68, 0.88], size=B).astype(np.float32) * is_non_seed
+        cfg[:, 2] = is_non_seed
+        cfg[:, 3] = rng.choice([0.025, 0.035, 0.045, 0.060], size=B).astype(np.float32)
+        cfg[:, 4] = is_non_seed
+        cfg[:, 5] = rng.choice([OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH], size=B).astype(np.float32) * is_non_seed
+        cfg[:, 6] = rng.choice([2, 3, 4], size=B).astype(np.float32)
+        cfg[:, 7] = 0.0
+        cfg[:, 8] = float(self.segment_ticks)
+        cfg[:, 9] = rng.choice([0.0, 180.0, 260.0, 340.0], size=B).astype(np.float32) * is_non_seed
+        cfg[0, 1] = 0.0
+        cfg[0, 2] = 0.0 if has_seed else 1.0
+        cfg[0, 3] = 0.045
+        cfg[0, 4] = 0.0 if has_seed else 1.0
+        cfg[0, 5] = float(OV_KEEP)
+        cfg[0, 6] = 2.0
+        cfg[0, 7] = 0.0
+        cfg[0, 8] = float(self.segment_ticks)
+        cfg[0, 9] = 0.0
+        joint = build_joint_rlink_kuaila_candidates(ddir=1, enable=True) + build_joint_rlink_kuaila_candidates(ddir=-1, enable=True)
         if B > 1 and joint:
             n_joint = min(B - 1, max(1, B // 8))
             for i in range(n_joint):
                 family = joint[i % len(joint)]
                 row = i + 1
-                cfg[row, 0] = family["rlink_macro"]
-                cfg[row, 1] = family["kuaila_macro"]
-                cfg[row, 2:4] = OV_NITRO if family["first_nitro"] else OV_KEEP
+                cfg[row, 0] = float(family["rlink_macro"])
+                cfg[row, 1] = 0.42 if (i % 2 == 0) else 0.52
+                cfg[row, 2] = 1.0
+                cfg[row, 3] = 0.045
                 cfg[row, 4] = 1.0
-                cfg[row, 7] = float(family["repeat_duty"])
+                cfg[row, 5] = float(OV_NITRO if family["first_nitro"] else OV_KEEP)
+                cfg[row, 6] = float(family["repeat_duty"])
+                cfg[row, 7] = 0.0
+                cfg[row, 8] = float(self.segment_ticks)
+                cfg[row, 9] = 280.0
         return torch.as_tensor(cfg, device=device, dtype=torch.float32)
 
     def run(
@@ -2740,21 +2755,19 @@ class CornerRebuilder:
                 _ = compute_chunk_rem_in_stage(s0_cur, e1_vec, e2_vec, e3_vec, W)
                 cfg = np.zeros((B, 10), dtype=np.float32)
                 m1 = rng.choice(st_pool, size=B)
-                m2 = rng.choice(st_pool, size=B)
                 m1[0] = M_SEED_HINT
-                m2[0] = M_SEED_HINT
+                is_non_seed = (m1 != M_SEED_HINT).astype(np.float32)
                 cfg[:, 0] = m1
-                cfg[:, 1] = m2
-                cfg[:, 2] = rng.choice([OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH], size=B)
-                cfg[:, 3] = rng.choice([OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH], size=B)
-                cfg[:, 4] = (m1 != M_SEED_HINT).astype(np.float32)
-                cfg[:, 5] = 0.045
-                cfg[:, 6] = rng.uniform(-0.04, 0.04, size=B).astype(np.float32)
-                cfg[:, 7] = rng.choice([2, 3, 4], size=B)
-                cfg[:, 8] = float(max(1, st_len // 2))
-                cfg[:, 9] = 12.0
-                cfg[0, 2:4] = OV_KEEP
-                cfg[0, 6] = 0.0
+                cfg[:, 1] = rng.choice([0.0, 0.36, 0.42, 0.48, 0.56, 0.68, 0.88], size=B).astype(np.float32) * is_non_seed
+                cfg[:, 2] = is_non_seed
+                cfg[:, 3] = rng.choice([0.025, 0.035, 0.045, 0.060], size=B).astype(np.float32)
+                cfg[:, 4] = is_non_seed
+                cfg[:, 5] = rng.choice([OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH], size=B).astype(np.float32) * is_non_seed
+                cfg[:, 6] = rng.choice([2, 3, 4], size=B).astype(np.float32)
+                cfg[:, 7] = 0.0
+                cfg[:, 8] = float(max(1, int(st_len)))
+                cfg[:, 9] = rng.choice([0.0, 180.0, 260.0, 340.0], size=B).astype(np.float32) * is_non_seed
+                cfg[0, 1:] = [0.0, 0.0, 0.045, 0.0, float(OV_KEEP), 2.0, 0.0, float(max(1, int(st_len))), 0.0]
 
                 seed_slice = base_wk[ws + s0_cur : min(int(base_wk.shape[0]), ws + s0_cur + st_len + 16)]
                 last_telem = self.engine.rollout_macro_batch_8ms(
@@ -4571,7 +4584,8 @@ class HandoffCasher:
             active = active & (ended_now == 0) & (~dirty_now)
 
             # Check strict splice first, then retain soft-envelope states for replay-verified micro-steer bridges.
-            if q2 > 0 and 4 <= elapsed_8ms <= bridge_horizon_8ms and len(bridge_cands) < 16 and "pos" in s_map and "forward" in s_map:
+            # Cap by distinct matched slots (not expanded bridge_cands, since one soft hit adds up to 25 variants).
+            if q2 > 0 and 4 <= elapsed_8ms <= bridge_horizon_8ms and len(spliced_slots) < 32 and "pos" in s_map and "forward" in s_map:
                 pos_np = s_map["pos"][:q2, :3].detach().cpu().numpy()
                 fwd_np = s_map["forward"][:q2, :3].detach().cpu().numpy()
                 spd_np = adapter.last_speed_kmh[:q2].detach().cpu().numpy()
@@ -4594,7 +4608,7 @@ class HandoffCasher:
                     if not bool(act_np[si]) or si in spliced_slots:
                         continue
                     t_ref = int(np.clip(np.searchsorted(ref_prog_mono, float(prog_np[si])), 1, max(1, best_prof.ticks - 2)))
-                    if t_ref <= we + elapsed_8ms:
+                    if t_ref < we + elapsed_8ms:
                         continue
                     m_info = check_6dof_body_yaw_bridge_match(
                         cand_pos_xyz=pos_np[si],

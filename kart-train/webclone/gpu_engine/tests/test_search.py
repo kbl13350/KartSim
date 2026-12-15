@@ -248,3 +248,33 @@ class TestHandoffWallDiagnostics(unittest.TestCase):
         vector._evaluate_candidate_batch(candidates, best_race_ms=1000, best_eff_ms=1000.0)
         self.assertEqual(vector.channel_diagnostics["ACTIVE-BRIDGE"]["wall_kill"], 4)
 
+    def test_soft_bridge_first_hit_does_not_block_later_better_matches(self):
+        """Regression: 1 soft hit expands 25 variants, so capping by len(bridge_cands)<16 froze collection."""
+        src = (WEBCLONE_DIR / "gpu_engine" / "search.py").read_text(encoding="utf-8")
+        self.assertIn("len(spliced_slots) < 32", src)
+        self.assertNotIn("len(bridge_cands) < 16", src)
+        self.assertIn("if t_ref < we + elapsed_8ms:", src)
+
+    def test_macro_beam_cfg_matches_cuda_megakernel_schema(self):
+        """Regression: macro_cfg columns must match macro_step.cuh [id, slip, rlink_en, b44, dual_en, ov_id, kp, retap, seg_len, fin_burn]."""
+        from gpu_engine.search import MacroBeamSearcher, M_SEED_HINT, OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH
+
+        searcher = MacroBeamSearcher(segment_ticks=24)
+        cfg = searcher.build_macro_cfg_batch(64, has_seed=True, rng=np.random.default_rng(7), device=torch.device("cpu"))
+        self.assertEqual(tuple(cfg.shape), (64, 10))
+        self.assertEqual(int(cfg[0, 0].item()), M_SEED_HINT)
+        # col 1 is cfg_slip in radians (<= 1.0), NOT a second macro id (0..28)
+        self.assertLessEqual(float(cfg[:, 1].max().item()), 1.0)
+        # col 3 is rlink_b44 threshold (~0.02..0.10), NOT an override id
+        self.assertLessEqual(float(cfg[:, 3].max().item()), 0.10)
+        # col 5 is ov_id in {0,1,2,3}, NOT 0.045 (which truncated to 0)
+        ov_vals = set(int(v) for v in cfg[:, 5].tolist())
+        self.assertTrue(ov_vals.issubset({OV_KEEP, OV_NITRO, OV_EXCEED, OV_BOTH}))
+        self.assertGreater(len(ov_vals), 1)
+        # col 6 is k_period in {2,3,4}
+        self.assertTrue(set(int(v) for v in cfg[:, 6].tolist()).issubset({2, 3, 4}))
+        # col 8 is full segment_ticks
+        self.assertTrue(torch.all(cfg[:, 8] == 24.0))
+
+
+

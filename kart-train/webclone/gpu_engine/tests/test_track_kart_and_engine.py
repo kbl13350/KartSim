@@ -994,6 +994,32 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
         self.assertEqual(telem.heavy_slams.tolist(), [0, 1, 0, 0])
         eng.close()
 
+    def test_profile_trajectory_computes_subtick_eff_ms_matching_orchestrator(self) -> None:
+        resolved = resolve_track_and_kart("china_R01", 1587, laps=2, tick_ms=8, webclone=WEBCLONE_DIR)
+        # Pick finish_prog_m so the final tick overshoots the line mid-tick
+        mock_env = MockCpuVecEnv(envs=2, finish_prog_m=23.5, tick_ms=8)
+        eng = KartCudaEngine(
+            resolved,
+            EngineConfig(envs=2, backend="cpu", device="cpu", use_cpp_orchestrator=False),
+            vec_env=mock_env,
+        )
+        wk = np.zeros((120, 7), dtype=np.int32)
+        wk[:, 0] = 1
+        prof = eng.profile_trajectory(wk, capture_snapshots=False)
+        self.assertEqual(prof.done, "finished")
+        self.assertGreaterEqual(prof.ticks, 2)
+        cur_p = np.float32(prof.prog_m[-1])
+        prev_p = np.float32(prof.prog_m[-2])
+        fin_p = np.float32(eng.finish_line_prog_m)
+        dp = np.float32(max(np.float32(1e-6), np.float32(cur_p - prev_p)))
+        over = np.float32(max(np.float32(0.0), np.float32(cur_p - fin_p)))
+        frac = np.float32(min(np.float32(1.0), np.float32(over / dp)))
+        expected_eff = float(np.float32(np.float32(prof.race_ms) - np.float32(np.float32(8) * frac)))
+        self.assertGreater(over, 0.0)
+        self.assertLess(prof.effective_ms, float(prof.race_ms))
+        self.assertEqual(prof.effective_ms, expected_eff)
+        eng.close()
+
     def test_ensure_webclone_sys_path_accepts_str_path_and_none(self) -> None:
         from gpu_engine.track_kart import ensure_webclone_sys_path
 

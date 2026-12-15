@@ -992,6 +992,89 @@ class TestMabGreedy(unittest.TestCase):
                 cli_main(["mab_greedy","--track","forest_R02","--kart","1587","--seed",
                           "local/reports/oMYSTICo_forbidden.json","--work-dir",".","--dry-run"])
 
+    def test_subtick_tie_rejection_and_effective_ms_ranking(self):
+        from gpu_engine import GreedySegmentOptimizer, MultiArmedBanditScheduler
+
+        wk = np.zeros((32, 7), dtype=np.int32)
+        wk[:, 0] = 1
+        best = make_profile(wk, 93432)
+        best.snap_tick_to_row = {}
+        best.effective_ms = 93424.50
+        section = seg("subtick", 0, 6)
+
+        class Engine:
+            envs = 4
+            device = "cpu"
+            vec_env = SimpleNamespace()
+            snapshots = None
+
+            def __init__(self):
+                self.calls = 0
+                self.profiled_markers = []
+
+            def reset(self, force_official=True):
+                return None
+
+            def rollout_batch_8ms(self, batch, active_mask=None, start_tick=0, **_kw):
+                self.calls += 1
+                n = batch.shape[1]
+                if self.calls == 1:
+                    return SimpleNamespace(
+                        race_ms=torch.zeros(n, dtype=torch.int32),
+                        prog_m=torch.full((n,), 20.0), speed_kmh=torch.full((n,), 200.0),
+                        nitro_count=torch.full((n,), 3), drift_gauge=torch.full((n,), 1000.0),
+                        wall_ticks=torch.zeros(n, dtype=torch.int32), rescues=torch.zeros(n, dtype=torch.int32),
+                        airborne_starts=torch.zeros(n, dtype=torch.int32),
+                        heavy_slams=torch.zeros(n, dtype=torch.int32),
+                        max_wall_drop_kmh=torch.zeros(n, dtype=torch.float32),
+                    )
+                # Slot 0: exact incumbent tie (93424.50 -> must be rejected as slower!)
+                # Slot 1: slightly faster sub-tick (93424.40)
+                # Slot 2: fastest sub-tick (93424.10 -> must rank #1 ahead of slot 1!)
+                return SimpleNamespace(
+                    finished=torch.tensor([True, True, True, False]),
+                    wall_ticks=torch.zeros(4, dtype=torch.int32),
+                    heavy_slams=torch.zeros(4, dtype=torch.int32),
+                    max_wall_drop_kmh=torch.zeros(4, dtype=torch.float32),
+                    rescues=torch.zeros(4, dtype=torch.int32),
+                    airborne_starts=torch.zeros(4, dtype=torch.int32),
+                    race_ms=torch.tensor([93432, 93432, 93432, 0]),
+                    effective_ms=torch.tensor([93424.50, 93424.40, 93424.10, 999999.0]),
+                )
+
+            def profile_trajectory(self, candidate, **_kw):
+                marker = int(candidate[0, 1])
+                self.profiled_markers.append(marker)
+                p = make_profile(candidate[:32], 93432)
+                p.effective_ms = 93424.10 if marker == 2 else 93424.40
+                return p
+
+        engine = Engine()
+        opt = GreedySegmentOptimizer.__new__(GreedySegmentOptimizer)
+        opt.engine = engine
+        opt.config = gpu_engine.MabGreedyConfig(work_dir=Path("subtick-work"), verify_js=False, top_k=2)
+        opt.best_wk = wk.copy()
+        opt.best_prof = best
+        opt.best_race_ms = 93432
+        opt.snapshot_pool = None
+        opt.prefix_profile_cache = {}
+        opt.segments = [section]
+        opt.scheduler = MultiArmedBanditScheduler([section], seed=1)
+        opt.scheduler.select = lambda: (opt.scheduler.arms[0], 1.0)
+        c1 = np.zeros((6, 7), dtype=np.uint8); c1[:, 0] = 1; c1[0, 1] = 1
+        c2 = np.zeros((6, 7), dtype=np.uint8); c2[:, 0] = 1; c2[0, 1] = 2
+        opt._generate = lambda *_: np.stack([c1, c2], axis=0)
+        opt._phase_shift_candidates = lambda *_a, **_kw: ([wk.copy(), np.vstack([c1, wk[6:]]), np.vstack([c2, wk[6:]])], 2)
+        opt._export_pb = lambda: None
+        with mock.patch("pathlib.Path.open", mock.mock_open()), mock.patch("pathlib.Path.mkdir"):
+            telem = opt.run_iteration()
+        self.assertEqual(telem["rejections"]["slower"], 1)
+        self.assertEqual(telem["batch_admitted"], 2)
+        self.assertEqual(telem["incumbent_control"]["effective_ms"], 93424.5)
+        self.assertEqual(engine.profiled_markers, [2])
+        self.assertAlmostEqual(opt.best_prof.effective_ms, 93424.10, places=3)
+        self.assertEqual(telem["rejections"]["promoted"], 1)
+
     def test_source_and_cli_names_are_free_of_version_literals(self):
         source=(WEBCLONE_DIR/"gpu_engine"/"mab_greedy.py").read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"(?i)\bv\d+",source))

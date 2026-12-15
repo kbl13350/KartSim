@@ -892,6 +892,28 @@ class SnapshotPool:
         self.vec_env.restore_snapshot(dict(snap), src_indices=src_indices, dst_indices=dst_indices)
 
 
+def _compute_subtick_eff_ms_f32(
+    final_race_ms: int | float,
+    *,
+    cur_prog_m: float,
+    prev_prog_m: float,
+    finish_line_prog_m: float,
+    tick_ms: int | float,
+) -> float:
+    """Compute exact IEEE-754 float32 sub-tick finish time matching ``search_orchestrator.cuh``."""
+    fin_p = np.float32(finish_line_prog_m)
+    rms_f = np.float32(final_race_ms)
+    if not (fin_p > np.float32(0.0)):
+        return float(rms_f)
+    cur_p = np.float32(cur_prog_m)
+    prev_p = np.float32(prev_prog_m)
+    dt_f = np.float32(tick_ms)
+    dp = np.float32(max(np.float32(1e-6), np.float32(cur_p - prev_p)))
+    over = np.float32(max(np.float32(0.0), np.float32(cur_p - fin_p)))
+    frac = np.float32(min(np.float32(1.0), np.float32(over / dp)))
+    return float(np.float32(rms_f - np.float32(dt_f * frac)))
+
+
 # ---------------------------------------------------------------------------
 # Unified Rollout & Trajectory Telemetry Dataclasses
 # ---------------------------------------------------------------------------
@@ -2126,6 +2148,7 @@ class KartCudaEngine:
         has_nitro = isinstance(nitro_buf, torch.Tensor)
         has_wall = isinstance(dec_wall_buf, torch.Tensor)
         has_ended = isinstance(ended_buf, torch.Tensor)
+        init_prog_m = float(route_dist_buf[slot].item()) if has_route else 0.0
 
         check_stride = 64
         t_executed = 0
@@ -2263,6 +2286,14 @@ class KartCudaEngine:
             if (done_str == "finished" and hasattr(self.vec_env, "eff_ms") and isinstance(self.vec_env.eff_ms, torch.Tensor))
             else 0.0
         )
+        if done_str == "finished" and sub_eff <= 0.0 and eff_ticks > 0 and has_route:
+            sub_eff = _compute_subtick_eff_ms_f32(
+                final_race_ms,
+                cur_prog_m=float(prog_m[eff_ticks - 1]),
+                prev_prog_m=float(prog_m[eff_ticks - 2]) if eff_ticks >= 2 else init_prog_m,
+                finish_line_prog_m=self.finish_line_prog_m,
+                tick_ms=self.tick_ms,
+            )
         eff_ms = (
             sub_eff
             if (done_str == "finished" and sub_eff > 0.0)

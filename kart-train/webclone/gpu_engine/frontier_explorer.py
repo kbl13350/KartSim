@@ -236,7 +236,11 @@ def stratified_policy_temperatures(count: int, *, device: torch.device) -> torch
 
 
 def policy_actions_to_macro_proposals(cfg: torch.Tensor, actions: torch.Tensor, rows: torch.Tensor) -> None:
-    """Compile sampled direct-key proposals into existing closed-loop macro arms."""
+    """Compile sampled direct-key proposals into ``macro_step.cuh`` 10-column macro arms.
+
+    Column schema: ``[0: macro_id, 1: cfg_slip, 2: rlink_en, 3: rlink_b44, 4: dual_en,
+    5: ov_id, 6: k_period, 7: retap_tick, 8: seg_len, 9: fin_burn_dist]``.
+    """
     if rows.numel() == 0:
         return
     selected = actions.index_select(0, rows).to(torch.bool)
@@ -252,13 +256,14 @@ def policy_actions_to_macro_proposals(cfg: torch.Tensor, actions: torch.Tensor, 
     if selected.shape[1] >= 8:
         first = torch.where(selected[:, 6], M_DRIFT_POP_L, first)
         first = torch.where(selected[:, 7], M_DRIFT_POP_R, first)
-    second = torch.where(drift & turn_l, M_CUT_R, torch.where(drift & turn_r, M_CUT_L, first))
-    cfg[rows, 0] = first.to(torch.float32)
-    cfg[rows, 1] = second.to(torch.float32)
     nitro, exceed = selected[:, 3], selected[:, 4]
-    cfg[rows, 2] = torch.where(nitro & exceed, OV_BOTH, torch.where(nitro, OV_NITRO, torch.where(exceed, OV_EXCEED, OV_KEEP))).to(torch.float32)
-    cfg[rows, 3] = cfg[rows, 2]
+    ov = torch.where(nitro & exceed, OV_BOTH, torch.where(nitro, OV_NITRO, torch.where(exceed, OV_EXCEED, OV_KEEP))).to(torch.float32)
+    cfg[rows, 0] = first.to(torch.float32)
+    cfg[rows, 1] = 0.0
+    cfg[rows, 2] = 1.0
+    cfg[rows, 3] = 0.045
     cfg[rows, 4] = 1.0
+    cfg[rows, 5] = ov
 
 
 class FrontierExplorer:
@@ -594,10 +599,14 @@ class FrontierExplorer:
             device=engine.device,
         )
         # Deterministic start-line controller, followed by balanced explicit
-        # drift/counter-steer and nitro/exceed branches; retry widens slip jitter.
+        # drift/counter-steer and nitro/exceed branches; retry widens target slip jitter.
         cfg[0, 0] = M_GATE_TRACK
-        cfg[0, 1] = M_GATE_TRACK
-        cfg[0, 2:4] = OV_KEEP
+        cfg[0, 1] = 0.0
+        cfg[0, 2] = 1.0
+        cfg[0, 3] = 0.045
+        cfg[0, 4] = 1.0
+        cfg[0, 5] = float(OV_KEEP)
+        cfg[0, 6] = 2.0
         if engine.envs > 1:
             proposal_ids = torch.arange(1, engine.envs, device=engine.device)
             branch = torch.remainder(proposal_ids + int(global_tick) + int(retry) * 3, 12)
@@ -610,13 +619,19 @@ class FrontierExplorer:
                  torch.where(branch == 6, M_DRIFT_POP_L,
                  torch.where(branch == 7, M_DRIFT_POP_R,
                  torch.where(branch == 8, M_TAP_L, M_TAP_R)))))))))
-            m1 = torch.where((branch % 2) == 0, M_CUT_R, M_CUT_L)
-            cfg[proposal_ids, 0] = m0.float()
-            cfg[proposal_ids, 1] = m1.float()
-            cfg[proposal_ids, 2] = torch.where(branch % 4 == 0, OV_KEEP, torch.where(branch % 4 == 1, OV_NITRO, OV_EXCEED)).float()
-            cfg[proposal_ids, 3] = torch.where(branch % 4 == 2, OV_BOTH, OV_KEEP).float()
+            ov = torch.where(
+                branch % 4 == 0, OV_KEEP,
+                torch.where(branch % 4 == 1, OV_NITRO, torch.where(branch % 4 == 2, OV_BOTH, OV_EXCEED)),
+            )
             jitter_scale = 0.04 * (1 + max(0, int(retry)))
-            cfg[proposal_ids, 6] = (torch.rand((proposal_ids.numel(),), device=engine.device) * 2.0 - 1.0) * jitter_scale
+            slip_val = (0.45 + (torch.rand((proposal_ids.numel(),), device=engine.device) * 2.0 - 1.0) * jitter_scale).clamp(0.30, 0.95)
+            cfg[proposal_ids, 0] = m0.float()
+            cfg[proposal_ids, 1] = slip_val
+            cfg[proposal_ids, 2] = 1.0
+            cfg[proposal_ids, 3] = 0.045
+            cfg[proposal_ids, 4] = 1.0
+            cfg[proposal_ids, 5] = ov.float()
+            cfg[proposal_ids, 6] = (2 + (branch % 3)).float()
         return cfg
 
     def _save_frontier(self, state: FrontierState, *, finished: bool = False) -> Path:

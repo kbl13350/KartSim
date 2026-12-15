@@ -26,6 +26,7 @@ from .engine import (
 from .track_kart import assert_scheme_a_clean
 
 OPERATOR_NAMES = ("key_edge_mutate", "kuaila_rdown", "rlink_chain", "apex_rebuild", "drag_boost_chain")
+_SUBTICK_EFF_EPS_MS = 1e-3
 
 
 def segment_resources_admissible(
@@ -829,7 +830,10 @@ class GreedySegmentOptimizer:
             saved_profile = engine.profile_trajectory(saved_wk, snapshot_stride=config.snapshot_stride, capture_snapshots=True)
             if not light_wall_admissible(saved_profile, max_wall_ticks=config.max_wall_ticks, max_wall_drop_kmh=config.max_wall_drop_kmh):
                 raise ValueError("Saved promoted PB no longer passes the clean-finish admission gate")
-            if saved_profile.race_ms < self.best_race_ms or (saved_profile.race_ms == self.best_race_ms and saved_profile.effective_ms < self.best_prof.effective_ms):
+            if saved_profile.race_ms < self.best_race_ms or (
+                saved_profile.race_ms == self.best_race_ms
+                and saved_profile.effective_ms < self.best_prof.effective_ms - _SUBTICK_EFF_EPS_MS
+            ):
                 self.best_wk, self.best_prof, self.best_race_ms = saved_wk, saved_profile, int(saved_profile.race_ms)
         if int(engine.envs) <= 0:
             raise ValueError("engine.envs must be positive")
@@ -1137,7 +1141,9 @@ class GreedySegmentOptimizer:
     def _clean_candidate(self, wk: np.ndarray) -> tuple[bool, TrajectoryProfile]:
         prof = self.engine.profile_trajectory(wk, snapshot_stride=self.config.snapshot_stride, capture_snapshots=True)
         best_eff = getattr(getattr(self, "best_prof", None), "effective_ms", float(self.best_race_ms))
-        faster = prof.race_ms < self.best_race_ms or (prof.race_ms == self.best_race_ms and prof.effective_ms < best_eff)
+        faster = prof.race_ms < self.best_race_ms or (
+            prof.race_ms == self.best_race_ms and prof.effective_ms < best_eff - _SUBTICK_EFF_EPS_MS
+        )
         clean = faster and light_wall_admissible(
             prof,
             max_wall_ticks=int(getattr(self.config, "max_wall_ticks", 24)),
@@ -1509,7 +1515,10 @@ class GreedySegmentOptimizer:
                 full_batch, active_mask=active_mask, start_tick=seg.start_tick,
             )
             real = slice(0, num_real_proposals)
-            race_better = (full.race_ms < self.best_race_ms) | ((full.race_ms == self.best_race_ms) & (full.effective_ms < self.best_prof.effective_ms))
+            best_eff = float(self.best_prof.effective_ms)
+            race_better = (full.race_ms < self.best_race_ms) | (
+                (full.race_ms == self.best_race_ms) & (full.effective_ms < best_eff - _SUBTICK_EFF_EPS_MS)
+            )
             full_wall = getattr(full, "wall_ticks", torch.zeros_like(full.race_ms))
             full_heavy = getattr(full, "heavy_slams", torch.zeros_like(full.race_ms))
             full_drop = getattr(full, "max_wall_drop_kmh", torch.zeros_like(full.race_ms, dtype=torch.float32))
@@ -1519,6 +1528,7 @@ class GreedySegmentOptimizer:
             incumbent_control = {
                 "finished": bool(full_finished[0].item()),
                 "race_ms": int(full.race_ms[0].item()),
+                "effective_ms": float(full.effective_ms[0].item()),
                 "wall_ticks": int(full_wall[0].item()),
                 "airborne_starts": int(full_air[0].item()),
                 "rescues": int(full_rescues[0].item()),
@@ -1542,7 +1552,10 @@ class GreedySegmentOptimizer:
             proposal_outcomes["air_kill"] = int((live & (~real_wall_bad) & (real_air > 0)).sum().item())
             proposal_outcomes["rescue_kill"] = int((live & (~real_wall_bad) & (real_air == 0) & (real_rescues > 0)).sum().item())
             proposal_outcomes["slower"] = int((live & (~real_wall_bad) & (real_air == 0) & (real_rescues == 0) & (~real_better)).sum().item())
-            ranked, _ = search.packed_clean_topk(-full.race_ms[real].to(torch.float32), admission[real], top_k=num_real_proposals)
+            race_delta = (full.race_ms[real] - int(self.best_race_ms)).to(torch.float32)
+            eff_delta = (full.effective_ms[real] - best_eff).to(torch.float32)
+            rank_score = -(race_delta * 1000.0 + eff_delta)
+            ranked, _ = search.packed_clean_topk(rank_score, admission[real], top_k=num_real_proposals)
             batch_admitted = int(admission[real].sum().item())
             timing_s["full_s"] += time.perf_counter() - stage_started
             # The batch is a filter. Verify up to top_k finalists so a false
