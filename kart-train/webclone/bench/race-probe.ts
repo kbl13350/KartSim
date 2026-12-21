@@ -41,7 +41,7 @@ for (const entry of lineup) {
   if (JSON.stringify(raceOf(model)) !== JSON.stringify(raceSettings)) throw Error(`选手 ${entry.name} 的模式或速度不一致`);
   // Every racer drives the one kart the track is loaded with, so a field of mixed garage builds cannot be raced.
   if ((model.build ?? "") !== (file.build ?? "")) throw Error(`选手 ${entry.name} 的车辆改装不一致`);
-  if (![8, 16].includes(model.tickMs) || !Number.isInteger(model.repeat) || model.repeat < 1 || ![82, 160, 176].includes(model.obsDim) ||
+  if (model.tickMs !== 16 || !Number.isInteger(model.repeat) || model.repeat < 1 || model.obsDim !== 82 ||
     !Number.isInteger(file.laps) || file.laps < 1 || !Number.isFinite(seconds) || seconds <= 0 || seconds > 300 ||
     ![collisionArg, draftArg, catchupArg].every(arg => ["0", "1"].includes(arg))) throw Error("Invalid driver timing, observation format, laps or probe limits");
 }
@@ -242,7 +242,7 @@ for (const { file } of lineup) {
 }
 const liveTrack = buildLiveTrack(shared.road.sections, shared.world.surface, baseTrackId, shared.road.firstSection);
 const drivers = lineup.map(({ file }) => new Driver(new Policy(file),
-  new Observer(shared.world.surface, liveTrack, file.obsDim ?? 160, file.laps, file.finishDriftGuard === true)));
+  new Observer(shared.world.surface, liveTrack, 82, file.laps, file.finishDriftGuard === true)));
 const trace: unknown[] = [];
 const frames: { tick: number; cars: number[][]; catchup?: { gap: number; drag: number; steering: number }[] }[] = [];
 const collisionEvents: { type: "collision"; kind: "wall" | "kart"; slot: number; timeMs: number; strength: number }[] = [];

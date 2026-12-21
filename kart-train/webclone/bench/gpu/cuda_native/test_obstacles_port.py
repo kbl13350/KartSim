@@ -53,8 +53,15 @@ def _official_playable_track_inventory() -> list[dict[str, object]]:
     if _OFFICIAL_TRACK_INVENTORY is not None:
         return _OFFICIAL_TRACK_INVENTORY
     client_dir, site_dir = op.resolve_client_and_site_dirs()
-    if client_dir is None or site_dir is None:
-        raise FileNotFoundError("official client source or p3553 mirror is unavailable")
+    if (
+        client_dir is None
+        or site_dir is None
+        or not (site_dir / "p3553").is_dir()
+        or not (client_dir / "node_modules" / "esbuild" / "package.json").is_file()
+    ):
+        raise unittest.SkipTest(
+            "缺少游戏资源包（site/p3553）或 esbuild；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源"
+        )
     webclone = Path(op.WEBCLONE_DIR)
     build_script = webclone / "bench" / "build-research.mjs"
     inventory_script = webclone / "bench" / "track-info.ts"
@@ -494,6 +501,10 @@ class TestObstaclesAbiAndStaticContracts(unittest.TestCase):
 
     def test_water_mine_hazard_paths_match_item_archive(self) -> None:
         index_path = Path(op.WEBCLONE_DIR) / "site" / "__p3553" / "archive-index"
+        if not index_path.is_file():
+            self.skipTest(
+                "缺少 site/__p3553/archive-index；请先运行 python kart-train/webclone/setup_env.py 下载游戏资源索引"
+            )
         index = json.loads(zlib.decompress(index_path.read_bytes()).decode("utf-8"))
         item_archive = next(entry for entry in index["rho"] if entry["name"].lower() == "item.rho")
         paths = {str(entry["path"]).lower() for entry in item_archive["files"]}
@@ -683,6 +694,18 @@ int main() {
 class TestRealRepoTracksPackingAnd299CatalogAudit(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        client_dir, site_dir = op.resolve_client_and_site_dirs()
+        node_exe = shutil.which("node")
+        if not (
+            node_exe
+            and client_dir
+            and site_dir
+            and (site_dir / "p3553").is_dir()
+            and (client_dir / "node_modules" / "esbuild" / "package.json").is_file()
+        ):
+            raise unittest.SkipTest(
+                "缺少游戏赛道资源包（site/p3553）、esbuild 或 Node.js；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源"
+            )
         cls.audit = op.audit_track_catalog(trainable_only=True)
 
     def test_full_299_trainable_catalog_and_109_blocklist_recovery(self) -> None:
@@ -1114,7 +1137,9 @@ class TestZeroUlpUpstreamJsParity(unittest.TestCase):
         cls.client_dir, cls.site_dir = op.resolve_client_and_site_dirs()
         cls.node_exe = shutil.which("node")
         cls.oracle_mjs: Path | None = None
-        if cls.client_dir and cls.site_dir and cls.node_exe:
+        has_esbuild = bool(cls.client_dir and (cls.client_dir / "node_modules" / "esbuild" / "package.json").is_file())
+        has_packs = bool(cls.site_dir and (cls.site_dir / "p3553").is_dir())
+        if cls.client_dir and cls.site_dir and cls.node_exe and has_esbuild and has_packs:
             cache_dir = Path(tempfile.gettempdir()) / "kartsim-gpu-obstacles-v1"
             cache_dir.mkdir(parents=True, exist_ok=True)
             ts_src = _JS_ORACLE_TRACE_TS.replace("__BENCH_DIR__", BENCH_DIR.as_posix())
@@ -1142,7 +1167,8 @@ class TestZeroUlpUpstreamJsParity(unittest.TestCase):
             cls.oracle_mjs = out_mjs
 
     def test_v8_fdlibm_sin_cos_zero_ulp_vs_node_v8(self) -> None:
-        self.assertIsNotNone(self.node_exe)
+        if self.node_exe is None:
+            self.skipTest("未找到 Node.js，请先安装 Node.js 22+ 或运行 setup_env.py 后执行 V8 fdlibm 0-ULP 对拍")
         angles = [
             0.0,
             -0.0,
@@ -1177,7 +1203,10 @@ class TestZeroUlpUpstreamJsParity(unittest.TestCase):
             self.assertEqual(op.f64_hex(op.js_cos(ang)), cos_hex, f"cos mismatch at {ang}")
 
     def _assert_zero_ulp_track_trace(self, track_id: str, tick_ms: int, ticks: int) -> None:
-        self.assertIsNotNone(self.oracle_mjs)
+        if self.oracle_mjs is None:
+            self.skipTest(
+                "缺少 Node.js / esbuild / site/p3553 游戏资源包；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源"
+            )
         assert self.node_exe and self.site_dir and self.oracle_mjs
 
         with tempfile.TemporaryDirectory() as tmpd:
@@ -1426,6 +1455,17 @@ class TestCollisionRailPadAndTriggerPhysics(unittest.TestCase):
         self.assertAlmostEqual(float(kart["committed_gauge"]), float(np.float32(1.6)), places=6)
 
     def test_3d_rail_state_machine_capture_cruise_and_exit_on_real_track(self) -> None:
+        client_dir, site_dir = op.resolve_client_and_site_dirs()
+        if not (
+            shutil.which("node")
+            and client_dir
+            and site_dir
+            and (site_dir / "p3553").is_dir()
+            and (client_dir / "node_modules" / "esbuild" / "package.json").is_file()
+        ):
+            self.skipTest(
+                "缺少游戏赛道资源包（site/p3553）、esbuild 或 Node.js；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源"
+            )
         bundle = op.pack_track_obstacles("beach_R03")
         self.assertTrue(bundle.has_rails)
         sim = op.CpuObstacleSimulator(bundle, num_envs=1)

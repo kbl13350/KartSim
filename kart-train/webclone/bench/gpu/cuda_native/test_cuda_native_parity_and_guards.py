@@ -225,6 +225,17 @@ class AuditFeatureCpuContracts(unittest.TestCase):
         self.assertEqual(len(pointer_names), 32)
         self.assertEqual(len(set(pointer_names)), 32)
 
+        client_dir, site_dir = op.resolve_client_and_site_dirs()
+        has_packs = bool(
+            client_dir
+            and site_dir
+            and (site_dir / "p3553").is_dir()
+            and (client_dir / "node_modules" / "esbuild" / "package.json").is_file()
+        )
+        if not has_packs:
+            self.skipTest(
+                "缺少游戏赛道资源包（site/p3553）或 esbuild；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源"
+            )
         for track_id in ("abyss_I01", "beach_R03"):
             with self.subTest(track_id=track_id):
                 bundle = op.pack_track_obstacles(track_id)

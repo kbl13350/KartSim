@@ -33,7 +33,11 @@ from gpu_engine.frontier_explorer import (
 from gpu_engine.engine import KartCudaEngine, SnapshotPool
 from gpu_engine.policy import KART_MACRO_ACTION_SCHEMA, PolicyDescription, load_policy_runtime
 from gpu_engine.search import M_CUT_L, M_CUT_R, M_DRIFT_L, M_DRIFT_R, M_STEER_L, M_STEER_R, M_STRAIGHT, OV_BOTH, OV_EXCEED, OV_KEEP, OV_NITRO, MacroBeamSearcher, _EngineClosedLoopAdapter
-from rl.train_macro_ppo import build_parser, compute_pure_time_reward
+try:
+    from rl.train_macro_ppo import build_parser, compute_pure_time_reward
+except ImportError:
+    build_parser = None  # type: ignore[assignment]
+    compute_pure_time_reward = None  # type: ignore[assignment]
 
 
 _FLYWHEEL_PATH = WEBCLONE_DIR / "local" / "cloud_v3" / "exit_16ms_single_gpu_flywheel.py"
@@ -46,7 +50,10 @@ if _FLYWHEEL_PATH.is_file():
 
 
 class TestFrontierExplorer(unittest.TestCase):
-  @unittest.skipIf(_FLYWHEEL_MODULE is None, "Optional local/cloud_v3 flywheel runner is not present in clean checkout")
+  @unittest.skipIf(
+    _FLYWHEEL_MODULE is None or build_parser is None,
+    "Optional local/cloud_v3 flywheel runner or rl/train_macro_ppo.py trainer is not present in this checkout",
+  )
   def test_flywheel_ppo_command_matches_policy_shape_and_strict_sil_gates(self) -> None:
     cmd = _FLYWHEEL_MODULE.build_ppo_command(
       python_exe="python",
@@ -531,6 +538,10 @@ class TestFrontierExplorer(unittest.TestCase):
     self.assertGreater(result["best_progress_m"], 0.0)
 
 
+  @unittest.skipIf(
+    compute_pure_time_reward is None,
+    "Optional rl/train_macro_ppo.py trainer is not present in this checkout",
+  )
   def test_rescue_penalty_default_preserves_reward_and_configured_penalty_is_strong(self) -> None:
     dp = torch.tensor([1.0, 1.0])
     done = torch.tensor([0, 0])

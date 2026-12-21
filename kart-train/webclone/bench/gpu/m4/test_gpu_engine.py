@@ -900,6 +900,26 @@ def test_v18_action_chunk_policy_and_driver_parity():
     )
 
 
+import unittest
+
+
+class TestGpuEngineParity(unittest.TestCase):
+    """Unittest entry point for GPU 0-ULP parity suite (skips cleanly without CUDA/assets)."""
+
+    def test_gpu_engine_regression_suite(self) -> None:
+        if not torch.cuda.is_available():
+            self.skipTest(
+                "需要支持 CUDA 的 GPU 与 PyTorch CUDA 环境才能运行 GpuVecEnv 0-ULP 回归测试"
+            )
+        if not (CLIENT / "env-server.mjs").is_file() or not (WEBCLONE / "site" / "p3553").is_dir():
+            self.skipTest(
+                "缺少游戏资源包（site/p3553）或 env-server.mjs；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源"
+            )
+        test_fused_vs_unfused_0ulp()
+        test_snapshot_restore_0ulp()
+        test_v173_env_block_0ulp_and_4096_envs()
+
+
 if __name__ == "__main__":
     test_fused_vs_unfused_0ulp()
     test_snapshot_restore_0ulp()

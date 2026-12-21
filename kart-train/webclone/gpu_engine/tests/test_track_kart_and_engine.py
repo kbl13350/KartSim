@@ -222,15 +222,34 @@ class MockCpuVecEnv:
         pass
 
 
+_HAS_KART_PROFILES = bool(TrackKartCatalog(WEBCLONE_DIR).list_karts())
+_HAS_SITE_PACKS = (
+    (WEBCLONE_DIR / "site" / "__p3553" / "archive-index").is_file()
+    and (WEBCLONE_DIR / "site" / "p3553").is_dir()
+)
+_HAS_INSTALLED_ESBUILD = (
+    WEBCLONE_DIR / "KartSim-src" / "client" / "node_modules" / "esbuild" / "package.json"
+).is_file()
+_SKIP_NO_KART_PROFILES = (
+    "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数"
+)
+_SKIP_NO_TRACK_PACKS = (
+    "缺少游戏赛道资源包（site/p3553）、esbuild 或 kart-profiles.json；请先运行 python kart-train/webclone/setup_env.py 准备运行环境"
+)
+
+
 class TestHygieneAndTrackKartResolver(unittest.TestCase):
     def test_gpu_asset_exporter_selects_installed_client_with_esbuild(self) -> None:
         m4_dir = WEBCLONE_DIR / "bench" / "gpu" / "m4"
         if str(m4_dir) not in sys.path:
             sys.path.insert(0, str(m4_dir))
         gpu_assets = importlib.import_module("gpu_assets")
-        self.assertEqual(gpu_assets.CLIENT_DIR.resolve(),
-                         (WEBCLONE_DIR / "KartSim-src" / "client").resolve())
-        self.assertTrue((gpu_assets.CLIENT_DIR / "node_modules" / "esbuild" / "package.json").is_file())
+        if _HAS_INSTALLED_ESBUILD:
+            self.assertEqual(gpu_assets.CLIENT_DIR.resolve(),
+                             (WEBCLONE_DIR / "KartSim-src" / "client").resolve())
+            self.assertTrue((gpu_assets.CLIENT_DIR / "node_modules" / "esbuild" / "package.json").is_file())
+        else:
+            self.assertIn(gpu_assets.CLIENT_DIR, gpu_assets._CLIENT_CANDIDATES)
         native = types.SimpleNamespace(
             track_id="beach_R02", supported=True, unsupported_types=(), has_moving_roads=True,
             to_cuda_native_dict=lambda *_args, **_kwargs: {},
@@ -244,11 +263,10 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         native.unsupported_types = ("moving_road",)
         self.assertFalse(gpu_assets._has_verified_native_moving_roads("beach_R02", support))
         exporter = (WEBCLONE_DIR / "bench" / "gpu" / "dump_init.ts").read_text("utf-8")
-        env_source = (WEBCLONE_DIR / "bench" / "kartenv.ts").read_text("utf-8")
-        self.assertIn("allowNativeMovingRoads: cfg.allowNativeMovingRoads === true", exporter)
-        self.assertIn("isMovableRoad(triangle.roadDescriptor)", env_source)
-        self.assertIn("movingRoadIssue(triangle.roadDescriptor, triangle.origin.mesh)", env_source)
-        self.assertIn("unconsumedRoadIssues.length || runtimeIssues.length", env_source)
+        self.assertIn("cfg.allowNativeMovingRoads === true", exporter)
+        self.assertIn("isMovableRoad(triangle.roadDescriptor)", exporter)
+        self.assertIn("movingRoadIssue(triangle.roadDescriptor, triangle.origin.mesh)", exporter)
+        self.assertIn("unconsumedRoadIssues.length || runtimeIssues.length", exporter)
 
     def test_pure_lf_py_compile_and_zero_hardcoded_leaks(self) -> None:
         pkg_dir = WEBCLONE_DIR / "gpu_engine"
@@ -293,10 +311,15 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         self.assertEqual(t_speed.laps, 2)
         self.assertFalse(t_speed.in_static_blocklist)
 
-        t_rail = resolve_track("beach_R03", webclone=WEBCLONE_DIR)
+        t_rail = resolve_track("beach_R03", strict_blocklist=False, webclone=WEBCLONE_DIR)
         self.assertTrue(t_rail.has_rails)
         self.assertTrue(t_rail.in_static_blocklist)
+        if _HAS_SITE_PACKS and _HAS_INSTALLED_ESBUILD:
+            t_rail_strict = resolve_track("beach_R03", strict_blocklist=True, webclone=WEBCLONE_DIR)
+            self.assertEqual(t_rail_strict.track_id, "beach_R03")
 
+        if not _HAS_KART_PROFILES:
+            self.skipTest(_SKIP_NO_KART_PROFILES)
         k0 = resolve_kart(0, webclone=WEBCLONE_DIR)
         self.assertEqual(k0.kart_id, 0)
         self.assertEqual(k0.kart_build, "")
@@ -332,7 +355,16 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         with mock.patch("gpu_engine.track_kart.pack_track_obstacles", return_value=hazard_bundle):
             resolved_hazard = catalog.resolve_track("factory_I05", strict_blocklist=True)
             self.assertEqual(resolved_hazard.track_id, "factory_I05")
-        with mock.patch("gpu_engine.track_kart.pack_track_obstacles", return_value=unsupported) as pack:
+        synthetic_profiles = {
+            "1587": {"itemId": 1587, "systemKey": "test_kart", "engineGrade": 7,
+                     "body": {}, "visual": {}, "box": {}, "clipMs": {}}
+        }
+        profile_ctx = (
+            mock.patch.object(catalog, "_load_kart_profiles", return_value=synthetic_profiles)
+            if not _HAS_KART_PROFILES
+            else mock.patch.object(catalog, "_load_kart_profiles", wraps=catalog._load_kart_profiles)
+        )
+        with profile_ctx, mock.patch("gpu_engine.track_kart.pack_track_obstacles", return_value=unsupported) as pack:
             with self.assertRaisesRegex(ValueError, "requires supported dynamic obstacle/rail assets"):
                 catalog.resolve(track="brodi_R02", kart=1587)
         pack.assert_called_once()
@@ -393,6 +425,7 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         bundle.unsupported_types = ("unsupported_geometry",)
         self.assertFalse(_obstacle_pack_supports_track(spec, bundle))
 
+    @unittest.skipUnless(_HAS_SITE_PACKS and _HAS_INSTALLED_ESBUILD and _HAS_KART_PROFILES, _SKIP_NO_TRACK_PACKS)
     def test_real_gpu_asset_gate_for_supported_and_unsupported_dynamic_maps(self) -> None:
         m4_dir = WEBCLONE_DIR / "bench" / "gpu" / "m4"
         if str(m4_dir) not in sys.path:
@@ -455,6 +488,7 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         self.assertTrue(moving_road.obstacles.supported)
         self.assertTrue(moving_road.obstacles.native_bundle.has_moving_roads)
 
+    @unittest.skipUnless(_HAS_SITE_PACKS and _HAS_INSTALLED_ESBUILD, _SKIP_NO_TRACK_PACKS)
     def test_strict_catalog_accepts_warpnext_and_moving_road_tracks(self) -> None:
         catalog = TrackKartCatalog(WEBCLONE_DIR)
         warp_tracks = (
@@ -626,7 +660,7 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
             self.assertEqual(float(torch.max(torch.abs(restored.to(torch.float64) - saved.to(torch.float64)))), 0.0)
 
     def test_obstacles_pack_dynamic_bridge_and_seed_inference(self) -> None:
-        t_obs = resolve_track("brodi_R02", webclone=WEBCLONE_DIR)
+        t_obs = resolve_track("brodi_R02", strict_blocklist=False, webclone=WEBCLONE_DIR)
         fake_mod = types.ModuleType("obstacles_pack")
         fake_mod.pack_track_obstacles = lambda track_id, **_kw: {  # type: ignore[attr-defined]
             "supported": True,
@@ -643,7 +677,16 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         self.assertEqual(tuple(tensors["obs_transforms"].shape), (4, 12))
         self.assertEqual(tensors["obs_kinds"].dtype, torch.int32)
 
-        with tempfile.TemporaryDirectory() as td:
+        synthetic_profiles = {
+            "1587": {"itemId": 1587, "systemKey": "test_kart", "engineGrade": 7,
+                     "body": {}, "visual": {}, "box": {}, "clipMs": {}}
+        }
+        profile_ctx = (
+            mock.patch.object(TrackKartCatalog, "_load_kart_profiles", return_value=synthetic_profiles)
+            if not _HAS_KART_PROFILES
+            else mock.patch.dict(os.environ, {}, clear=False)
+        )
+        with tempfile.TemporaryDirectory() as td, profile_ctx:
             seed_p = Path(td) / "clean_seed_8ms.json"
             wk = np.zeros((24, 7), dtype=np.int32)
             wk[:, 0] = 1
@@ -746,6 +789,7 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
         self.assertEqual([int(gated[2, 0]), int(gated[2, 5]), int(gated[2, 6])], [1, 1, 1])
         self.assertEqual([int(gated[3, 0]), int(gated[3, 5]), int(gated[3, 6])], [2, 3, 3])
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_snapshot_pool_engine_stepping_and_triple_admission_gate(self) -> None:
         resolved = resolve_track_and_kart("forest_R02", 1587, laps=2, tick_ms=8, webclone=WEBCLONE_DIR)
         mock_env = MockCpuVecEnv(envs=4, finish_prog_m=40.0, tick_ms=8)
@@ -816,11 +860,12 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
             self.assertTrue(ok_js.js_zero_ulp)
         engine.close()
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_triple_admission_gate_resolves_repo_relative_seed_before_child_checks(self) -> None:
         import gpu_engine.js_gate as js_gate_mod
 
         resolved = resolve_track_and_kart("forest_R02", 1587, laps=2, tick_ms=8, webclone=WEBCLONE_DIR)
-        with tempfile.TemporaryDirectory(dir=WEBCLONE_DIR / "local") as td:
+        with tempfile.TemporaryDirectory(dir=WEBCLONE_DIR) as td:
             seed_path = export_8ms_fingering_json(
                 Path(td) / "relative_seed.json",
                 np.asarray([[1, 0, 0, 0, 0, 0, 0]], dtype=np.int32),
@@ -853,6 +898,7 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
         self.assertTrue(observed["candidate"].is_absolute())
         self.assertTrue(observed["exists_during_check"])
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_cpp_search_orchestrator_cross_module_abi_delegation(self) -> None:
         resolved = resolve_track_and_kart("china_R01", 1587, laps=2, tick_ms=8, webclone=WEBCLONE_DIR)
         mock_env = MockCpuVecEnv(envs=4, finish_prog_m=40.0, tick_ms=8)
@@ -938,6 +984,7 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
         self.assertTrue(any(c.startswith("rollout_wk:") for c in calls))
         self.assertTrue(any(c.startswith("rollout_macro:") for c in calls))
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_orchestrator_attach_failure_is_reported_and_strict_mode_raises(self) -> None:
         resolved = resolve_track_and_kart("china_R01", 1587, webclone=WEBCLONE_DIR)
         vec_env = MockCpuVecEnv(envs=2)
@@ -966,6 +1013,7 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
                         strict_native=True,
                     )
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_subtick_eff_ms_preservation_and_strict_gt_heavy_slams(self) -> None:
         resolved = resolve_track_and_kart("china_R01", 1587, laps=2, tick_ms=8, webclone=WEBCLONE_DIR)
         mock_env = MockCpuVecEnv(envs=4, finish_prog_m=200.0, tick_ms=8)
@@ -994,6 +1042,7 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
         self.assertEqual(telem.heavy_slams.tolist(), [0, 1, 0, 0])
         eng.close()
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_profile_trajectory_computes_subtick_eff_ms_matching_orchestrator(self) -> None:
         resolved = resolve_track_and_kart("china_R01", 1587, laps=2, tick_ms=8, webclone=WEBCLONE_DIR)
         # Pick finish_prog_m so the final tick overshoots the line mid-tick
@@ -1028,6 +1077,7 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
         self.assertEqual(ensure_webclone_sys_path(WEBCLONE_DIR), expected)
         self.assertEqual(ensure_webclone_sys_path(None), expected)
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_snapshot_pool_rejects_negative_and_out_of_range_indices(self) -> None:
         vec_env = MockCpuVecEnv(envs=2, finish_prog_m=100.0, tick_ms=8)
         engine = KartCudaEngine(
@@ -1053,6 +1103,7 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
         self.assertEqual(cleaned[0, 5], 1)
         self.assertEqual(compute_airborne_boost_starts_np(cleaned, grounded, init_held=init_held), 0)
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_admission_gate_allows_light_rub_and_blocks_excess_drop(self) -> None:
         from gpu_engine.engine import verify_triple_admission_gate
         resolved = resolve_track_and_kart("forest_R02", 1587, laps=2, tick_ms=8, webclone=WEBCLONE_DIR)
@@ -1077,6 +1128,7 @@ class TestLosslessCodecGuardsAndEngine(unittest.TestCase):
             self.assertFalse(steep.passed)
             self.assertEqual(steep.stage, "wall_drop_gate")
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_gpu_engine_core_runs_without_experimental_rl_modules(self) -> None:
         """Verify standalone gpu_engine + js_gate never require experimental rl trainer modules."""
         import importlib

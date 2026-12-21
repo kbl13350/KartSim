@@ -38,10 +38,7 @@ for (let time = 0; time <= trajectory.raceMs; time += trajectory.tickMs) {
 const edgeCount = trajectory.ticks.reduce((sum, tick) => sum + (tick.edges?.length ?? 0), 0);
 if (consumed !== edgeCount) throw new Error(`只播放了 ${consumed}/${edgeCount} 个按键事件。`);
 if (env.done !== "finished") throw new Error(`这段指法没有跑完（${env.done || "未完赛"}），无法生成游戏录像。`);
-// The replay header uses the same completed-race clock as the AI result. The
-// last simulated tick is already included in raceMs; subtracting it makes the
-// server reject an otherwise valid replay as INVALID_AI_RESULT.
-const elapsed = env.raceMs;
+const elapsed = env.raceMs - trajectory.tickMs;
 writeFileSync(outputPath, recorder.file(new Uint8Array(readFileSync(lookPath)), elapsed, "Yany",
   { kart: trajectory.kart }));
 console.log(JSON.stringify({ track: trajectory.track, kart: trajectory.kart, laps: trajectory.laps,

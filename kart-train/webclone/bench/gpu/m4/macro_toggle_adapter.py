@@ -29,6 +29,11 @@ from typing import Any
 
 import numpy as np
 import torch
+
+_WEBCLONE_DIR = str(Path(__file__).resolve().parents[3])
+if _WEBCLONE_DIR not in sys.path:
+    sys.path.insert(0, _WEBCLONE_DIR)
+
 from gpu_engine.policy_actions import dual_nitro_sboost_protected
 
 try:

@@ -234,7 +234,17 @@ def _drive_action(step_idx: int, *, reverse_mode: bool = False) -> int:
 class MultiKartMapParityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        if not torch.cuda.is_available():
+            raise unittest.SkipTest(
+                "需要支持 CUDA 的 GPU 与 PyTorch CUDA 环境才能运行多图多车 GPU 0-ULP 对拍测试"
+            )
         if not (CLIENT_DIR / "env-server.mjs").is_file():
+            resources = WEBCLONE_DIR / "site" / "__p3553" / "resources"
+            esbuild_pkg = CLIENT_DIR / "node_modules" / "esbuild" / "package.json"
+            if not resources.is_file() or not esbuild_pkg.is_file():
+                raise unittest.SkipTest(
+                    "缺少游戏资源包（site/__p3553/resources）或 esbuild；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源"
+                )
             rl_train.prepare("village_I04")
 
     def _run_parity(

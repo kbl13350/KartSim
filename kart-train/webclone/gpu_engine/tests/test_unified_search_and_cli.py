@@ -34,6 +34,7 @@ from gpu_engine import (  # noqa: E402
     KartCudaEngine,
     KuailaTransplanter,
     MacroBeamSearcher,
+    TrackKartCatalog,
     WindowOptimizer,
     build_bellman_sectors,
     build_edge_polish_window_specs,
@@ -464,6 +465,10 @@ class TestUnifiedSearchAlgorithms(unittest.TestCase):
         self.assertTrue(torch.allclose(synced[:, 122], torch.full((B_adp,), -1.0)))
         self.assertTrue(torch.allclose(synced[:, 123], torch.ones((B_adp,))))
 
+    @unittest.skipUnless(
+        bool(TrackKartCatalog(WEBCLONE_DIR).list_karts()),
+        "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数",
+    )
     def test_bellman_dp_sectors_triple_gate_and_e2e_mock_pipeline(self) -> None:
         try:
             from v23_conservative_value import V23ConservativeValueEnsemble  # noqa: PLC0415
@@ -544,6 +549,10 @@ class TestUnifiedSearchAlgorithms(unittest.TestCase):
             self.assertLessEqual(dp_res["best_race_ms"], seed_prof.race_ms)
             engine.close()
 
+    @unittest.skipUnless(
+        bool(TrackKartCatalog(WEBCLONE_DIR).list_karts()),
+        "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数",
+    )
     def test_mid_track_non_finishing_windows_export_npz_handoffs(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             td_p = Path(td)
@@ -608,6 +617,10 @@ class TestUnifiedSearchAlgorithms(unittest.TestCase):
             self.assertGreaterEqual(len(rb_npzs), 1, f"CornerRebuilder wrote 0 mid-track handoffs: {rb_res}")
             engine.close()
 
+    @unittest.skipUnless(
+        bool(TrackKartCatalog(WEBCLONE_DIR).list_karts()),
+        "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数",
+    )
     def test_handoff_casher_closed_loop_rl_ckpt_and_bellman_value_ckpt(self) -> None:
         try:
             from v22_macro_transformer import build_v22_model  # noqa: PLC0415
@@ -736,6 +749,10 @@ class TestUnifiedSearchAlgorithms(unittest.TestCase):
 class TestV241RealHardwareFixes(unittest.TestCase):
     """Pure-CPU regression suite covering all 6 V24.1 real-hardware defect fixes."""
 
+    @unittest.skipUnless(
+        bool(TrackKartCatalog(WEBCLONE_DIR).list_karts()),
+        "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数",
+    )
     def test_fix1_profile_zero_sync_drift_gauge_omega_y_and_dp_base_prof_reuse(self) -> None:
         class _GaugeMockEnv(MockCpuVecEnv):
             def reset(self, *, force_official: bool = True) -> torch.Tensor:
@@ -780,6 +797,10 @@ class TestV241RealHardwareFixes(unittest.TestCase):
             self.assertEqual(prof_calls, 1, f"Expected 1 reused profile_trajectory call, got {prof_calls}")
         engine.close()
 
+    @unittest.skipUnless(
+        bool(TrackKartCatalog(WEBCLONE_DIR).list_karts()),
+        "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数",
+    )
     def test_fix2_kuaila_no_straight_overwrite_relaxed_rdown_and_dedup_pool(self) -> None:
         from gpu_engine.search import detect_scrub_drift_blocks, synthesize_kuaila_block_variants  # noqa: PLC0415
 
@@ -829,6 +850,10 @@ class TestV241RealHardwareFixes(unittest.TestCase):
         self.assertEqual(len(blocks_capped), 0, "Explicit max_existing_rdown=2 cap should still work")
         engine.close()
 
+    @unittest.skipUnless(
+        bool(TrackKartCatalog(WEBCLONE_DIR).list_karts()),
+        "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数",
+    )
     def test_fix3_corner_rebuilder_multistage_pareto_and_dp_log_key(self) -> None:
         from gpu_engine.search import select_corner_pareto_candidates, synthesize_corner_multistage_candidates  # noqa: PLC0415
 
@@ -916,6 +941,10 @@ class TestV241RealHardwareFixes(unittest.TestCase):
         self.assertEqual(len(cands_g1), 256)
         self.assertEqual(len({c.tobytes() for c in cands_g1}), 256)
 
+    @unittest.skipUnless(
+        bool(TrackKartCatalog(WEBCLONE_DIR).list_karts()),
+        "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数",
+    )
     def test_fix5_casher_raceline_active_track_omega_y_adaptive_la_temps_and_boost_gate(self) -> None:
         from gpu_engine.search import _EngineClosedLoopAdapter  # noqa: PLC0415
         try:
@@ -1316,6 +1345,10 @@ class TestV241RealHardwareFixes(unittest.TestCase):
 
 
 class TestUnifiedCli(unittest.TestCase):
+    @unittest.skipUnless(
+        bool(TrackKartCatalog(WEBCLONE_DIR).list_karts()),
+        "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数",
+    )
     def test_all_9_subcommands_dry_run_and_verify_no_js(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             td_p = Path(td)

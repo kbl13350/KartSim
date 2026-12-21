@@ -448,7 +448,14 @@ class TrackKartCatalog:
         self.webclone = ensure_webclone_sys_path(Path(webclone) if webclone is not None else None)
         self.rl_dir = self.webclone / "rl"
         self.bench_dir = self.webclone / "bench"
-        self.client_dir = self.webclone.parent.parent / "client"
+        self.upstream_client_dir = self.webclone / "KartSim-src" / "client"
+        self.repo_client_dir = self.webclone.parent.parent / "client"
+        self.client_dir = (
+            self.upstream_client_dir
+            if (self.upstream_client_dir / "kart-profiles.json").is_file()
+            or (self.upstream_client_dir / "package.json").is_file()
+            else self.repo_client_dir
+        )
         self._maps_by_lower: dict[str, dict[str, Any]] | None = None
         self._blocklist_by_lower: dict[str, dict[str, Any]] | None = None
         self._kart_profiles: dict[str, dict[str, Any]] | None = None
@@ -489,7 +496,8 @@ class TrackKartCatalog:
         if self._kart_profiles is not None:
             return self._kart_profiles
         candidates = (
-            self.client_dir / "kart-profiles.json",
+            self.upstream_client_dir / "kart-profiles.json",
+            self.repo_client_dir / "kart-profiles.json",
             self.bench_dir / "kart-profiles.json",
             self.webclone.parent / ".cache" / "gpu-assets" / "_bin" / "kart-profiles.json",
         )

@@ -1073,6 +1073,12 @@ def verify_triple_admission_gate(
     """
     root = ensure_webclone_sys_path(webclone)
     p = Path(fingering_json).expanduser()
+    if not p.is_absolute() and not p.is_file():
+        for base in (root, root.parent, root.parent.parent):
+            cand = base / p
+            if cand.is_file():
+                p = cand
+                break
     if not is_scheme_a_clean(p):
         return TripleAdmissionResult(
             passed=False,

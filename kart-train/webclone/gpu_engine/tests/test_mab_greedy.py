@@ -16,6 +16,12 @@ from gpu_engine import (BleedingSegment, MultiArmedBanditScheduler, OPERATOR_NAM
 from gpu_engine.mab_greedy import generate_drag_boost_chain, light_wall_admissible
 from gpu_engine.mab_greedy import _grounded_candidates, _surgical_candidate_mask
 from gpu_engine.cli import main as cli_main
+from gpu_engine import TrackKartCatalog
+
+_HAS_KART_PROFILES = bool(TrackKartCatalog(WEBCLONE_DIR).list_karts())
+_SKIP_NO_KART_PROFILES = (
+    "缺少 kart-profiles.json（车型参数表）；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源与车型参数"
+)
 
 
 def make_profile(wk, race_ms=1000):
@@ -95,6 +101,7 @@ class TestMabGreedy(unittest.TestCase):
             after = generate(1149)
             self.assertFalse(np.array_equal(before, after))
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_real_profile_snapshot_contract_and_tensor_bank_restore_dispatch(self):
         from gpu_engine import EngineConfig, KartCudaEngine, SnapshotPool, resolve_track_and_kart
         from gpu_engine import GreedySegmentOptimizer
@@ -134,6 +141,7 @@ class TestMabGreedy(unittest.TestCase):
         finally:
             engine.close()
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_restore_uses_nearest_prior_snapshot_and_replays_only_delta(self):
         from gpu_engine import EngineConfig, KartCudaEngine, GreedySegmentOptimizer, resolve_track_and_kart
         from gpu_engine.tests.test_track_kart_and_engine import MockCpuVecEnv
@@ -410,6 +418,7 @@ class TestMabGreedy(unittest.TestCase):
         # Tail action remains held-UP and the tail has the exact finish margin.
         np.testing.assert_array_equal(batch[-256:, 0], np.tile([1, 0, 0, 0, 0, 0, 0], (256, 1)))
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_incumbent_control_restores_at_segment_tick_and_finishes_cleanly(self):
         from gpu_engine import EngineConfig, KartCudaEngine, GreedySegmentOptimizer, resolve_track_and_kart
         from gpu_engine.tests.test_track_kart_and_engine import MockCpuVecEnv
@@ -477,6 +486,7 @@ class TestMabGreedy(unittest.TestCase):
         self.assertLessEqual(sum(touched), 2 * (section.end_tick - section.start_tick) + 2 * 20)
         self.assertTrue(all(len(row) < len(wk) for row in proposals))
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_top_k_fallback_promotes_second_ranked_after_first_profile_rejects(self):
         from gpu_engine import GreedySegmentOptimizer
 
@@ -641,6 +651,7 @@ class TestMabGreedy(unittest.TestCase):
         rows = generate_rlink_chain(profile, seg("burning", 0, 100), count=24, seed=77)
         self.assertFalse(np.any(rows[:, 20:60, 0] == 2))
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_closed_loop_handoff_fallback_promotes_high_gain_clean_prefix(self):
         from gpu_engine import GreedySegmentOptimizer
 
@@ -834,6 +845,7 @@ class TestMabGreedy(unittest.TestCase):
         self.assertNotEqual(int(cleaned[4, 5]), 2)
         self.assertEqual(compute_airborne_boost_starts_np(cleaned, grounded), 0)
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_bridge_airborne_probe_bounds_and_distant_wall_rebridge(self):
         from gpu_engine import GreedySegmentOptimizer
         wk = np.ones((8, 7), dtype=np.int32)
@@ -915,6 +927,7 @@ class TestMabGreedy(unittest.TestCase):
         self.assertIn("dnf", row)
 
 
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_run_iteration_bridges_short_candidate_and_js_gate_exports_only_clean_pb(self):
         from gpu_engine import GreedySegmentOptimizer
         wk=np.zeros((24,7),dtype=np.int32); wk[:,0]=1; best=make_profile(wk,1000)
@@ -978,6 +991,7 @@ class TestMabGreedy(unittest.TestCase):
                 for child in sorted(root.rglob("*"), reverse=True):
                     if child.is_dir(): child.rmdir()
                 root.rmdir()
+    @unittest.skipUnless(_HAS_KART_PROFILES, _SKIP_NO_KART_PROFILES)
     def test_cli_plan_json_and_scheme_a_guard(self):
         out=[]
         with mock.patch("sys.stdout") as stream:

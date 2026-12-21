@@ -28,7 +28,6 @@ import { placeAtStart, snapStartToGround } from "./src/timeattack/start-grid";
 import { raceStartPosition } from "./src/vehicle/race-start-slots";
 import { sampleRoute } from "./src/world/route.ts";
 import { applyVirtualWalls } from "./virtual-walls.mjs";
-import { isMovableRoad, movingRoadIssue } from "./src/resources/track-road-descriptor";
 
 const F: any = formats, D: any = driving;
 
@@ -191,7 +190,7 @@ export function blockingRuntimeIssues(parsed: any, issues: readonly string[]): s
 }
 
 /** exceed: the kart's instant-acceleration gauge (the client's GaugeState action; Space in the user's real-game setup). */
-export interface Keys { up?: boolean; down?: boolean; left?: boolean; right?: boolean; drift?: boolean; boost?: boolean; exceed?: boolean; upPulse?: boolean; boostPulse?: boolean; exceedPulse?: boolean }
+export interface Keys { up?: boolean; down?: boolean; left?: boolean; right?: boolean; drift?: boolean; boost?: boolean; exceed?: boolean }
 export interface Obs {
   t: number; x: number; y: number; z: number; fx: number; fz: number; kmh: number;
   lap: number; section: number; gauge: number; nitro: number; boosting: boolean; drifting: boolean;
@@ -275,7 +274,6 @@ export class KartEnv {
   readonly preStartTicks: number;
   booster = false; speedGrade = 7; speedVersion = "国服";
   readonly stationaryRoads: boolean;
-  readonly allowNativeMovingRoads: boolean;
   readonly stationaryRoadAdmission: StationaryRoadAdmission[];
   readonly allowedRouteSurfaces: ReadonlySet<string>;
   readonly obstacleObjects: readonly any[];
@@ -304,8 +302,7 @@ export class KartEnv {
    *  kartBuild is the kart's garage build (改装) as a kart-build.ts code; absent or empty is the stock kart. */
   constructor(options: { track: string; trackId?: string; param: string; laps: number; tickMs?: number; speedGrade?: number;
     engineGrade?: number; kartItemId?: number; kartBuild?: string; shortcutWalls?: boolean; booster?: boolean;
-    version?: string; stationaryRoads?: boolean; allowNativeMovingRoads?: boolean;
-    allowRouteSurfaces?: readonly string[]; railConfig?: RailRegistry;
+    version?: string; stationaryRoads?: boolean; allowRouteSurfaces?: readonly string[]; railConfig?: RailRegistry;
     virtualWalls?: string; share?: KartEnv; dualBoost?: DualBoost }) {
     this.laps = options.laps;
     this.dualBoost = options.dualBoost ?? options.share?.dualBoost ?? "auto";
@@ -317,13 +314,10 @@ export class KartEnv {
     this.speedGrade = options.speedGrade ?? 7;
     this.speedVersion = options.version ?? "国服";
     this.stationaryRoads = options.stationaryRoads ?? options.share?.stationaryRoads ?? true;
-    this.allowNativeMovingRoads = options.allowNativeMovingRoads ?? options.share?.allowNativeMovingRoads ?? false;
     this.allowedRouteSurfaces = new Set(options.allowRouteSurfaces ?? options.share?.allowedRouteSurfaces);
     if (options.share) {
       if (this.stationaryRoads !== options.share.stationaryRoads)
         throw new Error("shared environments must use the same stationary-road admission");
-      if (this.allowNativeMovingRoads !== options.share.allowNativeMovingRoads)
-        throw new Error("shared environments must use the same native moving-road admission");
       if (this.allowedRouteSurfaces.size !== options.share.allowedRouteSurfaces.size
         || [...this.allowedRouteSurfaces].some(kind => !options.share.allowedRouteSurfaces.has(kind)))
         throw new Error("shared environments must use the same route-surface admission");
@@ -351,14 +345,8 @@ export class KartEnv {
     }
     if (options.shortcutWalls) road.collisionTriangles = [...road.collisionTriangles, ...shortcutBarrierTriangles(road)];
     const runtimeIssues = blockingRuntimeIssues(parsed, road.runtimeIssues);
-    const unconsumedDeferredRoads = road.deferredRoadTriangles.filter((triangle: any) =>
-      !(this.allowNativeMovingRoads && isMovableRoad(triangle.roadDescriptor)
-        && !movingRoadIssue(triangle.roadDescriptor, triangle.origin.mesh)));
-    const unconsumedRoadIssues = road.roadIssues.filter((issue: any) =>
-      !(this.allowNativeMovingRoads && isMovableRoad(issue.descriptor)
-        && !movingRoadIssue(issue.descriptor, issue.mesh)));
-    if (unconsumedDeferredRoads.length || unconsumedRoadIssues.length || runtimeIssues.length)
-      throw new Error(`track needs consumers this harness does not wire: deferred=${unconsumedDeferredRoads.length} roadIssues=${unconsumedRoadIssues.length} runtimeIssues=${runtimeIssues.length}`
+    if (road.deferredRoadTriangles.length || road.roadIssues.length || runtimeIssues.length)
+      throw new Error(`track needs consumers this harness does not wire: deferred=${road.deferredRoadTriangles.length} roadIssues=${road.roadIssues.length} runtimeIssues=${runtimeIssues.length}`
         + (admission.rejected.length ? `; ${admission.rejected[0]!.mesh}: ${admission.rejected[0]!.reason}` : ""));
     const unsupported = unsupportedRouteSurfaces(road.sections, this.allowedRouteSurfaces);
     if (unsupported.length)
@@ -559,15 +547,6 @@ export class KartEnv {
   private applyKeys(keys: Keys): void {
     const events: { action: number; down: boolean }[] = [];
     for (const [name, action] of KEY_ORDER) {
-      if (
-        (name === "up" && keys.upPulse && this.held.up && keys.up !== false) ||
-        (name === "boost" && keys.boostPulse && this.held.boost && !!keys.boost) ||
-        (name === "exceed" && keys.exceedPulse && this.held.exceed && !!keys.exceed)
-      ) {
-        events.push({ action, down: false }, { action, down: true });
-        this.held[name] = true;
-        continue;
-      }
       const want = !!keys[name];
       if (want !== !!this.held[name]) { events.push({ action, down: want }); this.held[name] = want; }
     }

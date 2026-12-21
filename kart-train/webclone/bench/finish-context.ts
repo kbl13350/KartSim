@@ -3,9 +3,7 @@
 export const OLD_OBS_DIM = 76;
 export const OLD_FINISH_OBS_DIM = 78;
 export const LEGACY_OBS_DIM = 80;
-export const V9_FINISH_OBS_DIM = 82;
-export const FINISH_OBS_DIM = 160;
-export const OBS_V2_DIM = 176;
+export const FINISH_OBS_DIM = 82;
 
 export function applyFinishDriftDistanceGuard(action: number, observation: ArrayLike<number>, finishAware: boolean,
   speedKmh: number, boosterMs: number, decode: (action: number) => number[], encode: (action: number[]) => number): number {
