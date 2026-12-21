@@ -1,5 +1,10 @@
 """One-command zero-dependency 3D race video renderer with Broadcast AI HUD + native SFX/BGM.
 
+Platform support:
+    Currently tested and supported on Windows only (auto-discovers Windows Chrome/Edge
+    installations and launches headless Chromium with `--use-angle=d3d11`). macOS and
+    Linux are not currently verified.
+
 Usage:
     python kart-train/webclone/race-viewer/render_video.py \
       (--fingering <path.json> | --race <race.json>) \

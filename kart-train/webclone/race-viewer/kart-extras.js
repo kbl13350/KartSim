@@ -37,7 +37,7 @@ export class RaceExtras {
   cars = []; watched = -1; previousTime = undefined;
 
   /** Loads the effects of every kart of the race. `karts` are the cars loadRaceKarts() returned. */
-  static async load(library, map, scene, world, karts, kartIds, report, { boostBlur = false } = {}) {
+  static async load(library, map, scene, world, karts, kartIds, report, { boostBlur = true } = {}) {
     const extras = new RaceExtras();
     extras.world = world; extras.scene = scene;
     extras.boostBlurEnabled = Boolean(boostBlur);
@@ -122,7 +122,7 @@ export class RaceExtras {
     own.crash?.update(time, shown && crashed, root.matrixWorld, camera, width, height);
   }
 
-  /** The watched kart's own: the speed air around it and, if boostBlur is explicitly enabled, boost blur. */
+  /** The watched kart's own: the speed air around it and, with the driving camera, the boost blur's state. */
   updateWatched(slot, row, time, camera, driving) {
     const own = this.cars[slot];
     if (!own) return;
@@ -130,7 +130,7 @@ export class RaceExtras {
     if (this.boostBlurEnabled) own.blur?.setState(row[S.boosterState], row[S.kmh], time, driving);
   }
 
-  /** The boost blur over the finished picture (off by default to match web-client default `boostBlur: false`). */
+  /** The boost blur over the finished picture, where the game draws it (on by default; disabled in `?render=1`). */
   renderPost(renderer, time) {
     if (this.boostBlurEnabled) this.cars[this.watched]?.blur?.render(renderer, time);
   }

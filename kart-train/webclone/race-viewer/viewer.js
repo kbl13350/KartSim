@@ -33,7 +33,8 @@ const profiling = urlParams.has('profile');
 const embedded = urlParams.get('embed') === '1';
 const renderMode = urlParams.get('render') === '1';
 const renderBackend = urlParams.get('mode') ?? '';
-const boostBlurEnabled = urlParams.get('boostBlur') === '1';
+const paramBoostBlur = urlParams.get('boostBlur');
+const boostBlurEnabled = paramBoostBlur === null ? !renderMode : paramBoostBlur === '1';
 const paramCamera = urlParams.get('camera');
 const paramBroadcast = urlParams.get('broadcast');
 const paramTitle = urlParams.get('title') ?? '';
@@ -624,11 +625,11 @@ function renderSceneFrame(dt, animateEffects, forceUi = false, skipDomUi = false
     if (world.skydome) { e4(world.skydome, camera); yo(renderer, () => renderer.render(world.skydome, camera)); }
     e4(scenery, camera, false); frameMetrics?.mark('sort');
     yo(renderer, () => renderer.render(scenery, camera));
-    // Boost blur is off by default (matching official web client `boostBlur: false`), opt-in via `?boostBlur=1`.
+    // Match main in normal viewing (boost blur enabled in play camera); default off only in ?render=1 (overridable via ?boostBlur=1/0).
     if (boostBlurEnabled && animateEffects && mode === 'play') extras?.renderPost(renderer, tick);
     renderer.setTransparentSort(null); overlay.updateMatrixWorld(); renderer.render(overlay, camera);
   }
-  if (nativeHud && (renderMode || broadcastHud?.visible || mode === 'play')) {
+  if (nativeHud && (renderMode || broadcastHud?.visible)) {
     const clampedSec = Math.max(0, Math.min(totalSeconds, elapsed));
     const frameIdx = raceSource.frameIndex(clampedSec);
     const hudRow = replay.frames[frameIdx]?.nativeHud?.[watched];

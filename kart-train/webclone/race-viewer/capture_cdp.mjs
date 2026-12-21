@@ -1,5 +1,6 @@
 // Zero-dependency deterministic CDP frame capture -> ffmpeg MP4 encoder.
 // Requires Node.js 22+ (native WebSocket & fetch).
+// Platform support: intended to be invoked by render_video.py; currently verified on Windows only.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
