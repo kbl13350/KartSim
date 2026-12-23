@@ -24,13 +24,18 @@ type TierScore struct {
 	Claimed  bool `json:"claimed"`
 }
 type TierRider struct {
-	Name string `json:"name"`
-	MP   int    `json:"mp"`
-	Peak int    `json:"peak"`
-	Wins int    `json:"wins"`
-	Me   bool   `json:"me"`
+	Kart  int    `json:"kart"`
+	Club  string `json:"club"`
+	Mark  int    `json:"mark"`
+	Frame int    `json:"frame"`
+	Name  string `json:"name"`
+	MP    int    `json:"mp"`
+	Peak  int    `json:"peak"`
+	Wins  int    `json:"wins"`
+	Me    bool   `json:"me"`
 }
 type TierBoard struct {
+	Total    int         `json:"total"`
 	Now      int64       `json:"now"`
 	ID       int         `json:"id"`
 	Open     bool        `json:"open"`
@@ -145,8 +150,8 @@ func settleTier(ctx context.Context, tx *sql.Tx, in Settlement) (bool, error) {
 				}
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE tier_scores SET games=?,finishes=?,wins=?,streak=?,mp=?,peak=?,last_delta=?,updated_at=?
-    WHERE account_id=? AND season_id=?`, score.Games, score.Finishes, score.Wins, score.Streak, score.MP, score.Peak, score.Delta, in.CreatedAt, r.AccountID, cfg.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE tier_scores SET games=?,finishes=?,wins=?,streak=?,mp=?,peak=?,last_delta=?,last_kart=?,updated_at=?
+    WHERE account_id=? AND season_id=?`, score.Games, score.Finishes, score.Wins, score.Streak, score.MP, score.Peak, score.Delta, r.Kart, in.CreatedAt, r.AccountID, cfg.ID); err != nil {
 			return false, err
 		}
 	}
@@ -187,7 +192,12 @@ func (s *Store) TierView(ctx context.Context, id string, sid int, now int64) (Ti
 		}
 		board.Eligible = cfg.Reward.Contains(now) && !me.Claimed
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT a.nickname,t.mp,t.peak,t.wins,t.account_id=? FROM tier_scores t JOIN accounts a ON a.id=t.account_id
+	if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM tier_scores WHERE season_id=? AND peak>0", sid).Scan(&board.Total); err != nil {
+		return board, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT a.nickname,t.mp,t.peak,t.wins,t.account_id=?,t.last_kart,COALESCE(c.name,''),COALESCE(c.mark,0),COALESCE(c.frame,0)
+  FROM tier_scores t JOIN accounts a ON a.id=t.account_id
+  LEFT JOIN club_members m ON m.account_id=t.account_id LEFT JOIN clubs c ON c.id=m.club_id
   WHERE t.season_id=? AND t.peak>0 ORDER BY t.mp DESC,t.wins DESC,t.updated_at,t.account_id LIMIT 100`, id, sid)
 	if err != nil {
 		return board, err
@@ -195,7 +205,7 @@ func (s *Store) TierView(ctx context.Context, id string, sid int, now int64) (Ti
 	defer rows.Close()
 	for rows.Next() {
 		var r TierRider
-		if err = rows.Scan(&r.Name, &r.MP, &r.Peak, &r.Wins, &r.Me); err != nil {
+		if err = rows.Scan(&r.Name, &r.MP, &r.Peak, &r.Wins, &r.Me, &r.Kart, &r.Club, &r.Mark, &r.Frame); err != nil {
 			return board, err
 		}
 		board.Rows = append(board.Rows, r)

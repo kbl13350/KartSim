@@ -74,7 +74,7 @@ func TestTierSeasonResultsAndClaims(t *testing.T) {
 	}
 	after := view(t0 + 600_000)
 	if after.Score.Games != 5 || after.Score.MP <= 1499 || after.Score.Peak != after.Score.MP || after.Score.Wins != 5 || after.Score.Rank < 1 || after.Eligible ||
-		len(after.Rows) < 7 || box(t0+600_000) == 0 {
+		after.Total < 7 || len(after.Rows) < 7 || after.Rows[0].Kart != 1 || box(t0+600_000) == 0 {
 		t.Fatal(after)
 	}
 	if score, e := st.TierRating(ctx, uid, 82); e != nil || score != after.Score.MP {

@@ -1065,6 +1065,9 @@ var migrations = []migration{
   CONSTRAINT fk_tier_scores FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
  ) ` + tableTail,
 	}},
+	{version: 34, columns: []tableColumn{
+		{table: "tier_scores", name: "last_kart", definition: "INT NOT NULL DEFAULT 0"},
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

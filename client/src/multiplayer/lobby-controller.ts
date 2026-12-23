@@ -72,9 +72,22 @@ export class MultiplayerLobbyController {
       const { mountTier } = await import("./tier-screen");
       if (host.disposed || host.state.room || !host.connected || host.busy || this.#tierPanel) return;
       const root = own<LobbyOpenHost>(this).options.root as HTMLElement;
-      this.#tierPanel = mountTier(root, host, mode, () => {
+      this.#tierPanel = mountTier(root, host, mode, next => {
         this.#tierPanel = undefined;
         if (host.disposed || host.state.room || !host.connected) return;
+        if (next && "channel" in next) {
+          host.gameplay = next.gameplay;
+          void host.list(next.channel, 0, true, next.gameplay);
+          return;
+        }
+        if (next) {
+          const options = host.options as typeof host.options & {
+            tierPractice?(track: string, mode: TierMode): void;
+            tierSpecial?(key: string): void;
+          };
+          if ("practice" in next && options.tierPractice) return options.tierPractice(next.practice, next.mode);
+          if ("special" in next && options.tierSpecial) return options.tierSpecial(next.special);
+        }
         host.gameplay = mode === "tierSpeed" ? "ordinary" : "item";
         void host.list(mode === "tierSpeed" ? "speedIndiCombine" : "itemIndiCombine", 0, true, host.gameplay);
       }, result);
