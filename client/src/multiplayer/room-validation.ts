@@ -1,3 +1,4 @@
+import { validDraws, seasonRP, rpPool, type Draws } from "./season-rp";
 /** Validation of the full `room` server event payload (release function `bP`). */
 
 import { BRAVE_CAPACITIES, BRAVE_CHANNEL, BRAVE_TRACK_ID, isBraveRaceRules, isBraveRoster } from "./lobby-brave-mode";
@@ -9,11 +10,11 @@ import { validateDeathmatchRace } from "./deathmatch-validation";
 
 export type ResourceVersion = "p3528" | "p3543" | "p3553";
 export type RoomMode = "individual" | "team";
-export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" |
+export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" |
   "item" | "brawl" | "brave" | "deathmatch";
 export type RoomPhase = "open" | "loading" | "countdown" | "racing" | "finished";
 export type ChannelName = "speedIndiCombine" | "speedTeamCombine" |
-  "speedIndiInfinit" | "speedTeamInfinit" | "itemIndiCombine" | "itemTeamCombine";
+  "speedIndiInfinit" | "speedTeamInfinit" | "itemIndiCombine" | "itemTeamCombine" | "bokbulbokSpeedIndi" | "bokbulbokItemNewItemIndi";
 
 export interface RoomEquipment {
   itemIds: Record<number, number>;
@@ -100,8 +101,7 @@ export interface RaceSnapshot {
   chat?: ChatMessage[];
   winningTeam?: 1 | 2;
   teamScores?: { 1: number; 2: number };
-  rp?: { ruleset: "web-rp-speed-v1"; poolRevision: string;
-    draws: Record<string, { kartId: number; flyingPetId: number }> };
+  rp?: Draws;
   lte?: { ruleset: "web-lte-v1"; featureSet: "dodge-trial" };
   giant?: { ruleset: "p948-giant-p3553-web-v1" };
   roadblock?: { ruleset: "web-roadblock-v1"; runnerId: unknown;
@@ -152,6 +152,8 @@ export interface RoomSnapshot {
 type Data = Record<string, unknown>;
 
 const channelRules: Record<ChannelName, { mode: RoomMode; speed: 4 | 7 }> = {
+  bokbulbokSpeedIndi: { mode:"individual",speed:7 },
+  bokbulbokItemNewItemIndi: { mode:"individual",speed:7 },
   speedIndiCombine: { mode: "individual", speed: 7 },
   speedTeamCombine: { mode: "team", speed: 7 },
   speedIndiInfinit: { mode: "individual", speed: 4 },
@@ -160,7 +162,7 @@ const channelRules: Record<ChannelName, { mode: RoomMode; speed: 4 | 7 }> = {
   itemTeamCombine: { mode: ITEM_CHANNELS.itemTeamCombine.mode, speed: 7 },
 };
 const gameplayNames = new Set<Gameplay>([
-  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "item", "brawl", "brave", "deathmatch",
+  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "item", "brawl", "brave", "deathmatch",
 ]);
 const randomTrackCodes = new Set([0, 3, 4, 5, 6, 7, 8, 30, 40]);
 /** Item rooms draw the item hot 1-5, all, new and reverse pools; 40 is 竞速随机. */
@@ -223,7 +225,7 @@ function gameplayForChannel(gameplay: unknown, channelName: unknown,
   if (gameplay === "roadblock" || gameplay === "giant" || isBrawl(gameplay)) {
     return channelName === "speedIndiCombine" && (version === undefined || version === "p3553");
   }
-  if (gameplay === "rp") return version === undefined || version === "p3553";
+  if (seasonRP(gameplay) || gameplay === "rp") return version === undefined || version === "p3553";
   if (gameplay === "lte") {
     return channelRules[channelName].speed === 7 && (version === undefined || version === "p3553");
   }
@@ -296,18 +298,10 @@ function validKickVote(value: unknown, memberIds: Set<string>, hostId: string,
     value.yesIds.includes(hostId) && !value.eligibleIds.includes(value.targetId);
 }
 
-function validRp(value: unknown, rosterIds: Set<string>): boolean {
-  if (!record(value) || value.ruleset !== "web-rp-speed-v1" ||
-      typeof value.poolRevision !== "string" || !/^[a-f0-9]{64}$/.test(value.poolRevision) ||
-      !record(value.draws)) return false;
-  const draws = value.draws;
-  return Object.keys(draws).length === rosterIds.size &&
-    Object.entries(draws).every(([id, draw]) => rosterIds.has(id) && record(draw) &&
-      integer(draw.kartId, 1, 65535) && integer(draw.flyingPetId, 0, 65535));
-}
-
 function validModeData(race: Data, gameplay: Gameplay, rosterIds: Set<string>): boolean {
-  if (gameplay === "rp" ? !validRp(race.rp, rosterIds) : race.rp !== undefined) return false;
+  if (seasonRP(gameplay) && !rpPool(gameplay)!.tracks.includes(String(race.trackId))) return false;
+  if (gameplay === "rp" || seasonRP(gameplay) ? !validDraws(race.rp, [...rosterIds], gameplay) :
+    race.rp !== undefined) return false;
   if (gameplay === "lte" ?
       !(record(race.lte) && race.lte.ruleset === "web-lte-v1" &&
         race.lte.featureSet === "dodge-trial" && lteTracks.has(String(race.trackId))) :
@@ -315,7 +309,7 @@ function validModeData(race: Data, gameplay: Gameplay, rosterIds: Set<string>): 
   if (gameplay === "giant" ?
       !(record(race.giant) && race.giant.ruleset === "p948-giant-p3553-web-v1" &&
         giantTracks.has(String(race.trackId))) : race.giant !== undefined) return false;
-  if (gameplay === "item" ?
+  if (gameplay === "item" || gameplay === "rpItem" ?
       !isItemRaceRules(race.item, race.channelName === "itemTeamCombine") :
       race.item !== undefined) return false;
   if (isBrawl(gameplay) ?
@@ -486,7 +480,9 @@ export function isValidRoomSnapshot(value: unknown): value is RoomSnapshot {
       (typeof value.randomTeam !== "boolean" || value.mode !== "team")) return false;
   const capacity = value.capacity as number;
   const gameplay: Gameplay = value.gameplay === undefined ? "ordinary" : value.gameplay as Gameplay;
-  if ((gameplay === "brave" &&
+  if ((seasonRP(gameplay) && (value.randomTrackCode !== undefined ? value.randomTrackCode !== 0 :
+        !rpPool(gameplay)!.tracks.includes(String(value.trackId)))) ||
+      (gameplay === "brave" &&
         (!BRAVE_CAPACITIES.includes(capacity as 4 | 6 | 8) || value.trackId !== BRAVE_TRACK_ID ||
           value.randomTrackCode !== undefined)) ||
       (gameplay === "deathmatch" && (capacity !== 8 ||

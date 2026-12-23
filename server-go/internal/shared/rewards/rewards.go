@@ -151,7 +151,7 @@ type RacerReward struct {
 // ChannelExpBonus returns the exp multiplier of a channel: 1.1 for the
 // *Combine channels, 1.0 otherwise (*Infinit).
 func ChannelExpBonus(channel string) float64 {
-	if strings.HasSuffix(channel, "Combine") {
+	if strings.HasSuffix(channel, "Combine") || channel == "bokbulbokItemNewItemIndi" || strings.HasPrefix(channel, "tierMatching_") || channel == "RotationMode" {
 		return CombineChannelExpBonus
 	}
 	return 1

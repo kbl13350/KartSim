@@ -1,3 +1,4 @@
+import { rpModeLabel, rpPool, seasonRP } from "./season-rp";
 import { tr } from "../i18n/locale";
 /** Gameplay channel names and the original room creation dropdown template. */
 
@@ -21,6 +22,7 @@ export interface RoomDropdownDependencies {
 export function roomChannelNames(mode: string,
   ordinary: Record<string, string>, rp: Record<string, string>):
     Record<string, string> {
+  if (seasonRP(mode)) return { [rpPool(mode)!.channel]: rpModeLabel(mode) };
   if (mode === "brave") return { [BRAVE_CHANNEL]: tr(BRAVE_LABEL) };
   if (mode === "deathmatch") return { [DEATHMATCH_CHANNEL]: tr(DEATHMATCH_LABEL) };
   if (mode === "roadblock") return { speedIndiCombine: tr("挡人模式（Web）") };

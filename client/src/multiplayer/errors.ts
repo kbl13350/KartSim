@@ -12,6 +12,7 @@ export function serverError(frame: { code?: unknown }): Error {
 
 /** Messages shown by the multiplayer UI for server and client failures. */
 const errorMessages: Record<string, string> = {
+  RP_CLOSED: "本期个人 RP 赛开放时间为 12 月 24 日 06:00 至 1 月 7 日 05:59（北京时间）",
   GUEST_NAME_TAKEN: "昵称已被使用，请换一个昵称。",
   INVALID_GUEST_NAME: "昵称格式不正确，请重新输入。",
   RACE_IN_PROGRESS: "比赛正在准备或进行中，无法修改房间。",

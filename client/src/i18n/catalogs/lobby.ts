@@ -95,6 +95,17 @@ export const lobbyTranslations: Record<string, readonly [string, string]> = {
     "Giant Mode",
     "자이언트 모드"
   ],
+  "个人 RP 竞速": ["Solo RP Speed", "복불복 스피드 개인전"],
+  "个人 RP 道具": ["Solo RP Item", "복불복 아이템 개인전"],
+  "RP道具": ["RP Item", "복불복 아이템"],
+  "随机赛车和飞宠 · 13 张图": ["Random kart and flying pet · 13 tracks", "랜덤 카트와 플라잉펫 · 트랙 13개"],
+  "随机赛车和装备 · 10 张图": ["Random kart and equipment · 10 tracks", "랜덤 카트와 장비 · 트랙 10개"],
+  "本局装备 · {items}": ["Race equipment · {items}", "이번 경기 장비 · {items}"],
+  "本期个人 RP 赛开放时间为 12 月 24 日 06:00 至 1 月 7 日 05:59（北京时间）": [
+    "Solo RP runs from Dec 24 at 06:00 to Jan 7 at 05:59 (UTC+8).",
+    "복불복 개인전은 12월 24일 06:00부터 1월 7일 05:59까지 열립니다 (UTC+8)."
+  ],
+  "RP 随机 · {count} 张": ["RP Random · {count} tracks", "복불복 랜덤 · 트랙 {count}개"],
   "RP竞速": [
     "RP Racing",
     "RP 레이싱"

@@ -85,6 +85,10 @@ func racerKart(rc *race, playerID string) int {
 
 // rpKart is the kart an RP race drew for playerID (rpDraws).
 func rpKart(rc *race, playerID string) (int, bool) {
+	if rc.seasonDraws != nil {
+		v, ok := rc.seasonDraws.Draws[playerID]
+		return v.KartID, ok
+	}
 	for _, f := range rc.rp {
 		if f.key != "draws" {
 			continue

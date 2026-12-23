@@ -75,12 +75,13 @@ test("道具赛与 ETC 需要 P3553", () => {
   assert.equal(lobbyTabAvailable(etc!, "p3528"), false);
 });
 
-test("道具赛标签按原版 아이템카테고리 分为个人道具赛和组队道具赛", () => {
+test("道具赛标签保留个人和组队并隔离个人 RP 道具赛", () => {
   const item = LOBBY_TABS.find(tab => tab.id === "item")!;
   assert.equal(item.unavailable, undefined);
   assert.deepEqual(item.categories.map(category => [category.id, category.title,
     category.gameplay, category.channel, category.channels, category.filter]), [
     ["itemIndi", "个人道具赛", "item", "itemIndiCombine", ["itemIndiCombine"], ["indi"]],
+    ["rpItem", "个人 RP 道具", "rpItem", "bokbulbokItemNewItemIndi", ["bokbulbokItemNewItemIndi"], ["indi"]],
     ["itemTeam", "组队道具赛", "item", "itemTeamCombine", ["itemTeamCombine"], ["team"]],
   ]);
   assert.equal(categoryForChannel("itemIndiCombine", "item")?.id, "itemIndi");
@@ -92,7 +93,16 @@ test("道具赛标签按原版 아이템카테고리 分为个人道具赛和组
   const state = createLobbyListUiState();
   reconcileLobbyCategory(state, "itemTeamCombine", "item");
   assert.deepEqual([state.tab, state.category], ["item", "itemTeam"]);
-  // The two categories share one item list; each keeps its own mode.
+  for (const [id, channel] of [["rpItem", "bokbulbokItemNewItemIndi"], ["rpSpeed", "bokbulbokSpeedIndi"]] as const) {
+    reconcileLobbyCategory(state, channel, id);
+    assert.equal(state.category, id);
+    assert.deepEqual(visibleLobbyRooms(state, [
+      room("individual", 7, { gameplay: "item" }),
+      room("individual", 7, { gameplay: id }),
+      room("individual", 7, { gameplay: "rp" }),
+    ]), [1]);
+  }
+  // The two ordinary categories share one item list; each keeps its own mode.
   reconcileLobbyCategory(state, "itemIndiCombine", "item");
   assert.deepEqual([state.tab, state.category], ["item", "itemIndi"]);
   reconcileLobbyCategory(state, "speedIndiCombine", "ordinary");

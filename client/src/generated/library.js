@@ -1,3 +1,4 @@
+import { validDraws, sameDraw, rolledSlots } from "../multiplayer/season-rp.ts";
 import { resourceText } from "../i18n/locale.ts";
 import { tr as translateGeneratedLabel } from "../i18n/locale.ts";
 import { resolveLocalizedPngPath } from "../resources/localized-png.ts";
@@ -4892,35 +4893,14 @@ function $s(n) {
   return Math.trunc(n) >>> 0;
 }
 
-const Y00 = "web-rp-speed-v1",
-  gh = (n) => !!n && typeof n == "object" && !Array.isArray(n),
-  Vx = (n, e) =>
-    Number.isSafeInteger(n) && Number(n) >= e && Number(n) <= 65535;
-
-function ba(n, e) {
-  if (
-    !gh(n) ||
-    n.ruleset !== Y00 ||
-    typeof n.poolRevision != "string" ||
-    !/^[a-f0-9]{64}$/.test(n.poolRevision) ||
-    !gh(n.draws)
-  )
-    return !1;
-  const t = new Set(e);
-  return t.size !== e.length || Object.keys(n.draws).length !== t.size
-    ? !1
-    : Object.entries(n.draws).every(
-        ([i, r]) =>
-          t.has(i) && gh(r) && Vx(r.kartId, 1) && Vx(r.flyingPetId, 0),
-      );
-}
+function ba(n,e) { return validDraws(n,e); }
 
 function mI(n) {
   return {
     ruleset: n.ruleset,
     poolRevision: n.poolRevision,
     draws: Object.fromEntries(
-      Object.entries(n.draws).map(([e, t]) => [e, { ...t }]),
+      Object.entries(n.draws).map(([e, t]) => [e, structuredClone(t)]),
     ),
   };
 }
@@ -4934,13 +4914,12 @@ function t7(n, e) {
         Object.entries(n.draws).every(
           ([t, i]) =>
             Object.hasOwn(e.draws, t) &&
-            i.kartId === e.draws[t].kartId &&
-            i.flyingPetId === e.draws[t].flyingPetId,
+            sameDraw(i,e.draws[t]),
         );
 }
 
 function wI(n, e) {
-  const t = { ...n.itemIds, 3: e.kartId, 52: e.flyingPetId };
+  const t = { ...n.itemIds, ...rolledSlots(e) };
   for (const i of [10, 43, 44, 45, 46, 58, 59, 61, 68, 69, 71, 76, 77, 78])
     t[i] = 0;
   return {
@@ -5006,6 +4985,7 @@ function vI(n) {
         kind: "lte",
         team: n === 47,
       });
+    case 27:
     case 2: // item-mode(lobby)
     case 4:
       return Object.freeze({ [Pn]: !0, modeId: n, kind: "item", team: n === 4 });

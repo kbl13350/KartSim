@@ -1313,8 +1313,8 @@ function de0(n, e) {
     if (t.kind !== "texture") return { status: "missing" };
     const i = t.name;
     if (!i) return { status: "missing" };
-    for (const r of mk) {
-      const s = n.exactCanonicalCandidates(`${e}/${i}.${r}`);
+    for (const name of (i.endsWith("@zz") ? [i, i.slice(0,-3) + "@cn"] : [i])) for (const r of mk) {
+      const s = n.exactCanonicalCandidates(`${e}/${name}.${r}`);
       if (s.length === 1) return { status: "found", entry: s[0] };
       if (s.length > 1)
         return { status: "unresolved", reason: `${e}/${i}.${r} 有多个候选。` };
@@ -5869,7 +5869,7 @@ function w40(n, e) {
   validateDeathmatchRace(n, e); // deathmatch(frozen-race)
   if (
     (MI(G2(n)),
-    G2(n) === "rp"
+    ["rp","rpItem","rpSpeed"].includes(G2(n))
       ? !ba(
           e.rp,
           e.roster.map((r) => r.playerId),
@@ -5900,7 +5900,7 @@ function w40(n, e) {
   )
     throw new Error("LTE Web试玩冻结参数无效。");
   if ( // item-mode(lobby)
-    G2(n) === "item"
+    isItemRaceRoom(n)
       ? !isItemRaceRules(e.item, n.mode === "team") ||
         !sameItemRaceRules(e.item, n.race?.item)
       : e.item !== void 0
@@ -6048,7 +6048,7 @@ async function A40(n, e, t, i, r, s) {
         ? Cw(g)
         : G2(e) === "lte"
           ? r20(g)
-          : G2(e) === "item" // item-mode(lobby)
+          : isItemRaceRoom(e) // item-mode(lobby)
             ? itemTrackCatalog(g)
             : G2(e) === "deathmatch" // deathmatch(arenas)
               ? deathmatchTrackCatalog(g)

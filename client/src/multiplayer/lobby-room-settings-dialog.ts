@@ -12,7 +12,7 @@ export function roomSettingsMode(room: { mode: string; gameplay?: string }): Roo
   const team = room.mode === "team";
   if (room.gameplay === "brave") return "brave";
   if (room.gameplay === "deathmatch") return "deathmatch";
-  return room.gameplay === "item" ? team ? "itemTeam" : "itemIndi"
+  return room.gameplay === "item" || room.gameplay === "rpItem" ? team ? "itemTeam" : "itemIndi"
     : team ? "team" : "individual";
 }
 

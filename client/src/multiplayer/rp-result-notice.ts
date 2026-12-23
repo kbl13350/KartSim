@@ -1,3 +1,4 @@
+import { rpSummary, type Draw } from "./season-rp";
 import { tr } from "../i18n/locale";
 /** RP draw result window, from asset selection to timed reveal and cleanup. */
 
@@ -10,7 +11,7 @@ interface KartItem { itemId: number; title: string }
 interface EquipmentItem { itemId: number; kind: string; title: string }
 
 interface RpRace {
-  rp?: { draws: Record<string, { kartId: number; flyingPetId: number }> };
+  rp?: { draws: Record<string, Draw> };
   roster: Array<{ playerId: string }>;
 }
 
@@ -103,7 +104,7 @@ export class RpResultNotice {
     const box = definition.children[0]!.children[0]!;
     const sparkle = resultPanel.children.find(node =>
       dependencies.nodeName(node) === "당첨")!.children[0]!;
-    const notice = new this(draw.flyingPetId !== 0, box, sparkle, dependencies);
+    const notice = new this(draw.lucky ?? draw.flyingPetId !== 0, box, sparkle, dependencies);
     try {
       notice.scene = await dependencies.loadScene(library, definition, kart);
       notice.sound = await dependencies.loadSound(library, audioContext);
@@ -114,6 +115,13 @@ export class RpResultNotice {
         state: (node: SceneNode) => notice.state(node), modal: true,
       });
       notice.view.element.dataset.uiLayer = "notice";
+      const detail = rpSummary(draw);
+      if (detail && typeof HTMLElement !== "undefined" && notice.view.element instanceof HTMLElement) {
+        const info=document.createElement("div");
+        info.style.cssText="position:absolute;bottom:7%;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#092649ed;color:white;padding:.5em 1.2em;border-radius:.7em;text-align:center;font:600 15px/1.55 sans-serif;pointer-events:none";
+        info.textContent = tr("本局装备 · {items}", { items: detail });
+        notice.view.element.append(info);
+      }
       return notice;
     } catch (error) {
       notice.dispose();

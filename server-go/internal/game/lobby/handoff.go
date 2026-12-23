@@ -154,7 +154,7 @@ func (l *Lobby) handOff(c *Client, r *room, check *ownershipCheck) (obj, error) 
 	// The node goes on from this revision, so its snapshots supersede the
 	// start reply.
 	handoff := contract.RoomHandoff{HandoffID: handoffID, Room: exportRoom(r)}
-	if check != nil && len(check.changers) > 0 && r.gameplay == "item" {
+	if check != nil && len(check.changers) > 0 && itemGameplay(r.gameplay) {
 		handoff.Changers = map[string]contract.Changers{}
 		for account, changers := range check.changers {
 			handoff.Changers[account] = contract.Changers{Slot: changers.Slot, Item: changers.Item}

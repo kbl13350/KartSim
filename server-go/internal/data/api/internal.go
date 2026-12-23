@@ -17,6 +17,7 @@ import (
 	"kartsim/internal/data/cache"
 	"kartsim/internal/data/store"
 	"kartsim/internal/shared/apierr"
+	"kartsim/internal/shared/competition"
 	"kartsim/internal/shared/contract"
 	"kartsim/internal/shared/rewards"
 )
@@ -540,8 +541,9 @@ type rosterCareer struct {
 func raceClass(settlement *store.Settlement, request contract.RaceSettlement) map[string]rosterCareer {
 	var snapshot struct {
 		Race struct {
-			ChannelName string `json:"channelName"`
-			WinningTeam int    `json:"winningTeam"`
+			RP          *competition.RPDraws `json:"rp"`
+			ChannelName string               `json:"channelName"`
+			WinningTeam int                  `json:"winningTeam"`
 			Roster      []struct {
 				PlayerID  string `json:"playerId"`
 				Team      *int   `json:"team"`
@@ -558,12 +560,13 @@ func raceClass(settlement *store.Settlement, request contract.RaceSettlement) ma
 	settlement.Infinite = strings.HasSuffix(snapshot.Race.ChannelName, "Infinit")
 	// Item races (道具个人赛 / 组队道具赛): the gameplay item, in the
 	// itemIndiCombine / itemTeamCombine channels.
-	settlement.Item = request.Gameplay == "item" || strings.HasPrefix(snapshot.Race.ChannelName, "item")
+	settlement.Item = request.Gameplay == "item" || request.Gameplay == competition.ItemRP || strings.HasPrefix(snapshot.Race.ChannelName, "item")
 	if snapshot.Race.WinningTeam == 1 || snapshot.Race.WinningTeam == 2 {
 		settlement.WinningTeam = snapshot.Race.WinningTeam
 	}
 	members := make(map[string]rosterCareer, len(snapshot.Race.Roster))
 	for _, member := range snapshot.Race.Roster {
+		snapshot.Race.RP.Apply(member.PlayerID, member.Equipment.ItemIDs)
 		entry := rosterCareer{kart: member.Equipment.ItemIDs["3"], balloon: member.Equipment.ItemIDs["9"], camera: member.Equipment.ItemIDs["12"] > 0}
 		if member.Team != nil && (*member.Team == 1 || *member.Team == 2) {
 			entry.team = *member.Team

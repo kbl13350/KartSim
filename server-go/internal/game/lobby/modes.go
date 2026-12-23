@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"kartsim/internal/game/brawl"
+	"kartsim/internal/shared/competition"
 )
 
 // Track and race data each client gameplay mode needs (GameModes.java).
@@ -35,7 +36,7 @@ var (
 	lteTracks     = []string{"jurassic_R02", "beach_R05", "moonhill_R06"}
 	defaultTracks = []string{"village_R01", "desert_I01", "forest_I01", "ice_I03"}
 
-	gameplays = []string{"ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "item", "brawl", "brave", "deathmatch"}
+	gameplays = []string{"ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", competition.SpeedRP, competition.ItemRP, "item", "brawl", "brave", "deathmatch"}
 
 	// rpKarts were checked against the local P3553 catalog, model, parameter,
 	// animation-frame and texture resources. The server cannot trust an
@@ -74,8 +75,15 @@ func validateCreation(gameplay, channel, version string, capacity int) error {
 	if (gameplay == "grip" || gameplay == "lte") && !strings.HasSuffix(channel, "Combine") {
 		return fail(http.StatusBadRequest, "INVALID_CHANNEL")
 	}
+	if p := competition.RP(gameplay); p != nil {
+		if channel != p.Channel {
+			return fail(http.StatusBadRequest, "INVALID_CHANNEL")
+		}
+	} else if channel == competition.RP(competition.SpeedRP).Channel || channel == competition.RP(competition.ItemRP).Channel {
+		return fail(http.StatusBadRequest, "INVALID_CHANNEL")
+	}
 	// The item channels run only item races, and item races only run there.
-	if (gameplay == "item") != isItemChannel(channel) {
+	if itemGameplay(gameplay) != isItemChannel(channel) {
 		return fail(http.StatusBadRequest, "INVALID_CHANNEL")
 	}
 	if gameplay == "roadblock" && capacity < 5 {
@@ -95,7 +103,7 @@ func initializeTrack(r *room) {
 	if r.gameplay == "brave" {
 		r.trackID = braveTrack
 	}
-	if r.gameplay == "roadblock" || r.gameplay == "lte" {
+	if r.gameplay == "roadblock" || r.gameplay == "lte" || competition.RP(r.gameplay) != nil {
 		r.trackID = ""
 		code := 0
 		r.randomTrackCode = &code
@@ -103,6 +111,9 @@ func initializeTrack(r *room) {
 }
 
 func validateTrack(r *room, trackID string) error {
+	if p := competition.RP(r.gameplay); p != nil && !p.HasTrack(trackID) {
+		return fail(http.StatusBadRequest, "INVALID_TRACK")
+	}
 	switch r.gameplay {
 	case "deathmatch":
 		if deathmatchTrackByID(trackID) == nil {
@@ -130,7 +141,7 @@ func validateRandomTrack(r *room, code int) error {
 	if r.gameplay == "brave" {
 		return fail(http.StatusBadRequest, "INVALID_TRACK")
 	}
-	if (r.gameplay == "roadblock" || r.gameplay == "lte" || r.gameplay == "giant" || r.gameplay == "brawl" || r.gameplay == "deathmatch") &&
+	if (competition.RP(r.gameplay) != nil || r.gameplay == "roadblock" || r.gameplay == "lte" || r.gameplay == "giant" || r.gameplay == "brawl" || r.gameplay == "deathmatch") &&
 		code != 0 {
 		return fail(http.StatusBadRequest, "INVALID_TRACK")
 	}
@@ -146,6 +157,9 @@ func chooseTrack(r *room) string {
 }
 
 func randomTrackPool(r *room) []string {
+	if p := competition.RP(r.gameplay); p != nil {
+		return p.Tracks
+	}
 	var pool []string
 	switch r.gameplay {
 	case "deathmatch":
@@ -182,6 +196,8 @@ func addRaceData(r *room, rc *race) {
 		rc.giant = obj{{"ruleset", "p948-giant-p3553-web-v1"}}
 	case "lte":
 		rc.lte = obj{{"ruleset", "web-lte-v1"}, {"featureSet", "dodge-trial"}}
+	case competition.SpeedRP, competition.ItemRP:
+		rc.seasonDraws = competition.RP(r.gameplay).Start(rc.rosterIDs)
 	case "rp":
 		rc.rp = rpDraws(r)
 	case "brawl":

@@ -28,6 +28,7 @@ import (
 
 	"kartsim/internal/game/cheat"
 	"kartsim/internal/game/itemmode"
+	"kartsim/internal/shared/competition"
 	"kartsim/internal/shared/contract"
 )
 
@@ -41,8 +42,10 @@ const itemLoadingWindowMs = 90_000
 // maxPointComponent bounds the coordinates of a reported point.
 const maxPointComponent = 1e6
 
+func itemGameplay(g string) bool { return g == "item" || g == competition.ItemRP }
+
 func isItemChannel(channel string) bool {
-	return channel == "itemIndiCombine" || channel == "itemTeamCombine"
+	return channel == "bokbulbokItemNewItemIndi" || channel == "itemIndiCombine" || channel == "itemTeamCombine"
 }
 
 // newItemRandom is the default random source of an item race: a PCG seeded
@@ -68,8 +71,11 @@ var customTrackPattern = regexp.MustCompile(`^custom_[0-9a-z]{6,16}$`)
 // tracks and the published 地图工坊 maps with item boxes (TRACK_NOT_ITEM);
 // other rooms follow their gameplay's rules.
 func (l *Lobby) validateTrack(r *room, trackID string) error {
-	if r.gameplay != "item" {
-		return validateTrack(r, trackID)
+	if err := validateTrack(r, trackID); err != nil {
+		return err
+	}
+	if !itemGameplay(r.gameplay) {
+		return nil
 	}
 	if l.items == nil {
 		return fail(http.StatusBadRequest, "INVALID_TRACK")
@@ -86,7 +92,7 @@ func (l *Lobby) validateTrack(r *room, trackID string) error {
 // validateRandomTrack checks a random-track code: item rooms accept the
 // codes of the item pools (3-7 hot1-hot5, 0 all, 8 new, 30 reverse).
 func (l *Lobby) validateRandomTrack(r *room, code int) error {
-	if r.gameplay != "item" {
+	if !itemGameplay(r.gameplay) || r.gameplay == competition.ItemRP {
 		return validateRandomTrack(r, code)
 	}
 	if l.items == nil || l.items.Pool(code) == nil {
@@ -127,7 +133,7 @@ func (l *Lobby) chooseTrack(r *room) string {
 // check reported (C.6; none for guests, or every racer unlimited with
 // KART_ITEM_CHANGERS=infinite).
 func (l *Lobby) startItemRace(r *room, rc *race, check *ownershipCheck) {
-	if r.gameplay != "item" || l.items == nil {
+	if !itemGameplay(r.gameplay) || l.items == nil {
 		return
 	}
 	table := itemmode.TableIndividual
@@ -138,13 +144,16 @@ func (l *Lobby) startItemRace(r *room, rc *race, check *ownershipCheck) {
 	for i, id := range rc.rosterIDs {
 		members[i] = itemmode.Member{ID: id, Team: rc.rosterTeams[id]}
 		if i < len(rc.rosterEquipment) {
-			members[i].Equipment = equipmentOf(rc.rosterEquipment[i])
+			members[i].Equipment = raceEquipment(rc, id, rc.rosterEquipment[i])
 		}
 		switch account := rc.rosterAccounts[id]; {
 		case l.itemChangers:
 			members[i].Changers = itemmode.Changers{Slot: itemmode.Infinite, Item: itemmode.Infinite}
 		case account != "" && check != nil:
 			members[i].Changers = check.changers[account]
+		}
+		if rc.freeSwap(id) && members[i].Changers.Slot >= 0 {
+			members[i].Changers.Slot++
 		}
 	}
 	items, err := itemmode.NewRace(l.items, table, members, l.itemRandom(),
@@ -157,13 +166,21 @@ func (l *Lobby) startItemRace(r *room, rc *race, check *ownershipCheck) {
 	rc.item = obj{{"ruleset", itemRuleset}, {"table", table}}
 }
 
-// equipmentOf reads the passive slots of a frozen equipment document.
-func equipmentOf(raw json.RawMessage) itemmode.Equipment {
+func (rc *race) freeSwap(id string) bool {
+	return rc.seasonDraws != nil && rc.seasonDraws.Draws[id].Items["7"] == 1
+}
+func equipmentOf(raw json.RawMessage) itemmode.Equipment { return raceEquipment(nil, "", raw) }
+
+// raceEquipment reads the passive slots of a frozen equipment document.
+func raceEquipment(rc *race, id string, raw json.RawMessage) itemmode.Equipment {
 	var doc struct {
 		ItemIDs map[string]int `json:"itemIds"`
 	}
 	if json.Unmarshal(raw, &doc) != nil {
 		return itemmode.Equipment{}
+	}
+	if rc != nil {
+		rc.seasonDraws.Apply(id, doc.ItemIDs)
 	}
 	return itemmode.EquipmentFromItemIDs(doc.ItemIDs)
 }
@@ -250,6 +267,9 @@ func itemConsumed(rc *race) []contract.ConsumedItem {
 	for _, id := range rc.rosterIDs {
 		account := rc.rosterAccounts[id]
 		slot, item := rc.items.Consumed(id)
+		if rc.freeSwap(id) && slot > 0 {
+			slot--
+		}
 		if account == "" {
 			continue
 		}
@@ -288,7 +308,7 @@ func (l *Lobby) itemCommand(c *Client, in Request) (obj, error) {
 		return nil, err
 	}
 	rc := r.race
-	if r.gameplay != "item" || rc.items == nil {
+	if !itemGameplay(r.gameplay) || rc.items == nil {
 		return nil, fail(http.StatusBadRequest, "ITEM_UNAVAILABLE")
 	}
 	if !rc.isLoaded(c.playerID) {

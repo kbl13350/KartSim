@@ -3,7 +3,7 @@ import { formatMultiplayerError } from "./errors";
 import { isPlayableGameplay } from "./gameplay-admission";
 import type { ActiveRoom } from "./room-state";
 
-export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" |
+export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" |
   "item" | "brawl" | "brave" | "deathmatch";
 
 export interface RoomSummary {
@@ -86,7 +86,7 @@ export interface LobbyControllerHost {
 
 const gameplayNames: Record<Gameplay, string> = {
   ordinary: "普通竞速", grip: "抓地模式", shadow: "幽灵模式",
-  roadblock: "挡人模式", lte: "LTE Web试玩", giant: "巨人模式", rp: "RP竞速", brawl: "50人乱斗",
+  roadblock: "挡人模式", lte: "LTE Web试玩", giant: "巨人模式", rp: "RP竞速", rpSpeed: "个人 RP 竞速", rpItem: "个人 RP 道具", brawl: "50人乱斗",
   item: "道具赛", brave: "勇者组队竞速赛", deathmatch: "死斗模式",
 };
 const startRuleErrors = new Set([

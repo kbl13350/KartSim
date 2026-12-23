@@ -421,3 +421,53 @@ test("隊伍隨機分配 is a boolean of team rooms, on the room and on its race
   soloRace.race.randomTeam = true;
   assert.equal(isValidRoomSnapshot(soloRace), false);
 });
+
+test("seasonal RP snapshots require the complete matching draw for every player", async () => {
+  const { wI, Z00, t7, mI } = await import("../generated/library.js");
+  const { default: data } = await import("./rp.json", { with: { type: "json" } });
+  for (const gameplay of ["rpSpeed", "rpItem"] as const) {
+    const pool = data[gameplay];
+    for (const { lucky, level, slots } of pool.sets) {
+      const items = Object.fromEntries(slots.map(({ category, grade }) =>
+        [category, pool.pool.find((e) => e.category === category && e.grade === grade)!.id]));
+      const draw = { items, lucky, level, kartId: items[3], flyingPetId: items[52] ?? 0 };
+      const v = room({ gameplay, trackId: pool.tracks[0], phase: "loading" });
+      v.channelName = v.race.channelName = pool.channel;
+      v.race.rp = { ruleset: "web-rp-v2", poolRevision: data.version, draws: { p1: draw, p2: copy(draw) } };
+      if (gameplay === "rpItem") v.race.item = { ruleset: "web-item-v1", table: "indi" };
+      const event = { type: "room", room: v };
+      assert.equal(isValidRoomSnapshot(v), true);
+      assert.deepEqual(zo0(event), event);
+      assert.equal(ba(v.race.rp, ["p1", "p2"]), true);
+      assert.equal(To(gameplay, pool.channel, "p3553"), true);
+      assert.equal(To(gameplay, pool.channel, "p3543"), false);
+      assert.equal(To("ordinary", pool.channel, "p3553"), false);
+      const profile = { equipment: equipment(), garage: {} };
+      profile.equipment.itemIds[9] = 999;
+      profile.equipment.itemIds[10] = 1;
+      const temp = Z00(profile, draw);
+      assert.deepEqual(temp.equipment, wI(profile.equipment, draw));
+      assert.equal(temp.garage, undefined);
+      assert.equal(profile.equipment.itemIds[9], 999);
+      for (const id of [3, 8, 9, 10, 11, 21, 52]) assert.equal(temp.equipment.itemIds[id], items[id] ?? 0);
+      assert.equal(temp.equipment.itemIds[7], undefined);
+      const frozen = mI(v.race.rp);
+      assert.equal(t7(frozen, v.race.rp), true);
+      v.race.rp.draws.p1.items[3] = 9999;
+      assert.equal(t7(frozen, v.race.rp), false);
+      assert.equal(zo0(event), undefined);
+      v.race.rp = frozen;
+      for (const mutate of [
+        (r: Fixture) => { delete r.rp.draws.p2; },
+        (r: Fixture) => { r.rp.poolRevision = "b".repeat(64); },
+        (r: Fixture) => { r.rp.draws.p1.level = 999; },
+        (r: Fixture) => { r.trackId = "village_R01"; },
+        (r: Fixture) => { r.item = { ruleset: "web-item-v1", table: "team" }; },
+      ]) {
+        const bad = copy(event);
+        mutate(bad.room.race);
+        assert.equal(zo0(bad), undefined, mutate.toString());
+      }
+    }
+  }
+});

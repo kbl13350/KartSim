@@ -6,6 +6,7 @@ import (
 
 	"kartsim/internal/game/cheat"
 	"kartsim/internal/game/itemmode"
+	"kartsim/internal/shared/competition"
 	"kartsim/internal/shared/rewards"
 )
 
@@ -275,6 +276,7 @@ type race struct {
 	winningTeam     int     // 0 is Java null
 	teamScores      *[2]int // teams 1 and 2; nil is Java null
 	rp              obj
+	seasonDraws     *competition.RPDraws
 	lte             obj
 	giant           obj
 	roadblock       obj
@@ -440,7 +442,9 @@ func (r *race) snapshot() obj {
 	if len(r.returnedIDs) > 0 {
 		value = append(value, field{"returnedIds", append([]string{}, r.returnedIDs...)})
 	}
-	if r.rp != nil {
+	if r.seasonDraws != nil {
+		value = append(value, field{"rp", r.seasonDraws})
+	} else if r.rp != nil {
 		value = append(value, field{"rp", r.rp})
 	}
 	if r.lte != nil {

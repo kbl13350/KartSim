@@ -1,3 +1,4 @@
+import { seasonRP, rpModeLabel } from "./season-rp";
 import { translatedRoomChat } from "./chat-translation";
 import { tr } from "../i18n/locale";
 /** Maps a room UI node to its live presentation and command state. */
@@ -277,7 +278,7 @@ function roomDetailsState(host: LobbyRoomStateHost, name: string,
   switch (name) {
     case "roomName": return { text: room.name };
     case "gameSpeed": return { text: room.speed === 4 ? tr("无限加速") : tr("标准速度") };
-    case "gameType": return { text: mode === "rp"
+    case "gameType": return { text: seasonRP(mode) ? rpModeLabel(mode) : mode === "rp"
       ? tr(dependencies.rpChannelNames[room.channelName ?? ""] ?? "")
       : mode === "roadblock" ? tr("挡人模式")
         : mode === "brave" ? tr("勇者组队竞速赛")

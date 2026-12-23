@@ -25,6 +25,7 @@ import (
 	"kartsim/internal/game/itemmode"
 	"kartsim/internal/game/names"
 	"kartsim/internal/shared/apierr"
+	"kartsim/internal/shared/competition"
 	"kartsim/internal/shared/contract"
 	"kartsim/internal/shared/rewards"
 	"kartsim/internal/shared/ticket"
@@ -842,7 +843,7 @@ func (l *Lobby) create(c *Client, in Request, check *ownershipCheck) (obj, error
 	}
 	var mode string
 	switch channel {
-	case "speedIndiCombine", "speedIndiInfinit", "itemIndiCombine":
+	case "speedIndiCombine", "speedIndiInfinit", "itemIndiCombine", "bokbulbokSpeedIndi", "bokbulbokItemNewItemIndi":
 		mode = "individual"
 	case "speedTeamCombine", "speedTeamInfinit", "itemTeamCombine":
 		mode = "team"
@@ -894,7 +895,10 @@ func (l *Lobby) create(c *Client, in Request, check *ownershipCheck) (obj, error
 	if err := validateCreation(gameplay, channel, c.resourceVersion, capacity); err != nil {
 		return nil, err
 	}
-	if gameplay == "item" && l.items == nil {
+	if p := competition.RP(gameplay); p != nil && !p.Open(l.wall().UnixMilli()) {
+		return nil, fail(http.StatusConflict, "RP_CLOSED")
+	}
+	if itemGameplay(gameplay) && l.items == nil {
 		return nil, fail(http.StatusBadRequest, "INVALID_GAMEPLAY")
 	}
 	password := ""
@@ -1484,6 +1488,9 @@ func (l *Lobby) start(c *Client, in Request, check *ownershipCheck) (obj, error)
 	if revision != r.revision {
 		return nil, fail(http.StatusConflict, "STALE_REVISION")
 	}
+	if p := competition.RP(r.gameplay); p != nil && !p.Open(l.wall().UnixMilli()) {
+		return nil, fail(http.StatusConflict, "RP_CLOSED")
+	}
 	// A 50人乱斗 room races its AI too: one player and an open seat do.
 	if len(r.members) < 2 && (r.gameplay != "brawl" || len(openSeats(r)) == 0) {
 		return nil, fail(http.StatusBadRequest, "NOT_ENOUGH_PLAYERS")
@@ -1559,7 +1566,7 @@ func (l *Lobby) launchRace(r *room, c *Client, check *ownershipCheck) {
 		return
 	}
 	switch r.gameplay {
-	case "roadblock", "giant", "rp", "lte", "brave", "deathmatch":
+	case "roadblock", "giant", "rp", competition.SpeedRP, competition.ItemRP, "lte", "brave", "deathmatch":
 		loadingWindow = 90_000
 	case "item":
 		loadingWindow = itemLoadingWindowMs
@@ -1624,7 +1631,7 @@ func (l *Lobby) membersOwnEquipment(r *room, check *ownershipCheck) error {
 	var failure error
 	// An item race reads each racer's changer cards from a check made now
 	// (ITEM_MODE.md C.6), so remembered answers do not count.
-	fresh := r.gameplay == "item"
+	fresh := itemGameplay(r.gameplay)
 	for _, m := range r.members {
 		session := l.clients[m.playerID]
 		if session == nil {
@@ -1833,7 +1840,7 @@ func (l *Lobby) finish(c *Client, in Request) (obj, error) {
 		rc.boosts[c.playerID] = min(n, elapsed/500)
 	}
 	perfectStart := false
-	if r.gameplay == "item" && in.hasNonNull("perfectStart") {
+	if itemGameplay(r.gameplay) && in.hasNonNull("perfectStart") {
 		// Not in Java: an item race finish says whether the start boost
 		// succeeded (the 完美起步 title, ITEM_MODE.md C.9).
 		if perfectStart, err = in.booleanField("perfectStart"); err != nil {
@@ -1843,7 +1850,7 @@ func (l *Lobby) finish(c *Client, in Request) (obj, error) {
 	if l.cheatFinish(r, c, cheat.Finish{ElapsedMs: elapsed, PerfectStart: perfectStart}) {
 		return nil, errCheatDetected()
 	}
-	if r.gameplay == "item" && in.hasNonNull("perfectStart") {
+	if itemGameplay(r.gameplay) && in.hasNonNull("perfectStart") {
 		rc.perfectStart[c.playerID] = perfectStart
 	}
 	rc.finishes = append(rc.finishes, finishRow{playerID: c.playerID, elapsedMs: elapsed,
@@ -1951,7 +1958,7 @@ func (l *Lobby) teamCharge(c *Client, in Request) (obj, error) {
 	}
 	rc := r.race
 	// Item team races have no team gauge (stage_itemTeamGame).
-	if r.mode != "team" || r.speed == 4 || r.gameplay == "grip" || r.gameplay == "item" ||
+	if r.mode != "team" || r.speed == 4 || r.gameplay == "grip" || itemGameplay(r.gameplay) ||
 		r.phase != "racing" || !rc.isLoaded(c.playerID) {
 		return nil, fail(http.StatusBadRequest, "TEAM_GAUGE_UNAVAILABLE")
 	}
@@ -2089,7 +2096,7 @@ func (l *Lobby) finalizeRace(roomID, raceID string) {
 		}
 		// Item team races (ITEM_MODE.md 8): the first finisher's team wins;
 		// the scores stay for the snapshot.
-		if r.gameplay == "item" && len(rc.results) > 0 && rc.results[0].elapsedMs != nil {
+		if itemGameplay(r.gameplay) && len(rc.results) > 0 && rc.results[0].elapsedMs != nil {
 			if team := rc.rosterTeams[rc.results[0].playerID]; team != 0 {
 				rc.winningTeam = team
 			}
@@ -2329,7 +2336,7 @@ func (l *Lobby) setRewards(r *room, in rewards.RaceInput, excluded []string) {
 func rewardedTeam(rc *race) int {
 	// An item team race is won by the first finisher's team, whatever the
 	// scores.
-	if rc.gameplay == "item" {
+	if itemGameplay(rc.gameplay) {
 		return rc.winningTeam
 	}
 	if rc.teamScores != nil && rc.teamScores[0] == rc.teamScores[1] {

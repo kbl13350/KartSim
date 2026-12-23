@@ -1,3 +1,4 @@
+import { rpPool, seasonRP } from "./season-rp";
 import { visibleTrackId } from "../resources/track-duplicates";
 import { tr } from "../i18n/locale";
 import { deathmatchTrackCatalog, itemRandomTrackGroups, itemTrackCatalog, type TrackLibrary } from "../resources/track-catalog";
@@ -105,6 +106,7 @@ export async function loadItemTrackChoices(library: unknown):
  */
 export function lobbyRandomTrackRules<Rule extends RandomTrackRule>(
   gameplay: Gameplay | undefined, rules: readonly Rule[]): Rule[] {
+  if (seasonRP(gameplay)) return rules.filter(rule => rule.code === 0);
   if (gameplay === "brawl") return rules.filter(rule => rule.code === 0);
   if (gameplay === "deathmatch") return rules.filter(rule => rule.code === 0)
     .map(rule => ({ ...rule, groupId: DEATHMATCH_RANDOM_GROUP }));
@@ -136,10 +138,11 @@ export async function chooseLobbyTrack(host: LobbyTrackHost,
     if (!(await host.mutate({ type: "changing", roomId: room.roomId, changing: true })) ||
         ((modal.entered = true), !host.isChangingModalCurrent(modal))) return;
     // 道具赛 rooms pick from the item catalog and the item random cards only.
-    const item = deps.gameplay(room) === "item";
+    const pool=rpPool(deps.gameplay(room));
+    const item = deps.gameplay(room) === "item" || deps.gameplay(room) === "rpItem";
     const deathmatch = deps.gameplay(room) === "deathmatch";
     // 地图工坊：多人房间只列已发布的地图（本机草稿别人下载不到）；道具房只列带道具箱的。
-    if (!deathmatch) await refreshPublishedMaps(host.options.library);
+    if (!deathmatch && !pool) await refreshPublishedMaps(host.options.library);
     const itemChoices = item
       ? await (deps.itemTracks ?? loadItemTrackChoices)(host.options.library) : undefined;
     const catalog = deathmatch
@@ -147,12 +150,14 @@ export async function chooseLobbyTrack(host: LobbyTrackHost,
         .then(tracks => tracks.map(track => ({ ...track })))))(host.options.library)).filter(track => isDeathmatchTrack(track.id))
       : itemChoices?.tracks ??
         (await host.options.library.timeAttackTrackCatalog()).filter(track => !isDraftTrackId(track.id));
-    const tracks = deps.gameplay(room) === "giant"
+    const tracks = pool ? catalog.filter(t=>pool.tracks.includes(t.id)) : deps.gameplay(room) === "giant"
       ? catalog.filter(track => deps.isGiantTrack(track.id))
       : deps.gameplay(room) === "brawl" ? catalog.filter(track => isBrawlTrack(track.id)) : catalog;
     if (!host.isChangingModalCurrent(modal)) return;
     const rules = lobbyRandomTrackRules(deps.gameplay(room), deps.randomRules);
-    const groups = deathmatch ? [{ id: DEATHMATCH_RANDOM_GROUP, gameType: "speed", randomType: "all",
+    const groups = pool ? [{ id: rules[0]?.groupId ?? "season:rp", gameType: item ? "item" : "speed", randomType: "all",
+      trackIds:pool.tracks,displayTrackIds:pool.tracks,selectionGameTypes:[item?"item":"speed"],cardToken:"allRandom_TimeAttack@zz" }]
+      : deathmatch ? [{ id: DEATHMATCH_RANDOM_GROUP, gameType: "speed", randomType: "all",
       trackIds: tracks.map(track => track.id), displayTrackIds: tracks.map(track => track.id),
       selectionGameTypes: ["speed"], cardToken: "allRandom_TimeAttack@zz" }]
       : room.resourceVersion === "p3553"
@@ -160,7 +165,7 @@ export async function chooseLobbyTrack(host: LobbyTrackHost,
         .filter(group => rules.some(rule => rule.groupId === group.id &&
           (deps.gameplay(room) !== "giant" || rule.code === 0)))
       : [];
-    const names = deathmatch ? new Map([[DEATHMATCH_RANDOM_GROUP, tr(DEATHMATCH_RANDOM_LABEL)]]) : groups.length
+    const names = pool ? new Map([[groups[0]!.id, tr("RP 随机 · {count} 张", { count: pool.tracks.length })]]) : deathmatch ? new Map([[DEATHMATCH_RANDOM_GROUP, tr(DEATHMATCH_RANDOM_LABEL)]]) : groups.length
       ? await host.options.library.timeAttackRandomTrackNames() : new Map<string, string>();
     if (!host.isChangingModalCurrent(modal)) return;
     const favorites = host.options.trackFavorites;

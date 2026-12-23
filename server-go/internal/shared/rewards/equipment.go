@@ -6,6 +6,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+
+	"kartsim/internal/shared/competition"
 )
 
 //go:embed bonuses.json
@@ -49,6 +51,7 @@ type bonusResult struct {
 }
 
 type bonusRace struct {
+	RP          *competition.RPDraws
 	Roster      []bonusMember
 	Results     []bonusResult
 	WinningTeam int
@@ -67,6 +70,7 @@ func RaceBonuses(raceID string, team bool, raw json.RawMessage, finishers map[st
 	seats := make(map[string]bonusMember)
 	for _, m := range race.Roster {
 		if _, ok := finishers[m.PlayerID]; ok {
+			race.RP.Apply(m.PlayerID, m.Equipment.ItemIDs)
 			seats[m.PlayerID] = m
 		}
 	}

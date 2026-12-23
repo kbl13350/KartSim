@@ -228,7 +228,7 @@ func recordSeasonRace(ctx context.Context, tx *sql.Tx, in Settlement, r SettledR
 	if !in.SeasonVerified {
 		return nil
 	}
-	e := season.Signal{Kind: "race", Track: in.TrackID, Team: in.Team, Item: in.Item, Infinite: in.Infinite, RP: in.Gameplay == "rp" || in.Gameplay == "rpItem",
+	e := season.Signal{Kind: "race", Track: in.TrackID, Team: in.Team, Item: in.Item, Infinite: in.Infinite, RP: in.Gameplay == "rpSpeed" || in.Gameplay == "rpItem",
 		Tier: in.Tier, Rotation: in.Rotation, Flag: in.Gameplay == "flag", Crazy: in.Gameplay == "crazyItem", Rank: r.Rank, Finished: qr.Finished, Won: qr.Won,
 		Kart: r.Kart, Balloon: r.Balloon, Meters: qr.Meters, Club: qr.ClubMates, Boosts: int64(r.Boosts),
 		WaterUses: int64(r.WaterUses), RocketHits: int64(r.RocketHits), WaterHits: int64(r.WaterHits)}

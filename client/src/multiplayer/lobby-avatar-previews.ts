@@ -1,3 +1,4 @@
+import { seasonRP } from "./season-rp";
 /** Lobby roster's character previews, emotion actions and renderer lifetime. */
 
 interface Equipment {
@@ -118,7 +119,8 @@ export class LobbyAvatarPreviews {
         this.pendingActions.delete(playerId);
       }
     }
-    const previewRoom = this.dependencies.gameplayMode(room) === "rp"
+    const mode = this.dependencies.gameplayMode(room);
+    const previewRoom = mode === "rp" || seasonRP(mode)
       ? { ...room, members: room.members.map(member => member.equipment
         ? { ...member, equipment: this.dependencies.rpEquipment(
           member.equipment, { kartId: 795, flyingPetId: 0 }) }

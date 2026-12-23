@@ -48,7 +48,7 @@ export interface RoomSpeed {
 }
 
 const gameplaySet = new Set<Gameplay>([
-  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "item", "brawl", "brave", "deathmatch",
+  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "item", "brawl", "brave", "deathmatch",
 ]);
 
 /** Called after a validated server event reaches the lobby controller. */

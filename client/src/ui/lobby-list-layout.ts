@@ -6,9 +6,10 @@ import { tr } from "../i18n/locale";
  * categories and filter boxes narrow that page by room mode and speed.
  */
 
+import { rpModeForChannel, seasonRP } from "../multiplayer/season-rp";
 import { isItemChannel } from "../multiplayer/lobby-item-mode";
 
-export type LobbyGameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" |
+export type LobbyGameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" |
   "item" | "brawl" | "brave" | "deathmatch" | "city";
 
 /** Room summary fields the list shows; the server sends these per room. */
@@ -68,6 +69,8 @@ export const LOBBY_TABS: readonly LobbyTab[] = [
       channel: "speedTeamCombine", channels: ["speedTeamCombine"], filter: ["team"] },
     { id: "speedCustom", title: "竞速自订", subtitle: "一般/无限", gameplay: "ordinary",
       channel: "speedIndiCombine", channels: ORDINARY, custom: true },
+    { id: "rpSpeed", title: "个人 RP 竞速", subtitle: "随机赛车和飞宠 · 13 张图", gameplay: "rpSpeed",
+      channel: "bokbulbokSpeedIndi", channels:["bokbulbokSpeedIndi"],filter:["indi"] },
     { id: "speedInfinit", title: "无限加速赛", subtitle: "个人赛/团体赛", gameplay: "ordinary",
       channel: "speedIndiInfinit", channels: ["speedIndiInfinit", "speedTeamInfinit"],
       filter: ["indiInfinit", "teamInfinit"] },
@@ -77,6 +80,8 @@ export const LOBBY_TABS: readonly LobbyTab[] = [
     categories: [
       { id: "itemIndi", title: "个人道具赛", subtitle: "个人", gameplay: "item",
         channel: "itemIndiCombine", channels: ["itemIndiCombine"], filter: ["indi"] },
+      { id: "rpItem", title: "个人 RP 道具", subtitle: "随机赛车和装备 · 10 张图", gameplay:"rpItem",
+        channel:"bokbulbokItemNewItemIndi",channels:["bokbulbokItemNewItemIndi"],filter:["indi"] },
       { id: "itemTeam", title: "组队道具赛", subtitle: "团体", gameplay: "item",
         channel: "itemTeamCombine", channels: ["itemTeamCombine"], filter: ["team"] },
     ] },
@@ -173,7 +178,9 @@ export function lobbyTabAvailable(tab: LobbyTab, version: string | undefined): b
 export function categoryForChannel(channel: string | undefined,
   gameplay: string = "ordinary"): LobbyCategory | undefined {
   // An item channel carries only item gameplay.
-  if (isItemChannel(channel)) gameplay = "item";
+  const rp = rpModeForChannel(channel);
+  if (rp) gameplay=rp;
+  else if (isItemChannel(channel)) gameplay = "item";
   const all = LOBBY_TABS.flatMap(tab => tab.categories)
     .filter(category => category.gameplay === gameplay);
   if (gameplay === "ordinary" && !channel) return lobbyCategory(DEFAULT_LOBBY_CATEGORY)?.category;
@@ -221,11 +228,12 @@ export function visibleLobbyRooms(state: LobbyListUiState,
     ? new Set(LOBBY_FILTERS.filter(filter => state.filters[filter.key]).map(filter => filter.key))
     : category?.filter ? new Set(category.filter) : undefined;
   return rooms.flatMap((room, index) =>
-    !allowed || allowed.has(roomFilterKey(room)) ? [index] : []);
+    (seasonRP(room.gameplay) || seasonRP(category?.gameplay)) && room.gameplay !== category?.gameplay
+      ? [] : !allowed || allowed.has(roomFilterKey(room)) ? [index] : []);
 }
 
 const GAMEPLAY_NAMES: Record<string, string> = {
-  grip: "抓地", shadow: "幽灵", roadblock: "挡人", giant: "巨人", rp: "RP", lte: "LTE",
+  grip: "抓地", shadow: "幽灵", roadblock: "挡人", giant: "巨人", rp: "RP", rpSpeed: "RP竞速", rpItem: "RP道具", lte: "LTE",
   item: "道具", brawl: "乱斗", brave: "勇者", deathmatch: "死斗",
 };
 

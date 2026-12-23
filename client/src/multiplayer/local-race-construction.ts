@@ -1,3 +1,4 @@
+import { rolledSlots, seasonRP } from "./season-rp";
 import { BRAWL_SLOTS, brawlGridForward } from "./lobby-brawl-mode";
 import { isItemRace, isItemRaceRules } from "./lobby-item-mode";
 import { bravePlayerStart, braveRouteSelection, captureBraveStartPoses } from "./brave-route";
@@ -59,7 +60,7 @@ export function initializeLocalRace(
     throw new Error("LTE Web试玩身份与本机玩法不一致。");
   }
   const roomPlayerIds = room.roster.map((entry: any) => entry.playerId);
-  if ((assets.drivingMode?.kind === "rp") !==
+  if ((assets.drivingMode?.kind === "rp" || seasonRP(room.gameplay)) !==
       ops.validRpDraws(room.rp, roomPlayerIds) ||
       !ops.sameRp(assets.rp, room.rp)) {
     throw new Error("RP 抽取结果与已装配车辆不一致。");
@@ -67,8 +68,7 @@ export function initializeLocalRace(
   if (room.rp && assets.participants.some((participant: any) => {
     const draw = room.rp.draws[participant.playerId];
     return !draw ||
-      participant.profile.equipment.itemIds[3] !== draw.kartId ||
-      participant.profile.equipment.itemIds[52] !== draw.flyingPetId;
+      Object.entries(rolledSlots(draw)).some(([key,id]) => participant.profile.equipment.itemIds[key] !== id);
   })) {
     throw new Error("RP 分配与参与者实际装配不一致。");
   }

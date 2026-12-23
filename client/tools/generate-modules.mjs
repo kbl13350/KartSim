@@ -6,6 +6,7 @@
 
 import { createHash } from "node:crypto";
 import { localizeGeneratedModule } from "./i18n-generated.mjs";
+import { applySeasonModes } from "./season/modes.mjs";
 import { applyBraveCompatibility } from "./brave-compat.mjs";
 import { applyDeathmatchCompatibility } from "./deathmatch-compat.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -5896,6 +5897,7 @@ async function writeIfChanged(filename, contents) {
   contents = localizeGeneratedModule(filename, contents);
   contents = applyBraveCompatibility(filename, contents);
   contents = applyDeathmatchCompatibility(filename, contents);
+  contents = applySeasonModes(filename, contents);
   if (filename === "vehicle.js") {
     contents = contents.replace('r.sourceName === "character_.rho" && r.name === "costumeSet.bml"',
       '["character_.rho", "season_costumes.rho"].includes(r.sourceName) && r.name === "costumeSet.bml"');
