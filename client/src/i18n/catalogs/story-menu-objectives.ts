@@ -1,5 +1,21 @@
 /** Story menu objectives from zeta_cn_scenario.rho; exact display text only. */
 export const storyMenuObjectives: Readonly<Record<string, readonly [string, string]>> = {
+  "请在指定时间内追上筱。\n*注意：距离超过30M则挑战失败。": ["Catch Shao in time. Fall more than 30 m behind and you fail.","시간 안에 샤오를 따라잡으세요. 30m 넘게 뒤처지면 실패합니다."],
+  "成功追击": ["Catch your rival","추격 성공"],
+  "比赛中不被淘汰，完成赛道。": ["Finish without being eliminated.","탈락하지 않고 완주하세요."],
+  "对决胜利": ["Win the duel","대결 승리"],
+  "请在指定时间内追上跑宝。\n*注意：距离超过30M则挑战失败。": ["Catch Paobao in time. Fall more than 30 m behind and you fail.","시간 안에 파오바오를 따라잡으세요. 30m 넘게 뒤처지면 실패합니다."],
+  "与威的对决中获得胜利。": ["Beat Wei.","웨이와의 대결에서 승리하세요."],
+  "请在指定时间内追上克莉丝。\n*注意：距离超过30M则挑战失败。": ["Catch Kris in time. Fall more than 30 m behind and you fail.","시간 안에 크리스를 따라잡으세요. 30m 넘게 뒤처지면 실패합니다."],
+  "在指定时间内追赶对手。": ["Catch your rivals before time runs out.","시간 안에 상대를 따라잡으세요."],
+  "与威的道具赛对决中获得胜利。": ["Beat Wei in an item race.","아이템전에서 웨이를 이기세요."],
+  "在指定时间内使用道具并完成赛道。": ["Use items and finish within the time limit.","시간 안에 아이템을 사용해 완주하세요."],
+  "与领袖黑杰克的道具赛对决中获得胜利。": ["Beat Black Jack in an item race.","아이템전에서 대장 블랙잭을 이기세요."],
+  "请在指定时间内甩开领袖黑杰克。\n*注意：距离差距为0M时挑战失败。": ["Escape Black Jack in time. If the gap reaches 0 m, you fail.","시간 안에 대장 블랙잭을 따돌리세요. 거리가 0m가 되면 실패합니다."],
+  "成功逃脱": ["Escape","탈출 성공"],
+  "请在指定时间及碰撞次数内完成赛道。": ["Finish within the time and collision limits.","제한 시간과 충돌 횟수를 지켜 완주하세요."],
+  "以不低于指定的速度通过检查站。": ["Meet or exceed the speed shown at each checkpoint.","각 체크포인트를 지정 속도 이상으로 통과하세요."],
+  "通过检查站": ["Clear the checkpoints","체크포인트 통과"],
   "请完成比赛。": [
     "Complete the course.",
     "코스를 완주하세요."

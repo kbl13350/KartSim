@@ -7,7 +7,7 @@ export const RACE_BGM_THEMES = [
   "china", "castle", "nymph", "mechanic", "xyy", "wkc", "brodi",
   "park", "beach", "transFormer", "jurassic", "world", "nemo",
   "sword", "god", "abyss", "camelot", "olympos", "korea",
-  "mabi", "maple", "fengshen",
+  "mabi", "maple", "fengshen", "panda",
 ] as const;
 
 export const GARAGE_MUSIC_PATHS = ["sound_/bgm/main/shop.ogg"] as const;
@@ -15,6 +15,7 @@ export const GARAGE_MUSIC_PATHS = ["sound_/bgm/main/shop.ogg"] as const;
 export interface BgmResource {
   name: string;
   extension: string;
+  sourceName?: string;
   sourceOrdinal?: number;
   containerId?: unknown;
   absenceAuthoritative?: boolean;
@@ -23,7 +24,7 @@ export interface BgmResource {
 
 export interface BgmArchiveLibrary {
   manifestAvailable: boolean;
-  archives: Array<{ mountPath: string }>;
+  archives: Array<{ mountPath: string; name?: string }>;
   hasManifestMount(path: string): boolean;
   entriesUnderCanonicalPrefix(path: string): BgmResource[];
   exactCanonicalCandidates(path: string): BgmResource[];
@@ -57,16 +58,21 @@ export function raceBgmArchiveTracks(library: BgmArchiveLibrary,
   const mountPath = `sound_/bgm/${theme}`;
   if (!library.manifestAvailable)
     throw new Error("P3528 TimeAttack BGM 需要 aaa.pk canonical mounts。");
-  if (!library.hasManifestMount(mountPath)) return [];
-  const archives = library.archives.filter(archive =>
-    canonicalBgmPath(archive.mountPath) === canonicalBgmPath(mountPath));
+  // The supplemental archive contains full canonical paths and is absent from aaa.pk.
+  const supplemental = !library.hasManifestMount(mountPath);
+  if (supplemental && theme !== "panda") return [];
+  const archives = library.archives.filter(archive => supplemental
+    ? archive.name === "sound_bgm_panda.rho" && archive.mountPath === ""
+    : canonicalBgmPath(archive.mountPath) === canonicalBgmPath(mountPath));
+  if (supplemental && archives.length === 0) return [];
   if (archives.length !== 1)
     throw new Error(`${mountPath} selected archive 数量 ${archives.length}。`);
   const entries = library.entriesUnderCanonicalPrefix(mountPath);
   const containers = new Set(entries.map(entry => entry.containerId));
   if (entries.length > 0 && (containers.size !== 1 ||
       containers.has(undefined) ||
-      !entries.every(entry => entry.absenceAuthoritative))) {
+      !entries.every(entry => entry.absenceAuthoritative &&
+        (!supplemental || entry.sourceName === archives[0]!.name)))) {
     throw new Error(`${mountPath} 的 P3528 archive provenance 不唯一。`);
   }
   return entries.filter(entry => entry.extension === "ogg")

@@ -1,4 +1,5 @@
 import { licenseRouteTag } from "../license/license-mission";
+import { storyCourseTag } from "../story/story-course";
 import { routeSurfaceKind, routeTagFamily } from "../world/route-tag";
 
 export interface RouteSurfaceListenerDependencies {
@@ -11,6 +12,7 @@ export function handleRouteSurfaceTag(listener: any, tag: string,
   const host = listener.host;
   if (!host.getPhysics().handleRouteSurfaceTag(tag))
     throw new Error(`${tag} 的 TimeAttack listener 尚未闭合。`);
+  storyCourseTag(listener, tag, listener.milliseconds ?? 0);
   // 驾照考试 tutorial points and scripted attacks belong to the license race.
   if (routeSurfaceKind(routeTagFamily(tag)) === "rider-school") {
     licenseRouteTag(listener, tag, listener.milliseconds ?? 0);

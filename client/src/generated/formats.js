@@ -2078,6 +2078,7 @@ const vb = [
     "mabi",
     "maple",
     "fengshen",
+    "panda",
   ];
 
 function sn(n, e, t, i, r = []) {

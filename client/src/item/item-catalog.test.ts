@@ -89,7 +89,7 @@ test("the catalog maps idx, names, folders, CN texts and icons from the original
     9: "水炸弹", 10: "盾牌", 11: "天使", 12: "电磁波", 13: "定时水炸弹", 14: "组队加速器",
     17: "地雷", 33: "追踪导弹", 37: "水地雷", 109: "透视镜", 110: "道具锁", 111: "闪电",
     113: "路障", 114: "乌云", 127: "随机导弹",
-    // The special items (C.4); 119, 126 and 137 have no CN name in itemDescList.xml.
+    // The special items (C.4); 119, 126, 137 and 139 have no CN name in itemDescList.xml.
     1: "黑云", 18: "超级盾牌", 20: "可口可乐水炸弹", 21: "可口可乐定时炸弹", 23: "R博士", 24: "警灯",
     25: "弹性陷阱", 27: "毒性水炸弹", 28: "定时毒性水炸弹", 30: "可口可乐导弹", 31: "特殊加速器",
     32: "黄金导弹", 34: "冰冻水炸弹", 35: "定时冰冻水炸弹", 36: "黄金盾牌", 38: "恶魔阿哥",
@@ -98,9 +98,10 @@ test("the catalog maps idx, names, folders, CN texts and icons from the original
     104: "电磁导弹", 106: "防护警灯", 107: "恐龙导弹", 108: "恐龙爪牙导弹", 112: "雪精灵", 115: "黑云",
     117: "像素导弹", 118: "冰冻水苍蝇", 119: "毒性水苍蝇", 120: "定时水炸弹苍蝇", 126: "狐尾导弹",
     129: "发条炸弹", 130: "锯齿地雷", 131: "特快导弹", 132: "蜜蜂", 134: "舞狮车导弹", 135: "龙卷风",
-    136: "黑豹导弹", 137: "符咒",
+    136: "黑豹导弹", 137: "符咒", 139: "炫金导弹",
   });
   assert.equal(catalog.get(ItemIdx.talisman)!.description, "阻止第一名使用道具|使其无法移动。");
+  assert.equal(catalog.get(ItemIdx.cashPlusRocket)!.description, "发射导弹攻击对手|遮挡对手视野并使车辆减速");
   assert.equal(catalog.get(ItemIdx.waterBomb)!.description, "向前方丢出水炸弹|将对手困进水里");
   assert.equal(catalog.get(ItemIdx.randomRocket)!.description, "可随机向一名比自己领先的车手发射导弹。");
   assert.equal(catalog.byName("guideRocket")!.folder, "rocket");
@@ -215,7 +216,7 @@ test("paths, string bags and catalog construction follow the original layout", (
 test("the special item registry resolves against item.rho and the slot icons", async () => {
   const library = await loadMirrorLibrary(ITEM_CONTAINERS);
   const catalog = await loadItemCatalog(library);
-  assert.equal(SPECIAL_ITEM_IDS.length, 49);
+  assert.equal(SPECIAL_ITEM_IDS.length, 50);
   assert.equal(new Set(ITEM_REGISTRY.map(item => item.idx)).size, ITEM_REGISTRY.length);
   // special-item-registry.json (research-13 §10): idx, folder and base, re-checked here.
   const registry = Object.fromEntries(SPECIAL_ITEM_REGISTRY.map(item =>
@@ -238,6 +239,7 @@ test("the special item registry resolves against item.rho and the slot icons", a
     130: "cogWheelMine:mine:8", 131: "deliveryRocket:deliveryRocket:0", 132: "honeyBee:honeyBee:0",
     134: "lionMaskRocket:lionMaskRocket:0", 135: "abyssBarricade:abyssBarricade:0",
     136: "pantherRocket:pantherRocket:0", 137: "talisman:talisman:0",
+    139: "cashPlusRocket:cashPlusRocket:0",
   });
   // Each variant's own models: the base was picked by its model, not base 0.
   const model = (idx: number, state: string, field: "item" | "fired" | "firing") =>
@@ -286,7 +288,8 @@ test("special item behaviours follow ITEM_MODE.md C.4 with each base's durations
   for (const idx of [32, 102, 107, 126, 30])
     row(idx, { family: "rocket", use: "aim", target: "locked", maxEtaMs: 1500, effect: "launch",
       effectMs: 1500, shieldBlocks: true, angelBlocks: true });
-  for (const [idx, overlay] of [[99, "tiger"], [136, "panther"], [131, "delivery"], [108, "dinoClaw"]] as const)
+  for (const [idx, overlay] of [[99, "tiger"], [136, "panther"], [131, "delivery"], [108, "dinoClaw"],
+    [139, "cashPlus"]] as const)
     row(idx, { family: "blindRocket", use: "aim", effect: "slow", effectMs: 4000, overlay,
       factors: { drive: 0.4, drag: 2 }, shieldBlocks: true, angelBlocks: true });
   row(134, { family: "lionRocket", effect: "spin", effectMs: 2000, overlay: "lion", noWarning: true });

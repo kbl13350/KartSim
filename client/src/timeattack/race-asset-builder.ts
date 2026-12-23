@@ -12,6 +12,8 @@ import { refreshVehicleDisplaySettings } from '../resources/vehicle-display-sett
 import { LicenseScenes } from "../license/license-scenes";
 import { MissionTimerPanel } from "../license/mission-timer-panel";
 import { MissionResultAction, StoryAction2D } from "../story/mission-result-action";
+import { ChasePanel } from "../story/chase-panel";
+import { storyCourseItems } from "../story/story-course";
 import { WrongWayWarning } from "../ui/wrong-way-warning";
 import { kartAlignedPetOwner } from "../world/flying-pet-mount";
 import { AutopilotPrank, isAutopilotKart, loadAutopilotPrompts } from "../ui/autopilot-prank";
@@ -68,6 +70,7 @@ export interface SoloRaceCoatingStage {
 export interface SoloRaceAssetBuilderAdapter {
   host: any;
   loadAssetMap(mapPath: string, trackId: string): Promise<any>;
+  loadMultiplayerMap?(mapPath: string, trackId: string, mode: "item"): Promise<any>;
   loadVehicleAsset(...args: any[]): Promise<any>;
   loadRaceCharacters(...args: any[]): Promise<any>;
   loadGhostKartAssets(...args: any[]): Promise<any>;
@@ -168,8 +171,9 @@ async function buildLoadedSoloRace(
     : ops.finalizeSpec(tunedSpec, version, speed, startFactors);
   // 驾照考试 item steps drive the item race kart (道具赛): its booster item, its
   // item slots (itemSlotCnt, else two) and no drift boosters.
+  const courseItems = storyCourseItems(selection.story?.course);
   const licenseItemStep = selection.story?.license?.rule === "item"
-    ? selection.story.license : undefined;
+    ? selection.story.license : courseItems;
   const itemMode = licenseItemStep ? vI(2) : undefined;
   const physicsSpec = licenseItemStep
     ? { ...itemRaceVehicleSpec(timeAttackSpec, itemMode, bodyParameter,
@@ -199,7 +203,11 @@ async function buildLoadedSoloRace(
     };
     let map: any;
     try {
-      map = await builder.loadAssetMap(selection.mapPath, selection.trackId);
+      // The hologram course needs the moving item boxes and hazard anchors of
+      // an item map. The solo race still owns the kart, timer and results.
+      map = courseItems && builder.loadMultiplayerMap
+        ? await builder.loadMultiplayerMap(selection.mapPath, selection.trackId, "item")
+        : await builder.loadAssetMap(selection.mapPath, selection.trackId);
       if (ai) map.data.lapTarget = ai.input.laps;
       if (selection.story?.laps) map.data.lapTarget = selection.story.laps;
       if (selection.story?.formula) map.metadata = { ...map.metadata, bgmTheme: 'f1' };
@@ -353,16 +361,21 @@ async function buildLoadedSoloRace(
       gameplayUi = ops.createGameplayUi(licenseItemStep
         ? { ...tachometer, boostVisible: false, teamBoostVisible: false } : tachometer, minimap);
       // 驾照考试 hideMiniMap / showTimeUI='FALSE' (riderSchool@cn.xml).
-      const licenseSetup = selection.story?.license?.setup;
+      const licenseSetup = selection.story?.license?.setup ?? courseItems?.setup;
       if (licenseSetup?.hideMiniMap) gameplayUi.setMinimapVisible?.(false);
       if (licenseSetup?.showTimeUI === false) gameplayUi.setTimeInfoVisible?.(false);
       if (vehicle.classicHud && !licenseItemStep)
         await gameplayUi.loadClassicBoost(host.getLibrary(), teamBooster);
       if (licenseItemStep) {
-        if (!map.licenseModel) throw new Error("驾照道具关卡缺少赛道原件。");
+        const model = map.licenseModel ?? map.admission?.parsed;
+        if (!model) throw new Error("道具关卡缺少赛道原件。");
         licenseItems = await LicenseItemRace.load({
           library: host.getLibrary(), spec: licenseItemStep, trackId: selection.trackId,
-          model: map.licenseModel, environment: map.environment, stageBinding: map.stageBinding,
+          model, environment: map.environment, stageBinding: map.stageBinding,
+          ...(courseItems && map.itemCubeSource ? {
+            sources: { catalog: map.itemCatalog, cubes: map.itemCubeSource, hazards: map.itemHazardSource },
+            worldMatrix: (node: object) => map.renderScene?.clientWorldElements?.(node),
+          } : {}),
           audioContext, physics, slots: gameplayUi.definition?.items,
           warn: message => host.hud.showDebugText(message, "error"),
         });
@@ -384,7 +397,7 @@ async function buildLoadedSoloRace(
           const mission = await MissionResultAction.load(host.getLibrary(), audioContext);
           // 驾照考试 steps with a time limit count it down on the release mission timer.
           const timer = selection.story.timeLimitMs
-            ? await MissionTimerPanel.load(host.getLibrary()).catch(error => {
+            ? await MissionTimerPanel.load(host.getLibrary(), selection.story.course).catch(error => {
               host.hud.showDebugText(`任务计时器未能载入：${
                 error instanceof Error ? error.message : String(error)}`, "error");
               return undefined;
@@ -394,14 +407,18 @@ async function buildLoadedSoloRace(
           const scenes = license ? await LicenseScenes.load(host.getLibrary(),
             licenseSceneNames(license, map.data.licenseEvents),
             warning => host.hud.showDebugText(warning, "error")) : undefined;
-          action2D = new StoryAction2D(action2D, mission, timer, scenes);
+          const chase = selection.story.chase ? await ChasePanel.load(host.getLibrary()).catch(error => {
+            host.hud.showDebugText(`追击距离面板未能载入：${String(error)}`, "error");
+            return undefined;
+          }) : undefined;
+          action2D = new StoryAction2D(action2D, mission, timer, scenes, chase);
         } catch (error) {
           host.hud.showDebugText(`任务结果动画未能载入：${
             error instanceof Error ? error.message : String(error)}`, "error");
         }
       }
       // 逆向提示 is a bonus too; an OB replay has no local kart to warn.
-      if (!selection.story?.observe) {
+      if (!selection.story?.observe && !courseItems?.setup.wrongWayOff) {
         wrongWay = await WrongWayWarning.load(host.getLibrary(), audioContext).catch(error => {
           host.hud.showDebugText(`逆向提示未能载入：${
             error instanceof Error ? error.message : String(error)}`, "error");
@@ -524,6 +541,8 @@ async function buildLoadedSoloRace(
       ops.prepareScene(host.renderer, host.kartView.root, host.scene, true);
       vehicle.effects.warmDetachedScenes(host.renderer, host.scene);
 
+      const storyAI = selection.story?.license?.ai;
+      storyAI?.bindRoute(map.data, track);
       for (const source of ghostSources) {
         const assets = await builder.loadGhostKartAssets(source,
           map.environment, map.stageBinding, ops.speed(raceOptions),
@@ -532,7 +551,7 @@ async function buildLoadedSoloRace(
         // Read by setAssets / setDecorations (ghost-visual-assets.ts).
         if (source.solid) ghostView.solid = true;
         ghosts.push({ view: ghostView,
-          playback: formula ? formula.playback(ghosts.length) : ops.createGhostPlayback(source.record,
+          playback: formula ? formula.playback(ghosts.length) : storyAI ?? ops.createGhostPlayback(source.record,
             () => host.ghostSamplingMode),
           startSlot: source.equipment.startSlot,
           name: source.equipment.playerName?.trim() || "Ghost",

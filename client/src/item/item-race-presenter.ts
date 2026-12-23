@@ -1,4 +1,5 @@
 import type { Camera, Matrix4, Object3D } from "three";
+import type { ItemHazardKind } from "./item-hazards";
 import { decodeItemBml, type ItemBml, type ItemCatalog } from "./item-catalog";
 import {
   FxModelBank, FxSoundBank, type FxAudioContext, type FxInstance, type FxModelPool,
@@ -81,7 +82,7 @@ export interface ItemPresenterPlacement {
 /** A track hazard (item-hazards.ts ItemHazardDescriptor): where its item stands on the track. */
 export interface ItemPresenterTrackHazard {
   id: number;
-  kind: "banana" | "mine" | "mineHidden" | "waterMine";
+  kind: ItemHazardKind;
   itemIdx: number;
   /** `object@model`, a Set model of the item's own folder (gold_I06's `item01_trans`). */
   model?: string;

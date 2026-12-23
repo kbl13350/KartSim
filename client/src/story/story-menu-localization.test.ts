@@ -22,11 +22,11 @@ const node = (name: string, attributes: Record<string, string> = {}, children: S
 });
 const numericTokens = (text: string): string[] => text.match(/%(?:\.\d+)?[df]|\d+/g) ?? [];
 
-test("all 52 chapters and 831 steps have complete menu dictionaries in English and Korean", () => {
-  assert.equal(Object.keys(storyMenuTitles).length, 832);
-  assert.equal(Object.keys(storyMenuObjectives).length, 554);
-  assert.equal(Object.keys(storyMenuSummaries).length, 801);
-  assert.equal(Object.keys(storyMenuTranslations).length, 2187);
+test("all 53 chapters and 851 steps have complete menu dictionaries in English and Korean", () => {
+  assert.equal(Object.keys(storyMenuTitles).length, 853);
+  assert.equal(Object.keys(storyMenuObjectives).length, 570);
+  assert.equal(Object.keys(storyMenuSummaries).length, 822);
+  assert.equal(Object.keys(storyMenuTranslations).length, 2245);
   for (const locale of ["zh-CN", "en", "ko"]) withLocale(locale, () => {
     for (const [source, translations] of Object.entries(storyMenuTranslations)) {
       assert.equal(translations.length, 2);

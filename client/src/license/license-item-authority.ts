@@ -10,7 +10,7 @@
  */
 import type { ItemRaceConnection, ItemRequestAction } from "../item/item-race-controller";
 import type { ItemCatalog, ItemDefinition } from "../item/item-catalog";
-import { clientToThreePoint, distance, threeToClient, type Vec3 } from "../item/item-race-rules";
+import { clientToThreePoint, distance, threeToClient, type HitDecision, type Vec3 } from "../item/item-race-rules";
 import type { ItemChangers, ItemServerEvent } from "../multiplayer/server-events";
 
 const EMPTY = -1;
@@ -48,6 +48,10 @@ export interface LicenseItemAuthorityOptions<Target extends LicenseItemTarget = 
   /** The local kart (three.js). */
   position(): Vec3;
   targets?: readonly Target[];
+  /** Story duels draw from the chapter pool and can hit a moving, shielded opponent. */
+  draw?(): number;
+  ahead?(): Target | undefined;
+  resolveHit?(target: Target, itemId: number): HitDecision;
   /** A target was hit (the mission counts it). */
   onTargetHit?(target: Target, itemId: number): void;
   /** Where a thrown item lands instead of the thrower's point (three.js), if anywhere. */
@@ -57,7 +61,7 @@ export interface LicenseItemAuthorityOptions<Target extends LicenseItemTarget = 
 }
 
 interface PendingHit { at: number; useId: number; itemId: number; targetIds: string[] }
-interface PendingArea { at: number; useId: number; itemId: number; point: Vec3; radius: number }
+interface PendingArea { at: number; until?: number; useId: number; itemId: number; point: Vec3; radius: number }
 
 export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItemTarget>
   implements ItemRaceConnection {
@@ -140,7 +144,7 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
 
   private cube(cubeId: number): unknown {
     const free = this.slots.indexOf(EMPTY);
-    const itemId = free >= 0 && this.cubeItem !== undefined ? this.cubeItem : null;
+    const itemId = free >= 0 ? this.options.draw?.() ?? this.cubeItem ?? null : null;
     if (itemId !== null) this.slots[free] = itemId;
     if (free === 0 && itemId !== null) this.itemArmed = this.changerCards.item !== 0;
     return this.event({ action: "grant", cubeId, itemId, ...(free < 0 ? { reason: "full" } : {}),
@@ -165,7 +169,7 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
     this.uses.set(useId, itemId);
     const now = this.options.now();
     const me = this.options.playerId;
-    const target = typeof fields.targetId === "string"
+    const target = behaviour.target === "ahead" ? this.options.ahead?.() : typeof fields.targetId === "string"
       ? this.options.targets?.find(entry => entry.id === fields.targetId && entry.alive) : undefined;
     let targets: string[] = [];
     let etaMs = 0;
@@ -174,6 +178,7 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
       case "team":
         targets = [me];
         break;
+      case "ahead":
       case "locked":
         // No lock: a misfire with no target (TargetAimed).
         if (target) {
@@ -194,7 +199,8 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
     if (point && behaviour.family === "waterBomb") {
       const landing = this.options.landing?.(itemId, clientToThreePoint(point));
       if (landing) point = threeToClient(landing);
-      this.areas.push({ at: now + behaviour.delayMs, useId, itemId, point: clientToThreePoint(point),
+      const at = now + behaviour.delayMs;
+      this.areas.push({ at, until: at + (behaviour.lifetimeMs ?? 0), useId, itemId, point: clientToThreePoint(point),
         radius: behaviour.radius ?? 0 });
     }
     return this.event({ action: "used", playerId: me, useId, itemId, targets, startAt: now, etaMs,
@@ -253,16 +259,21 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
     for (let index = this.areas.length - 1; index >= 0; index--) {
       const area = this.areas[index]!;
       if (area.at > nowMs) continue;
-      this.areas.splice(index, 1);
-      for (const target of this.options.targets ?? [])
-        if (target.alive && distance(target.ground ?? target.pose.position, area.point) <= area.radius)
+      let hit = false;
+      for (const target of this.options.targets ?? []) {
+        if (target.alive && distance(target.ground ?? target.pose.position, area.point) <= area.radius) {
           this.hitTarget(target, area.useId, area.itemId);
+          hit = true;
+        }
+      }
+      // A moving rival may drive into the splash during the rest of Set.life.
+      if (hit || nowMs >= (area.until ?? area.at)) this.areas.splice(index, 1);
     }
   }
 
   private hitTarget(target: Target, useId: number, itemId: number): void {
-    this.emit({ action: "hit", playerId: target.id, useId, itemId, userId: this.options.playerId,
-      result: "hit" });
-    this.options.onTargetHit?.(target, itemId);
+    const decision = this.options.resolveHit?.(target, itemId) ?? { result: "hit" };
+    this.emit({ action: "hit", playerId: target.id, useId, itemId, userId: this.options.playerId, ...decision });
+    if (decision.result === "hit") this.options.onTargetHit?.(target, itemId);
   }
 }

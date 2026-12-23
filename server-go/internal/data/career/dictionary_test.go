@@ -19,19 +19,33 @@ func TestEmbeddedDictionary(t *testing.T) {
 	if len(d.Categories) != 10 || d.Reward != (DictionaryReward{Category: 56, Item: 1, Count: 1}) {
 		t.Fatalf("categories %d reward %+v", len(d.Categories), d.Reward)
 	}
-	if d.Categories[0].Category != 1 || d.Categories[2].Category != 3 || len(d.Categories[2].Items) != 1173 {
+	if d.Categories[0].Category != 1 || d.Categories[2].Category != 3 || len(d.Categories[2].Items) != 1182 {
 		t.Fatalf("category order %+v", d.Categories[:3])
 	}
-	if len(d.KartGrades) != 1173 || d.KartGrades[1638] != 13 {
+	if len(d.KartGrades) != 1182 || d.KartGrades[1638] != 13 {
 		t.Fatalf("kart grades %d, 1638 = %d", len(d.KartGrades), d.KartGrades[1638])
 	}
-	// 2026-10-01 06:00 Beijing lists the last embargoed item (balloon 1490).
+	for id := 1639; id <= 1647; id++ {
+		if d.KartGrades[id] != 13 || d.Categories[2].Items[1647-id] != id {
+			t.Errorf("kart %d missing grade or out of display order", id)
+		}
+	}
+	// 2026-10-01 06:00 Beijing lists balloon 1490.
 	const before, after = int64(1790805600000 - 1), int64(1790805600000)
 	if d.Listed(9, 1490, before) || !d.Listed(9, 1490, after) || d.Listed(9, 99999, after) {
 		t.Fatal("balloon 1490 embargo")
 	}
-	if d.Size(after) != 3684 || d.Size(before) != 3683 || d.Size(0) != 3684-12 {
+	if d.Size(after) != 3689 || d.Size(before) != 3688 || d.Size(0) != 3698-21 {
 		t.Fatalf("sizes %d %d %d", d.Size(after), d.Size(before), d.Size(0))
+	}
+	// New releases on Dec 17, 24 and 31, 2026 at 06:00 Beijing time.
+	if d.Listed(2, 98, 1797458400000-1) || !d.Listed(2, 98, 1797458400000) {
+		t.Error("耀竹绿喷漆 embargo")
+	}
+	for id, since := range map[int]int64{1644: 1797458400000, 1645: 1797458400000, 1646: 1798063200000, 1647: 1798668000000} {
+		if d.Listed(3, id, since-1) || !d.Listed(3, id, since) {
+			t.Errorf("kart %d embargo", id)
+		}
 	}
 	owned := map[int]map[int]bool{3: {1: true, 1638: true, 99999: true}, 9: {1490: true}, 4: {1: true}}
 	collected := d.Collected(owned, after)

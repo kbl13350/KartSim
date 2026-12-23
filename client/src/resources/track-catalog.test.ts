@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 
 import { attribute, decodeBinaryXml, type BinaryXmlNode } from "../codecs/binary-xml";
+import { CLIENT_UPDATE_CONTAINERS } from "../codecs/client-update";
 import { RhoReader } from "../codecs/rho";
 import type { RhoArchiveIndex } from "./archive-index";
 import { XYY_TRACK_TITLES } from "./xyy-tracks";
@@ -205,7 +206,7 @@ test("真实 p3553 赛道档案索引及 BML 与原始 release 生成相同赛�
   for (const archive of rawIndex.rho) {
     // This release comparison remains about the original CN resources. The
     // imported model/path/title contract is covered by taiwan-tracks.test.ts.
-    if (/^track_tw_/i.test(archive.name)) continue;
+    if (/^track_tw_/i.test(archive.name) || CLIENT_UPDATE_CONTAINERS.includes(archive.name)) continue;
     const mount = archive.name.replace(/\.rho$/i, "");
     for (const raw of archive.files as { path: string; name: string; extension: string }[]) {
       if (!/^(?:track(?:_rvs)?\.1s|track@zz\.bml|trackLocale@cn\.bml|randomTrack@cn\.bml)$/i.test(raw.name)) continue;

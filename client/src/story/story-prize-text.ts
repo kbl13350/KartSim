@@ -2,6 +2,16 @@ import { gameLocale, type GameLocale } from "../i18n/locale";
 
 /** Legacy rewards contain names and durations, not inventory/progress identifiers. */
 const prizeNames: Readonly<Record<string, readonly [string, string, string?]>> = {
+  "熊猫主题气球": ["Panda Theme Balloon", "판다 테마 풍선"],
+  "熊猫脸印迹": ["Panda Face Trail", "판다 얼굴 스키드 마크"],
+  "飞行蜜蜂无人机": ["Flying Bee Drone", "꿀벌 드론"],
+  "能量扳手手杖": ["Energy Wrench Hand Stick", "에너지 렌치 핸드봉"],
+  "BB手杖": ["BB Hand Stick", "BB 핸드봉"],
+  "熊猫耳机头饰": ["Panda Headphones", "판다 헤드폰 머리장식"],
+  "美宝智能护目镜": ["Meibao’s Smart Goggles", "스마트 메이 고글"],
+  "跑宝气球": ["Paobao Balloon", "파오바오 풍선"],
+  "无人机蜜蜂炫光": ["Drone Bee Aura", "드론 꿀벌 오라"],
+  "耀竹城徽章": ["Yaozhu City Badge", "뱀부 시티 엠블럼"],
   "빌리지 테마 번호판": ["Village License Plate", "빌리지 테마 번호판", "城镇主题车牌"],
   "디지니 하트풍선": ["Dizni Heart Balloon", "디지니 하트풍선", "黑妞爱心气球"],
   "핫도그 핸드봉": ["Hot Dog Hand Stick", "핫도그 핸드봉", "热狗手杖"],
@@ -46,7 +56,8 @@ export function storyPrizeText(source: string, translateItemName: (source: strin
       : `${experience ? "RP" : "루찌"} ${currency[2]}`;
   }
   const reward = /^(.*?)\s*\((\d+)\s*(天|个|일|개)\)$/u.exec(source.trim());
-  if (!reward) return translateItemName(source);
+  if (!reward) return prizeNames[source]?.[locale === "en" ? 0 : locale === "ko" ? 1 : 2]
+    ?? translateItemName(source);
   const originalName = reward[1]!.trim();
   const entry = prizeNames[originalName];
   const canonical = entry?.[2] ?? originalName;

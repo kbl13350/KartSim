@@ -14,6 +14,7 @@ import {
 } from "./resource-lookup";
 import { XYY_TRACK_CONTAINERS } from "./xyy-tracks";
 import { readMountManifestDetails } from "../codecs/mount-manifest";
+import { CLIENT_UPDATE_CONTAINERS } from "../codecs/client-update";
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const release = readFileSync(path.resolve(project, "../recovered/formatted/index.js"), "utf8");
@@ -161,7 +162,7 @@ test("真实 p3553 Rho/Rho5 索引的规范路径与资源查询逐项等同 rel
     "tools/taiwan-import/import-manifest.json"), "utf8")) as {
     containers: { name: string; mountPath: string; files: { path: string }[] }[];
   };
-  const generated = new Set(["locale_ui.rho", "track_kartcity.rho", ...XYY_TRACK_CONTAINERS,
+  const generated = new Set(["locale_ui.rho", "track_kartcity.rho", ...XYY_TRACK_CONTAINERS, ...CLIENT_UPDATE_CONTAINERS,
     ...taiwan.containers.map(container => container.name)]);
   const generatedFiles = index.rho.filter(archive => generated.has(archive.name))
     .reduce((count, archive) => count + archive.files.length, 0);

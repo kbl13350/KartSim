@@ -1,5 +1,26 @@
 /** Story menu summaries from zeta_cn_scenario.rho; exact display text only. */
 export const storyMenuSummaries: Readonly<Record<string, readonly [string, string]>> = {
+  "在幽深竹林之中，坐落着一座自然与尖端科技共存的城市“耀竹城”。\n妄图征服世界的黑杰克带领黑暗组织一伙，在得知耀竹城蕴藏的尖端技术后发动入侵。\n皮蛋一行人能否守护陷入危机的耀竹城，捍卫世界的和平？": ["Deep in a bamboo forest, nature and technology thrive side by side in Yaozhu City. Black Jack has sent his gang to seize its inventions. Can Dao and his friends protect the city and keep the world safe?","깊은 대나무 숲 속, 자연과 첨단 기술이 공존하는 뱀부 시티가 있다. 세계 정복을 꿈꾸는 블랙잭이 첨단 기술을 노리고 어둠의 무리를 이끌고 쳐들어왔다. 다오와 친구들은 도시와 세계의 평화를 지킬 수 있을까?"],
+  "克莉丝在熊猫村附近探测到来历不明的设备信号，\n黑杰克带着克莉丝与格雷兄弟前往熊猫村。": ["Kris picks up a mysterious signal near Panda Village. Black Jack takes her and the Gray brothers to investigate.","크리스가 판다 마을 근처에서 정체불명의 신호를 감지한다. 블랙잭은 크리스와 그레이 형제를 데리고 판다 마을로 향한다."],
+  "探索队员筱在执行BB机器人回收任务时，\n为了追一只松鼠，独自消失在森林中。": ["While collecting BB Bots, explorer Shao chases a squirrel and disappears into the woods.","BB봇을 회수하던 탐사대원 샤오가 다람쥐를 쫓다 홀로 숲속으로 사라진다."],
+  "黑杰克一伙人遇上独自在森林中的筱。": ["Black Jack's gang finds Shao alone in the woods.","블랙잭 일당이 숲에서 혼자 있는 샤오와 마주친다."],
+  "四处寻找筱的跑宝，和皮蛋一行人相遇。": ["While searching for Shao, Paobao runs into Dao and his friends.","샤오를 찾아 헤매던 파오바오가 다오 일행을 만난다."],
+  "跑宝与皮蛋一行人发现筱留下的踪迹。": ["Paobao and Dao's team find traces of Shao.","파오바오와 다오 일행이 샤오의 흔적을 발견한다."],
+  "跑宝和皮蛋一行人前往耀竹城。": ["Paobao leads Dao and his friends to Yaozhu City.","파오바오와 다오 일행이 뱀부 시티로 향한다."],
+  "抵达耀竹城的皮蛋一行人，\n见到守护城市的熊猫守卫者和美宝。": ["In Yaozhu City, Dao and his friends meet Meibao and the Panda Guardians who protect the city.","뱀부 시티에 도착한 다오 일행이 도시를 지키는 판다 가디언과 메이바오를 만난다."],
+  "威查找筱位置期间，\n克莉丝入侵耀竹城的防御系统。": ["As Wei tries to locate Shao, Kris hacks into Yaozhu City's defenses.","웨이가 샤오의 위치를 찾는 사이 크리스가 뱀부 시티의 방어 시스템에 침입한다."],
+  "被黑的熊猫守卫者向市民发起攻击，\n众人追击趁乱逃跑的克莉丝。": ["The hacked Guardians turn on the citizens. The team chases Kris as she slips away in the chaos.","해킹당한 가디언들이 시민들을 공격한다. 일행은 혼란을 틈타 도망치는 크리스를 쫓는다."],
+  "为救出被困在花园的筱，\n众人突破格雷格的封锁防线。": ["The team breaks through Greg's blockade to rescue Shao from the garden.","정원에 갇힌 샤오를 구하려고 일행이 그레그의 봉쇄선을 돌파한다."],
+  "虽然成功救出筱，\n但克莉丝却趁机拿到了主控密钥。": ["Shao is safe, but Kris has seized the master key.","샤오를 구해 냈지만 그 틈에 크리스가 마스터 제어 키를 손에 넣는다."],
+  "美宝意识到主服务器危在旦夕，\n将美宝智能护目镜交给皮蛋。": ["Realizing the main server is in danger, Meibao hands her smart goggles to Dao.","메인 서버가 위험하다는 걸 깨달은 메이바오가 다오에게 스마트 메이 고글을 건넨다."],
+  "突破格雷设置的路障，\n闯过通往议会大厅的关口。": ["Break through Gray's barricades and reach the council hall gate.","그레이의 바리케이드를 뚫고 의회당으로 가는 관문을 통과하자."],
+  "依靠黑妞敏锐的分析，\n穿过被克莉丝掌控的全息防御罩。": ["Dizni finds a way through the holographic shields controlled by Kris.","디지니의 날카로운 분석으로 크리스가 조종하는 홀로그램 방어막을 통과하자."],
+  "和依靠黑客芯片操控守卫者的黑杰克，\n展开道具对决。": ["Take on Black Jack in an item race while he controls the Guardians with his hacking chip.","해킹 칩으로 가디언들을 조종하는 블랙잭과 아이템 대결을 펼친다."],
+  "筱抢下黑杰克的黑客芯片，\n而克莉丝背叛黑杰克，接管机器人军团。": ["Shao grabs Black Jack's chip. Kris double-crosses him and takes command of the robots.","샤오가 블랙잭의 해킹 칩을 빼앗고 크리스는 블랙잭을 배신해 로봇 군단을 장악한다."],
+  "在议会大厅顶端，\n皮蛋与图谋机器人军团的克莉丝展开1:1对决。": ["Atop the council hall, Dao challenges Kris to a 1-on-1 race for control of the robots.","의회당 옥상에서 다오가 로봇 군단을 노리는 크리스와 1대1 대결을 펼친다."],
+  "克莉丝启动暴走模式，机器人无差别攻击所有人，\n皮蛋一行人火速冲向主服务器机房。": ["Kris sends the robots on a rampage. As they attack everyone in sight, Dao's team races to the server room.","크리스가 폭주 모드를 켜자 로봇들이 무차별 공격을 시작한다. 다오 일행은 메인 서버실로 달려간다."],
+  "将重置代码上传到信号中继点，\n让熊猫守卫者恢复原状。": ["Upload the reset code at the relay stations to restore the Panda Guardians.","신호 중계기에 초기화 코드를 업로드해 판다 가디언을 원래대로 되돌리자."],
+  "在重归和平的耀竹城，\n与朋友们一同参加友谊庆典赛。": ["Peace is back in Yaozhu City. Join your friends in a race to celebrate!","평화를 되찾은 뱀부 시티에서 친구들과 함께 축제 레이스를 즐기자!"],
   "菜鸟车手皮蛋的梦想是，\n成为繁荣山丘最强的车手。\n为了参加赛车大会二苦练的皮蛋，\n遇到了许多充满个性的车手，并产生了友谊。": [
     "Rookie Dao dreams of becoming Boom Hill's best racer. As he trains for the racing tournament, he meets many colorful racers and makes new friends.",
     "초보 라이더 다오는 붐힐 최고의 라이더를 꿈꾼다. 레이싱 대회를 위해 열심히 연습하던 다오는 개성 넘치는 라이더들을 만나 우정을 쌓는다."

@@ -21,11 +21,14 @@
 import type { LicenseRule, LicenseStepSetup } from "./license-api";
 import type { LicenseScenes } from "./license-scenes";
 import { storyRaceOf } from "../story/story-race";
+import type { StoryAiRace } from "../story/story-ai";
 import { licenseItemsOf } from "./license-item-race";
 
 /** What the license race carries in the race selection (story.license). */
 export interface LicenseMissionSpec {
   step: number;
+  /** A live opponent on a story item course. */
+  ai?: StoryAiRace;
   /** The release mission id (0 行驶练习, 20 time trial, 21 duel, others item missions). */
   mission: number;
   /** The step's clear rule; "item" races with items (license-item-race.ts). */
@@ -177,6 +180,10 @@ class LicenseMissionRun {
         if (scene) scenes?.play(scene, nowMs);
       }
       if (items.consumeClear()) this.clear(stage, rawNowMs);
+      if (this.spec.ai && !this.spec.ai.target.alive) {
+        const actions = lifecycle.forceFinish?.(rawNowMs, { failed: true }) ?? [];
+        if (actions.length) host.handleTimeAttackActions?.(actions, rawNowMs);
+      }
       return;
     }
     if (!this.drill) return;

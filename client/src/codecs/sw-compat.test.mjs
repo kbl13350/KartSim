@@ -10,6 +10,7 @@ import test from "node:test";
 import { parseResourceManifest } from "../resources/manifest.ts";
 import { decodeArchiveIndex } from "../resources/archive-index.ts";
 import { SwQueryIndex } from "./sw-compat.ts";
+import { CLIENT_UPDATE_CONTAINERS } from "./client-update.ts";
 import { originalFormats } from "./original-format-oracle.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -148,7 +149,8 @@ test("完整 p3553 虚拟路径及优先级与发行版一致", async () => {
     path.join(mirror, "__p3553/resources"), "utf8")), "p3553");
   const index = await decodeArchiveIndex(Readable.toWeb(createReadStream(
     path.join(mirror, "__p3553/archive-index"))), manifest);
-  const sources = manifest.files.map(source);
+  // The unmodified release loader does not mount the update archives.
+  const sources = manifest.files.filter(file => !CLIENT_UPDATE_CONTAINERS.includes(file.name)).map(source);
   const original = await ReleaseSw.load(sources, undefined, index);
   const rewritten = await Sw.load(sources, undefined, index);
   assert.equal(rewritten.files.length, original.files.length);

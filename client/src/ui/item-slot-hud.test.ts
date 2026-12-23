@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 import { decodeBinaryXml } from "../codecs/binary-xml";
+import { UPDATE_TABLES } from "../codecs/client-update";
+import { loadMirrorLibrary } from "../item/item-test-fixtures";
 import { decodePngRgba } from "../resources/png-decoder";
 import { openMirrorLibrary, releaseSourcePath, type MirrorLibrary } from "./item-hud-test-support";
 import {
@@ -182,6 +184,16 @@ test("图标缺失与加载中只画槽框", async () => {
   const second = buildItemSlotCommands(definition, [111, 39], [], 0, 0, undefined, {});
   assert.deepEqual(second.map(command => command.textureName), ["slot", "slot", "item111"]);
   assert.equal(definition.resources.smallIcon(111)?.width, 30);
+});
+
+test("更新包中的炫金导弹和驯鹿加速器图标能从道具槽读取", async t => {
+  const merged = await loadMirrorLibrary(["item.rho", "stage_common.rho", "stage_speedIndiGame.rho", UPDATE_TABLES]);
+  const { resources } = await loadItemSlotDefinition(merged, "normal", deps);
+  resources.animalIcon(266);
+  await resources.prepare([139]);
+  assert.equal(resources.icon(139)?.width, 84);
+  assert.equal(resources.smallIcon(139)?.width, 30);
+  await t.waitFor(() => assert.equal(resources.animalIcon(266)?.width, 84));
 });
 
 test("特殊加速器：持有 31 的槽改用 animalBooster 的 animal<iconId>.png", async () => {

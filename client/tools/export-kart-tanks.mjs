@@ -30,7 +30,7 @@
 // on the MIN_LITRES floor, small, which suits a rider without a kart.
 //
 // Capacity (litres), see FORMULA below:
-//   Vmed      = median V over the measured catalog karts (rounded to 4 decimals)
+//   Vmed      = median V of the original 1545 measured P3553 catalog karts (FUEL.md)
 //   capacityL = clamp(round(40 × (V / Vmed)^EXPONENT), MIN_LITRES, MAX_LITRES)
 //   sizeClass = capacity < 30 small (小型), < 45 medium (中型), < 65 large (大型), else huge (巨型)
 // EXPONENT 0.6 keeps the bulk of the karts (p10..p90 volume 2.56..6.31 m³)
@@ -57,8 +57,11 @@ const EXPONENT = 0.6;
 const MIN_LITRES = 20;
 const MAX_LITRES = 100;
 const CLASSES = [[30, "small"], [45, "medium"], [65, "large"], [Infinity, "huge"]];
-const FORMULA = `V = length × width × height (rootBounds, m, 3 decimals); Vmed = median V of the measured ` +
-  `catalog karts; capacity = clamp(round(${BASE_LITRES} × (V / Vmed)^${EXPONENT}), ${MIN_LITRES}, ` +
+// Keep the original calibration. Adding regional variants of an existing
+// model must not change any other rider's tank size or stored fuel.
+const medianVolume = 3.652;
+const FORMULA = `V = length × width × height (rootBounds, m, 3 decimals); Vmed = median V of the original ` +
+  `1545 P3553 catalog karts; capacity = clamp(round(${BASE_LITRES} × (V / Vmed)^${EXPONENT}), ${MIN_LITRES}, ` +
   `${MAX_LITRES}) litres; sizeClass: capacity < 30 small (小型), < 45 medium (中型), < 65 large (大型), ` +
   "else huge (巨型); an unmeasured kart (no model) gets the median length, width and height " +
   "(measured false); system karts (itemId 0) are keyed by their systemKart name";
@@ -131,7 +134,6 @@ for (const kart of garage.karts.filter(kart => kart.itemId === 0)) {
 const measured = rows.filter(row => row.dims);
 if (measured.length === 0) throw new Error("no kart model could be measured");
 const volume = dims => dims.length * dims.width * dims.height;
-const medianVolume = round(median(measured.map(row => volume(row.dims))), 4);
 const fallbackDims = Object.fromEntries(["length", "width", "height"]
   .map(axis => [axis, round(median(measured.map(row => row.dims[axis])), 3)]));
 

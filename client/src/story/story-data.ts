@@ -1,5 +1,7 @@
 import { storyMenuText } from "./story-menu-text";
 import { storySpeakerText } from "./story-dialogue-text";
+import { readStoryAi, type StoryAi } from "./story-ai";
+import type { StoryCourseRule } from "./story-course";
 
 /**
  * Release story mode (故事模式) data, zeta_cn_scenario.rho:
@@ -57,7 +59,6 @@ export interface StoryStep {
 /**
  * Race kinds: the element names of drive.bml, plus "CheckPoint"
  * (checkPoint.bml), "KnockOut" (knockout.bml) and "AiKart" (aiKart.bml).
- * Phase one runs TimeAttack and Shadow.
  */
 export type StoryMissionKind = "TimeAttack" | "Shadow" | "Tracing" | "Escape" |
   "Delivery" | "ItemAttack" | "ItemAttackCheckPoint" | "CheckPoint" | "KnockOut" | "AiKart";
@@ -66,8 +67,16 @@ export interface StoryRival {
   kartId?: number;
   characterId?: number;
   name?: string;
+  paint?: number;
+  dye?: number;
   /** Ghost recording in the step folder, without ".ksv". */
   ksv: string;
+}
+
+export interface StoryKnockout {
+  type: "rank" | "lap";
+  startOffsetMs: number;
+  rivals: Array<Omit<StoryRival, "ksv">>;
 }
 
 export interface StoryMission {
@@ -81,6 +90,9 @@ export interface StoryMission {
   /** BaseParam gameSpeed in 国服 terms: 0 普通S1, 1 快速S2, 2 高速S3, 7 标准. */
   speed: number;
   rival?: StoryRival;
+  ai?: StoryAi;
+  course?: StoryCourseRule;
+  knockout?: StoryKnockout;
   /**
    * Tracing (追击) and Escape (逃脱): the rival's head start in ms of its
    * recording (negative: it sets off after the player) and the gap in metres
@@ -89,7 +101,21 @@ export interface StoryMission {
   chase?: { startOffsetMs: number; distanceM: number };
 }
 
-export const PLAYABLE_STORY_MISSIONS: ReadonlySet<string> = new Set(["TimeAttack", "Shadow"]);
+/** A mission needs its race-specific data before the Start button can be enabled. */
+export function playableStoryMission(mission: StoryMission): boolean {
+  switch (mission.kind) {
+    case "TimeAttack": return true;
+    case "Shadow": return !!mission.rival;
+    case "Tracing":
+    case "Escape": return !!mission.chase && !!mission.rival;
+    case "KnockOut": return !!mission.rival && !!mission.knockout?.rivals.length;
+    case "AiKart": return !!mission.ai;
+    case "Delivery":
+    case "CheckPoint":
+    case "ItemAttackCheckPoint": return !!mission.course;
+    default: return false;
+  }
+}
 
 export type StorySceneCommand =
   | { type: "background"; texture: string }
@@ -172,6 +198,31 @@ export function readStorySteps(list: StoryNode): StoryStep[] {
   return steps.sort((a, b) => a.id - b.id);
 }
 
+function storyCourse(race: string, kind: string | undefined,
+  value: (name: string) => string | undefined): StoryCourseRule | undefined {
+  const series = (name: string): number[] => {
+    const list = (value(name) ?? "").split(";").map(s => s.trim()).filter(Boolean).map(Number);
+    return list.every(n => Number.isSafeInteger(n) && (n > 0 || (name === "timeValue" && n === 0))) ? list : [];
+  };
+  if (race === "Delivery") {
+    const limit = value("collision") === undefined ? 0 : integer(value("collision"));
+    if (limit !== undefined && limit >= 0) return { kind: "Delivery", maxCollisions: limit };
+  }
+  if (kind === "CheckPoint" && race === "MaxSpeed") {
+    const speeds = series("speedValue");
+    if (speeds.length) return { kind: "MaxSpeed", speeds };
+  }
+  const times = series("timeValue");
+  if (kind === "CheckPoint" && race === "TimeAttack" && times.length)
+    return { kind: "TimeCheckPoint", times };
+  if (race === "ItemAttackCheckPoint" && value("targetBlockName") === "target_panda" && times.length) {
+    const rockets = integer(value("RocketCount"));
+    if (rockets !== undefined && rockets >= 0)
+      return { kind: "ItemAttackCheckPoint", times, target: "target_panda", rockets };
+  }
+  return undefined;
+}
+
 /**
  * The first race element and its level 0 content. checkPoint.bml and
  * knockout.bml keep the track and laps on the race element itself.
@@ -189,8 +240,21 @@ export function readStoryMission(drive: StoryNode, kind?: StoryMissionKind): Sto
     (content && attribute(content, key)) ?? attribute(race, key);
   const ksv = content && attribute(content, "ksv");
   const base = drive.children.find(child => child.name === "BaseParam");
+  const course = storyCourse(race.name, kind, value);
+  const knockout: StoryKnockout | undefined = race.name === "KnockOut" && content ? {
+    type: value("type") === "rank" ? "rank" : "lap",
+    startOffsetMs: integer(value("startOffset")) ?? 0,
+    rivals: content.children.filter(n => n.name === "ShadowKart").map(n => ({
+      name: storySpeakerText(attribute(n, "characterName") ?? ""),
+      characterId: integer(attribute(n, "characterId")), kartId: integer(attribute(n, "kartId")),
+      paint: integer(attribute(n, "colorId")), dye: integer(attribute(n, "dyeId")),
+    })),
+  } : undefined;
   return {
     kind: kind ?? race.name,
+    ...(race.name === "AiKart" ? { ai: readStoryAi(race, content) } : {}),
+    ...(course && { course }),
+    ...(knockout && { knockout }),
     fixedKartId: attribute(race, "isFixedKart") === "true"
       ? integer(attribute(race, "fixedKartId")) : undefined,
     fixedCharId: attribute(race, "isFixedChar") === "true"
@@ -207,6 +271,8 @@ export function readStoryMission(drive: StoryNode, kind?: StoryMissionKind): Sto
       ksv,
       kartId: integer(value("kartId")),
       characterId: integer(value("characterId")),
+      ...(value("colorId") !== undefined && { paint: integer(value("colorId")) }),
+      ...(value("dyeId") !== undefined && { dye: integer(value("dyeId")) }),
       name: value("characterName") === undefined ? undefined : storySpeakerText(value("characterName")!),
     } : undefined,
   };

@@ -215,6 +215,7 @@ const BZ = [
   "mabi",
   "maple",
   "fengshen",
+  "panda",
 ];
 
 

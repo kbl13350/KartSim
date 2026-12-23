@@ -23,7 +23,10 @@ export const taskbarTranslations: Record<string, readonly [string, string]> = {
   "聊天": ["Chat", "채팅"], "查找车手": ["Find Rider", "라이더 찾기"],
   "好友聊天系统": ["Friends & Chat", "친구 및 채팅"],
   "上一条": ["Previous notice", "이전 알림"], "下一条": ["Next notice", "다음 알림"],
-  "没有新的提示。": ["No new notifications.", "새로운 알림이 없습니다."],
+  "耀竹城更新": ["Yaozhu City Update", "야오주성 업데이트"],
+  "新增 9 辆迅赛车、7 张地图|单人游戏 → 故事模式|《未知的尖端城市》共 20 关": [
+    "9 new XUN karts and 7 tracks|Single Player → Story Mode|20 new missions in Yaozhu City",
+    "신규 XUN 카트 9대와 트랙 7개|싱글 플레이 → 시나리오|미지의 첨단 도시 20개 미션"],
   "奖励箱中有{count}个道具。|保管的道具在保管时间结束后将自动删除，请在到期前领取道具。": [
     "Your Reward Box has {count} item(s).|Claim them before they expire. Unclaimed items are automatically deleted.",
     "보상함에 아이템이 {count}개 있습니다.|보관 기간이 지나면 자동 삭제됩니다. 만료 전에 수령하세요."],

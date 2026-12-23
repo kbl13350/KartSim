@@ -1,11 +1,14 @@
 import type { WebGLRenderer } from "three";
-import { T, d5, dn, dt, p2, s2 } from "../generated/formats.js";
+import { T, d5, dn, dt, lt, p2, s2 } from "../generated/formats.js";
 import { U1, fn } from "../generated/library.js";
+import { tr } from "../i18n/locale";
+import { labelStyle } from "../ui/item-hud-assets";
+import { HudTextRasterizer } from "../ui/item-hud-text";
 
 /**
- * stage_snDriveGame mq_window@zz tracingPanel: "距离 [000] 米" at the top of
- * the race, the gap to the Tracing / Escape rival in metres. Drawn with the
- * same overlay renderer as the race HUD (library.js fn, 1600×900).
+ * The scenario HUD's numeric panels, drawn with the same overlay renderer
+ * as the race HUD (library.js fn, 1600×900). The default is tracingPanel,
+ * the distance to the Tracing / Escape rival.
  */
 
 interface Node { name: string; attributes: Array<{ name: string; value: string }>; children: Node[] }
@@ -24,7 +27,7 @@ function named(root: Node, name: string): Node {
     if (T(node, "name") === name) hits.push(node);
     stack.push(...node.children);
   }
-  if (hits.length !== 1) throw new Error(`snDriveGame ${name} 数量必须为 1，实际 ${hits.length}。`);
+  if (hits.length !== 1) throw new Error(`故事任务面板 ${name} 数量必须为 1，实际 ${hits.length}。`);
   return hits[0]!;
 }
 
@@ -40,6 +43,33 @@ function textureNames(root: Node): string[] {
   return [...names].sort();
 }
 
+const panels = {
+  chase: ["snDriveGame", "mq_window@zz", "tracingPanel", "tracingLeft"],
+  speed: ["snCheckPoint", "mq_window@zz", "chSpeedPanel", "chSpeed"],
+  passed: ["snCheckPoint", "mq_window@zz", "okSpeedPanel", "okSpeed"],
+  bonus: ["snCheckPoint", "mq_window@zz", "timeCheckPanel", "timeCheckLeft"],
+  collisions: ["speedIndiGame", "collisionMission", "mission", "count"],
+} as const;
+
+/** The overlay renderer accepts Panel textures. Rasterize the delivery
+ * objective once, with the Label's original outline, alignment and bounds. */
+function collisionCaption(panel: Node, textures: Map<string, unknown>, limit: number): void {
+  const label = named(panel, "missionText");
+  const box = lt(label);
+  const style = labelStyle(label, T);
+  const image = new HudTextRasterizer().draw({ style, maxWidth: box.width,
+    text: tr("撞击次数%s次以内").replace("%s", String(limit)) });
+  if (!image) {
+    panel.children = panel.children.filter(child => child !== label);
+    return;
+  }
+  const left = box.left + Math.floor((box.width - image.width) / 2);
+  textures.set("missionText", image);
+  label.name = "Panel";
+  label.attributes = [{ name: "texture", value: "missionText" }, { name: "leftTopTex", value: `${left} 0` },
+    { name: "alphaBlend", value: "true" }, { name: "align", value: "vcenter" }];
+}
+
 export class ChasePanel {
   private text?: string;
   private readonly overlay = new fn(new Map());
@@ -47,21 +77,24 @@ export class ChasePanel {
   private constructor(private readonly tree: unknown, private readonly panel: Node,
     private readonly digits: Node, private readonly textures: Map<string, unknown>) {}
 
-  static async load(library: ChasePanelLibrary): Promise<ChasePanel> {
-    const window = s2(await (U1(library, ["stage_/snDriveGame"], "mq_window@zz", ".bml") as
+  static async load(library: ChasePanelLibrary, kind: keyof typeof panels = "chase",
+    maxCollisions = 0): Promise<ChasePanel> {
+    const [folder, file, name, digitName] = panels[kind];
+    const window = s2(await (U1(library, [`stage_/${folder}`], file, ".bml") as
       ResourceFile).bytes()) as Node;
     // Only the panel's subtree: the fullscreen root does not lay out on its own.
-    const panel = named(window, "tracingPanel");
-    const digits = named(panel, "tracingLeft");
+    const panel = named(window, name);
+    const digits = named(panel, digitName);
     const textures = new Map(await Promise.all(textureNames(panel).map(async name =>
       [name, await p2(await (U1(library, TEXTURE_ROOTS, name) as ResourceFile).bytes())] as const)));
+    if (kind === "collisions") collisionCaption(panel, textures, maxCollisions);
     return new ChasePanel(d5(panel, textures), panel, digits, textures);
   }
 
-  /** Metres to show, or undefined to hide the panel. */
-  set(metres: number | undefined): void {
-    this.text = metres === undefined ? undefined
-      : String(Math.min(999, Math.max(0, Math.round(metres))));
+  /** Value to show, or undefined to hide the panel. */
+  set(value: number | undefined): void {
+    this.text = value === undefined ? undefined
+      : String(Math.min(999, Math.max(0, Math.round(value))));
   }
 
   reset(): void {

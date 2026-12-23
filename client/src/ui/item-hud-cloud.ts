@@ -119,6 +119,7 @@ export const ITEM_HUD_OVERLAY_MODELS: Readonly<Record<Exclude<ItemHudOverlayKind
   panther: { folder: "item/pantherRocket", scene: "black_leopard_1600" },
   delivery: { folder: "item/deliveryRocket", scene: "택배테이프" },
   dinoClaw: { folder: "item/dinoClawRocket", scene: "Tiger_Nail_Att_1600" },
+  cashPlus: { folder: "item/cashPlusRocket", scene: "캐시플러스미사일이펙트" },
   lion: { folder: "item/lionMaskRocket", scene: "Tiger_Nail_Att_1600" },
   honey: { folder: "item/honeyBee", scene: "벌꿀" },
   oil: { folder: "item/oil", scene: "oilEffect" },

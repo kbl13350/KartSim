@@ -1,4 +1,5 @@
 import { licenseItemsOf } from "../license/license-item-race";
+import { resetStoryCourse } from "../story/story-course";
 import { attachRaceHazardTraps } from "./race-hazard-traps";
 import type { TimeAttackAction } from "./lifecycle";
 import { formulaOf } from "../formula/formula-runtime";
@@ -11,6 +12,7 @@ interface Resettable {
 interface RaceTrack {
   data: {
     trackId: string;
+    sections?: readonly { surface: string }[];
     weather?: { rainEnabled?: boolean; rainOnStart?: boolean; snowEnabled?: boolean };
   };
   resetRender(atMs: number, camera: unknown, firstAxis: unknown, secondAxis: unknown): void;
@@ -197,6 +199,7 @@ export function restartTimeAttackRace(
   }
   host.ghostRecorder = recorder;
   host.session.coordinator = stage.createCoordinator(admission, track, physics);
+  resetStoryCourse(host.session.selection, track.data.sections ?? []);
   // 驾照考试 item steps: fresh items and targets, the boxes paired with the new coordinator.
   licenseItemsOf(host.session)?.restart(host.session.coordinator as never);
   // The carriers' water mines pair with the new coordinator; a bubble of the last start ends.

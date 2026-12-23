@@ -84,6 +84,7 @@ export const resourcesSettingsTranslations: Record<string, readonly [string, str
   "深渊之都": ["Abyss", "어비스"], "亚瑟传说": ["Camelot", "카멜롯"], "奥林匹斯": ["Olympus", "올림포스"],
   "洛奇": ["Mabinogi", "마비노기"], "冒险岛": ["MapleStory", "메이플스토리"], "封神传说": ["Legend of the Gods", "봉신전설"],
   "变形金刚": ["Transformers", "트랜스포머"], "喜羊羊": ["Pleasant Goat", "시양양"], "韩国": ["Korea", "코리아"],
+  "熊猫": ["Panda", "판다"],
   "局内显示自己的飞行宠物": ["Show my flying pet during races", "레이스 중 내 플라잉 펫 표시"],
   "比赛匿名（比赛期间隐藏其他玩家ID）": ["Anonymous races (hide other player IDs)", "레이스 익명 모드 (다른 플레이어 ID 숨기기)"],
   "多人比赛时间差提示（估算）": ["Show multiplayer time gaps (estimated)", "멀티플레이 시간 차이 표시 (예상)"],

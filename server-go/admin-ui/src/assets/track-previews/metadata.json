@@ -300,9 +300,9 @@
     "height": 206
   },
   "china_D01": {
-    "kind": "scene",
+    "kind": "card",
     "width": 352,
-    "height": 198
+    "height": 206
   },
   "china_I01": {
     "kind": "card",
@@ -1465,9 +1465,9 @@
     "height": 256
   },
   "ice_C001": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "ice_C001__xmas": {
     "kind": "thumbnail",
@@ -2724,6 +2724,26 @@
     "width": 352,
     "height": 206
   },
+  "panda_I01": {
+    "kind": "card",
+    "width": 352,
+    "height": 206
+  },
+  "panda_R02": {
+    "kind": "card",
+    "width": 352,
+    "height": 206
+  },
+  "panda_S01": {
+    "kind": "card",
+    "width": 352,
+    "height": 206
+  },
+  "panda_S02": {
+    "kind": "card",
+    "width": 352,
+    "height": 206
+  },
   "park_I01": {
     "kind": "card",
     "width": 222,
@@ -3014,6 +3034,11 @@
     "width": 352,
     "height": 206
   },
+  "tomb_I11": {
+    "kind": "card",
+    "width": 352,
+    "height": 206
+  },
   "tomb_R01": {
     "kind": "card",
     "width": 352,
@@ -3049,7 +3074,17 @@
     "width": 352,
     "height": 206
   },
+  "tomb_R06_rvs": {
+    "kind": "card",
+    "width": 352,
+    "height": 206
+  },
   "tomb_R07": {
+    "kind": "card",
+    "width": 352,
+    "height": 206
+  },
+  "tomb_R08": {
     "kind": "card",
     "width": 352,
     "height": 206
@@ -3140,9 +3175,9 @@
     "height": 256
   },
   "village_C005": {
-    "kind": "scene",
+    "kind": "card",
     "width": 352,
-    "height": 198
+    "height": 206
   },
   "village_C01": {
     "kind": "card",
@@ -3175,19 +3210,19 @@
     "height": 92
   },
   "village_C106": {
-    "kind": "map",
-    "width": 256,
-    "height": 256
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_C107": {
-    "kind": "map",
-    "width": 256,
-    "height": 256
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_C108": {
-    "kind": "map",
-    "width": 256,
-    "height": 256
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_C109": {
     "kind": "map",
@@ -3195,9 +3230,9 @@
     "height": 256
   },
   "village_C110": {
-    "kind": "map",
-    "width": 256,
-    "height": 256
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_C111": {
     "kind": "thumbnail",
@@ -3220,9 +3255,9 @@
     "height": 134
   },
   "village_C115": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_C115_jp": {
     "kind": "card",
@@ -3230,9 +3265,9 @@
     "height": 134
   },
   "village_C116": {
-    "kind": "map",
-    "width": 256,
-    "height": 256
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_F01": {
     "kind": "card",
@@ -3510,24 +3545,24 @@
     "height": 206
   },
   "village_L01_02": {
-    "kind": "map",
-    "width": 256,
-    "height": 256
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L01_04": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L02_01": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L02_03": {
-    "kind": "map",
-    "width": 256,
-    "height": 256
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L02_09": {
     "kind": "card",
@@ -3535,84 +3570,84 @@
     "height": 134
   },
   "village_L03_01": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_02": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_03": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_03__id": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_03_short": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_04": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_05": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_05__id": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_06": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L03_07": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L04_01": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L04_02": {
-    "kind": "map",
-    "width": 256,
-    "height": 256
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L04_03": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L04_05": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L04_06": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_L04_07": {
-    "kind": "map",
-    "width": 512,
-    "height": 512
+    "kind": "card",
+    "width": 352,
+    "height": 206
   },
   "village_R01": {
     "kind": "card",

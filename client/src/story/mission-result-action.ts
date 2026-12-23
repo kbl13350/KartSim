@@ -4,6 +4,7 @@ import { we } from "../generated/formats.js";
 import { aI, Q9, S9 } from "../generated/library.js";
 import type { LicenseScenes } from "../license/license-scenes";
 import type { MissionTimerPanel } from "../license/mission-timer-panel";
+import type { ChasePanel } from "./chase-panel";
 import { loadRequiredInterfaceAudio, type InterfaceAudioLibrary } from "../timeattack/interface-audio";
 import { giantControllerDuration } from "../ui/giant-boost-hud-model";
 import { applyReadyCameraMatrix, type ReadyCameraData } from "../vehicle/ready-camera";
@@ -299,7 +300,9 @@ interface ReleaseAction2D {
 /** The race's release Action2D plus the mission result; story races only. */
 export class StoryAction2D {
   constructor(readonly release: ReleaseAction2D, readonly mission: MissionResultAction,
-    readonly timer?: MissionTimerPanel, readonly licenseScenes?: LicenseScenes) {}
+    readonly timer?: MissionTimerPanel, readonly licenseScenes?: LicenseScenes,
+    readonly chase?: ChasePanel) {}
+  setChaseDistance(metres: number | undefined): void { this.chase?.set(metres); }
   scheduleStart(atMs: number): void { this.release.scheduleStart(atMs); }
   showLap(lap: number, nowMs: number): void { this.release.showLap(lap, nowMs); }
   showFinalLap(nowMs: number): void { this.release.showFinalLap(nowMs); }
@@ -318,10 +321,12 @@ export class StoryAction2D {
     this.release.reset();
     this.mission.reset();
     this.timer?.reset();
+    this.chase?.reset();
     this.licenseScenes?.reset();
   }
   render(renderer: WebGLRenderer, nowMs: number, width: number, height: number): void {
     this.timer?.render(renderer, nowMs, width, height);
+    this.chase?.render(renderer, nowMs, width, height);
     this.release.render(renderer, nowMs, width, height);
     // 驾照考试 prompts and tutorial hints, under the mission result.
     this.licenseScenes?.render(renderer, nowMs);
@@ -329,6 +334,7 @@ export class StoryAction2D {
   }
   dispose(): void {
     this.timer?.dispose();
+    this.chase?.dispose();
     this.release.dispose();
     this.mission.dispose();
     this.licenseScenes?.dispose();

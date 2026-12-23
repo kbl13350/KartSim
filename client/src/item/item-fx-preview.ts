@@ -20,6 +20,7 @@ import {
   Vector3, WebGLRenderer,
 } from "three";
 import { RhoReader } from "../codecs/rho";
+import { ClientUpdate, UPDATE_TABLES } from "../codecs/client-update";
 import { Rho5Reader } from "../codecs/rho5";
 import { c5, ha, rn, y9 } from "../generated/formats.js";
 import { Q9, S9, Sw, he } from "../generated/library.js";
@@ -37,6 +38,7 @@ import { SPECIAL_ITEM_ROWS, withSpecialItems } from "./item-special-fixture";
 
 /** Mount folders of the containers the presenter reads (the game takes them from aaa.pk). */
 const containers: Record<string, string> = {
+  [UPDATE_TABLES]: "",
   "item.rho": "item/",
   "sound_fx_item.rho": "sound_/fx/item/",
   "sound_fx_charger.rho": "sound_/fx/charger/",
@@ -107,7 +109,9 @@ async function loadLibrary(): Promise<PreviewLibrary> {
         () => reader.read(record.path)));
     }
   }
-  return new Sw({ files, archives: [], errors: [], warnings: [], region: "cn",
+  const update = new ClientUpdate();
+  return new Sw({ files: files.filter(file => !update.shadows(file.canonicalPath, file.sourceName)),
+    archives: [], errors: [], warnings: [], region: "cn",
     manifestAvailable: false, manifestMountPaths: new Set(),
     archiveIndexes: { rho: [], rho5: [] } }) as unknown as PreviewLibrary;
 }

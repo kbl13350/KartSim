@@ -136,6 +136,7 @@ func TestPhase3Data(t *testing.T) {
 		31: {"animalBooster", "", 0}, 47: {"prisonBomb", "waterBomb", 2}, 85: {"bigBanana", "banana", 3},
 		101: {"tigerGhost", "ghost", 1}, 103: {"superMagnet", "magnet", 0}, 117: {"blockRocket", "lockdownRocket", 1},
 		126: {"foxTailRocket", "goldRocket", 3}, 130: {"cogWheelMine", "mine", 8}, 137: {"talisman", "", 0},
+		139: {"cashPlusRocket", "", 0},
 	}
 	for idx, want := range special {
 		item, ok := d.Item(idx)
@@ -150,8 +151,8 @@ func TestPhase3Data(t *testing.T) {
 		}
 		count++
 	}
-	if count != 19+49 {
-		t.Errorf("%d items, want the 19 table items and 49 special items", count)
+	if count != 19+50 {
+		t.Errorf("%d items, want the 19 table items and 50 special items", count)
 	}
 	// Variant lifetimes (C.4).
 	for _, c := range []struct {
@@ -164,6 +165,7 @@ func TestPhase3Data(t *testing.T) {
 		{GoldShield, "Affect", 2500}, {ProtectShield, "Affect", 4000}, {SuperShield, "Use", 3000},
 		{TigerGhost, "Affect", 7000}, {DarkCloud2, "Set", 10000}, {Talisman, "Affect", 4000},
 		{AbyssBarricade, "StateAffect", 2000}, {LockdownRocket, "AffectSub", 3000}, {NewDevil, "Affect", 5000},
+		{CashPlusRocket, "Use", 1500}, {CashPlusRocket, "Affect", 4000},
 	} {
 		if item, _ := d.Item(c.idx); item.Life(c.state) != c.life {
 			t.Errorf("%s %s = %d, want %d", item.Name, c.state, item.Life(c.state), c.life)
@@ -189,8 +191,33 @@ func TestPhase3Data(t *testing.T) {
 		t.Errorf("transform@zz rows %+v", d.TrackTransforms)
 	}
 	// 迅 item karts.
-	if len(d.XunKarts) != 46 || !d.XunKart(1513) || !d.XunKart(1638) || d.XunKart(1605) {
+	if len(d.XunKarts) != 51 || !d.XunKart(1513) || !d.XunKart(1638) || d.XunKart(1605) {
 		t.Errorf("迅 item karts %v", d.XunKarts)
+	}
+	for _, kart := range []int{1639, 1641, 1642, 1645, 1646} {
+		if !d.XunKart(kart) {
+			t.Errorf("迅 item kart %d missing", kart)
+		}
+	}
+	for _, c := range []struct{ kart, src, dst, prob int }{
+		{1641, Rocket, CashPlusRocket, 100}, {1641, Shield, GoldShield, 15},
+		{1645, Rocket, Booster, 15}, {1646, WaterBomb, SnowBomb, 100},
+	} {
+		if row := d.transform[[2]int{c.kart, c.src}]; row.Dst != c.dst || row.P != c.prob {
+			t.Errorf("transform %+v = %+v", c, row)
+		}
+	}
+	if row := d.fired[[2]int{1642, Rocket}]; row.Gain != Siren || row.P != 100 {
+		t.Errorf("婴儿车 迅 hit: %+v", row)
+	}
+	if row := d.firing[[2]int{1642, Magnet}]; row.Gain != Booster || row.P != 100 {
+		t.Errorf("婴儿车 迅 magnet: %+v", row)
+	}
+	if row := d.fired[[2]int{1646, Rocket}]; row.Gain != SuperMagnet || row.P != 30 {
+		t.Errorf("黄金驯鹿 迅 hit: %+v", row)
+	}
+	if row := d.animal[1646]; row.Icon != 266 || row.P != 100 {
+		t.Errorf("黄金驯鹿 迅 booster: %+v", row)
 	}
 	// Passives: first numbers, -1 as 0.
 	for _, c := range []struct {
@@ -200,6 +227,7 @@ func TestPhase3Data(t *testing.T) {
 		want      int
 	}{
 		{HolderKart, 75, "devil", 100}, {HolderKart, 62, "mine", 70}, {HolderKart, 32, "iceBanana", 100},
+		{HolderKart, 1639, "waterfly", 80}, {HolderKart, 1642, "waterAngel", 100}, {HolderKart, 1645, "siren", 100},
 		{HolderKart, 432, "waterfly", 0},                           // "-1,80": vs-AI only
 		{HolderPet, 3, "rocket", 20}, {HolderPet, 110, "devil", 0}, // "0,100"
 		{HolderCharacter, 10, "lucciUfo", 100}, {HolderCharacter, 94, "lucciUfo", 10},
@@ -326,6 +354,20 @@ func TestGrantTransforms(t *testing.T) {
 	}
 	if again := r.Start([]string{"p1"}); again[0].ItemID != NoItem {
 		t.Fatal("a second start gave another item")
+	}
+}
+
+func TestXunStartingChoices(t *testing.T) {
+	for _, c := range []struct{ kart, pick, want int }{
+		{1639, 0, Cloud}, {1641, 3, CashPlusRocket}, {1642, 3, Magnet}, {1645, 3, Shield},
+		{1646, 0, AnimalBoost}, {1646, 3, SnowBomb},
+	} {
+		draw := &picks{values: []int{c.pick, 99}}
+		r := equippedRace(t, TableIndividual, draw, "panda_I01", Member{ID: "a", Equipment: Equipment{Kart: c.kart}}, Member{ID: "b"})
+		n := r.Start([]string{"a"})[0]
+		if n.ItemID != c.want || len(draw.asked) == 0 || draw.asked[0] != 4 || r.data.ItemSlots(c.kart) != 3 {
+			t.Errorf("kart %d pick %d start %+v, draws %v", c.kart, c.pick, n, draw.asked)
+		}
 	}
 }
 

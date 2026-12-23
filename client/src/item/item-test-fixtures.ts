@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { UPDATE_TABLES } from "../codecs/client-update";
 import { decodeArchiveIndex } from "../resources/archive-index";
 import { parseResourceManifest } from "../resources/manifest";
 
@@ -84,4 +85,4 @@ export function loadMirrorLibrary(names: readonly string[]): Promise<MirrorLibra
 
 /** Containers holding item definitions, sounds, descriptions and track tables. */
 export const ITEM_CONTAINERS = ["item.rho", "sound_fx_item.rho", "sound_fx_charger.rho", "track_common.rho",
-  "DataPack1_*"];
+  "DataPack1_*", UPDATE_TABLES];

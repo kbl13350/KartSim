@@ -48,7 +48,7 @@ func TestBuiltinTrackSettingsAliasExpansionAndVersions(t *testing.T) {
 			t.Fatalf("alias escaped %s", alias)
 		}
 	}
-	if len(admin.Tracks) != 796 || public.UpdatedAt != 5 {
+	if len(admin.Tracks) != 803 || public.UpdatedAt != 5 {
 		t.Fatal("directory changed")
 	}
 	all := []string{}
@@ -56,7 +56,7 @@ func TestBuiltinTrackSettingsAliasExpansionAndVersions(t *testing.T) {
 		all = append(all, row.ID)
 	}
 	closed, closedAdmin := trackSettingsViews(d, store.BuiltinTrackSettings{DisabledTrackIDs: all})
-	if len(closed.DisabledTrackIDs) != 921 {
+	if len(closed.DisabledTrackIDs) != 928 {
 		t.Fatalf("all closed expanded to %d IDs", len(closed.DisabledTrackIDs))
 	}
 	for _, theme := range closedAdmin.Themes {
@@ -73,7 +73,7 @@ func TestBuiltinTrackSettingsAdminPersistenceThemeAndHeartbeat(t *testing.T) {
 	t.Cleanup(func() { datatest.Exec(t, h.db, "DELETE FROM app_settings WHERE name = 'builtinTracks'") })
 	var initial adminTracksJSON
 	h.adminGet("/api/admin/tracks", &initial)
-	if len(initial.Tracks) != 796 {
+	if len(initial.Tracks) != 803 {
 		t.Fatalf("%d choices", len(initial.Tracks))
 	}
 	var chosen adminTrackJSON

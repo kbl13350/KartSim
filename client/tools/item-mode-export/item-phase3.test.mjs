@@ -10,6 +10,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { taiwanTrack } from "../../src/resources/taiwan-tracks.ts";
+import { taiwanVehicleVariants } from "../../src/resources/taiwan-vehicle-variants.ts";
 import { animalBoosterRows, enchantShields, gainRows, itemIndex, itemRaceChance, mergedItemTable, overlayRows,
   passiveRows, SPECIAL_ITEMS, tableProbability, titleRows, trackLevels, trackTransformRows, transformRows,
   variantStates, xunItemKarts } from "./item-phase3.mjs";
@@ -40,10 +42,11 @@ test("variant states split an item.bml at each repeated state name", () => {
   assert.equal(problems.length, 1);
 });
 
-test("the special items are 49 distinct idx values, names and variants", () => {
-  assert.equal(SPECIAL_ITEMS.length, 49);
-  assert.equal(new Set(SPECIAL_ITEMS.map(item => item.idx)).size, 49);
-  assert.equal(new Set(SPECIAL_ITEMS.map(item => item.name)).size, 49);
+test("the special items are 50 distinct idx values, names and variants", () => {
+  assert.equal(SPECIAL_ITEMS.length, 50);
+  assert.equal(new Set(SPECIAL_ITEMS.map(item => item.idx)).size, SPECIAL_ITEMS.length);
+  assert.equal(new Set(SPECIAL_ITEMS.map(item => item.name)).size, SPECIAL_ITEMS.length);
+  assert.equal(index.get("cashPlusRocket"), 139);
   assert.equal(index.get("cokeRocketWorldCup"), 30); // the world-cup coke rocket has no idx of its own
   assert.equal(index.get("animalBooster"), 31);
 });
@@ -202,6 +205,12 @@ test("itemmode.json special items have their variant's original states and icons
       assert.ok(item, `${special.name} exported`);
       assert.equal(item.name, special.name);
       if (!special.folder) { assert.deepEqual(item.states, {}); continue; }
+      if (special.name === "cashPlusRocket") {
+        // From client_update.rho, outside the original item.rho dump.
+        assert.deepEqual(item.states, { Aim: 0, Use: 1500, Affect: 4000, Alert: 0, AfterBoost: 0,
+          Waiting: 0, AffectSmall: 5000, Evade: 0, Shield: 1000, SpecialShield: 2000 });
+        continue;
+      }
       const bases = [];
       for (const row of xmlRows(path.join(dataFull, "item.rho", special.folder, "item.bml.xml"), "state")) {
         if (bases.length === 0 || Object.hasOwn(bases[bases.length - 1], row.name)) bases.push({});
@@ -211,8 +220,9 @@ test("itemmode.json special items have their variant's original states and icons
     }
   });
 
-test("itemmode.json kart tables are the base files overlaid by @cn", { skip: !haveOriginals }, () => {
+test("itemmode.json preserves every original kart table row overlaid by @cn", { skip: !haveOriginals }, () => {
   const data = JSON.parse(readFileSync(exported, "utf8"));
+  const original = row => row.kart < 1639;
   const names = new Map(data.items.map(item => [item.name, item.idx]));
   names.set("cokeRocketWorldCup", 30);
   const first = value => Number(String(value).split(",")[0]);
@@ -227,21 +237,21 @@ test("itemmode.json kart tables are the base files overlaid by @cn", { skip: !ha
     .map(row => ({ kart: Number(row.kartId), src: names.get(row.srcIdx), dst: names.get(row.dstIdx),
       p: first(row.probability) }));
   const sort = rows => [...rows].sort((a, b) => a.kart - b.kart || (a.src ?? a.item) - (b.src ?? b.item));
-  assert.deepEqual(data.kartTables.transform, sort(transform));
+  assert.deepEqual(data.kartTables.transform.filter(original), sort(transform));
   const fired = merged("fired2Gain", row => `${row.kartId}|${row.firedItemIdx}`)
     .filter(row => first(row.probability) > 0 && names.has(row.firedItemIdx))
     .map(row => ({ kart: Number(row.kartId), item: names.get(row.firedItemIdx), gain: names.get(row.gainItemIdx),
       p: first(row.probability) }));
-  assert.deepEqual(data.kartTables.fired, sort(fired));
+  assert.deepEqual(data.kartTables.fired.filter(original), sort(fired));
   const firing = merged("firing2Gain", row => `${row.kartId}|${row.firingItemIdx}|${row.gameType ?? ""}`)
     .filter(row => row.gameType === undefined && first(row.probability) > 0 && names.has(row.firingItemIdx))
     .map(row => ({ kart: Number(row.kartId), item: names.get(row.firingItemIdx), gain: names.get(row.gainItemIdx),
       p: first(row.probability) }));
-  assert.deepEqual(data.kartTables.firing, sort(firing));
+  assert.deepEqual(data.kartTables.firing.filter(original), sort(firing));
   const animal = merged("animalBooster", row => row.kartId)
     .map(row => ({ kart: Number(row.kartId), icon: Number(row.iconId ?? 0), p: row.prob === undefined ? 100 : Number(row.prob) }))
     .filter(row => row.p > 0).sort((a, b) => a.kart - b.kart);
-  assert.deepEqual(data.kartTables.animalBooster, animal);
+  assert.deepEqual(data.kartTables.animalBooster.filter(original), animal);
   // Research 13 §0.1: kart 799 keeps its base magnet row, kart 584's transforms are cancelled.
   assert.ok(data.kartTables.transform.some(row => row.kart === 799 && row.src === 5 && row.dst === 103));
   assert.ok(!data.kartTables.transform.some(row => row.kart === 584));
@@ -252,6 +262,24 @@ test("itemmode.json kart tables are the base files overlaid by @cn", { skip: !ha
   }));
 });
 
+test("the new item karts' 25 slot rows survive the export", { skip: !existsSync(exported) }, () => {
+  const { kartTables, threeSlotKarts } = JSON.parse(readFileSync(exported, "utf8"));
+  const newKart = id => id >= 1639 && id <= 1647;
+  const added = row => newKart(row.kart);
+  assert.deepEqual(threeSlotKarts.filter(newKart), [1639, 1641, 1642, 1645, 1646]);
+  assert.deepEqual(kartTables.transform.filter(added), [
+    ...[3, 4, 5, 6, 7, 8, 9, 10, 12, 13].map(src =>
+      ({ kart: 1641, src, dst: src === 7 ? 139 : 36, p: src === 7 ? 100 : 15 })),
+    ...[3, 4, 5, 7, 8, 9, 10, 12, 13, 114].map(src => ({ kart: 1645, src, dst: 6, p: 15 })),
+    { kart: 1646, src: 9, dst: 34, p: 100 },
+  ]);
+  assert.deepEqual(kartTables.fired.filter(added), [
+    { kart: 1642, item: 7, gain: 24, p: 100 }, { kart: 1646, item: 7, gain: 103, p: 30 },
+  ]);
+  assert.deepEqual(kartTables.firing.filter(added), [{ kart: 1642, item: 5, gain: 6, p: 100 }]);
+  assert.deepEqual(kartTables.animalBooster.filter(added), [{ kart: 1646, icon: 266, p: 100 }]);
+});
+
 test("itemmode.json changer tables, track levels and titles are the original ones", { skip: !haveOriginals }, () => {
   const data = JSON.parse(readFileSync(exported, "utf8"));
   for (const [kind, file] of [["indiChanger", "itemProb_indiChanger@zz.bml.xml"], ["teamChanger", "itemProb_teamChanger2@cn.bml.xml"]])
@@ -260,8 +288,13 @@ test("itemmode.json changer tables, track levels and titles are the original one
       name: row.name, top: Number(row.toprank) })), kind);
   const common = path.join(dataFull, "track_common.rho/track@zz.bml.xml");
   const levels = new Map(xmlRows(common, "track").map(row => [row.id, Number(row.level ?? 0)]));
+  levels.set("panda_I01", 0).set("tomb_I11", 0);
   for (const row of xmlRows(common, "track_rvs")) levels.set(`${row.refId}_rvs`, Number(row.level ?? 0));
-  for (const track of data.tracks) assert.equal(track.level, levels.get(track.id), track.id);
+  // Story and training courses can have no entry in the normal difficulty table.
+  for (const track of data.tracks) {
+    const level = taiwanTrack(track.id)?.sourceMetadata?.level ?? levels.get(track.id) ?? 0;
+    assert.equal(track.level, Number(level), track.id);
+  }
   const namemap = xmlRows(path.join(dataFull, "stage_mqGameFinal.rho/title_icons/namemap@zz.bml.xml"), "Title");
   assert.deepEqual(data.titles.map(title => title.name), namemap.map(row => row.name));
   assert.deepEqual(data.titles.filter(title => title.use).map(title => [title.item, title.use]),
@@ -277,17 +310,24 @@ test("itemmode.json passives follow itemTable@cn (kart, pet and character passiv
       "onlyWaterBomb", "lucciItemCube"]], ["pet", ["rocket", "waterfly", "waterBomb", "devil", "snowBomb"]],
     ["character", ["lucciUfo", "lucciMine"]]]) {
       const expected = {};
-      for (const row of xmlRows(cn, tag)) for (const name of attributes) if (row[name] !== undefined && chance(row[name]) > 0)
+      if (tag === "kart") Object.assign(expected, {
+        1639: { mine: 100, banana: 100, waterfly: 80 }, 1642: { waterAngel: 100 }, 1645: { mine: 100, banana: 100 },
+      });
+      const rows = xmlRows(cn, tag);
+      if (tag === "kart") for (const variant of taiwanVehicleVariants)
+        rows.push({ ...variant.sourceItemAttributes, id: String(variant.itemId) });
+      for (const row of rows) for (const name of attributes) if (row[name] !== undefined && chance(row[name]) > 0)
         (expected[row.id] ??= {})[name] = chance(row[name]);
       const got = {};
       for (const [id, values] of Object.entries(data.passives[tag]))
         for (const name of attributes) if (values[name] !== undefined) (got[id] ??= {})[name] = values[name];
       assert.deepEqual(got, expected, tag);
     }
-    // The 46 迅 item karts of the CN capture (research 13 §13).
+    // The 46 original 迅 item karts (research 13 §13) and 5 in the update.
     assert.deepEqual(data.xunKarts, [1513, 1522, 1524, 1526, 1536, 1543, 1548, 1551, 1554, 1555, 1557, 1561, 1563,
       1565, 1567, 1569, 1571, 1573, 1575, 1579, 1581, 1585, 1588, 1590, 1591, 1592, 1593, 1594, 1597, 1600, 1601, 1607,
-      1610, 1612, 1613, 1615, 1620, 1622, 1625, 1627, 1630, 1631, 1633, 1635, 1637, 1638]);
+      1610, 1612, 1613, 1615, 1620, 1622, 1625, 1627, 1630, 1631, 1633, 1635, 1637, 1638,
+      1639, 1641, 1642, 1645, 1646]);
   });
 
 const haveMirror = existsSync(exported) && existsSync(path.join(projectRoot, "mirror/__p3553/archive-index"));

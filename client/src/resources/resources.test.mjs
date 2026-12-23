@@ -14,6 +14,7 @@ import { ArchiveCatalog, decodeArchiveIndex } from "./archive-index.ts";
 import { Sha256, sha256Blob } from "./sha256.ts";
 import { loadLegacyResourceBundle } from "./legacy-adapter.ts";
 import { XYY_TRACK_CONTAINERS } from "./xyy-tracks.ts";
+import { CLIENT_UPDATE_CONTAINERS } from "../codecs/client-update.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const manifestPath = path.join(root, "mirror/__p3553/resources");
@@ -65,7 +66,7 @@ test("真实 p3553 清单和索引相互匹配", async () => {
   // extension: localized UI, city, rebuilt tracks, and the audited TW imports.
   const taiwan = JSON.parse(await readFile(path.join(root,
     "client/tools/taiwan-import/import-manifest.json"), "utf8"));
-  const generated = new Set(["locale_ui.rho", "track_kartcity.rho", ...XYY_TRACK_CONTAINERS,
+  const generated = new Set(["locale_ui.rho", "track_kartcity.rho", ...XYY_TRACK_CONTAINERS, ...CLIENT_UPDATE_CONTAINERS,
     ...taiwan.containers.map(container => container.name)]);
   const extra = manifest.files.filter(file => generated.has(file.name)).length;
   assert.equal(manifest.files.length - extra, 1695);
@@ -86,6 +87,13 @@ test("真实 p3553 清单和索引相互匹配", async () => {
   assert.equal(catalog.rho("boss.rho").source.name, "boss.rho");
   assert.equal(catalog.rho5("datapack1").parts.length, 2);
   assert.equal(catalog.mountManifest.name, "aaa.pk");
+  for (const name of CLIENT_UPDATE_CONTAINERS) {
+    assert.equal(catalog.rho(name).source.name, name);
+    const file = manifest.files.find(entry => entry.name === name);
+    const bytes = await readFile(path.join(root, "mirror/p3553", name));
+    assert.equal(bytes.byteLength, file.size, name);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), file.sha256, name);
+  }
 });
 
 test("清单拒绝错误版本、路径和大小写重复", () => {

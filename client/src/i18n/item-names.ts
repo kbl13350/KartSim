@@ -1,16 +1,17 @@
 import { gameLocale } from "./locale";
-import { itemChineseNameOverrides, itemNameTranslations } from "./catalogs/item-names";
+import { itemChineseNameOverrides, itemNameTranslations, regionalKartSources } from "./catalogs/item-names";
 import sources from "./catalogs/item-name-sources.json";
 import { raceItemNames } from "./catalogs/race-item-names";
 
-/** Canonical CN resource labels, keyed by the unchanged category and item ID. */
-export const itemNameSources: Readonly<Record<string, string>> = sources;
+/** Canonical resource labels, keyed by the unchanged category and item ID. */
+export const itemNameSources: Readonly<Record<string, string>> = { ...sources, ...regionalKartSources };
 
-// Older recordings can contain a displayed English or Korean vehicle title.
+// Recordings and shop exports may contain display names in any locale.
 // Only reverse unique labels: two distinct original items must not be merged.
 const canonicalByTranslation = new Map<string, string | null>();
 for (const [source, labels] of Object.entries(itemNameTranslations)) {
-  for (const label of labels) {
+  const chinese = itemChineseNameOverrides[source];
+  for (const label of chinese ? [...labels, chinese] : labels) {
     const previous = canonicalByTranslation.get(label);
     canonicalByTranslation.set(label, previous === undefined || previous === source ? source : null);
   }
@@ -32,7 +33,8 @@ export function translateItemName(source: string): string {
 /** Keep record summaries independent of the language used while driving. */
 export function canonicalItemName(category: number, itemId: number, source: string): string {
   const known = itemNameSources[`${category}:${itemId}`];
-  if (known && (source === known || itemNameTranslations[known]?.includes(source))) return known;
+  if (known && (source === known || source === itemChineseNameOverrides[known] ||
+    itemNameTranslations[known]?.includes(source))) return known;
   // Unknown/custom resource identities retain their supplied name.
   return source;
 }

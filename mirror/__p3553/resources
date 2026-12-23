@@ -1,6 +1,6 @@
 {
   "version": "p3553",
-  "revision": "51cf8d8bfa3d5898d368c4cb693c671e57b3ae86388e4070e67cce2ada693aa2",
+  "revision": "153d8238f6e9b3e20662412f7c587cc2edf7bd5e56cbad1b03a546007cb1d126",
   "files": [
     {
       "name": "aaa.pk",
@@ -11581,6 +11581,120 @@
       "size": 1884672,
       "mtimeMs": 1793168969469,
       "sha256": "ec8ebeb8d928fca6c94f593d68a082eefd071c5b64e770d0e8753ff2710d64b7"
+    },
+    {
+      "name": "client_update.rho",
+      "size": 1592320,
+      "mtimeMs": 1798046067415,
+      "sha256": "c261e4cc001f9d2360db4062f8449a6f377a5f6549a64293a7424bfc6ceb6c16"
+    },
+    {
+      "name": "kart_xun.rho",
+      "size": 4228608,
+      "mtimeMs": 1798043808488,
+      "sha256": "3c5c63226c9d8d1f1b1d8931abcdb12aa5bf9ff2e2c8073fb48a730d071b9211"
+    },
+    {
+      "name": "theme_panda.rho",
+      "size": 4850432,
+      "mtimeMs": 1798043808690,
+      "sha256": "4c9c74b13b6e1d58380a9e5f5dfaf202954060fbb1f4692548b8b6fe7aa5ae2d"
+    },
+    {
+      "name": "theme_tomb_update.rho",
+      "size": 100352,
+      "mtimeMs": 1798043808694,
+      "sha256": "2c357e790c6abd684f907a313ed56224644041f4328f050d414f5fdd7017db24"
+    },
+    {
+      "name": "sound_bgm_panda.rho",
+      "size": 12491264,
+      "mtimeMs": 1798043809106,
+      "sha256": "1f7a3dc1dba90550f4aedea54fc76fde84b69a743eaccb626c2dca54cf3ed834"
+    },
+    {
+      "name": "dialog2_selectTrackEx_panda.rho",
+      "size": 21760,
+      "mtimeMs": 1798043809113,
+      "sha256": "ece887655c4b51f875f0d57627ebac69af46dc537ba0442d2b5a55feec97b2dd"
+    },
+    {
+      "name": "track_panda_I01.rho",
+      "size": 1284096,
+      "mtimeMs": 1798043809216,
+      "sha256": "85a03e7e72123e841a4cce852563c136facb80b7ae7bf0799afdd44d737c8ae9"
+    },
+    {
+      "name": "track_panda_R02.rho",
+      "size": 915712,
+      "mtimeMs": 1798043809283,
+      "sha256": "3efe352be204793bef1e71557637bf4541acdfdf36ba1a1ed4c7ff99c7593868"
+    },
+    {
+      "name": "track_panda_S01.rho",
+      "size": 1133568,
+      "mtimeMs": 1798043809378,
+      "sha256": "bd9be7ece5223729548603a775489224f2f7ec1902c80a67fdcf41b6664170c5"
+    },
+    {
+      "name": "track_panda_S02.rho",
+      "size": 909312,
+      "mtimeMs": 1798043809450,
+      "sha256": "786cf82b1ffe44b2bffcb43d6fb99fe3e7407c28216e75f64eb05ed73f8b97d3"
+    },
+    {
+      "name": "track_tomb_I11.rho",
+      "size": 966144,
+      "mtimeMs": 1798043809505,
+      "sha256": "a9aeb9f4eb50d645d8e08539d689c7f95fe7f1c5599b3ea6cb6f4fb2937be9ae"
+    },
+    {
+      "name": "track_tomb_R08.rho",
+      "size": 1282048,
+      "mtimeMs": 1798043809613,
+      "sha256": "63430c4dec60dcf48e0447a72df2d1d823572b8b886271f195c26d3e133af2e7"
+    },
+    {
+      "name": "track_tomb_R06_rvs.rho",
+      "size": 866560,
+      "mtimeMs": 1798043809695,
+      "sha256": "158f299cd1020e41274261f33f579c6864410099e17eba22a39a0937cbb6b581"
+    },
+    {
+      "name": "scenario_panda.rho",
+      "size": 10009600,
+      "mtimeMs": 1798046066897,
+      "sha256": "9d0539524c193a951d25e66e23c045660aa7ce0bb0af650510187d6755b7ed73"
+    },
+    {
+      "name": "track_cards.rho",
+      "size": 402432,
+      "mtimeMs": 1798046141272,
+      "sha256": "29147e208f95aa3a7f5c9094b6d4b20ff6b60405baecda26abaefe5fabdca44a"
+    },
+    {
+      "name": "character_wei.rho",
+      "size": 1785600,
+      "mtimeMs": 1798046546220,
+      "sha256": "f53bbad62e35e1de670588412ffd946a8cfa51c48e4d3d82487ccb9922720d46"
+    },
+    {
+      "name": "character_shao.rho",
+      "size": 1751808,
+      "mtimeMs": 1798046546282,
+      "sha256": "692b8122a25daffa29a54ec54dd59e350b3b8186a8985e5be913dba35b326116"
+    },
+    {
+      "name": "character_meibao.rho",
+      "size": 1547008,
+      "mtimeMs": 1798046546337,
+      "sha256": "f1ae3bdab31f92e6630697b0e9dffcd1016a0ea385da8d7e996644d303c9e34a"
+    },
+    {
+      "name": "character_paobao.rho",
+      "size": 1683968,
+      "mtimeMs": 1798046546391,
+      "sha256": "2eba5a9559473cd2e3c9c710cf8325c37d01f17f7b3c6774346485df549a54b7"
     }
   ]
 }

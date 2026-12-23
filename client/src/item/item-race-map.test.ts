@@ -211,6 +211,22 @@ test("real cube placements, skins and hazards of gold_I06, forest_I01, tomb_I05,
   } finally { release(abyss); }
 });
 
+test("the new item tracks load their themed cubes and match the server counts", async () => {
+  for (const [id, count, theme] of [["tomb_I11", 46, "tomb"], ["panda_I01", 39, "panda"]] as const) {
+    const map = await loadMap(id, "item");
+    try {
+      const source = map.itemCubeSource!;
+      assert.equal(source.cubes.length, count, id);
+      assert.equal(source.theme, theme, id);
+      assert.equal(new Set(source.cubes.map(cube => cube.id)).size, count, id);
+      assert.equal(map.admission.ledger.records.some(record => record.decision === "block"), false, id);
+      const fields = await assembleItemFields(map);
+      try { assert.equal(fields?.cubes.count, count, id); }
+      finally { fields?.dispose(); }
+    } finally { release(map); }
+  }
+});
+
 test("trackLocale customItemCube picks the fengshen_dev skin; NaN moving cubes are skipped", async () => {
   const map = await loadMap("fengshen_I03", "item");
   try {
@@ -376,9 +392,8 @@ test("time attack keeps the hazards' carriers and their items as scenery and omi
   } finally { release(map); }
 });
 
-test("the cube field assembles all cubes of factory_I03 into one scene and follows moving cubes", async () => {
+async function assembleItemFields(map: LoadedMap) {
   const { library, formats } = await pipeline();
-  const map = await loadMap("factory_I03", "item");
   const ops: ItemCubeFieldOps<MirrorLibrary> = {
     createObject: () => new Group() as never,
     originalAsset: (archive, path) => uniqueOriginalCoinAsset(archive, path),
@@ -387,7 +402,12 @@ test("the cube field assembles all cubes of factory_I03 into one scene and follo
     loadModel: (data, archive, path, identity, options) => formats.c5(data, archive, path, identity, options),
     routeAudio: () => {},
   };
-  const fields = await loadItemRaceFields(library, map as never, undefined, ops);
+  return loadItemRaceFields(library, map as never, undefined, ops);
+}
+
+test("the cube field assembles all cubes of factory_I03 into one scene and follows moving cubes", async () => {
+  const map = await loadMap("factory_I03", "item");
+  const fields = await assembleItemFields(map);
   try {
     assert.ok(fields);
     const { cubes, hazards } = fields;

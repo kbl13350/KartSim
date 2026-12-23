@@ -13,7 +13,7 @@ const library = indexedTrackLibrary() as TrackLibrary;
 test("the full catalog retains every indexed race model and variant, excluding room scenery", async () => {
   const resources = resourceTracks(library);
   const choices = await timeAttackTrackCatalogAll(library);
-  assert.equal(resources.filter(track => !taiwanTrack(track.id)).length, 559);
+  assert.equal(resources.filter(track => !taiwanTrack(track.id)).length, 566);
   assert.equal(choices.length, resources.length);
   assert.equal(new Set(choices.map(track => track.id)).size, choices.length);
   for (const choice of choices) assert.equal(!!choice.reverse, choice.id.endsWith("_rvs"), choice.id);
@@ -21,8 +21,8 @@ test("the full catalog retains every indexed race model and variant, excluding r
   const paths = new Set(choices.map(track => track.path));
   for (const resource of resources) assert.ok(paths.has(resource.model.virtualPath), resource.id);
   assert.ok(!choices.some(track => /myRoom/i.test(track.path)));
-  assert.equal(choices.filter(track => track.theme === "tomb" && !taiwanTrack(track.id)).length, 24);
-  assert.equal(choices.filter(track => track.resourceCategory && !taiwanTrack(track.id)).length, 188);
+  assert.equal(choices.filter(track => track.theme === "tomb" && !taiwanTrack(track.id)).length, 27);
+  assert.equal(choices.filter(track => track.resourceCategory && !taiwanTrack(track.id)).length, 190);
 });
 
 test("hidden, mission, training, special and variant selections resolve usable race metadata", async () => {
@@ -40,18 +40,18 @@ test("hidden, mission, training, special and variant selections resolve usable r
     assert.match(metadata!.cnTitle!, /自由探索/);
   }
   assert.equal((await trackMetadata(library, "tomb_I02"))?.laps, 3);
-  assert.equal((await trackMetadata(library, "tomb_F01"))?.gameType, "speed");
+  assert.equal((await trackMetadata(library, "tomb_F01"))?.gameType, "item");
   assert.equal((await trackMetadata(library, "tomb_S02"))?.laps, 1);
   assert.equal((await trackMetadata(library, "village_L01_02"))?.resourceCategory, "resource:training");
 });
 
-test("expanded maps stay out of speed random pools; only validated Korea item maps enter item rooms", async () => {
+test("expanded maps stay out of speed random pools; verified CN and Korean item maps enter item rooms", async () => {
   const choices = await library.timeAttackTrackCatalog();
   const extras = new Set(choices.filter(track => track.resourceCategory).map(track => track.id));
   for (const group of await timeAttackRandomTrackGroups(library))
     assert.ok(group.trackIds.every(id => !extras.has(id)), group.id);
   const items = await itemTrackCatalog(library);
-  assert.equal(items.filter(track => !taiwanTrack(track.id)).length, 188);
+  assert.equal(items.filter(track => !taiwanTrack(track.id)).length, 249);
   assert.equal(items.filter(track => taiwanTrack(track.id)).length, 9);
   assert.ok(items.filter(track => taiwanTrack(track.id)).every(track => track.theme === "korea"));
 });
@@ -62,7 +62,7 @@ test("resource categories, original themes and ID searches can all find task map
     searchQuery: "", itemEnabled: true, speedEnabled: true, selectedTheme: "resource:mission" as string | undefined };
   assert.ok(filteredTracks(state).some(track => track.id === "tomb_S02"));
   state.selectedTheme = "tomb";
-  assert.equal(filteredTracks(state).filter(track => !taiwanTrack(track.id)).length, 24);
+  assert.equal(filteredTracks(state).filter(track => !taiwanTrack(track.id)).length, 27);
   state.selectedTheme = undefined;
   state.searchQuery = "TOMB_S02";
   assert.deepEqual(filteredTracks(state).map(track => track.id), ["tomb_S02"]);
@@ -136,7 +136,7 @@ test("mounted workshop maps keep their authored metadata without duplicate resou
     // This is the picker initialization that used to throw on the synthetic custom theme.
     assert.equal(nT([], choices).size, 0);
     assert.equal(expandTrackChoices(choices).length, resourceTracks(mounted).length + 2);
-    assert.equal(resourceTracks(mounted).filter(track => !taiwanTrack(track.id)).length, 559);
+    assert.equal(resourceTracks(mounted).filter(track => !taiwanTrack(track.id)).length, 566);
     for (const summary of summaries) {
       const id = summaryTrackId(summary);
       const entries = choices.filter(choice => choice.id === id);

@@ -6,7 +6,7 @@ import { resourceText } from "../i18n/locale.ts";
 // Stable minified names are retained for behavioral parity.
 
 import { createTrackPickerWindowClass } from "../ui/track-picker-window.ts";
-import { loadTrackPickerWindowAssets, loadTrackCard, loadSelectableTrackCard } from "../ui/track-picker-window-assets.ts";
+import { loadTrackPickerWindowAssets, loadTrackCard, loadSelectableTrackCard, trackPickerImageOwner } from "../ui/track-picker-window-assets.ts";
 import { createSettingsWindowClass } from "../ui/settings-window.ts";
 import { loadSettingsWindowAssets, parseOfficialBgmChoices } from "../ui/settings-window-assets.ts";
 import { ScrollbarController as b6, scrollbarGeometry as uT, dragScrollPosition as qa0, stepScrollPosition as nf, scrollPosition as qv, pointInRectangle as bc } from "../ui/scrollbar.ts";
@@ -2166,7 +2166,7 @@ async function I80(n, e) {
     [o, a, c, l] = await Promise.all([
       et(n, `${r}/trackDifficulty.bml`, s).bytes().then(s2),
       K5(
-        et(n, `dialog2_/selectTrackEx/${i}_1.png`, "dialog2_selectTrackEx.rho"),
+        et(n, `dialog2_/selectTrackEx/${i}_1.png`, trackPickerImageOwner(`${i}_1`)),
       ),
       K5(et(n, `${r}/난이도text@cn.png`, s)),
       K5(et(n, `${r}/난이도원.png`, s)),

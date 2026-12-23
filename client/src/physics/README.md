@@ -359,6 +359,25 @@ adds a source suffix. The spec itself comes from the car's speed-7 row; no
 target-speed baseline numbers are added. This is confirmed by whole-object
 differential assertions, not only source-label comparisons.
 
+## Imported XUN karts
+
+For IDs 1639–1647, `imported-karts.ts` supplies the physics attributes from
+`kart_/<name>/param@cn.xml` to both the garage and race loaders. The garage
+needs a synchronous lookup before it loads a model. Existing CSV rows retain
+priority. The new entries use the same native speeds 4 and 7, default part
+levels and item-race overlay as the p3553 entries. Each model supplies its
+own collision bounds.
+
+The type 4 preset comes from the garage's L tuning table. Type 11 (L时间+)
+on kart 1640 retains its own ID. The client publishes the same acceleration
+and duration levels, minimum gauge, wall charge and charger count as type 6
+(L时间). Until separate server parameters are available, the type 11 preset
+uses type 6's timing and multipliers.
+
+`imported-karts.test.ts` runs all 21 speed/version combinations for each
+kart. With `mirror/p3553/kart_xun.rho` present, it also compares the catalog
+with the mounted XML, exceed settings and local and remote collision bounds.
+
 ## Item-race overlays
 
 `item-race-tuning.ts` adjusts the spec of an item-race (道具赛) kart after the

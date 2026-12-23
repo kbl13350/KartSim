@@ -47,7 +47,7 @@ const ARROW_HEIGHT = 15;
 const ARROW_BOB = 1;
 const ARROW_PERIOD_MS = 1200;
 
-export type LicenseTargetRole = "board" | "iron";
+export type LicenseTargetRole = "board" | "iron" | "racer";
 
 export interface LicenseTarget {
   /** Roster id of the item race (target0…, iron). */
@@ -323,7 +323,7 @@ export class LicenseTargetField {
   private async loadInstances<Archive>(archive: Archive, model: string,
     instances: Array<{ name: string; position: readonly number[]; basis: number[][] }>,
     options: Record<string, unknown>, ops: LicenseTargetOps<Archive>): Promise<Instance[]> {
-    const path = `${FOLDER}/${model}.1s`;
+    const path = model === "target_panda" ? "item/target_panda/target_panda.1s" : `${FOLDER}/${model}.1s`;
     const data = ops.decodeModel(await ops.originalAsset(archive, path).bytes()) as ModelData;
     if (data.root?.kind !== "node") throw new Error(`${path} 必须是独立 Relement。`);
     const root = wrapper(data.root, `license-${model}`, [0, 0, 0], IDENTITY(), []);

@@ -1,6 +1,7 @@
 import type { ArchiveIndex, Rho5ArchiveIndex, RhoArchiveIndex } from "../resources/archive-index";
 import type { ArchiveSource } from "../resources/container-store";
 import { joinPath, requireValue } from "./common";
+import { ClientUpdate, standaloneMount, updateContainerId } from "./client-update";
 import { readMountManifestDetails, type ArchiveMount } from "./mount-manifest";
 import { RhoReader } from "./rho";
 import { Rho5Reader } from "./rho5";
@@ -190,6 +191,8 @@ export class SwQueryIndex {
       const sameKind = candidates.filter(candidate =>
         candidate.sourceKind === reference.sourceKind);
       if (sameKind.length === 1) return sameKind[0];
+      const logical = candidates.filter(candidate => candidate.containerId === reference.containerId);
+      if (logical.length === 1) return logical[0];
     }
     return undefined;
   }
@@ -318,7 +321,10 @@ export async function loadSwWithReadableCodec<T>(
     state.files.push({ ...entry, canonicalPath, virtualPath });
   };
 
+  const update = new ClientUpdate();
+  jobs.sort((a, b) => update.order(a.source.name) - update.order(b.source.name));
   let rhoContainerId = 0;
+  const containerIds = new Map<string, string>();
   for (const { source, mount } of jobs) {
     try {
       const index = rhoIndex.get(source.name.toLowerCase()) ??
@@ -332,20 +338,25 @@ export async function loadSwWithReadableCodec<T>(
           `${source.name} dataHash 与 aaa.pk 不匹配。`);
       }
       const reader = new RhoReader(source, index);
-      const mountPath = mount?.mountPath ?? source.name.replace(/\.rho$/i, "");
+      const key = source.name.toLowerCase();
+      const mountPath = mount?.mountPath ?? standaloneMount(source.name);
       const containerId = `rho:${rhoContainerId++}`;
+      containerIds.set(key, containerId);
       (state.archiveIndexes.rho as RhoArchiveIndex[]).push(index);
       state.archives.push({ name: index.name, type: "Rho",
         version: typeof index.version === "string" ? index.version : "unknown",
         fileCount: reader.files.length, mountPath, partCount: 1 });
       reader.files.forEach((file, sourceOrdinal) => {
+        const path = joinPath(mountPath, file.path);
+        if (update.shadows(path, key)) return;
         const name = typeof (index.files[sourceOrdinal] as { name?: unknown }).name === "string" ?
           (index.files[sourceOrdinal] as { name: string }).name : fileName(file.path);
         const bytes = () => reader.readRecord(file);
         addEntry({ name, extension: extension(name), size: file.size,
-          sourceName: source.name, sourceKind: "rho", containerId,
+          sourceName: source.name, sourceKind: "rho",
+          containerId: updateContainerId(key, path, containerIds) ?? containerId,
           absenceAuthoritative: true, sourceOrdinal, bytes,
-          text: async () => entryText(await bytes()) }, joinPath(mountPath, file.path));
+          text: async () => entryText(await bytes()) }, path);
       });
     } catch (error) {
       state.errors.push(`${source.name}: ${String(error)}`);
@@ -372,6 +383,7 @@ export async function loadSwWithReadableCodec<T>(
         fileCount: reader.files.length, mountPath: "", partCount: parts.length });
       const partIds = [...index.parts].map(part => part.id).sort((a, b) => a - b);
       reader.files.forEach((file, sourceOrdinal) => {
+        if (update.shadows(file.path)) return;
         const part = index.parts.find(item => item.id === file.partId);
         requireValue(part, `${file.path} 指向缺失的分包。`);
         const name = fileName(file.path);

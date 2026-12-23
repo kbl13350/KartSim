@@ -133,9 +133,9 @@ export const ITEM_FX_FAMILY: ReadonlyMap<number, ItemFxFamily> = new Map<number,
   // Missiles and their reskins: 7 rocket, 33 guide, 127 random; 32/102/107/126 gold
   // family, 30 coke (C.4 导弹换皮).
   ...[7, 33, 127, 32, 102, 107, 126, 30].map(idx => [idx, "rocket"] as const),
-  // Slow-and-blind missiles 99/136/131/108 and the lion mask missile 134: no
+  // Slow-and-blind missiles and the lion mask missile 134: no
   // explosion (their Affect has no model), the HUD covers the screen.
-  ...[99, 136, 131, 108, 134].map(idx => [idx, "blindRocket"] as const),
+  ...[99, 136, 131, 108, 134, 139].map(idx => [idx, "blindRocket"] as const),
   [104, "lockdown"], [117, "lockdown"],
   // Water flies (4, 118, 119) and the honey bee (132) fly at the flyer speed.
   ...[4, 118, 119, 132].map(idx => [idx, "fly"] as const),

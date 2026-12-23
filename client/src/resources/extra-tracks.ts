@@ -1,4 +1,5 @@
 import { isCustomTrackId } from "../mapeditor/design";
+import { manualTrackMetadata } from "./manual-tracks";
 import { PRACTICE_SCENE_IDS } from "./practice-scene";
 import type { TrackChoice, TrackLibrary, TrackMetadata, TrackResource } from "./track-catalog";
 import { trackDisplayTitle } from "./track-names";
@@ -59,6 +60,7 @@ export function extraTrackCategory(track: ResourceTrack): ExtraTrackCategory {
 export function resourceTrackMetadata(track: ResourceTrack, source?: TrackMetadata): TrackMetadata {
   const imported = taiwanTrackMetadata(track.id);
   if (imported) return { ...imported, resourceCategory: extraTrackCategory(track) };
+  source = manualTrackMetadata(track.id, source);
   const baseTitle = source?.cnTitle ?? trackDisplayTitle(track.folder, track.folder, "zh-CN");
   const suffix = track.variant && track.variant !== "_rvs" ? ` (${track.variant.replace(/^_/, "")})` : "";
   return {

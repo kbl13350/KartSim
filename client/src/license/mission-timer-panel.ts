@@ -2,6 +2,8 @@ import type { WebGLRenderer } from "three";
 import { T, d5, dn, dt, p2, s2 } from "../generated/formats.js";
 import { U1, fn } from "../generated/library.js";
 import { MISSION_TIMER_WARN_MS, missionTimerDigits } from "./license-race";
+import { ChasePanel } from "../story/chase-panel";
+import { courseReadout, type CourseReadout, type StoryCourseRule } from "../story/story-course";
 
 /**
  * stage_speedIndiGame missionTimer.bml: the time a 驾照考试 step has left,
@@ -36,12 +38,14 @@ function one(root: Node, name: string): Node {
 export class MissionTimerPanel {
   private remaining?: number;
   private readonly overlay = new fn(new Map());
+  private readonly counters = new Map<CourseReadout["panel"], ChasePanel>();
 
   private constructor(private readonly tree: unknown, private readonly window: Node,
     private readonly normal: Node, private readonly red: Node,
-    private readonly digits: Map<Node, number>, private readonly textures: Map<string, unknown>) {}
+    private readonly digits: Map<Node, number>, private readonly textures: Map<string, unknown>,
+    private readonly course?: StoryCourseRule) {}
 
-  static async load(library: MissionTimerLibrary): Promise<MissionTimerPanel> {
+  static async load(library: MissionTimerLibrary, course?: StoryCourseRule): Promise<MissionTimerPanel> {
     const window = s2(await (U1(library, ["stage_/speedIndiGame"], "missionTimer", ".bml") as
       ResourceFile).bytes()) as Node;
     const normal = one(window, "lefttime");
@@ -52,7 +56,17 @@ export class MissionTimerPanel {
     const names = new Set(find(window, node => !!T(node, "texture")).map(node => T(node, "texture") as string));
     const textures = new Map(await Promise.all([...names].sort().map(async name =>
       [name, await p2(await (U1(library, TEXTURE_ROOTS, name) as ResourceFile).bytes())] as const)));
-    return new MissionTimerPanel(d5(window, textures), window, normal, red, digits, textures);
+    const timer = new MissionTimerPanel(d5(window, textures), window, normal, red, digits, textures, course);
+    if (course && !(course.kind === "Delivery" && course.maxCollisions === 0)) {
+      const names: CourseReadout["panel"][] = course.kind === "Delivery" ? ["collisions"]
+        : course.kind === "MaxSpeed" ? ["speed", "passed"] : ["bonus"];
+      await Promise.all(names.map(async name => {
+        try { timer.counters.set(name, await ChasePanel.load(library, name,
+          course.kind === "Delivery" ? course.maxCollisions : undefined)); }
+        catch (error) { console.warn("故事关卡计数面板载入失败", name, error); }
+      }));
+    }
+    return timer;
   }
 
   /** Milliseconds left, or undefined to hide the timer. */
@@ -62,6 +76,7 @@ export class MissionTimerPanel {
 
   reset(): void {
     this.remaining = undefined;
+    for (const counter of this.counters.values()) counter.reset();
     this.overlay.update([], 0);
   }
 
@@ -80,10 +95,17 @@ export class MissionTimerPanel {
     }), this.textures, undefined);
     this.overlay.update(commands, Math.trunc(nowMs) >>> 0);
     this.overlay.render(renderer, width, height);
+    const readout = this.course && courseReadout(this.course, nowMs);
+    if (readout) {
+      const counter = this.counters.get(readout.panel);
+      counter?.set(readout.value);
+      counter?.render(renderer, nowMs, width, height);
+    }
   }
 
   dispose(): void {
     this.reset();
+    for (const counter of this.counters.values()) counter.dispose();
     this.overlay.dispose();
   }
 }

@@ -6,7 +6,7 @@ import { licenseLock, licenseName, channelLicenseWarning } from "../license/lice
 import { licenseErrorMessage, type LicenseState } from "../license/license-api";
 import { tr } from "./locale";
 import { drawTaskbarButton, taskbarButtonLabel, type TaskbarButton, type TaskbarImage } from "../ui/taskbar";
-import { localizeMiniNotice } from "../menus/noticer";
+import { clientUpdateNotice, localizeMiniNotice } from "../menus/noticer";
 import { claimedMessage, rewardTitle, storageLeft } from "../menus/reward-box-screen";
 import { formatMyRoomString, readMyRoomStringBag, type MyRoomHudNode } from "../ui/my-room-hud";
 import { rankedEntries, settingsLabel } from "../timeattack/ready-replays";
@@ -40,6 +40,18 @@ test("tray sprites render whole in all three languages without runtime caption o
       captions.length = 0;
       drawTaskbarButton(context, image, { ...button, name: "messengerButton" });
       assert.equal(captions.length, 0, "icon-only tray buttons retain artwork");
+    });
+  }
+});
+
+test("Yaozhu City update shows the new content and story entry in all three languages", () => {
+  for (const [locale, label] of [["zh-CN", "故事模式"], ["en", "Story Mode"], ["ko", "시나리오"]] as const) {
+    withLocale(locale, () => {
+      const { title, message } = clientUpdateNotice();
+      assert.ok(message.includes(label));
+      assert.deepEqual(message.match(/\d+/g), ["9", "7", "20"]);
+      assert.equal(message.split("|").length, 3);
+      if (locale !== "zh-CN") assert.doesNotMatch(title + message, /[\p{Script=Han}]/u);
     });
   }
 });

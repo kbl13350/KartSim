@@ -1,5 +1,16 @@
 /** Names from scene Msg/mission characterName; never player nicknames or character IDs. */
 export const storySpeakers: Readonly<Record<string, readonly [string, string, string?]>> = {
+  "跑宝": ["Paobao", "파오바오"],
+  "筱": ["Shao", "샤오"],
+  "美宝智能护目镜": ["Meibao’s Smart Goggles", "스마트 메이 고글"],
+  "黑妞、宝宝": ["Dizni and Bazzi", "디지니와 배찌"],
+  "BB机器人": ["BB Bot", "BB봇"],
+  "熊猫机器人": ["Panda Robot", "판다 로봇"],
+  "美宝": ["Meibao", "메이바오"],
+  "威": ["Wei", "웨이"],
+  "皮蛋、黑妞、宝宝": ["Dao, Dizni and Bazzi", "다오, 디지니, 배찌"],
+  "熊猫守卫者": ["Panda Guardian", "판다 가디언"],
+  "领袖黑杰克": ["Boss Black Jack", "대장 블랙잭"],
   "路易": [
     "Louis",
     "루이"

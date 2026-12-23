@@ -11,7 +11,7 @@ func TestBuiltinTrackDirectoryCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Tracks) != 796 || len(d.byID) != 921 {
+	if len(d.Tracks) != 803 || len(d.byID) != 928 {
 		t.Fatalf("coverage %d/%d", len(d.Tracks), len(d.byID))
 	}
 	korea := 0

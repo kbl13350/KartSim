@@ -37,6 +37,7 @@ export const storyDialogueLoaders: Readonly<Record<string, () => Promise<StoryDi
   "chapter_nymph": () => import("./chapter_nymph").then(module => module.default),
   "chapter_olympos": () => import("./chapter_olympos").then(module => module.default),
   "chapter_olympos2": () => import("./chapter_olympos2").then(module => module.default),
+  "chapter_panda": () => import("./chapter_panda").then(module => module.default),
   "chapter_penguin": () => import("./chapter_penguin").then(module => module.default),
   "chapter_pirate": () => import("./chapter_pirate").then(module => module.default),
   "chapter_sword": () => import("./chapter_sword").then(module => module.default),

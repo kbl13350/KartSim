@@ -1,3 +1,5 @@
+import { restoreStoryCheckpoint, type StoryCourseTrack } from "../story/story-course";
+
 interface CheckpointPose { surface: string }
 
 interface CheckpointPhysics {
@@ -9,7 +11,7 @@ interface CheckpointPhysics {
   warpPosition(position: unknown): void;
 }
 
-interface CheckpointTrack {
+interface CheckpointTrack extends Partial<StoryCourseTrack> {
   warpRouteToSection(physics: CheckpointPhysics, section: number): void;
   prepareCurrentSectionReset(physics: CheckpointPhysics): CheckpointPose;
   commitCurrentSectionReset(physics: CheckpointPhysics): void;
@@ -18,6 +20,7 @@ interface CheckpointTrack {
 export interface CheckpointResetStage {
   host: {
     session: {
+      selection?: unknown;
       speedResetState: unknown;
       coordinator?: { synchronizePositionAnchor(): void };
     };
@@ -48,7 +51,10 @@ export function advanceCheckpointReset(
   host.kartView.root.visible = dependencies.kartVisible(host.session.speedResetState, nowMs);
   for (const action of transition.actions) {
     if (action === "complete-checkpoint-pose") {
-      const pose = host.getTrack().prepareCurrentSectionReset(host.getPhysics());
+      const track = host.getTrack();
+      const physics = host.getPhysics();
+      restoreStoryCheckpoint(host.session.selection, track, physics);
+      const pose = track.prepareCurrentSectionReset(physics);
       const tag = `${pose.surface}:in:next`;
       if (pose.surface && !host.getPhysics().canHandleRouteSurfaceTag(tag)) {
         throw new Error(`reset surface event ${pose.surface} 的 listener lifecycle 尚未闭合。`);

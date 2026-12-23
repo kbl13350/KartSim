@@ -2,6 +2,7 @@
 
 import type { BinaryXmlNode } from "../codecs/binary-xml";
 import { attribute } from "../codecs/binary-xml";
+import { UPDATE_TABLES } from "../codecs/client-update";
 import { resourceText, tr } from "../i18n/locale";
 import { EXTRA_TRACK_CATEGORIES } from "../resources/extra-tracks";
 import { THEME_TITLES } from "../resources/resource-groups";
@@ -14,6 +15,11 @@ const selectTrackDirectory = "dialog2_/selectTrackEx";
 const selectTrackOwner = "dialog2_selectTrackEx.rho";
 const monocoqueOwner = "gui_monocoque.rho";
 const fontOwner = "gui_font.rho";
+
+/** The new theme images ship separately from the base picker. */
+export function trackPickerImageOwner(token: string): string {
+  return /^panda_[1-4]$/.test(token) ? "dialog2_selectTrackEx_panda.rho" : selectTrackOwner;
+}
 
 export interface TrackPickerResource {
   virtualPath: string;
@@ -177,9 +183,10 @@ function uniqueResource(library: TrackPickerResourceLibrary, path: string): Trac
 }
 
 function ownedResource(library: TrackPickerResourceLibrary, path: string,
-  owner: string): TrackPickerResource {
+  owner: string, alternateOwner?: string): TrackPickerResource {
   const source = uniqueResource(library, path);
-  if (source.sourceKind !== "rho" || source.sourceName.toLowerCase() !== owner.toLowerCase())
+  const actual = source.sourceName.toLowerCase();
+  if (source.sourceKind !== "rho" || (actual !== owner.toLowerCase() && actual !== alternateOwner?.toLowerCase()))
     throw new Error(`${path} 必须来自 ${owner}。`);
   return source;
 }
@@ -196,7 +203,7 @@ function imageResource(library: TrackPickerResourceLibrary, token: string): Trac
   const candidates = token.endsWith("@zz") ? [token.slice(0, -3) + "@cn", token] : [token];
   for (const name of candidates) {
     const source = optionalOwnedResource(library,
-      `${selectTrackDirectory}/${name}.png`, selectTrackOwner);
+      `${selectTrackDirectory}/${name}.png`, trackPickerImageOwner(name));
     if (source) return source;
   }
   throw new Error(`P3528 SelectTrackEx 缺少图片 ${token}。`);
@@ -323,7 +330,8 @@ function configuredThemes(config: BinaryXmlNode, strings: Map<string, string>): 
     const id = attribute(node, "id");
     if (!id || id === "1025") return [];
     const key = themeStringKey(node, id);
-    return [{ id, title: strings.get(key) ?? id, icon: attribute(node, "icon") ?? id }];
+    const title = strings.get(key) ?? (id === "panda" ? tr("熊猫") : id);
+    return [{ id, title, icon: attribute(node, "icon") ?? id }];
   });
 }
 
@@ -406,7 +414,7 @@ export async function loadTrackPickerWindowAssets(library: TrackPickerResourceLi
     selectedTheme, favoriteMark, difficultyLabel, difficulty,
     reverseStamp, frame, textButtonFrame, closeButton, definitions, noticeIcon] =
     await Promise.all([
-      ownedResource(library, `${selectTrackDirectory}/config@cn.bml`, selectTrackOwner)
+      ownedResource(library, `${selectTrackDirectory}/config@cn.bml`, selectTrackOwner, UPDATE_TABLES)
         .bytes().then(dependencies.parseBml),
       ownedResource(library, `${selectTrackDirectory}/selectTrackEx_stringBag.bml`, selectTrackOwner)
         .bytes().then(dependencies.parseBml),
@@ -442,7 +450,7 @@ export async function loadTrackPickerWindowAssets(library: TrackPickerResourceLi
     .filter(id => !configured.some(theme => theme.id === id))
     .flatMap(id => {
       const source = optionalOwnedResource(library,
-        `${selectTrackDirectory}/${imageName(id, 1, false)}.png`, selectTrackOwner);
+        `${selectTrackDirectory}/${imageName(id, 1, false)}.png`, trackPickerImageOwner(imageName(id, 1, false)));
       if (!source) return [];
       return [decodeTrackPickerImage(source, dependencies).then(icon => ({
         // Omitted themes may only have a Korean StringBag fallback in the CN

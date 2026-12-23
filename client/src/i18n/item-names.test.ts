@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { itemDisplayName, itemNameSources, translateItemName, raceItemDisplayName } from "./item-names";
+import { canonicalItemName, itemDisplayName, itemNameSources, translateItemName, raceItemDisplayName } from "./item-names";
 import { itemNameTranslations, itemChineseNameOverrides } from "./catalogs/item-names";
 import { raceItemNames } from "./catalogs/race-item-names";
 import { type GameLocale } from "./locale";
@@ -27,9 +27,9 @@ async function locale<T>(value: GameLocale, run: () => T | Promise<T>): Promise<
 
 const rawShop = JSON.parse(readFileSync(new URL("../../../server-go/internal/data/economy/catalog.json", import.meta.url), "utf8"));
 
-test("all 6,651 original item identities have complete EN/KO names and preserve model/format tokens", async () => {
-  assert.equal(Object.keys(itemNameSources).length, 6651);
-  assert.equal(new Set(Object.values(itemNameSources)).size, 6587);
+test("all catalog item identities have complete EN/KO names and preserve model/format tokens", async () => {
+  assert.equal(Object.keys(itemNameSources).length, 7532);
+  assert.equal(new Set(Object.values(itemNameSources)).size, 7467);
   for (const [key, source] of Object.entries(itemNameSources)) {
     const pair = itemNameTranslations[source];
     assert.ok(pair, `${key}: ${source}`);
@@ -47,6 +47,11 @@ test("all 6,651 original item identities have complete EN/KO names and preserve 
       const expected = lang === "zh-CN" ? itemChineseNameOverrides[source] ?? source
         : itemNameTranslations[source]![lang === "en" ? 0 : 1];
       assert.equal(itemDisplayName(category!, id!), expected, key);
+      const chinese = itemChineseNameOverrides[source];
+      if (chinese) {
+        assert.equal(itemDisplayName(category!, id!, chinese), expected, key);
+        assert.equal(canonicalItemName(category!, id!, chinese), source, key);
+      }
     }
   });
 });
@@ -56,7 +61,7 @@ test("shop index translates all server names while API data, resource IDs and of
   const original = structuredClone(catalog);
   for (const lang of ["zh-CN", "en", "ko"] as const) await locale(lang, () => {
     const index = new ShopIndex(catalog);
-    assert.equal(index.entries.length, 6035);
+    assert.equal(index.entries.length, 6917);
     for (const entry of index.entries) {
       const source = catalog.items[entry.order]!;
       assert.equal(entry.item.name, itemDisplayName(source.category, source.itemId, source.name));
@@ -68,6 +73,36 @@ test("shop index translates all server names while API data, resource IDs and of
       assert.ok(entry.search.includes(entry.item.name.toLowerCase()));
     }
     assert.deepEqual(catalog, original);
+  });
+});
+
+test("TW and restored karts retain their regional identity in the garage and replays", async () => {
+  const karts = parseShopCatalog(rawShop).items.filter(row => row.category === 3 && row.itemId >= 50000);
+  assert.equal(karts.length, 867);
+  for (const lang of ["zh-CN", "en", "ko"] as const) await locale(lang, () => {
+    for (const { itemId, name } of karts) {
+      const label = itemDisplayName(3, itemId);
+      assert.equal(label, itemDisplayName(3, itemId, name));
+      assert.equal(canonicalItemName(3, itemId, label), name);
+      if (lang === "zh-CN") assert.equal(label, name);
+      else assert.equal(label.endsWith(" (TW)"), name.endsWith("(台服)"));
+    }
+    assert.equal(itemDisplayName(3, 55005, "自定义名称(台服)"), "自定义名称(台服)");
+  });
+});
+
+test("new XUN karts and Yaozhu paint keep their shop IDs and canonical replay names", async () => {
+  const items = parseShopCatalog(rawShop).items.filter(({ category, itemId }) =>
+    (category === 2 && itemId === 98) || (category === 3 && itemId >= 1639 && itemId <= 1647));
+  assert.equal(items.length, 10);
+  for (const lang of ["en", "ko"] as const) await locale(lang, () => {
+    for (const { category, itemId, name } of items) {
+      const display = itemDisplayName(category, itemId);
+      assert.equal(itemNameSources[`${category}:${itemId}`], name);
+      assert.equal(display, itemDisplayName(category, itemId, name));
+      assert.equal(canonicalItemName(category, itemId, display), name);
+      if (category === 3) assert.match(display, / XUN$/);
+    }
   });
 });
 
@@ -115,12 +150,14 @@ test("garage, inventory and reward labels share translations without changing eq
 });
 
 test("race item names retain native Korean and internal engine keys", async () => {
-  assert.equal(Object.keys(raceItemNames).length, 118);
+  assert.equal(Object.keys(raceItemNames).length, 119);
   for (const lang of ["zh-CN", "en", "ko"] as const) await locale(lang, () => {
     assert.equal(raceItemDisplayName("waterFly", "水苍蝇"),
       lang === "zh-CN" ? "水苍蝇" : lang === "en" ? "Water Wisp" : "물파리");
     assert.equal(raceItemDisplayName("foxTailRocket", "狐尾导弹"),
       lang === "zh-CN" ? "狐尾导弹" : lang === "en" ? "Fox-Tail Missile" : "여우꼬리 미사일");
+    assert.equal(raceItemDisplayName("cashPlusRocket", "炫金导弹"),
+      lang === "zh-CN" ? "炫金导弹" : lang === "en" ? "Cash Plus Missile" : "캐시플러스 미사일");
     assert.equal(raceItemDisplayName("custom", "Custom"), "Custom");
   });
 });

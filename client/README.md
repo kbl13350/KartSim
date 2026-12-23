@@ -34,7 +34,7 @@ npm run verify
 ./run-built.sh
 ```
 
-打包版默认地址为 <http://127.0.0.1:8781/>。`dist/` 中的资源目录是指向 `../mirror` 的相对符号链接，因此应连同本工程和镜像一起使用；它并不是独立的 3.49 GiB 离线安装包。可以给 `run-built.sh` 传入端口号。构建最后为 JS、CSS、wasm 等文件旁边生成 `.gz` 副本（约 6.4 MiB → 1.2 MiB），部署时由 Nginx 的 `gzip_static` 直接发送，见 `server-go/README.md` 的 Nginx 示例；`run-built.sh` 不使用它们。
+打包版默认地址为 <http://127.0.0.1:8781/>。`dist/` 中的资源目录是指向 `../mirror` 的相对符号链接，因此应连同本工程和镜像一起使用；它并不是独立的 4.44 GiB 离线安装包。可以给 `run-built.sh` 传入端口号。构建最后为 JS、CSS、wasm 等文件旁边生成 `.gz` 副本（约 6.4 MiB → 1.2 MiB），部署时由 Nginx 的 `gzip_static` 直接发送，见 `server-go/README.md` 的 Nginx 示例；`run-built.sh` 不使用它们。
 
 ## 界面语言
 

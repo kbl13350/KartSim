@@ -634,7 +634,16 @@
     {"category":"speed","categoryTitle":"竞速车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1636","internalId":"whiteKnightXUN","itemId":1636,"title":"光明骑士 迅"},
     {"category":"item","categoryTitle":"道具车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1637","internalId":"waveXUN","itemId":1637,"title":"音律 迅"},
     {"category":"item","categoryTitle":"道具车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1638","internalId":"rabbit2XUN","itemId":1638,"title":"玉兔 迅"},
+    {"category":"item","categoryTitle":"道具车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1639","internalId":"magmaXUN","itemId":1639,"title":"熔岩 迅"},
     {"category":"item","categoryTitle":"道具车","engineGrade":1,"engineTitle":"PRO引擎以下","id":"catalog:3:164","internalId":"anycall1","itemId":164,"title":"三星 M618 PRO"},
+    {"category":"speed","categoryTitle":"竞速车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1640","internalId":"AstraXUN_diamond","itemId":1640,"title":"阿斯特拉：钻石 迅"},
+    {"category":"item","categoryTitle":"道具车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1641","internalId":"AstraXUN_gold","itemId":1641,"title":"阿斯特拉：金晶 迅"},
+    {"category":"item","categoryTitle":"道具车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1642","internalId":"strollerXUN","itemId":1642,"title":"婴儿车 迅"},
+    {"category":"speed","categoryTitle":"竞速车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1643","internalId":"hobbyhorseXUN","itemId":1643,"title":"摇摇木马 迅"},
+    {"category":"speed","categoryTitle":"竞速车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1644","internalId":"bamboocarXUN","itemId":1644,"title":"耀竹飞车 迅"},
+    {"category":"item","categoryTitle":"道具车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1645","internalId":"bambooboardXUN","itemId":1645,"title":"耀竹飞板 迅"},
+    {"category":"item","categoryTitle":"道具车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1646","internalId":"rudolfXUN_gold","itemId":1646,"title":"黄金驯鹿 迅"},
+    {"category":"speed","categoryTitle":"竞速车","engineGrade":9,"engineTitle":"迅引擎","id":"catalog:3:1647","internalId":"redsheepXUN","itemId":1647,"title":"红羊车 迅"},
     {"category":"item","categoryTitle":"道具车","engineGrade":1,"engineTitle":"PRO引擎以下","id":"catalog:3:165","internalId":"anycall1_s","itemId":165,"title":"三星M618 Pro S型"},
     {"category":"item","categoryTitle":"道具车","engineGrade":1,"engineTitle":"PRO引擎以下","id":"catalog:3:166","internalId":"anycall1_a","itemId":166,"title":"三星M618 Pro W型"},
     {"category":"item","categoryTitle":"道具车","engineGrade":2,"engineTitle":"SR引擎","id":"catalog:3:167","internalId":"freezer1","itemId":167,"title":"freezer1 (167)"},
@@ -2418,5 +2427,5 @@
     {"category":"system","categoryTitle":"系统练习车","engineGrade":7,"engineTitle":"X引擎","id":"system:legacyPracticeX","internalId":"practiceX","itemId":0,"systemKey":"legacyPracticeX","title":"练习用卡丁车 X"},
     {"category":"system","categoryTitle":"系统练习车","engineGrade":8,"engineTitle":"V1引擎","id":"system:practiceKart","internalId":"practiceV1","itemId":0,"systemKey":"practiceKart","title":"练习用卡丁车 V1"}
   ],
-  "version": "44b4e5159843bb976e996445aad96802351e28d391c3b3688306ab2c1ce22535"
+  "version": "4af4956ff13338bc93bdbcb930869ee232ddf42f3380095c72bd43434e6644f8"
 }

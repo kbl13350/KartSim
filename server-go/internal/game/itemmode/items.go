@@ -72,6 +72,7 @@ const (
 	AbyssBarricade   = 135 // 龙卷风
 	PantherRocket    = 136 // 黑豹导弹
 	Talisman         = 137 // 符咒
+	CashPlusRocket   = 139 // 炫金导弹
 )
 
 // TargetRule is how the server picks an item's targets at use
@@ -299,7 +300,7 @@ func init() {
 		FoxTailRocket: missile(0, shieldAndAngel),
 		TigerRocket:   missile(0, shieldAndAngel), PantherRocket: missile(0, shieldAndAngel),
 		DeliveryRocket: missile(0, shieldAndAngel), DinoClawRocket: missile(0, shieldAndAngel),
-		LionMaskRocket: missile(0, shieldAndAngel),
+		LionMaskRocket: missile(0, shieldAndAngel), CashPlusRocket: missile(0, shieldAndAngel),
 		// The lockdown field around the target slows the opponents in it.
 		LockdownRocket: {target: TargetAimed, speed: missileSpeed, etaState: "Use", hit: hitOpponents, blocks: shieldAndAngel, field: true},
 		BlockRocket:    {target: TargetAimed, speed: missileSpeed, etaState: "Use", hit: hitOpponents, blocks: shieldAndAngel, field: true},

@@ -589,5 +589,10 @@ export const raceItemNames: Readonly<Record<string, readonly [string, string, st
     "符咒",
     "Talisman",
     "부적"
+  ],
+  "cashPlusRocket": [
+    "炫金导弹",
+    "Cash Plus Missile",
+    "캐시플러스 미사일"
   ]
 };

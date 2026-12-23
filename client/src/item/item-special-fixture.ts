@@ -6,7 +6,7 @@ import {
 } from "./item-catalog";
 
 /**
- * The 49 special items of ITEM_MODE.md C.4 (idx, name, item.rho folder,
+ * The special items of ITEM_MODE.md C.4 (idx, name, item.rho folder,
  * variant base) as the phase-3 research registry gives them
  * (`special-item-registry.json`; cokeRocketWorldCup has no idx and is left
  * out). The item catalog owns the authoritative registry and the behaviours;
@@ -64,6 +64,7 @@ export const SPECIAL_ITEM_ROWS: ReadonlyArray<{ idx: number; name: string; folde
   { idx: 135, name: "abyssBarricade", folder: "abyssBarricade", base: 0 },
   { idx: 136, name: "pantherRocket", folder: "pantherRocket", base: 0 },
   { idx: 137, name: "talisman", folder: "talisman", base: 0 },
+  { idx: 139, name: "cashPlusRocket", folder: "cashPlusRocket", base: 0 },
 ];
 
 /** Missing original sounds of the special items and their stand-ins (ITEM_MODE.md C.4). */

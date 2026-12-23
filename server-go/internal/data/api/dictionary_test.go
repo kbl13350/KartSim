@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"kartsim/internal/data/datatest"
 )
@@ -31,14 +32,15 @@ func TestDictionaryNeedsLogin(t *testing.T) {
 }
 
 func TestDictionaryAPI(t *testing.T) {
-	h := newHarness(t, harnessOptions{mysql: true})
+	clock := newFakeClock(time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC))
+	h := newHarness(t, harnessOptions{mysql: true, now: clock.now})
 	id, nickname, token := h.messengerUser()
 	auth := bearerHeader(token)
 
 	var body dictionaryBody
 	h.get("/api/dictionary", auth).expect(t, http.StatusOK, "").json(t, &body)
-	if body.Nickname != nickname || !body.Owner || len(body.Categories) != 10 || body.Total != 3684 ||
-		body.Collected != 0 || body.Claimable != 0 || body.KartGrades["1638"] != 13 {
+	if body.Nickname != nickname || !body.Owner || len(body.Categories) != 10 || body.Total != 3698 ||
+		body.Collected != 0 || body.Claimable != 0 || body.KartGrades["1647"] != 13 {
 		t.Fatalf("empty dictionary %s %v %d %d %d %d", body.Nickname, body.Owner, len(body.Categories), body.Total,
 			body.Collected, body.Claimable)
 	}

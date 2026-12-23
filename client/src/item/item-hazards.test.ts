@@ -17,10 +17,16 @@ function movable(name: string, ordinal: number, attributes: Record<string, strin
     property: property(attributes), object: { kind: "node", name } };
 }
 
-const radii: Record<number, number> = { [ItemIdx.banana]: 2, [ItemIdx.mine]: 2, [ItemIdx.waterMine]: 10,
-  [ItemIdx.forceZone]: 3 };
-const catalog = { get: (idx: number) => radii[idx] === undefined ? undefined
-  : { behaviour: { radius: radii[idx] } } } as unknown as ItemCatalog;
+const definitions: Record<number, { folder: string; behaviour: { radius: number } }> = {
+  [ItemIdx.banana]: { folder: "banana", behaviour: { radius: 2 } },
+  [ItemIdx.mine]: { folder: "mine", behaviour: { radius: 2 } },
+  [ItemIdx.waterMine]: { folder: "waterMine", behaviour: { radius: 10 } },
+  [ItemIdx.forceZone]: { folder: "forceZone", behaviour: { radius: 3 } },
+};
+const catalog = {
+  get: (idx: number) => definitions[idx],
+  has: (path: string) => path === "item/mine/item01_trans.1s",
+} as unknown as ItemCatalog;
 
 function model(objects: ItemTrackObject[]): ItemTrackModel {
   return { root: { kind: "track", trackObjects: objects } };
@@ -28,7 +34,7 @@ function model(objects: ItemTrackObject[]): ItemTrackModel {
 
 test("hazard sources read type, radius, model and onlyItemGame from the movables", () => {
   const source = createItemHazardSource(model([
-    movable("banana", 1, { type: "banana" }),
+    movable("banana", 1, { type: "banana", model: "item01_trans" }),
     movable("mine", 2, { type: "mine", model: "item01_trans", size: "3.0" }),
     movable("hidden", 3, { type: "mineHidden" }),
     movable("water", 4, { type: "waterMine", onlyItemGame: "true" }),

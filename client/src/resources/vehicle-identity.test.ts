@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 
 import { Rho5Reader } from "../codecs/rho5";
+import { standaloneMount } from "../codecs/client-update";
+import { joinPath } from "../codecs/common";
 import type { ArchiveSource } from "./container-store";
 import type { Rho5ArchiveIndex } from "./archive-index";
 import { taiwanVehicles } from "./taiwan-vehicles";
@@ -151,9 +153,9 @@ function indexedVehicleFiles(): VehicleResource[] {
   };
   const files: VehicleResource[] = [];
   index.rho.forEach((archive, ordinal) => {
-    const mount = archive.name.replace(/\.rho$/i, "");
+    const mount = standaloneMount(archive.name);
     for (const record of archive.files) {
-      const virtualPath = `${mount}/${record.path}`;
+      const virtualPath = joinPath(mount, record.path);
       const name = record.path.split("/").at(-1)!;
       files.push({ virtualPath, canonicalPath: virtualPath, name,
         extension: name.split(".").at(-1)!.toLowerCase(),
@@ -176,7 +178,8 @@ test("真实 p3553 车辆档案索引筛选出的可驾驶模型与原版一致"
   const originalModels = original.vehicleAssets();
   const authoredModels = authored.vehicleAssets();
   assert.deepEqual(authoredModels, originalModels);
-  assert.equal(authoredModels.length, 1096);
+  assert.equal(authoredModels.filter(model => model.sourceName !== "kart_xun.rho").length, 1096);
+  assert.equal(authoredModels.filter(model => model.sourceName === "kart_xun.rho").length, 9);
   assert.deepEqual(await authored.vehicleCatalog(), await original.vehicleCatalog());
   assert.ok(authoredModels.some(model => model.virtualPath.includes("kart_")));
 });

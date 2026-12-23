@@ -5895,7 +5895,7 @@ async function writeIfChanged(filename, contents) {
   contents = applyDeathmatchCompatibility(filename, contents);
   if (filename === "ui.js") {
     contents = contents.replace("loadTrackPickerWindowAssets, loadTrackCard }",
-      "loadTrackPickerWindowAssets, loadTrackCard, loadSelectableTrackCard }")
+      "loadTrackPickerWindowAssets, loadTrackCard, loadSelectableTrackCard, trackPickerImageOwner }")
       .replace("K5(O80(n, e))", "loadSelectableTrackCard(n, e, { decodePng: p2 })")
       .replace("loadTrackCard: (library, path) => loadTrackCard(library, path,",
         "loadTrackCard: (library, path) => loadSelectableTrackCard(library, path,");
@@ -6099,6 +6099,15 @@ function applyBrawlPatches(name, source) {
 }
 // ---- end brawl(lobby) -----------------------------------------------------
 
+// Register the imported theme in texture lookup, READY and saved favourites.
+const pandaThemePatches = new Map([
+  ["formats", ['    "fengshen",', '    "fengshen",\n    "panda",']],
+  ["library", ['  "fengshen",', '  "fengshen",\n  "panda",']],
+  ["world", ["    fengshen: 35,", "    fengshen: 35,\n    panda: 36,"]],
+  ["ui", ['et(n, `dialog2_/selectTrackEx/${i}_1.png`, "dialog2_selectTrackEx.rho")',
+    'et(n, `dialog2_/selectTrackEx/${i}_1.png`, trackPickerImageOwner(`${i}_1`))']],
+]);
+
 const generated = [];
 function addLegacyTachometerLayout(source) {
   const before = "  const r = s2(await i[0].bytes()),\n    s = new Set(),";
@@ -6133,6 +6142,12 @@ for (const name of order) {
   if (name === "world") text = addHouseShellState(text);
   text = applyItemLobbyPatches(name, text); // item-mode(lobby)
   text = applyBrawlPatches(name, text); // brawl(lobby)
+  if (pandaThemePatches.has(name)) {
+    const [before, after] = pandaThemePatches.get(name);
+    assert(text.includes(before) && text.indexOf(before) === text.lastIndexOf(before),
+      `Panda theme patch target in ${name}.js is missing or ambiguous.`);
+    text = text.replace(before, () => after);
+  }
   const filename = `${name}.js`;
   text = await writeIfChanged(filename, text);
   generated.push({

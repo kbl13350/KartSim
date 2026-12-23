@@ -49,7 +49,7 @@ export interface RaceHudStage {
   host: {
     session: {
       lifecycle: { bestLapMs: number | null };
-      ghosts: Array<{ name?: string }>;
+      ghosts: Array<{ name?: string; eliminated?: boolean }>;
       rankColors?: unknown[];
       localName?: string;
       warpHud?: { hidden: boolean };
@@ -97,12 +97,12 @@ export function rankBoardValues(
       lap: 0,
       progress: host.getTrack().getRouteState(host.getPhysics()).distance,
     },
-    ...host.session.ghosts.map((ghost, index) => ({
+    ...host.session.ghosts.flatMap((ghost, index) => ghost.eliminated ? [] : [{
       id: `ghost${index}`,
       name: "",
       lap: 0,
       progress: stage.ghostRouteProgress.distance(ghost),
-    })),
+    }]),
   ];
   const ranked = dependencies.rankParticipants(participants);
   const player = ranked.find(participant => participant.id === "player");

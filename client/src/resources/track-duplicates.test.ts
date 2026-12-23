@@ -55,7 +55,8 @@ test("the full mounted catalog retains every settlement/replay ID after picker d
   const library = indexedTrackLibrary() as TrackLibrary;
   const all = await timeAttackTrackCatalogAll(library);
   const selected = await library.timeAttackTrackCatalog();
-  assert.equal(all.length, 921);
+  assert.equal(all.length, 928);
+  assert.equal(selected.length, 803);
   for (const track of all) {
     const original = findTrackChoice(selected, track.id);
     assert.equal(original?.id, track.id, track.id);

@@ -78,7 +78,7 @@ const (
 const metersPerCareerUnit = 100
 
 // MaxTheme is the largest career themeId.
-const MaxTheme = 35
+const MaxTheme = 36
 
 // RaceCounter names the counter of races of one kind, class and theme
 // (0 when the track's theme is unknown).

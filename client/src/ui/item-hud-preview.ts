@@ -16,6 +16,7 @@
 
 import { PerspectiveCamera, WebGLRenderer } from "three";
 import { RhoReader } from "../codecs/rho";
+import { ClientUpdate, UPDATE_TABLES } from "../codecs/client-update";
 import { Rho5Reader } from "../codecs/rho5";
 import { T, d5, dn, dt, j2, l5, lt, p2, s2, y9 } from "../generated/formats.js";
 import { Iw, Rw, Sw, U1, fn } from "../generated/library.js";
@@ -31,7 +32,7 @@ import { ITEM_HUD_FONT_FAMILY } from "./item-hud-text";
 import { buildItemSlotCommands, loadItemSlotDefinition, type ItemSlotDependencies } from "./item-slot-hud";
 import { itemSlotInput } from "./multiplayer-race-hud";
 
-const containers = ["item.rho", "stage_common.rho", "stage_speedIndiGame.rho",
+const containers = [UPDATE_TABLES, "item.rho", "stage_common.rho", "stage_speedIndiGame.rho",
   "gui_windowTemplate.rho", "gui_font.rho"];
 const dataPacks = ["DataPack1"];
 
@@ -63,6 +64,7 @@ function decodeText(bytes: Uint8Array): string {
 
 /** `stage_speedIndiGame.rho` → `stage_/speedIndiGame/`, `item.rho` → `item/`. */
 function folderOf(container: string): string {
+  if (container === UPDATE_TABLES) return "";
   const stem = container.replace(/\.rho$/i, "");
   const split = stem.indexOf("_");
   return split < 0 ? `${stem}/` : `${stem.slice(0, split + 1)}/${stem.slice(split + 1)}/`;
@@ -107,7 +109,9 @@ async function loadLibrary(): Promise<PreviewLibrary> {
         () => reader.read(record.path)));
     }
   }
-  return new Sw({ files, archives: [], errors: [], warnings: [], region: "cn",
+  const update = new ClientUpdate();
+  return new Sw({ files: files.filter(file => !update.shadows(file.canonicalPath, file.sourceName)),
+    archives: [], errors: [], warnings: [], region: "cn",
     manifestAvailable: false, manifestMountPaths: new Set(),
     archiveIndexes: { rho: [], rho5: [] } }) as unknown as PreviewLibrary;
 }
@@ -248,6 +252,7 @@ async function main(): Promise<void> {
       extras.push({ until: from + durationMs, apply: (state, t) => apply(state, t, from) });
     });
   const overlays: Array<[ItemHudOverlayKind, string, number]> = [["tiger", "老虎", 4000],
+    ["cashPlus", "炫金", 4000],
     ["panther", "黑豹", 4000], ["delivery", "特快", 4000], ["dinoClaw", "恐龙爪", 4000], ["lion", "舞狮", 2000],
     ["honey", "蜜蜂", 4000], ["oil", "废油", 2000], ["darkCloud", "黑云", 10000]];
   for (const [kind, label, ms] of overlays)

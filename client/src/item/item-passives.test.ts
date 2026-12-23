@@ -40,6 +40,9 @@ test("the real itemTable: base kml overlaid by @cn per (tag, id), first numbers 
   // CN re-assigns 572 (base tank1) to pumpkin2 with onlyWaterBomb; 571 is the CN tank1.
   assert.deepEqual(table.attributes("kart", 572), { onlyWaterBomb: "40" });
   assert.deepEqual(table.attributes("kart", 571), { mine: "100", banana: "100" });
+  assert.equal(racerPassives(table, ids({ kart: 1639 })).kart.waterfly, 80);
+  assert.equal(racerPassives(table, ids({ kart: 1642 })).kart.waterAngel, 100);
+  assert.equal(racerPassives(table, ids({ kart: 1645 })).kart.siren, 100);
 
   const kart826 = racerPassives(table, ids({ kart: 826 }));
   assert.equal(kart826.kart.eatMine, true);
@@ -61,6 +64,7 @@ test("the real special booster table: base rows overlaid by @cn, -1 disables", a
   assert.deepEqual(rows.get(112), { kartId: 112, iconId: 266, prob: -1 }); // @cn :3 cancels base :8
   assert.equal(animalBoosterIcon(rows, 112), undefined);
   assert.equal(animalBoosterIcon(rows, 250), 241);                          // 黄金龙车SR
+  assert.equal(animalBoosterIcon(rows, 1646), 266);                         // 黄金驯鹿 迅
   assert.equal(animalBoosterIcon(rows, 97), 97);                            // base, no prob = 100
   assert.equal(animalBoosterIcon(rows, 1), undefined);
 });

@@ -3,6 +3,7 @@ import { parseKartSpecCsv, speedType, vehicleId, type KartSpecRow } from "./csv"
 import { applyDefaultExceed } from "./default-exceed";
 import { KART_FIELDS, PART_LOCK_FIELDS, type KartField, type PartLockField } from "./fields";
 import { createBodyParamSpec, type BodyParamInput } from "./body-param";
+import { importedKartSpec } from "./imported-karts";
 import { speedBaseline } from "./speed-baseline";
 import { applyManagedVehicleSpec, managedVehicleOverrides } from './managed-vehicle';
 import { restorePcVehicleParameters } from './pc-vehicle-parameters';
@@ -72,8 +73,10 @@ export class VehicleSpecCatalog {
     this.overrides = overrides instanceof Map ? Object.fromEntries(overrides) : overrides;
   }
 
-  private find(key: string): KartSpecRow | undefined {
-    return this.captured.get(key) ?? this.supplemental.get(key);
+  private find(id: number, speed: number): VehicleSpecResult | undefined {
+    const key = `${id}:${speed}`;
+    const row = this.captured.get(key) ?? this.supplemental.get(key);
+    return row ? this.result(id, speed, key, row) : importedKartSpec(id, speed);
   }
 
   private applyLauncherOverride(id: number, speed: number, spec: VehicleSpec, source: string): VehicleSpecResult {
@@ -120,19 +123,16 @@ export class VehicleSpecCatalog {
       return { spec: createBodyParamSpec(regional.body, 7, "国服"),
         source: `${regional.source}:${regional.sourceInternalId}:BodyParam+speed-baseline:${version}:${speedKey}` };
     }
-    const directKey = `${id}:${speedKey}`;
-    const direct = version === "国服" ? this.find(directKey) : undefined;
-    if (direct) return this.result(id, speed, directKey, direct);
+    const direct = version === "国服" ? this.find(id, speed) : undefined;
+    if (direct) return direct;
 
     requireVersion(version, speed);
-    const standardKey = `${id}:7`;
-    const standard = this.find(standardKey);
-    if (!standard) throw new Error(`kartspec.csv has no vehicle ${id}`);
-    const base = this.result(id, 7, standardKey, standard);
+    const base = this.find(id, 7);
+    if (!base) throw new Error(`kartspec.csv has no vehicle ${id}`);
     return { ...base, source: `${base.source}+speed-baseline:${version}:${speedKey}` };
   }
 
-  /** `JI`: ordinary cars use CSV; system cars use their own BodyParam resource. */
+  /** `JI`: ordinary cars use the catalog; system cars use their own BodyParam resource. */
   createVehicleParameters(vehicle: VehicleIdentity, speed: number,
     body?: BodyParamInput, version: SpeedVersion = "国服"): VehicleSpecResult {
     return applyManagedVehicleSpec(this.withPcBase(this.createBaseParameters(vehicle, speed, body, version),

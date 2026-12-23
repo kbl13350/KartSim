@@ -20,7 +20,7 @@ const directory = JSON.parse(fs.readFileSync(new URL('../../server-go/internal/d
 const details = JSON.parse(fs.readFileSync(new URL('../../server-go/internal/data/economy/vehicle-details.json', import.meta.url)));
 const itemMode = JSON.parse(fs.readFileSync(new URL('../../server-go/internal/game/itemmode/itemmode.json', import.meta.url)));
 const passives = await loadItemPassiveTable(library);
-assert.equal(garage.karts.length, 2416);
+assert.equal(garage.karts.length, 2425);
 assert.equal(directory.vehicles.length, garage.karts.length);
 assert.equal(details.vehicles.length, garage.karts.length);
 assert.equal(server.size, garage.karts.filter(row => row.itemId).length);

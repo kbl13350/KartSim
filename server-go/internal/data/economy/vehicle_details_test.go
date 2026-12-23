@@ -7,7 +7,7 @@ func TestVehicleDetailsCoverageAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(data.Vehicles) != 2416 || len(data.MetadataFields) != 13 || len(data.PhysicsFields) != 90 {
+	if len(data.Vehicles) != 2425 || len(data.MetadataFields) != 13 || len(data.PhysicsFields) != 90 {
 		t.Fatalf("coverage: %d/%d/%d", len(data.Vehicles), len(data.MetadataFields), len(data.PhysicsFields))
 	}
 	for _, vehicle := range data.Vehicles {

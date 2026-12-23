@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 
 import { formatDocument } from "./economy-export/canonical.mjs";
 import { loadResourceLibrary, parseNormalizedXml, uniqueBytes } from "./economy-export/resource-library.mjs";
+import { timeAttackTrackCatalogAll } from "../src/resources/track-catalog.ts";
 import { careerRows, emblemIds, trackThemes } from "./career-export/careers.mjs";
 import { dictionaryRows } from "./career-export/dictionary.mjs";
 
@@ -48,7 +49,8 @@ const parseXmlAt = async canonical =>
 const emblems = emblemIds(await parseXmlAt(SOURCES.emblems), problem);
 const duplicates = [];
 const careers = careerRows(await parseXmlAt(SOURCES.careers), new Set(emblems), problem, duplicates);
-const themes = trackThemes(await library.timeAttackTrackCatalog(), problem);
+// Count races on settlement aliases even when the picker groups their names.
+const themes = trackThemes(await timeAttackTrackCatalogAll(library), problem);
 
 const document = formatDocument({
   generatedFrom: `client/tools/export-career-data.mjs over mirror/${manifest.version} ` +

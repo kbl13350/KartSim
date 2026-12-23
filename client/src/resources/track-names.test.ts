@@ -8,6 +8,7 @@ import { featuredEntries, loadReplayMenu } from "../timeattack/ready-replays";
 import { mapCatalog, timeAttackRandomTrackNames, timeAttackTrackCatalog, trackTitles,
   type TrackLibrary, type TrackMetadata, type TrackResource } from "./track-catalog";
 import { trackDisplayTitle } from "./track-names";
+import { MANUAL_ITEM_TRACKS, MANUAL_TRACKS } from "./manual-tracks";
 
 const locales: GameLocale[] = ["zh-CN", "en", "ko"];
 const villageTitles = ["城镇 高速公路", "Village Highway", "빌리지 고가의 질주"];
@@ -32,7 +33,8 @@ test("all server tracks and every named resource track have complete display nam
     tracks: Array<{ id: string; title: string }>;
   };
   assert.ok(server.tracks.length >= 371);
-  assert.equal(Object.keys(trackNames).length, 380);
+  for (const id of [...MANUAL_TRACKS, ...MANUAL_ITEM_TRACKS])
+    assert.ok(trackNames[id.replace(/_rvs$/, "")], id);
   for (const track of server.tracks) {
     assert.equal(trackDisplayTitle(track.id, track.title, "zh-CN"), track.title, track.id);
     if (!(track.id.replace(/_rvs$/i, "") in trackNames)) continue;

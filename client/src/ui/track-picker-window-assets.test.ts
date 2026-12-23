@@ -112,7 +112,7 @@ function withFakeBrowser<T>(run: () => Promise<T>): Promise<T> {
   return run().finally(() => Object.assign(target, previous));
 }
 
-type Fault = "none" | "random-image" | "missing-main" | "duplicate-main" |
+type Fault = "none" | "panda" | "random-image" | "missing-main" | "duplicate-main" |
   "wrong-config-owner" | "missing-random-theme" | "invalid-xml" | "extra-korea";
 
 function fixture(fault: Fault = "none") {
@@ -120,6 +120,7 @@ function fixture(fault: Fault = "none") {
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   const config = node("Config", {}, [node("themeTabOrder", {}, [
+    ...(fault === "panda" ? [node("theme", { id: "panda" })] : []),
     node("theme", { id: "mabi", icon: "mabiIcon" }),
     ...(fault === "missing-random-theme" ? [] : [
       node("theme", { id: "1024", icon: "randomIcon" }),
@@ -177,8 +178,11 @@ function fixture(fault: Fault = "none") {
       // Baseline fixtures only contain the configured native themes. Missing
       // optional artwork probes are separate from the native request parity.
       const supplemental = Object.keys(THEME_TITLES).some(id => path === `dialog2_/selectTrackEx/${id}_1.png`);
-      if (supplemental && !(fault === "extra-korea" && path.endsWith("/korea_1.png"))) return [];
+      if (supplemental && !(fault === "panda" && /\/(?:panda|transFormer)_1\.png$/.test(path)) &&
+          !(fault === "extra-korea" && path.endsWith("/korea_1.png"))) return [];
       requests.push(`candidate:${path}`);
+      if (fault === "panda" && path.endsWith("config@cn.bml")) return [source(path, "client_update.rho")];
+      if (fault === "panda" && path.endsWith("panda_1.png")) return [source(path, "dialog2_selectTrackEx_panda.rho")];
       if (fault === "missing-main" && path.endsWith("trackSelect_img_mainBG.png")) return [];
       if (fault === "random-image" && path.includes("popup_bg_tracklist_title.png")) return [];
       if (path.endsWith("@cn.png") || path.endsWith("@zz.png") || path.endsWith(".png") ||
@@ -279,6 +283,19 @@ test("Korea artwork outside the packaged tab order is available only for a candi
     assert.equal(added.at(-1)?.icon, assets.supplementalThemes?.[0]?.icon);
     assert.equal(added.at(-1)?.title, "韩国");
     assert.deepEqual(trackPickerThemesForTracks(assets.themes, [], assets.supplementalThemes), assets.themes);
+  }));
+
+test("updated picker loads Panda and restores the Transformers tab for mounted tracks", async () =>
+  withFakeBrowser(async () => {
+    const { library, dependencies, requests } = fixture("panda");
+    const { assets } = await loadTrackPickerWindowAssets(library, [], dependencies);
+    assert.deepEqual(assets.themes.map(theme => theme.id), ["panda", "mabi", "maple"]);
+    assert.equal(assets.themes[0]?.title, "熊猫");
+    const tracks = [{ id: "transFormer_R01", title: "赛博坦", theme: "transFormer", gameType: "speed" }];
+    const tabs = trackPickerThemesForTracks(assets.themes, tracks, assets.supplementalThemes);
+    assert.equal(tabs.find(theme => theme.id === "transFormer")?.title, "变形金刚");
+    assert.ok(requests.includes("bytes:dialog2_/selectTrackEx/transFormer_1.png"));
+    assert.ok(requests.includes("bytes:dialog2_/selectTrackEx/panda_1.png"));
   }));
 
 test("missing and duplicate required resources reject as in the release", async () =>

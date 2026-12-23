@@ -1,4 +1,5 @@
 import { storyRaceOf } from "../story/story-race";
+import { courseTimeLimit } from "../story/story-course";
 
 /**
  * The 驾照考试 time limit inside a race: the mission timer counts the step's
@@ -41,7 +42,8 @@ export function licenseRemainingMs(limitMs: number, raceMs: number): number {
 /** Show the time left and fail the race when it runs out. No-op without a time limit. */
 export function updateLicenseTimer(stage: LicenseTimerStage, rawNowMs: number): void {
   const { host } = stage;
-  const limit = storyRaceOf(host.session.selection)?.timeLimitMs;
+  const story = storyRaceOf(host.session.selection);
+  const limit = courseTimeLimit(story?.course, story?.timeLimitMs ?? 0);
   if (!limit || limit <= 0) return;
   const lifecycle = host.session.lifecycle;
   const started = lifecycle.startAtMs !== 0;

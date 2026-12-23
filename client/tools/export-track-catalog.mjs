@@ -4,6 +4,7 @@
 import { readFileSync, openSync, readSync, closeSync, statSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
+import { ClientUpdate, standaloneMount, updateContainerId } from "../src/codecs/client-update.ts";
 import { RhoReader } from "../src/codecs/rho.ts";
 import { Rho5Reader } from "../src/codecs/rho5.ts";
 import { mapAssets, trackMetadataCatalog, trackTitles, timeAttackTrackCatalog, timeAttackTrackCatalogAll } from "../src/resources/track-catalog.ts";
@@ -34,11 +35,17 @@ export function indexedTrackLibrary() {
   const files = [];
   const relevant = name => /^track.*\.1s$/i.test(name) ||
     /^(track@zz|trackLocale@cn|randomTrack@cn)\.bml$/i.test(name);
-  for (const archive of index.rho) {
+  const update = new ClientUpdate();
+  const containers = new Map(index.rho.map(archive => [archive.name.toLowerCase(), archive.name]));
+  for (const archive of index.rho.sort((a, b) => update.order(a.name) - update.order(b.name))) {
     let reader;
     for (const entry of archive.files.filter(entry => relevant(entry.name))) {
-      const virtualPath = `${archive.name.replace(/\.rho$/i, "")}/${entry.path}`;
-      files.push({ ...entry, virtualPath, canonicalPath: virtualPath, sourceName: archive.name,
+      const virtualPath = [standaloneMount(archive.name), entry.path].filter(Boolean).join("/");
+      // Mirror Sw's merged table precedence and logical sibling ownership.
+      const canonicalPath = virtualPath.replace(/^track_common\//i, "track_/common/");
+      if (update.shadows(canonicalPath, archive.name)) continue;
+      const containerId = updateContainerId(archive.name.toLowerCase(), canonicalPath, containers) ?? archive.name;
+      files.push({ ...entry, virtualPath, canonicalPath, containerId, sourceName: archive.name,
         bytes: () => (reader ??= new RhoReader(source(archive.name), archive)).read(entry.path) });
     }
   }
@@ -46,9 +53,10 @@ export function indexedTrackLibrary() {
     let reader;
     for (const entry of group.files) {
       const name = entry.path.split("/").at(-1);
-      if (!relevant(name)) continue;
+      if (!relevant(name) || update.shadows(entry.path)) continue;
       files.push({ name, extension: name.split(".").at(-1).toLowerCase(),
         virtualPath: entry.path, canonicalPath: entry.path, sourceName: group.name,
+        containerId: `rho5:${group.name.toLowerCase()}`,
         bytes: () => (reader ??= new Rho5Reader(group, group.parts.map(part => source(part.name)))).read(entry.path) });
     }
   }
@@ -59,7 +67,7 @@ export function indexedTrackLibrary() {
     findSibling(path, names) {
       const original = files.find(entry => entry.virtualPath === path);
       const directory = path.slice(0, path.lastIndexOf("/") + 1).toLowerCase();
-      return names.flatMap(name => files.filter(entry => entry.sourceName === original?.sourceName &&
+      return names.flatMap(name => files.filter(entry => entry.containerId === original?.containerId &&
         entry.virtualPath.toLowerCase() === `${directory}${name.toLowerCase()}`))[0];
     },
   };

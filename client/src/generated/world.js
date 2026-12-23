@@ -4108,6 +4108,7 @@ const ha0 = {
     mabi: 33,
     maple: 34,
     fengshen: 35,
+    panda: 36,
   },
   da0 = new Map([
     ["gold_S02", 457835184],

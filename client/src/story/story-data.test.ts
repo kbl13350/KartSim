@@ -87,7 +87,7 @@ test("比赛定义：计时与影子对决", () => {
   ]), "CheckPoint");
   assert.deepEqual(checkPoint, { kind: "CheckPoint", fixedKartId: 888, fixedCharId: undefined,
     track: "village_S01", laps: 1, timeLimitMs: 15_000, speed: 7, rival: undefined,
-    chase: undefined });
+    course: { kind: "TimeCheckPoint", times: [13000, 14000] }, chase: undefined });
 
   const tracing = readStoryMission(node("Root", {}, [
     node("BaseParam", { gameSpeed: "0" }),

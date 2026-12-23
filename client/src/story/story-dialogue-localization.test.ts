@@ -22,9 +22,9 @@ function withLocale(locale: string, run: () => void): void {
   }
 }
 
-test("all 54 source chapter groups have complete dialogue translations", async () => {
+test("all 55 source chapter groups have complete dialogue translations", async () => {
   const entries = Object.entries(storyDialogueLoaders);
-  assert.equal(entries.length, 54);
+  assert.equal(entries.length, 55);
   const texts = new Map<string, readonly [string, string, string?]>();
   let chapterEntries = 0;
   let chineseRepairs = 0;
@@ -52,16 +52,16 @@ test("all 54 source chapter groups have complete dialogue translations", async (
       if (translations[2]) assert.ok(storyChineseCorrectionChapters.has(chapter), chapter);
     }
   }
-  assert.equal(chapterEntries, 12690);
-  assert.equal(texts.size, 12131);
+  assert.equal(chapterEntries, 12948);
+  assert.equal(texts.size, 12388);
   assert.equal(chineseRepairs, 17);
   assert.deepEqual([...storyChineseCorrectionChapters].sort(), ["chapter1", "chapter_maple"]);
   assert.equal(createHash("sha256").update(JSON.stringify([...texts.keys()].sort())).digest("hex"),
-    "1a0d5807a6252e4321ca090894c742bfb9aa155cadcf31de02a7bae9511d7bf5");
+    "89d8c6f43ea489ffcbcabfc6156c85d4816dd19b0c7de0083bdd65cd09c17238");
 });
 
-test("all 445 built-in speakers and rivals have names in three languages", () => {
-  assert.equal(Object.keys(storySpeakers).length, 445);
+test("all 456 built-in speakers and rivals have names in three languages", () => {
+  assert.equal(Object.keys(storySpeakers).length, 456);
   for (const source of Object.keys(storySpeakers)) {
     for (const locale of ["zh-CN", "en", "ko"] as const) {
       const translated = storySpeakerText(source, locale);

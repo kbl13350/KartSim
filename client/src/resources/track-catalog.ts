@@ -2,7 +2,7 @@ import { extraTrackChoices, resourceTracks, resourceTrackMetadata, type ExtraTra
 import { trackMetadataOverride } from "./track-overrides";
 import { attribute, decodeBinaryXml, type BinaryXmlNode } from "../codecs/binary-xml";
 import { customItemTrackChoices, customMapMetadata, customTrackChoices } from "../mapeditor/custom-tracks";
-import { isCustomTrackId } from "../mapeditor/design";
+import { MANUAL_ITEM_TRACKS } from "./manual-tracks";
 import { XYY_TRACK_TITLES } from "./xyy-tracks";
 import { trackDisplayTitle } from "./track-names";
 import { taiwanTrack, taiwanTrackMetadata, TAIWAN_ITEM_TRACK_IDS } from "./taiwan-tracks";
@@ -83,7 +83,7 @@ const THEMES = [
   "factory", "pirate", "fairy", "moonhill", "gold", "china", "castle", "nymph",
   "mechanic", "xyy", "wkc", "brodi", "park", "beach", "transFormer",
   "jurassic", "world", "nemo", "sword", "god", "abyss", "camelot",
-  "olympos", "korea", "mabi", "maple", "fengshen",
+  "olympos", "korea", "mabi", "maple", "fengshen", "panda",
 ] as const;
 
 function folderName(path: string): string {
@@ -429,7 +429,7 @@ export function itemTrackSelectable(metadata: TrackMetadata, rule?: TrackLocaleR
  * Tracks of 道具赛 rooms (ITEM_MODE.md 2). A reverse track needs its
  * trackLocale@cn `track_rvs` row, which lists the region's reverse tracks.
  */
-export async function itemTrackCatalog(library: TrackLibrary): Promise<TrackChoice[]> {
+async function standardItemTracks(library: TrackLibrary): Promise<TrackChoice[]> {
   const rules = await trackLocaleRules(library);
   const release = await resolveTrackCatalog(library,
     metadata => itemTrackSelectable(metadata, rules.tracks.get(metadata.id)) ? "item" : undefined,
@@ -438,6 +438,16 @@ export async function itemTrackCatalog(library: TrackLibrary): Promise<TrackChoi
   // folders are unmounted. Use the verified TW choices with their exact paths.
   release.push(...extraTrackChoices(library, await library.trackMetadataCatalog(), release)
     .filter(track => TAIWAN_ITEM_TRACK_IDS.has(track.id) && track.gameType === "item"));
+  return release;
+}
+
+export async function itemTrackCatalog(library: TrackLibrary): Promise<TrackChoice[]> {
+  const release = await standardItemTracks(library);
+  // The exact CN models below also have item cubes. Keep them out of the
+  // regional random pool, alongside manually selected workshop maps.
+  release.push(...extraTrackChoices(library, await library.trackMetadataCatalog(), release)
+    .filter(track => MANUAL_ITEM_TRACKS.has(track.id))
+    .map(track => ({ ...track, gameType: "item" as const })));
   // 地图工坊：已发布、带道具箱的地图（server-go/MAPS.md）
   const custom = customItemTrackChoices().filter(choice =>
     library.findSibling(choice.path, ["track.1s"]) !== undefined);
@@ -542,7 +552,7 @@ export async function itemRandomTrackGroups(library: TrackLibrary): Promise<Rand
   if (!random) return [];
   const root = decodeBinaryXml(await random.bytes());
   // 自制地图不进随机池：游戏节点只从官方道具赛道里抽。
-  const catalog = (await itemTrackCatalog(library)).filter(track => !isCustomTrackId(track.id));
+  const catalog = await standardItemTracks(library);
   const importedReverse = catalog.filter(track => track.reverse &&
     TAIWAN_ITEM_TRACK_IDS.has(track.id)).map(track => track.id);
   return randomTrackGroupsFromBml(root, catalog)

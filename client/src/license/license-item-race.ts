@@ -24,8 +24,9 @@ import {
 } from "../input/item-input";
 import { ItemIdx, type ItemCatalog } from "../item/item-catalog";
 import type { ItemTrackModel } from "../item/item-cube-source";
-import { loadItemCubeField, type ItemCubeField, type ItemPairWorld } from "../item/item-cubes";
-import { itemCatalogFor, loadItemGameTrackSources } from "../item/item-race-map";
+import { loadItemCubeField, type ItemCubeField, type ItemPairWorld, type ItemWorldMatrix } from "../item/item-cubes";
+import { createItemHazardField, type ItemHazardField } from "../item/item-hazards";
+import { itemCatalogFor, loadItemGameTrackSources, type ItemGameTrackSources } from "../item/item-race-map";
 import { ItemRaceController, type ItemRacePhysics } from "../item/item-race-controller";
 import { loadItemRacePresenter } from "../item/item-race-presenter";
 import type { ItemPresenterPose, ItemRacePresenter } from "../item/item-race-presenter-contract";
@@ -130,7 +131,10 @@ export interface LicenseItemHost {
   };
   warpNext?: { blocksDriving?(): boolean };
   drivingInput?: { setSteeringInverted?(enabled: boolean): void; setForwardReverseSwap?(enabled: boolean): void };
-  getTrack?(): { sampleRoute?(vehicle: object, lookahead: number): LicenseRouteSample } | undefined;
+  getTrack?(): {
+    sampleRoute?(vehicle: object, lookahead: number): LicenseRouteSample;
+    getRouteState?(vehicle: object): { distance: number };
+  } | undefined;
 }
 
 /** The local kart of an item step: the item mode members of AL. */
@@ -149,6 +153,9 @@ export interface LicenseItemRaceLoad {
   trackId: string;
   /** The decoded course (cubes and target dummies). */
   model: ItemTrackModel & { root: { trackObjects: unknown[] } };
+  /** The item map provides animated cubes and hazards for the hologram course. */
+  sources?: ItemGameTrackSources;
+  worldMatrix?: ItemWorldMatrix;
   environment: unknown;
   stageBinding: unknown;
   audioContext?: unknown;
@@ -203,6 +210,8 @@ export class LicenseItemRace {
   private suspended = false;
   private started = false;
   private clearPending = false;
+  private hazards?: ItemHazardField;
+  private createHazards?: () => ItemHazardField;
   private trapped = false;
   private readonly fired = new Set<string>();
   private readonly hints: string[] = [];
@@ -241,7 +250,7 @@ export class LicenseItemRace {
   static async load(options: LicenseItemRaceLoad): Promise<LicenseItemRace> {
     const { library, spec, physics } = options;
     const warn = options.warn ?? (() => undefined);
-    const sources = await loadItemGameTrackSources(library as Library, options.model, options.trackId);
+    const sources = options.sources ?? await loadItemGameTrackSources(library as Library, options.model, options.trackId);
     const catalog = sources.catalog;
     const plan = licenseItemPlan(spec, catalog);
     const disposables: Array<{ dispose(): void }> = [];
@@ -250,14 +259,16 @@ export class LicenseItemRace {
         spec.setup, options.environment, options.stageBinding, modelOps as never);
       disposables.push(targets);
       const cubes = sources.cubes.cubes.length ? await loadItemCubeField(library, sources.cubes,
-        options.environment, options.stageBinding, options.audioContext as never, undefined, {
+        options.environment, options.stageBinding, options.audioContext as never, options.worldMatrix, {
           createObject: () => new Group(), ...modelOps, decodeAudio: Q9, routeAudio: S9,
         } as never) : undefined;
       if (cubes) disposables.push(cubes);
       // The effects and icons of what this step can show: its own items and the scripted attacks.
-      const shown = new Set<number>([...plan.startSlots, ItemIdx.waterFly, ItemIdx.waterBomb, ItemIdx.devil,
+      const shown = new Set<number>(spec.ai?.config.items ?? [...plan.startSlots,
+        ItemIdx.waterFly, ItemIdx.waterBomb, ItemIdx.devil,
         ItemIdx.shield, ItemIdx.magnet, ...(plan.changeTo !== undefined ? [plan.changeTo] : []),
         ...(plan.cubeItem !== undefined ? [plan.cubeItem] : [])]);
+      if (options.sources) for (const hazard of sources.hazards.hazards) shown.add(hazard.itemIdx);
       const narrowed = { ...catalog, items: catalog.items.filter(item => shown.has(item.idx)) };
       let presenter: ItemRacePresenter | undefined;
       try {
@@ -278,7 +289,13 @@ export class LicenseItemRace {
         itemIds: [...shown],
       });
       disposables.push(hud);
-      return new LicenseItemRace(spec, plan, catalog, physics, targets, cubes, presenter, hud, options.trackId);
+      const race = new LicenseItemRace(spec, plan, catalog, physics, targets, cubes, presenter, hud, options.trackId);
+      if (options.sources && sources.hazards.hazards.length) {
+        race.createHazards = () => createItemHazardField(sources.hazards, options.worldMatrix);
+        await presenter?.trackHazards?.(sources.hazards.hazards, id => race.hazards?.position(id))
+          .catch(error => warn(`赛道陷阱未能载入：${String(error)}`));
+      }
+      return race;
     } catch (error) {
       for (const owner of disposables.reverse()) owner.dispose();
       throw error;
@@ -286,6 +303,7 @@ export class LicenseItemRace {
   }
 
   private target(id: string): LicenseTarget | undefined {
+    if (this.spec.ai?.target.id === id) return this.spec.ai.target;
     return this.targets.targets.find(target => target.id === id);
   }
 
@@ -313,6 +331,9 @@ export class LicenseItemRace {
     this.fired.clear();
     this.hints.length = 0;
     this.targets.reset();
+    const ai = this.spec.ai;
+    ai?.reset();
+    const targets = ai ? [ai.target] : this.targets.targets;
     this.objectiveMet = !this.targets.targets.some(target => target.role === "board");
     // The race judges the step on these (ready-license.ts).
     this.spec.progress.objective = this.objectiveMet;
@@ -325,16 +346,21 @@ export class LicenseItemRace {
       ...(this.plan.changeTo !== undefined ? { changeTo: this.plan.changeTo } : {}),
       now: () => this.nowMs,
       position: () => ({ ...this.physics.body.position }),
-      targets: this.targets.targets,
+      targets,
+      ...(ai ? {
+        draw: () => ai.draw(),
+        ahead: () => ai.ahead ? ai.target : undefined,
+        resolveHit: (_target: LicenseTarget, itemId: number) => ai.hit(itemId, this.catalog.get(itemId)!.behaviour),
+      } : {}),
       onTargetHit: (target, itemId) => this.targetHit(target, itemId),
-      landing: itemId => this.catalog.get(itemId)?.behaviour.family === "waterBomb" ? this.lobPoint() : undefined,
+      landing: itemId => !ai && this.catalog.get(itemId)?.behaviour.family === "waterBomb" ? this.lobPoint() : undefined,
     });
     this.controller = new ItemRaceController({
       playerId: LICENSE_PLAYER,
       roster: [
         { playerId: LICENSE_PLAYER, name: "", team: null },
-        ...this.targets.targets.map(target => ({ playerId: target.id, name: target.name, team: null })),
-        { playerId: ATTACKER, name: "海盗船长", team: null },
+        ...targets.map(target => ({ playerId: target.id, name: target.name, team: null })),
+        ...(ai ? [] : [{ playerId: ATTACKER, name: "海盗船长", team: null }]),
       ],
       teamRace: false,
       trackId: this.trackId,
@@ -349,8 +375,7 @@ export class LicenseItemRace {
       toLocalMs: serverMs => serverMs,
       now: () => this.nowMs,
       changers: { ...this.plan.changers, itemArmed: false },
-      aimRangeM: LICENSE_AIM_RANGE,
-      pull: LICENSE_PULL,
+      ...(ai ? {} : { aimRangeM: LICENSE_AIM_RANGE, pull: LICENSE_PULL }),
       ...(this.presenter ? { presenter: this.presenter } : {}),
       log: (message, error) => console.warn(`驾照道具：${message}`, error ?? ""),
     });
@@ -393,6 +418,10 @@ export class LicenseItemRace {
   private attach(world: ItemPairWorld): void {
     this.cubes?.attach(world, () => ({ ...this.physics.body.position }), this.collecting,
       cubeId => this.controller.cube(cubeId));
+    this.hazards?.dispose();
+    this.hazards = this.createHazards?.();
+    this.hazards?.attach(world, () => ({ ...this.physics.body.position }),
+      () => this.collecting() && !this.physics.itemEffects?.immune, hit => this.controller.hazard(hit));
   }
 
   private targetHit(target: LicenseTarget, itemId: number): void {
@@ -429,6 +458,8 @@ export class LicenseItemRace {
     this.route = track?.sampleRoute ? lookahead => track.sampleRoute!(this.physics, lookahead) : undefined;
     host.drivingInput?.setSteeringInverted?.(effects?.steeringInverted === true);
     host.drivingInput?.setForwardReverseSwap?.(effects?.forwardBackSwapped === true);
+    if (this.racing) this.spec.ai?.update(now - lifecycle.startAtMs, now, this.physics.body.position,
+      track?.getRouteState?.(this.physics)?.distance ?? 0, this.catalog, this.cubes, this.authority, this.presenter);
     this.controller.update(now);
     this.authority.update(now);
     // 逃脱水炸弹: the 좌우연타 (mash left/right) hint when the bubble closes on the kart.
@@ -440,6 +471,7 @@ export class LicenseItemRace {
   /** One rendered frame, after the track scene update. */
   present(camera: unknown, width: number, height: number): void {
     if (this.disposed) return;
+    this.hazards?.update(this.nowMs);
     this.cubes?.update(this.nowMs, camera, width, height);
     this.targets.update(this.nowMs, camera, width, height, {
       viewer: this.physics.body.position,
@@ -548,6 +580,7 @@ export class LicenseItemRace {
     this.object.removeFromParent();
     this.presenter?.dispose();
     this.cubes?.dispose();
+    this.hazards?.dispose();
     this.targets.dispose();
     this.hud?.dispose();
   }

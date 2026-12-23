@@ -11,7 +11,7 @@ func TestBuiltinVehicleDirectoryCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Vehicles) != 2416 || len(d.byID) != 2416 {
+	if len(d.Vehicles) != 2425 || len(d.byID) != 2425 {
 		t.Fatalf("coverage %d/%d", len(d.Vehicles), len(d.byID))
 	}
 	counts := map[string]int{}
@@ -22,8 +22,35 @@ func TestBuiltinVehicleDirectoryCoverage(t *testing.T) {
 			t.Fatalf("unresolvable vehicle %s", row.ID)
 		}
 	}
-	if counts["speed"] != 1526 || counts["item"] != 886 || counts["system"] != 4 {
+	if counts["speed"] != 1530 || counts["item"] != 891 || counts["system"] != 4 {
 		t.Fatalf("categories %v", counts)
+	}
+}
+
+func TestVehicleTanksCoverAllModelsAndPreserveOriginalCapacity(t *testing.T) {
+	d, err := DefaultVehicleDirectory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tanks, err := DefaultTanks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range d.Vehicles {
+		tank, ok := tanks.ForItem(row.ItemID)
+		if row.ItemID == 0 {
+			tank, ok = tanks.ForSystem(row.SystemKey)
+		}
+		if !ok || tank.InternalID != row.InternalID {
+			t.Errorf("missing or mismatched tank for %s", row.ID)
+		}
+	}
+	// Regional variants share models. Counting them in the original P3553
+	// median would shrink these two tanks and truncate stored fuel.
+	for id, want := range map[int]int{12: 33, 21: 30} {
+		if tank, ok := tanks.ForItem(id); !ok || tank.Capacity != want {
+			t.Errorf("kart %d has %d L, want %d L", id, tank.Capacity, want)
+		}
 	}
 }
 

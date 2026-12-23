@@ -81,6 +81,9 @@ func TestItemByKeyAndOfferByID(t *testing.T) {
 	if _, ok := catalog.ItemByKey(3, 0); ok {
 		t.Fatal("system karts (itemId 0) must not be sellable")
 	}
+	if paint, ok := catalog.ItemByKey(2, 98); !ok || paint.Name != "耀竹绿喷漆" {
+		t.Fatalf("耀竹飞车 迅's default paint = %+v", paint)
+	}
 	if _, ok := catalog.ItemByKey(24, 1); ok {
 		t.Fatal("lottery items are not sellable")
 	}
@@ -616,7 +619,8 @@ func TestEmbeddedTracks(t *testing.T) {
 		t.Fatal("no reverse tracks")
 	}
 	// Ids the browser settles; ids are case-sensitive and never trimmed.
-	for _, id := range []string{"village_R01", "forest_R02", "village_R01_rvs"} {
+	for _, id := range []string{"village_R01", "forest_R02", "village_R01_rvs",
+		"tomb_I11", "tomb_R08", "tomb_R06_rvs", "panda_I01", "panda_R02", "panda_S01", "panda_S02"} {
 		if !tracks.Has(id) {
 			t.Errorf("track %s missing", id)
 		}
@@ -757,6 +761,12 @@ func TestShopLayout(t *testing.T) {
 	if xun := item(3, 1513); xun.ShopSubCategory != "engineXun" || !slices.Equal(xun.Marks, []string{MarkLimited}) ||
 		!xun.DisplayOffer().Limited || xun.DisplayOffer().BuyLimit != 5 {
 		t.Errorf("3:1513 = %+v", xun)
+	}
+	for id, kind := range map[int]int{1639: 1, 1640: 2, 1641: 1, 1642: 1, 1643: 2, 1644: 2, 1645: 1, 1646: 1, 1647: 2} {
+		kart := item(3, id)
+		if kart.ShopSubCategory != "engineXun" || kart.KartType != kind || len(kart.Offers) == 0 {
+			t.Errorf("3:%d = %+v", id, kart)
+		}
 	}
 	// 轰炸机 V1: the card shows its first stock (7 days, 89 coupons).
 	if v1 := item(3, 1412); v1.ShopSubCategory != "engineV1" || v1.DisplayOfferID != "s26497" || v1.Marks != nil {

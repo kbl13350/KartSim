@@ -2,8 +2,8 @@
 
 /**
  * Career themeId of each track theme (TrackTheme.cpp TrackThemeEntity), as
- * the newCareer@cn.xml theme careers name them: 1 森林 forest … 35 封神
- * fengshen. Checked against the career titles (5 墓地, 7 太空 northeu,
+ * the newCareer@cn.xml theme careers name them: 1 森林 forest … 36 熊猫
+ * panda (1342–1362). Checked against the career titles (5 墓地, 7 太空 northeu,
  * 11 夜间 moonhill, 22 1920工业革命 steam, 26 像素 nemo, 33 洛奇 mabi).
  */
 export const THEME_IDS = {
@@ -11,7 +11,7 @@ export const THEME_IDS = {
   pirate: 9, fairy: 10, moonhill: 11, gold: 12, china: 13, castle: 14, nymph: 15,
   mechanic: 16, xyy: 17, wkc: 18, brodi: 19, park: 20, beach: 21, steam: 22,
   transFormer: 23, jurassic: 24, world: 25, nemo: 26, sword: 27, god: 28, abyss: 29,
-  camelot: 30, olympos: 31, korea: 32, mabi: 33, maple: 34, fengshen: 35,
+  camelot: 30, olympos: 31, korea: 32, mabi: 33, maple: 34, fengshen: 35, panda: 36,
 };
 
 const attr = (node, name) => node.attributes.find(item => item.name === name)?.value;

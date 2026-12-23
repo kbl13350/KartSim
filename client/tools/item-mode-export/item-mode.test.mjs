@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { MANUAL_ITEM_TRACKS } from "../../src/resources/manual-tracks.ts";
 
 import { baseStates, cubeCount, defaultTrack, itemFolder, probabilityTable, RANDOM_CODES,
   randomPools, restrictionRows, trackRows } from "./item-mode.mjs";
@@ -186,11 +187,21 @@ test("itemmode.json matches the original tables, caps and lifetimes", { skip: !h
   }
 });
 
-test("itemmode.json tracks honour trackLocale@cn and the hot1 default", { skip: !haveOriginals }, () => {
+test("itemmode.json keeps trackLocale@cn for random pools and adds manual tracks separately", { skip: !haveOriginals }, () => {
   const data = JSON.parse(readFileSync(exported, "utf8"));
-  const ids = new Set(data.tracks.map(track => track.id));
+  const manual = data.tracks.filter(track => MANUAL_ITEM_TRACKS.has(track.id));
+  assert.deepEqual(new Set(manual.map(track => track.id)), MANUAL_ITEM_TRACKS);
+  assert.equal(manual.length, 59);
+  assert.equal(manual.filter(track => track.reverse).length, 17);
+  const standard = data.tracks.filter(track => !MANUAL_ITEM_TRACKS.has(track.id));
+  const ids = new Set(standard.map(track => track.id));
   const common = path.join(dataFull, "track_common.rho");
   const types = new Map(xmlRows(path.join(common, "track@zz.bml.xml"), "track").map(row => [row.id, row.gameType]));
+  // The update's two item tracks are outside the recovered base archive.
+  for (const id of ["panda_I01", "tomb_I11"]) {
+    types.set(id, "item");
+    assert.ok(ids.has(id), id);
+  }
   const imported = new Set(["korea_I01", "korea_I01_rvs", "korea_I02", "korea_I02_old",
     "korea_I03", "korea_I03_rvs", "korea_I03_old", "korea_I04", "korea_I05"]);
   for (const id of ids) if (!imported.has(id)) assert.equal(types.get(id.replace(/_rvs$/, "")), "item", id);
@@ -199,16 +210,16 @@ test("itemmode.json tracks honour trackLocale@cn and the hot1 default", { skip: 
   // A reverse track needs an open trackLocale@cn track_rvs row.
   const reverseRows = new Map(xmlRows(path.join(common, "trackLocale@cn.bml.xml"), "track_rvs")
     .map(row => [`${row.refId}_rvs`, row]));
-  for (const track of data.tracks.filter(entry => entry.reverse && !imported.has(entry.id))) {
+  for (const track of standard.filter(entry => entry.reverse && !imported.has(entry.id))) {
     const row = reverseRows.get(track.id);
     assert.ok(row && row.blocked !== "true" && row.choosable !== "false", track.id);
   }
   for (const id of ["village_C01", "mine_C04", "china_C01", "world_C02", "nemo_C02"])
     assert.equal(data.tracks.find(track => track.id === id)?.onlyItem, true, id);
-  // 158 条原版道具赛道 + 按原版 AI 线重建的喜羊羊 青青草原（xyy_I01）
-  assert.equal(data.tracks.filter(track => !track.reverse && !imported.has(track.id)).length, 159);
-  assert.equal(data.tracks.filter(track => track.reverse && !imported.has(track.id)).length, 29);
-  assert.deepEqual(data.tracks.filter(track => imported.has(track.id)).map(track => track.id).sort(), [...imported].sort());
+  // 158 条原版道具赛道、按原版 AI 线重建的喜羊羊 青青草原和 2 条新增道具赛道
+  assert.equal(standard.filter(track => !track.reverse && !imported.has(track.id)).length, 161);
+  assert.equal(standard.filter(track => track.reverse && !imported.has(track.id)).length, 29);
+  assert.deepEqual(standard.filter(track => imported.has(track.id)).map(track => track.id).sort(), [...imported].sort());
   assert.ok(data.tracks.every(track => track.cubes > 0));
   const random = readFileSync(path.join(common, "randomTrack@cn.bml.xml"), "utf8");
   const hot1 = random.slice(random.indexOf('<RandomTrackSet gameType="item" randomType="hot1"'));

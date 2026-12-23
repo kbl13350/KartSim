@@ -54,14 +54,14 @@ export class ChaseJudge {
     const { kind, distanceM, startOffsetMs } = this.rule;
     if (kind === "Tracing") {
       const behind = -leadM;
+      if (raceMs >= rivalFinishRaceMs(this.rule)) return (this.verdict = "failed");
       if (behind <= 0) return (this.verdict = "cleared");
       if (behind <= distanceM) this.armed = true;
       if (this.armed && behind > distanceM) return (this.verdict = "failed");
-      if (raceMs >= rivalFinishRaceMs(this.rule)) return (this.verdict = "failed");
     } else {
-      // Both karts start on the grid: only once the rival is off and behind.
-      if (raceMs >= Math.max(0, -startOffsetMs) && leadM > 0) this.armed = true;
-      if (this.armed && leadM <= 0) return (this.verdict = "failed");
+      // The pursuit begins when the delayed rival sets off. Waiting at the
+      // start until it has gone by must not bypass the catch check.
+      if (raceMs >= Math.max(0, -startOffsetMs) && leadM <= 0) return (this.verdict = "failed");
     }
     return undefined;
   }
@@ -69,7 +69,7 @@ export class ChaseJudge {
   /** At the finish line: Escape is cleared; Tracing only ahead of the rival. */
   finish(elapsedMs: number): boolean {
     if (this.verdict) return this.verdict === "cleared";
-    const cleared = this.rule.kind === "Escape" || elapsedMs < rivalFinishRaceMs(this.rule);
+    const cleared = elapsedMs < rivalFinishRaceMs(this.rule);
     this.verdict = cleared ? "cleared" : "failed";
     return cleared;
   }
@@ -127,10 +127,11 @@ export function updateStoryChase(stage: ChaseStage, rawNowMs: number): void {
   const lifecycle = host.session.lifecycle;
   const lead = chaseLeadMetres(stage);
   const live = lead !== undefined && lifecycle.startAtMs !== 0 && lifecycle.finishAtMs === 0;
+  if (!lifecycle.startAtMs || lifecycle.phase < 2) judges.delete(lifecycle);
   stage.ui?.action2D?.setChaseDistance?.(live && !host.session.warpHud?.hidden
     ? chaseHudMetres(rule, lead!) : undefined);
   if (!live || host.paused || lifecycle.phase !== 2) return;
-  // A new lifecycle per race (retry included) gets a fresh judge.
+  // Retrying from the pause menu restarts the same lifecycle.
   let judge = judges.get(lifecycle);
   if (!judge) judges.set(lifecycle, judge = new ChaseJudge(rule));
   const raceMs = lifecycle.effectiveTime(rawNowMs) - lifecycle.startAtMs;

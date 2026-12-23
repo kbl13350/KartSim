@@ -76,14 +76,12 @@ function createRunner(release: boolean) {
     capture("oT", 65535, 65535), capture("oT", -1, 65535),
     capture("Ea0", "  "), capture("Ea0", " sys "),
     capture("Ga0", [{ themeId: 35, trackId: 4294967295 }]),
-    capture("Ga0", [{ themeId: 36, trackId: 1 }]),
     capture("Ba0", [{ category: 2, itemId: 1, serial: 0 }]),
     capture("Ba0", [{ category: 2, itemId: 1, serial: 0 },
       { category: 2, itemId: 1, serial: 0 }]),
     capture("Ra0", 0), capture("Ra0", 1), capture("kt", 256, 255, "装备 +3E"),
     capture("UP", "system-1", "paint"), capture("UP", "system-1", "bad"),
     capture("_a0", JSON.stringify(base)),
-    capture("_a0", JSON.stringify({ ...base, favoriteTracks: [{ themeId: 40, trackId: 1 }] })),
     capture("aT", base, 900, 2),
     capture("aT", base, 0, 2, "system-1", "paint"),
     capture("aT", base, 0, 2),
@@ -109,6 +107,20 @@ function legacyProfileView(value: unknown): unknown {
 
 test("local profile legacy fields, equipment and favorites match released client", () => {
   assert.deepEqual(legacyProfileView(createRunner(false)), createRunner(true));
+});
+
+test("favorite tracks accept the panda theme and reject unknown themes", () => {
+  const favoriteTracks = [{ themeId: 36, trackId: 1 }];
+  const deps: rewritten.ProfileDependencies = {
+    normalizeGarage: garage => garage, validateGarage: () => undefined,
+    garageKart: () => ({}), systemKarts: [], resolveVariant: () => undefined,
+  };
+  const parse = () => rewritten.parseLocalProfile(JSON.stringify({
+    ...rewritten.defaultLocalProfile(), favoriteTracks,
+  }), deps);
+  assert.deepEqual(parse().favoriteTracks, favoriteTracks);
+  favoriteTracks[0]!.themeId = 37;
+  assert.throws(parse, /收藏主题 ID/);
 });
 
 test("local profile adds and validates the local My Room draft", () => {

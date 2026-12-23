@@ -22,6 +22,8 @@ export interface TrackAdmissionOptions {
   riderSchool?: boolean;
   /** Independent practice on an extra resource map: mission collectibles have no score owner. */
   resourcePractice?: boolean;
+  /** Ordinary multiplayer races on tutorial maps omit mission-specific scripts. */
+  practice?: boolean;
 }
 
 export interface TrackAdmissionModel {
@@ -56,12 +58,12 @@ export interface TrackAdmissionLedger {
 
 const individualRouteTags = new Set([
   "start", "end", "branch", "15", "raiil", "zoom20.100", "zoom20.050",
-  "lensflare", "norain", "nosnow", "rail, norain", "flash", "warpnext",
+  "lensflare", "norain", "nosnow", "rail, norain", "flash", "warpnext", "ZoomIn05,500",
 ]);
 
 /** Speed individual only dispatches the finite route-tag grammar supported by the release. */
 export function isIndividualRouteTag(surface: string): boolean {
-  return individualRouteTags.has(surface) || /^shake\d+,\d+$/.test(surface) ||
+  return individualRouteTags.has(surface) || /^checkpoint\d+$/i.test(surface) || /^shake\d+,\d+$/.test(surface) ||
     /^wave\d+,\d+,\d+,\d+\s*$/.test(surface) ||
     /^zoom(?:Out|In)\d{2}.\d{3}$/.test(surface);
 }
@@ -136,7 +138,8 @@ export function routeSurfaceRecord(
   const railRain = kind === "rail-rain";
   const rainOwner = !!options.weather?.rainEnabled;
   const snowOwner = !!options.weather?.snowEnabled;
-  const noop = kind === "noop";
+  const noop = kind === "noop" || (options.practice &&
+    /^(?:event:\w+|boostAI2|cloud70|noControl)$/.test(surface));
   const warp = kind === "warpnext";
   const shake = kind === "shake";
   const wave = kind === "wave";

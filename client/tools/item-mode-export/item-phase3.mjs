@@ -28,7 +28,7 @@ function integer(raw) {
 }
 
 /**
- * The 49 special items (non-classic destinations of the CN per-kart tables):
+ * The special items (non-classic destinations of the CN per-kart tables):
  * idx, item name, item.rho folder and variant base. Anchors: the probability
  * tables (itemProb_flag, itemProb_aprilFool, the *Changer tables), enchant.xml
  * (fired='2;23;38', transform='6;31'); the rest follow etc_/itemDescList.xml
@@ -88,6 +88,7 @@ export const SPECIAL_ITEMS = [
   { idx: 135, name: "abyssBarricade", folder: "abyssBarricade", base: 0 },
   { idx: 136, name: "pantherRocket", folder: "pantherRocket", base: 0 },
   { idx: 137, name: "talisman", folder: "talisman", base: 0 },
+  { idx: 139, name: "cashPlusRocket", folder: "cashPlusRocket", base: 0 },
 ];
 
 /**

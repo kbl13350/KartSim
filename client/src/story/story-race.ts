@@ -2,6 +2,8 @@ import type { LicenseMissionSpec } from "../license/license-mission";
 import type { ObserveState } from "../timeattack/replay-observe";
 import type { ChaseRule } from "./story-chase";
 import type { FormulaRaceRequest } from "../formula/formula-race";
+import type { StoryCourseRule } from "./story-course";
+import type { KnockoutRace } from "./story-knockout";
 
 /**
  * A story race rides on the solo race selection: the race builder takes its
@@ -14,7 +16,7 @@ export interface StoryGhostSource {
   equipment: Record<string, unknown> & { startSlot?: number };
   record: unknown;
   timeBase?: string;
-  /** Tracing / Escape: the rival's playback runs this many ms ahead (+) or behind (−). */
+  /** The rival's playback runs this many ms ahead (+) or behind (−). */
   timeOffsetMs?: number;
   /** A story rival drawn as a solid kart, not the time attack's see-through Ghost. */
   solid?: boolean;
@@ -38,8 +40,10 @@ export interface StoryRaceRequest {
   laps?: number;
   /** Tracing (追击) / Escape (逃脱): judged every frame against the rival ghost. */
   chase?: ChaseRule;
+  knockout?: KnockoutRace;
+  course?: StoryCourseRule;
   /**
-   * 驾照考试: the step's time limit in ms from GO. The mission timer counts
+   * The step's time limit in ms from GO. The mission timer counts
    * it down and running out fails the race.
    */
   timeLimitMs?: number;
@@ -68,7 +72,7 @@ export function storyRaceOutcome(session: unknown): StoryRaceOutcome {
   const elapsedMs = lifecycle?.finishElapsedMs ?? 0;
   const forced = lifecycle?.forcedResult;
   const outcome: StoryRaceOutcome = { finished: elapsedMs > 0 && forced !== "failed", elapsedMs };
-  // Only a chase decides the result itself; otherwise the step's judge does.
+  // Carry an early mission decision through the transition back to Ready.
   if (forced !== undefined) outcome.cleared = forced === "cleared";
   return outcome;
 }

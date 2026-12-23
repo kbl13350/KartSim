@@ -38,6 +38,12 @@ export function localizeMiniNotice(notice: MiniNotice): MiniNotice {
   return notice;
 }
 
+/** Kept outside the server list so it never triggers a reminder popup. */
+export function clientUpdateNotice(): MiniNotice {
+  return { kind: "update", title: tr("耀竹城更新"),
+    message: tr("新增 9 辆迅赛车、7 张地图|单人游戏 → 故事模式|《未知的尖端城市》共 20 关") };
+}
+
 export interface NoticerOptions {
   library: BmlLibrary;
   root: HTMLElement;
@@ -74,14 +80,14 @@ export class Noticer {
     return this.shown;
   }
 
-  /** The taskbar button: show the latest notices, or hide the bubble. */
+  /** Open on the update page from the taskbar. Automatic reminders still open on the first server page. */
   async toggle(): Promise<void> {
     if (this.shown) {
       this.hide();
       return;
     }
     await this.refresh(false);
-    this.page = 0;
+    this.page = this.notices.length;
     await this.show();
   }
 
@@ -104,8 +110,9 @@ export class Noticer {
       return;
     }
     if (this.disposed) return;
+    const onUpdate = this.page === this.notices.length;
     this.notices = result.notices;
-    this.page = Math.min(this.page, Math.max(0, this.notices.length - 1));
+    this.page = onUpdate ? this.notices.length : Math.min(this.page, Math.max(0, this.notices.length - 1));
     const key = JSON.stringify(this.notices);
     if (auto && key !== this.seen && this.notices.length && !this.suspended) {
       this.page = 0;
@@ -158,28 +165,28 @@ export class Noticer {
 
   private state(entry: Node): NodeState {
     const rawNotice = this.notices[this.page];
-    const notice = rawNotice && localizeMiniNotice(rawNotice);
+    const notice = rawNotice ? localizeMiniNotice(rawNotice) : clientUpdateNotice();
     switch (nodeName(entry)) {
       case "noticerClose": return { label: tr("关闭"), action: () => this.hide() };
-      case "noticePageInfo": return { text: this.notices.length ? `${this.page + 1}/${this.notices.length}` : "0/0" };
+      case "noticePageInfo": return { text: `${this.page + 1}/${this.notices.length + 1}` };
       case "scrollLeft": return { label: tr("上一条"), action: () => this.turn(-1) };
       case "scrollRight": return { label: tr("下一条"), action: () => this.turn(1) };
-      case "noticeTitle": return paintText(notice?.title ?? "", { size: 14, bold: true, align: "center", middle: true,
+      case "noticeTitle": return paintText(notice.title, { size: 14, bold: true, align: "center", middle: true,
         color: "rgb(84,100,129)" });
       case "noticeMsg": {
-        const open = notice?.kind === "rewardBox" ? this.options.onRewardBox
-          : notice?.kind === "quest" ? this.options.onQuests : undefined;
-        const text = paintText(notice?.message ?? tr("没有新的提示。"), { size: 14, align: "center", middle: true,
+        const open = notice.kind === "rewardBox" ? this.options.onRewardBox
+          : notice.kind === "quest" ? this.options.onQuests : undefined;
+        const text = paintText(notice.message, { size: 14, align: "center", middle: true,
           color: "rgb(84,100,129)", lineGap: 5 });
-        return open ? { ...text, label: notice!.title, action: () => { this.hide(); open(); } } : text;
+        return open ? { ...text, label: notice.title, action: () => { this.hide(); open(); } } : text;
       }
     }
     return {};
   }
 
   private turn(step: number): void {
-    if (!this.notices.length) return;
-    this.page = (this.page + step + this.notices.length) % this.notices.length;
+    const pages = this.notices.length + 1;
+    this.page = (this.page + step + pages) % pages;
     this.options.onActivate?.();
     this.view?.render();
   }

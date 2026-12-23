@@ -113,6 +113,7 @@ export const TEST_ITEM_STATES: Readonly<Record<string, StateSpec[]>> = {
   lionMaskRocket: [AIM, ["Use", 1500], ["Affect", 2000], ["AffectSmall", 5000], ["Shield", 1000]],
   abyssBarricade: BARRICADE(4.5, 2000),
   pantherRocket: BLIND_ROCKET,
+  cashPlusRocket: BLIND_ROCKET,
   talisman: [["Use", 1500], ["Affect", 4000], ["EscapeAffect", 500], ["Postaffect", 500], ["Shield", 1000]],
 };
 

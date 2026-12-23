@@ -49,7 +49,8 @@ func TestEmbeddedTable(t *testing.T) {
 func TestThemeOf(t *testing.T) {
 	data := defaultData(t)
 	for track, want := range map[string]int{"forest_I01": 1, "forest_I01_rvs": 1, "village_R01": 3,
-		"northeu_I04_rvs": 7, "steam_I01": 22, "moonhill_R06": 11, "unknown_X": 0, "fengshen_Z99": 35} {
+		"northeu_I04_rvs": 7, "steam_I01": 22, "moonhill_R06": 11, "unknown_X": 0, "fengshen_Z99": 35,
+		"panda_I01": 36, "panda_R02": 36, "panda_Z99": 36, "tomb_R06_rvs": 5} {
 		if got := data.ThemeOf(track); got != want {
 			t.Errorf("ThemeOf(%s) = %d, want %d", track, got, want)
 		}

@@ -9,6 +9,8 @@
  * countdown digits of stage_/speedIndiGame/screenui.bml.
  */
 
+import { UPDATE_TABLES } from "../codecs/client-update";
+
 export interface SlotRect { left: number; top: number; right: number; bottom: number }
 export interface SlotImage { width: number; height: number; pixels: Uint8Array }
 
@@ -132,7 +134,8 @@ export class ItemSlotResources {
     const deps = this.dependencies;
     const task = (async () => {
       try {
-        const file = deps.findResource(this.library, `${slotFolder}/${name}.png`, slotContainer);
+        const owner = updateIcons.has(name) ? UPDATE_TABLES : slotContainer;
+        const file = deps.findResource(this.library, `${slotFolder}/${name}.png`, owner);
         cache.set(idx, await deps.decodeTexture(await file.bytes()));
       } catch {
         cache.set(idx, null);
@@ -170,6 +173,7 @@ export interface ItemSlotOverlay {
 
 const slotFolder = "item/slot";
 const slotContainer = "item.rho";
+const updateIcons = new Set(["item139", "item_s139", "animal266"]);
 const screenUiPath = "stage_/speedIndiGame/screenui.bml";
 const screenUiContainer = "stage_speedIndiGame.rho";
 /** screenui addResFolder order: /stage/common/ resolves 미사일숫자 first. */

@@ -193,6 +193,10 @@ test("every special item (ITEM_MODE.md C.4) is staged from its own folder and va
     assert.deepEqual([missile.kart.slow?.model, tail(missile.kart.slow?.sound), tail(missile.kart.slow?.afterSound)],
       [undefined, `${folder}/rocketuse.ogg`, `${folder}/rocketend.ogg`]);
   }
+  const cash = fx(items.get(ItemIdx.cashPlusRocket), "projectile");
+  assert.equal(tail(cash.flight.path), "cashPlusRocket/캐시플러스미사일.1s");
+  assert.equal(tail(cash.kart.slow?.sound), "cashPlusRocket/rocketuse.ogg");
+  assert.equal(cash.kart.slow?.afterSound, undefined);
   // Lockdown / block missile: AffectMain holds, SetEmp after CountDown, AffectSub slows.
   for (const [idx, flight] of [[104, "lockdownRocket/EMP투척.1s"], [117, "lockdownRocket/네모미사일.1s"]] as const) {
     const lockdown = fx(items.get(idx), "projectile");

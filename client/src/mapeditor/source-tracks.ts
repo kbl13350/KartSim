@@ -90,7 +90,7 @@ const THEMES = [
   "factory", "pirate", "fairy", "moonhill", "gold", "china", "castle", "nymph",
   "mechanic", "xyy", "wkc", "brodi", "park", "beach", "transFormer",
   "jurassic", "world", "nemo", "sword", "god", "abyss", "camelot",
-  "olympos", "korea", "mabi", "maple", "fengshen",
+  "olympos", "korea", "mabi", "maple", "fengshen", "panda",
 ];
 
 export const THEME_TITLES: Record<string, string> = {
@@ -100,7 +100,7 @@ export const THEME_TITLES: Record<string, string> = {
   xyy: "喜羊羊", wkc: "世界赛", brodi: "布罗迪", park: "公园", beach: "海滨",
   transFormer: "变形金刚", jurassic: "侏罗纪", world: "世界", nemo: "尼莫",
   sword: "剑", god: "神殿", abyss: "深渊", camelot: "卡美洛", olympos: "奥林匹斯",
-  korea: "韩国", mabi: "洛奇", maple: "冒险岛", fengshen: "封神", steam: "蒸汽",
+  korea: "韩国", mabi: "洛奇", maple: "冒险岛", fengshen: "封神", panda: "熊猫", steam: "蒸汽",
 };
 
 export function themeOf(id: string, metadata?: TrackMetadata): string {

@@ -1,4 +1,5 @@
 import { licenseItemsOf } from "../license/license-item-race";
+import { updateStoryCourse, type StoryCourseStage } from "../story/story-course";
 import { failLicenseCourseOut, type LicenseCourseOutStage } from "../license/license-mission";
 import { aiRaceOf, captureAIResult, type AIRaceResultHost } from "./ai-race";
 
@@ -148,6 +149,7 @@ export function updateTimeAttackDriving(
   if (licenseItems?.consumeSlotChangerSound()) host.audio.interfaceAudio?.playSlotChanger();
   const { schedule, route } = host.session.coordinator.run(effectiveNowMs, drivingSnapshot);
   if (ai && host.session.lifecycle.phase === 2) ai.cursor++;
+  updateStoryCourse(stage as unknown as StoryCourseStage, rawNowMs);
   host.updateTimeAttackRoute(rawNowMs, previousRoute.lap, route.lap);
   if (host.session.lifecycle.phase >= dependencies.countdownPhase &&
       host.session.lifecycle.phase <= dependencies.finishAcceptedPhase) {

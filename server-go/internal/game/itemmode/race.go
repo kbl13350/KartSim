@@ -439,8 +439,18 @@ func (r *Race) gain(playerID string, p *racer, table map[[2]int]KartGain, item i
 	return &SlotsNotice{PlayerID: playerID, Slots: p.slots.Values(), Icons: p.slots.Icons(), ItemID: idx, Reason: ReasonGain}
 }
 
+// The new 迅 karts' four starting choices in zeta_/cn/shop/data/item.kml
+// (itemEffect), before the usual kart and track grant transforms.
+var xunStartingItems = map[int][4]int{
+	1639: {Cloud, Devil, Banana, WaterFly},
+	1641: {Booster, Devil, Banana, Rocket},
+	1642: {Booster, Devil, Banana, Magnet},
+	1645: {Booster, Devil, Banana, Shield},
+	1646: {Booster, Banana, Devil, WaterBomb},
+}
+
 // Start gives each racer of ids its race-start notice: a 迅 item kart gets
-// one item drawn uniformly from the 道具个人赛 table's items into slot 0,
+// one item drawn uniformly from its choices or the 道具个人赛 table into slot 0,
 // passed through the grant transforms (ITEM_MODE.md C.3). Every racer's
 // notice carries its slots, so its changers can be shown from the start.
 func (r *Race) Start(ids []string) []SlotsNotice {
@@ -453,7 +463,12 @@ func (r *Race) Start(ids []string) []SlotsNotice {
 		}
 		notice := SlotsNotice{PlayerID: id, ItemID: NoItem, Reason: ReasonStart}
 		if r.data.XunKart(p.equipment.Kart) && p.slots.Len() == 0 {
-			drawn := indi[r.random.IntN(len(indi))].Idx
+			var drawn int
+			if choices, ok := xunStartingItems[p.equipment.Kart]; ok {
+				drawn = choices[r.random.IntN(len(choices))]
+			} else {
+				drawn = indi[r.random.IntN(len(indi))].Idx
+			}
 			idx, icon := r.obtain(p, drawn)
 			p.slots.AddIcon(idx, icon)
 			p.count(drawn, idx)

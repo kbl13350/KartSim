@@ -102,5 +102,7 @@ test('exported details match runtime specifications for every complete vehicle a
     complete++;
   }
   assert.ok(complete > 3200);
-  assert.equal(complete + incomplete, (1651 + 765) * 2);
+  assert.equal(complete + incomplete, (1660 + 765) * 2);
+  const ids = new Set(data.vehicles.map((vehicle: { id: string }) => vehicle.id));
+  for (let id = 1639; id <= 1647; id++) assert.ok(ids.has(`catalog:3:${id}`));
 });

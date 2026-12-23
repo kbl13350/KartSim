@@ -26,7 +26,7 @@ export interface ItemHudChangers {
 
 /** Screen covers of the special items (ITEM_MODE.md C.4); darkCloud is cloud2Effect_1. */
 export type ItemHudOverlayKind =
-  | "tiger" | "panther" | "delivery" | "dinoClaw" | "honey" | "oil" | "lion" | "darkCloud";
+  | "tiger" | "panther" | "delivery" | "dinoClaw" | "cashPlus" | "honey" | "oil" | "lion" | "darkCloud";
 
 export interface ItemHudOverlay {
   kind: ItemHudOverlayKind;

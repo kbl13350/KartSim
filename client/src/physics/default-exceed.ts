@@ -1,6 +1,6 @@
 import type { VehicleSpec } from "./catalog";
 
-/** Launcher_V2 default exceed presets used by the p3553 rows. */
+/** Launcher_V2 default exceed presets used by the p3553 rows and imported karts. */
 const PRESET_1 = {
   chargeInstAccelGaugeByBoost: Math.fround(0.016),
   chargeInstAccelGaugeByGrip: Math.fround(0.06),
@@ -69,8 +69,20 @@ const PRESET_6 = {
   chargerSystemUseTime: 4500,
 };
 
+// The garage's Launcher_V2 tuning table (w20) also supplies the L preset.
+const PRESET_4 = {
+  ...PRESET_6,
+  chargeInstAccelGaugeByBoost: Math.fround(0.02),
+  instAccelGaugeLength: 2500,
+  instAccelGaugeMinUsable: 500,
+  chargeInstAccelGaugeByBoostAdded: Math.fround(0.03),
+};
+
 const PRESETS: Record<number, Record<string, number>> = {
-  1: PRESET_1, 2: PRESET_2, 3: PRESET_3, 6: PRESET_6,
+  1: PRESET_1, 2: PRESET_2, 3: PRESET_3, 4: PRESET_4, 6: PRESET_6,
+  // L时间+ has the same published settings as L时间 in exceedTypeChange.xml.
+  // Use its timing for fields absent from the client while retaining type 11.
+  11: PRESET_6,
 };
 
 const PART_GRADES = [0, 2, 4, 7, 10, 13, 17, 21, 25, 30];
@@ -82,7 +94,7 @@ function gradeCode(level: number): number {
   return 201 + Math.trunc((level - 1) / 10) * 23 + PART_GRADES[(level - 1) % 10]!;
 }
 
-/** Apply `EI` after reading a local-p3553+launcher-v2 row. */
+/** Apply `EI` to a base spec before equipment and speed adjustments. */
 export function applyDefaultExceed(spec: VehicleSpec): VehicleSpec {
   if (spec.defaultExceedType <= 0) return spec;
   const preset = PRESETS[spec.defaultExceedType];

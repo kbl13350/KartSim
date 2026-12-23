@@ -7,7 +7,8 @@ import {
   ITEM_CLOUD_FADE_IN_MS, ITEM_CLOUD_HOLD_MS, ITEM_HUD_OVERLAY_MODELS, ItemHudCloud, aimCloudCamera,
   modelCameraMatrices, type CloudPlayBinding, type ItemHudCloudDependencies,
 } from "./item-hud-cloud";
-import { openMirrorLibrary } from "./item-hud-test-support";
+import { loadMirrorLibrary } from "../item/item-test-fixtures";
+import { UPDATE_TABLES } from "../codecs/client-update";
 import { giantControllerDuration } from "./giant-boost-hud-model";
 
 (globalThis as { document?: unknown }).document ??= {
@@ -19,7 +20,7 @@ const { U1 } = await import("../generated/library.js") as unknown as {
 };
 const { collectItemHudPlayPanels, finalizeItemHudPlayPanels } = await import("./item-hud-play-panels");
 
-const library = openMirrorLibrary(["item.rho"]);
+const library = await loadMirrorLibrary(["item.rho", UPDATE_TABLES]);
 
 function fixture() {
   const events: unknown[][] = [];
@@ -181,8 +182,8 @@ test("特殊道具遮挡：原版模型自带相机（正交 tan(fov/2)·323.221
   assert.deepEqual(overlays.map(binding => [binding.name, binding.scenePath]),
     Object.entries(ITEM_HUD_OVERLAY_MODELS).map(([kind, model]) =>
       [`itemOverlay_${kind}`, `${model.folder}/${model.scene}.1s`]));
-  // Tiger, panther, delivery, dino claw and lion animate 5000 ms; honey and oil 3000 ms.
-  assert.deepEqual(cloud.durations.slice(3), [5000, 5000, 5000, 5000, 5000, 3000, 3000]);
+  // The cashPlusRocket scene is 3000 ms, held while the 4000 ms slowdown lasts.
+  assert.deepEqual(cloud.durations.slice(3), [5000, 5000, 5000, 5000, 3000, 5000, 3000, 3000]);
   // Each model's ReCamera: projection mode 1, 161.075°, near 31, far 306.
   const config = { projectionMode: 1, fieldOfViewDegrees: 161.07537841796875, nearClip: 31, farClip: 306 };
   const expected = modelCameraMatrices(world, config, 900 / 1600);

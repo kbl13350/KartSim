@@ -1,5 +1,5 @@
 import { raceItemDisplayName } from "../i18n/item-names";
-import { resourceText } from "../i18n/locale";
+import { gameLocale, resourceText } from "../i18n/locale";
 import { decodeBinaryXml } from "../codecs/binary-xml";
 import { parseResourceXml } from "../resources/xml-utf16-parser";
 import { parseItemBml, type ItemBml, type ItemState, type ItemXmlNode } from "./item-bml";
@@ -88,6 +88,7 @@ export const ItemIdx = {
   abyssBarricade: 135,
   pantherRocket: 136,
   talisman: 137,
+  cashPlusRocket: 139,
 } as const;
 
 export interface ItemRegistryEntry {
@@ -191,12 +192,13 @@ export const SPECIAL_ITEM_REGISTRY: readonly ItemRegistryEntry[] = [
   entry(ItemIdx.abyssBarricade, "abyssBarricade", "abyssBarricade"),
   entry(ItemIdx.pantherRocket, "pantherRocket", "pantherRocket"),
   entry(ItemIdx.talisman, "talisman", "talisman"),
+  entry(ItemIdx.cashPlusRocket, "cashPlusRocket", "cashPlusRocket"),
 ];
 
 /** Every registered item: the classic set first, then the special items. */
 export const ITEM_REGISTRY: readonly ItemRegistryEntry[] = [...CLASSIC_ITEM_REGISTRY, ...SPECIAL_ITEM_REGISTRY];
 
-/** The 49 special destinations of C.4: the special registry plus the classic mine and water mine. */
+/** The special registry plus the classic mine and water mine. */
 export const SPECIAL_ITEM_IDS: readonly number[] = Object.freeze(
   [...SPECIAL_ITEM_REGISTRY.map(item => item.idx), ItemIdx.mine, ItemIdx.waterMine].sort((a, b) => a - b));
 
@@ -279,7 +281,7 @@ export type ItemFamily =
 
 /** Screen covers of the special items (HUD `overlay.kind`). */
 export type ItemOverlayKind =
-  | "tiger" | "panther" | "delivery" | "dinoClaw" | "honey" | "oil" | "lion" | "darkCloud";
+  | "tiger" | "panther" | "delivery" | "dinoClaw" | "cashPlus" | "honey" | "oil" | "lion" | "darkCloud";
 
 /** Which keys a reverse effect swaps: devil left/right, newDevil forward/back, Dr. R all. */
 export type ItemReverseMode = "steering" | "forwardBack" | "all";
@@ -477,6 +479,7 @@ const TITLE_FALLBACKS: Readonly<Record<string, string>> = {
   infectedWaterFly: "毒性水苍蝇",
   foxTailRocket: "狐尾导弹",
   talisman: "符咒",
+  cashPlusRocket: "炫金导弹", // The name appears in kart 1641's shop effect.
 };
 
 function requireState(name: string, states: ReadonlyMap<string, ItemState>, state: string): ItemState {
@@ -504,6 +507,7 @@ const SHIELD_EXEMPT = new Set(["ufo"]);
 
 const BLIND_ROCKET_OVERLAYS: Readonly<Record<string, ItemOverlayKind>> = {
   tigerRocket: "tiger", pantherRocket: "panther", deliveryRocket: "delivery", dinoClawRocket: "dinoClaw",
+  cashPlusRocket: "cashPlus",
 };
 
 export interface ItemBehaviourOptions {
@@ -655,6 +659,7 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
     case "pantherRocket":
     case "deliveryRocket":
     case "dinoClawRocket":
+    case "cashPlusRocket":
       return missile("blindRocket", "locked", "aim", { effect: "slow", effectMs: life("Affect"),
         factors: ufoFactors, overlay: BLIND_ROCKET_OVERLAYS[name]! });
     case "lionMaskRocket":
@@ -823,7 +828,8 @@ export async function loadItemCatalog(library: ItemCatalogLibrary): Promise<Item
     loadItemPassiveTable(library),
     loadAnimalBoosterTable(library),
   ]);
-  const texts = stringBagTexts(parseResourceXml(descriptions).root);
+  // In Chinese, absent CN names have explicit race labels in TITLE_FALLBACKS.
+  const texts = stringBagTexts(parseResourceXml(descriptions).root, gameLocale() === "zh-CN" ? "cn" : undefined);
   return createItemCatalog(new Map(definitions), texts,
     path => library.exactCanonicalCandidates(path).length > 0, { passives, animalBoosters });
 }

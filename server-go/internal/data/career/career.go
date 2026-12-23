@@ -134,7 +134,7 @@ var themeNames = map[string]int{
 	"pirate": 9, "fairy": 10, "moonhill": 11, "gold": 12, "china": 13, "castle": 14, "nymph": 15,
 	"mechanic": 16, "xyy": 17, "wkc": 18, "brodi": 19, "park": 20, "beach": 21, "steam": 22,
 	"transformer": 23, "jurassic": 24, "world": 25, "nemo": 26, "sword": 27, "god": 28, "abyss": 29,
-	"camelot": 30, "olympos": 31, "korea": 32, "mabi": 33, "maple": 34, "fengshen": 35,
+	"camelot": 30, "olympos": 31, "korea": 32, "mabi": 33, "maple": 34, "fengshen": 35, "panda": 36,
 }
 
 // ThemeOf is the career themeId of a track: the catalog's theme, else the

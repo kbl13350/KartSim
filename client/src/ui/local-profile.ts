@@ -192,7 +192,7 @@ export function validateFavoriteTracks(value: unknown): void {
     throw new Error("本地用户资料的收藏地图必须是最多 50 项的列表。");
   }
   for (const track of value) {
-    validateInteger(track?.themeId, 35, "收藏主题 ID");
+    validateInteger(track?.themeId, 36, "收藏主题 ID");
     validateInteger(track?.trackId, 4294967295, "收藏地图 ID");
   }
 }

@@ -6,6 +6,7 @@ import { itemGameObjectKind } from "./track-object-admission";
 import { carriedHazards, loadHazardItemScenery } from "../item/hazard-scenery-items";
 import { invisibleTrackGeometry } from "../resources/moving-obstacle";
 import { trackMetadataOverride } from "../resources/track-overrides";
+import { manualGridStart, practiceCourse } from "../resources/manual-tracks";
 import { minimapProjection } from "../resources/minimap-projection";
 import { isXmasTrack, xmasTrackModelPath } from "../resources/xmas-theme";
 import { isCustomTrackId } from "../mapeditor/design";
@@ -203,6 +204,7 @@ export async function loadTrackMap(
       ops.resourceVersion("p3553") === "p3553",
     lteCoins: lteCoinSource !== undefined,
     ...(itemGame ? { itemGame: true } : {}),
+    ...(mode === "speed-individual" && practiceCourse(trackId) ? { practice: true } : {}),
     // 驾照考试 courses hand their tutorial route tags to the license race.
     ...(mode === "time-attack" && trainingCourse ? { riderSchool: true } : {}),
   });
@@ -224,7 +226,7 @@ export async function loadTrackMap(
   // 驾照考试: the open course without a final gate (village_C005) ends at its last gate,
   // and the course's tutorial points name their hint scenes.
   const licenseCourse = mode === "time-attack" && trainingCourse;
-  if (licenseCourse) {
+  if (licenseCourse || practiceCourse(trackId)) {
     markLicenseGoal(road);
     alignLicenseFrames(road);
     alignLicenseSections(road);
@@ -277,7 +279,8 @@ export async function loadTrackMap(
   const hasRail = collisionTriangles.some((entry: any) =>
     !!ops.hasRail(entry.roadDescriptor));
   if (mode === "speed-individual" && course.records.some((record: any) =>
-    record.occurrence.kind === "route-surface" && ![
+    record.occurrence.kind === "route-surface" &&
+    !(resourcePractice && record.decision === "omit" && record.reason === "practice-script-omission") && ![
       "route-event-empty", "route-event-noop", "route-event-lensflare",
       "route-event-rain", "route-event-snow", "route-event-rail",
       "route-event-rail-rain", "route-event-shake", "route-event-wave",
@@ -402,7 +405,7 @@ export async function loadTrackMap(
       sections: road.sections,
       firstSection: road.firstSection,
       lastSection: road.lastSection,
-      start: deathmatchRoute?.starts[0] ?? road.start,
+      start: deathmatchRoute?.starts[0] ?? manualGridStart(trackId, road.start),
       lapTarget: metadata.laps,
       ...(braveRoute ? { brave: braveRoute } : {}),
       ...(deathmatchRoute ? { deathmatch: deathmatchRoute } : {}),

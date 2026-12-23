@@ -6,7 +6,7 @@ import { C8, F9, U1, _w, h2, te } from "../generated/library.js";
 import { showLobbyMessageBox } from "../multiplayer/lobby-dialog-views";
 import type { StoryChapter, StoryMission, StoryNode, StoryScenePage,
   StoryStep } from "../story/story-data";
-import { PLAYABLE_STORY_MISSIONS } from "../story/story-data";
+import { playableStoryMission } from "../story/story-data";
 import { SCENE_ROOT, STORY_ROOT } from "../story/story-resources";
 import type { StoryTrackCard } from "./story-track-card";
 
@@ -644,12 +644,14 @@ export interface StoryReadyOptions {
   trackTitle: string;
   trackCard?: StoryTrackCard;
   cleared: boolean;
+  /** Story progress is local. City quests using this window grant real account rewards. */
+  previewPrize?: boolean;
   /** Why the step cannot start here, if it cannot. */
   unavailable?: string;
   /**
    * 卡丁城送货任务 reuse the window for a step that is no race: the badge
    * text (instead of 第 N 关), the start and close button labels, and
-   * whether it can start (instead of PLAYABLE_STORY_MISSIONS).
+   * whether it can start (instead of playableStoryMission).
    */
   badgeText?: string;
   startLabel?: string;
@@ -749,9 +751,17 @@ export async function openStoryReady(options: StoryReadyOptions): Promise<Window
   const { library, step, chapter, mission } = options;
   const roots = ["stage_/scenarioReady", "stage_/common"];
   const raw = await F9(library, "stage_/scenarioReady", "mq_window@zz") as StoryNode;
+  const prizeIcon = !options.previewPrize ? undefined
+    : step.prize === "耀竹城徽章" ? { resourceRoot: "etc_/emblem", texture: "8881_51" }
+    : /^金币\s*\d+$/.test(step.prize ?? "") ? { resourceRoot: "stage_/mqShop", texture: "common_icon_lucci" }
+    : undefined;
   // The release fills these two panels per step: the step number badge and
   // the mission type picture.
   const definition = pruneMissingTextures(library, mapTree(raw, node => {
+    if (name(node) === "emblem" && prizeIcon)
+      return withAttributes(node, { ...prizeIcon, uvRect: undefined, visible: "true" });
+    if (options.previewPrize && T(node, "text") === "#sb(prize)")
+      return withAttributes(node, { text: tr("原版奖励预览") });
     if (name(node) === "missionImage")
       return withAttributes(node, { texture: options.missionImage ?? storyMissionImage(mission) });
     // The lobby drops the placeholder theme texture the same way.
@@ -762,7 +772,7 @@ export async function openStoryReady(options: StoryReadyOptions): Promise<Window
     return undefined;
   }), roots);
   const badge = !!T(findNode(definition, "step") ?? definition, "texture");
-  const playable = (options.playable ?? PLAYABLE_STORY_MISSIONS.has(mission.kind)) && !options.unavailable;
+  const playable = (options.playable ?? playableStoryMission(mission)) && !options.unavailable;
   const start = (): void => {
     if (!playable) return;
     options.onActivate?.();
@@ -807,8 +817,8 @@ export async function openStoryReady(options: StoryReadyOptions): Promise<Window
         case "lblPrize": return { text: "", paint: (context: CanvasRenderingContext2D, rect: Rect) =>
           paintStoryLabel(context, node, storyPrizeText(step.prize ?? "", translateItemName), rect, true) };
         case "clearStep": return { visible: options.cleared };
-        case "itemPanel":
-        case "emblem": return { visible: false };
+        case "itemPanel": return { visible: false };
+        case "emblem": return { visible: !!T(node, "texture") };
         case "시작": return { label: options.startLabel ?? tr("开始"), disabled: !playable,
           action: playable ? start : undefined };
         case "아이템배틀": return { visible: false };
@@ -900,6 +910,8 @@ export async function openStoryScene(options: StorySceneOptions): Promise<Window
     return messageSegments.parts;
   };
   const lastSegment = (): boolean => segment >= parts().length - 1;
+  const nextLabel = (): string => index >= pages.length - 1 && lastSegment()
+    ? options.lastLabel ?? tr("开始比赛") : tr("下一句");
   let view: WindowView | undefined;
   let finished = false;
   const finish = (completed = false): void => {
@@ -946,7 +958,7 @@ export async function openStoryScene(options: StorySceneOptions): Promise<Window
         case "Background2": return { paint: background(2) };
         case "sceneContainer": return {
           // Clicking the picture also turns the page, as in the release.
-          action: advance, label: tr("下一句"),
+          action: advance, label: nextLabel(),
           paint: (context: CanvasRenderingContext2D, rect: Rect) => {
             for (const character of page?.characters ?? []) {
               const sprite = spriteName(character.id, character.emotion);
@@ -976,9 +988,7 @@ export async function openStoryScene(options: StorySceneOptions): Promise<Window
           paintStoryLabel(context, node, text[segment] ?? "", rect);
         } };
         // The release 확인버튼 (确认), drawn with its own four states.
-        case "next": return { label: index >= pages.length - 1 && lastSegment()
-          ? options.lastLabel ?? tr("开始比赛") : tr("下一句"),
-          action: advance };
+        case "next": return { label: nextLabel(), action: advance };
         case "script": return { visible: false };
         case "goBackButton": return { label: options.skipLabel ?? tr("跳过剧情"), action: () => {
           options.onActivate?.(); finish(); } };

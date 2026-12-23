@@ -155,6 +155,8 @@ export function resourceFindSibling<Entry extends ResourceEntry>(
     if (sameSource) return sameSource;
     const sameKind = siblings.filter(entry => entry.sourceKind === origin.sourceKind);
     if (sameKind.length === 1) return sameKind[0];
+    const logical = siblings.filter(entry => origin.containerId && entry.containerId === origin.containerId);
+    if (logical.length === 1) return logical[0];
   }
   return undefined;
 }

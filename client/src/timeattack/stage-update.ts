@@ -1,4 +1,5 @@
 import { updateStoryChase, type ChaseStage } from "../story/story-chase";
+import { updateStoryKnockout } from "../story/story-knockout";
 import { updateLicenseMission, type LicenseMissionStage } from "../license/license-mission";
 import { updateLicenseTimer, type LicenseTimerStage } from "../license/license-race";
 import { licenseItemsOf } from "../license/license-item-race";
@@ -187,6 +188,7 @@ export function updateTimeAttackStage(
   }
   // Story Tracing / Escape: the gap panel and the per-frame verdict.
   updateStoryChase(stage as unknown as ChaseStage, rawNowMs);
+  updateStoryKnockout(stage as unknown as Parameters<typeof updateStoryKnockout>[0], rawNowMs);
   // 驾照考试: the step's own mission, then the mission timer and its time limit.
   updateLicenseMission(stage as unknown as LicenseMissionStage, rawNowMs);
   updateLicenseTimer(stage as unknown as LicenseTimerStage, rawNowMs);
@@ -200,7 +202,8 @@ export function updateTimeAttackStage(
     render.scene.update(effectiveNowMs, host.camera,
       dependencies.worldAxis, dependencies.depthAxis);
   });
-  stage.ghostPoses = ghostPoses;
+  stage.ghostPoses = host.session.ghosts.some(ghost => ghost.eliminated)
+    ? ghostPoses.filter((_, index) => !host.session.ghosts[index].eliminated) : ghostPoses;
   mark?.("kt-decor");
   dependencies.setVisualScaleMode(cameraState.visualScaleMode);
   host.kartView.root.updateMatrixWorld(true);

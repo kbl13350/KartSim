@@ -105,12 +105,17 @@ export function createItemHazardSource(model: ItemTrackModel, catalog: ItemCatal
     const clientPosition = trackObjectPosition(object);
     if (!clientPosition) continue;
     const modelStem = propertyAttribute(object, "object", "model");
+    // panda_S01 specifies item01_trans for all three families, but only
+    // mines ship that model. Without a sibling use the item's Set model.
+    const itemIdx = HAZARD_ITEM_IDX[kind];
+    const folder = catalog.get(itemIdx)?.folder;
+    const override = modelStem && folder && catalog.has(`item/${folder}/${modelStem}.1s`);
     const sound = propertyAttribute(object, "sound", "filename");
     hazards.push({
-      id, name: object.name, kind, itemIdx: HAZARD_ITEM_IDX[kind],
+      id, name: object.name, kind, itemIdx,
       radius: hazardRadius(object, kind, catalog),
       clientPosition, position: clientToThree(clientPosition), anchor,
-      ...(modelStem ? { model: modelStem } : {}),
+      ...(override ? { model: modelStem } : {}),
       ...(sound ? { sound } : {}),
       onlyItemGame: propertyAttribute(object, "object", "onlyItemGame")?.toLowerCase() === "true",
     });

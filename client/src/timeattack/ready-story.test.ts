@@ -21,6 +21,15 @@ test("故事关卡通关判定", () => {
     "任务失败：没有赢过黑妞");
 });
 
+test("名次赛按照先发时差检查过线，追击优先采用比赛中的判定", () => {
+  const rank = mission("KnockOut", { knockout: { type: "rank", startOffsetMs: 2000 } });
+  assert.equal(storyStepResult(rank, { finished: true, elapsedMs: 109_181 }, 111_182).cleared, true);
+  assert.equal(storyStepResult(rank, { finished: true, elapsedMs: 109_182 }, 111_182).cleared, false);
+  const chase = mission("Tracing", { chase: { startOffsetMs: 3000, distanceM: 30 } });
+  for (const cleared of [true, false])
+    assert.equal(storyStepResult(chase, { finished: false, cleared, elapsedMs: 40_000 }, 97_325).cleared, cleared);
+});
+
 test("对手录像从录制时的起跑槽位出发，玩家让到空槽位", () => {
   const stamps = Array.from({ length: 10 }, (_unused, index) => ({ time: index,
     x: 0, y: -index * 10, z: 500, w: 10_000, qx: 0, qy: 0, qz: 0, status: 0 }));
@@ -30,7 +39,7 @@ test("对手录像从录制时的起跑槽位出发，玩家让到空槽位", ()
   const catalog = { karts: [{ itemId: 849, path: "kart" }], characters: [{ itemId: 3, path: "rider" }] };
   const shadow = mission("Shadow", { rival: { ksv: "forest_I01_0", kartId: 849, characterId: 3,
     name: "黑妞" } }) as never;
-  // 129 of the 132 story .ksv files were recorded from slot 0; the rest from slot 1.
+  // A solo rival can also have been recorded in the second slot.
   for (const slot of [0, 1]) {
     const { sources, timeMs } = storyGhostSources(rivalKsv(slot), "forest_I01", shadow, catalog);
     assert.equal(sources[0]!.equipment.startSlot, slot);

@@ -149,6 +149,13 @@ export async function loadGarageUpgradeAssets(
   if (mode === "kartune") {
     dependencies.skillTextures.forEach(name => imageNames.add(name));
     dependencies.exceedTextures.forEach(name => imageNames.add(name));
+    if (exceedTypes instanceof Map) {
+      for (const type of exceedTypes.values()) {
+        if (!Number.isInteger(type?.textureType)) continue;
+        imageNames.add(`icon_exceedM_${type.textureType}`);
+        imageNames.add(`icon_exceedB_${type.textureType}`);
+      }
+    }
   }
 
   try {

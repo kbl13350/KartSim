@@ -906,20 +906,18 @@
     },
     {
       "id": "china_D01",
-      "kind": "scene",
+      "kind": "card",
       "width": 352,
-      "height": 198,
-      "file": "fe0359f8aedda03d92105475.webp",
+      "height": 206,
+      "file": "c9aff5a0c8bf3f3b75b4bb45.webp",
       "source": {
-        "path": "client/assets/track-preview-scenes/china_D01.png",
-        "modelArchive": "track_china_D01.rho",
-        "modelPath": "track_/china_D01/track.1s",
-        "modelSha256": "517a7615e5943bfacbff94815ffebebd7d608f9f1472d322190f6e58cf193dd4"
+        "archive": "track_cards.rho",
+        "path": "track_/china_D01/xt_trackCard.png"
       },
-      "sourceSha256": "1b36f0cacd491364d4678e51ad5bf9c776966a9c71ea31285e76d073016024fc",
-      "rgbaSha256": "d9201cb71493750006e5d21cb106e58f165e2e3fffc3e877151849e993ae2ac0",
-      "outputSha256": "6c9bd51fe57e5457713ccb348af1ae7beb1556b60216943d517a5352dcab530a",
-      "outputBytes": 116896
+      "sourceSha256": "ccb788ebf76651dce9a8230b7cf9197dfa9418e7837971b4ef734af0b8187b38",
+      "rgbaSha256": "db0f21975cad8d63c28f4f8974dbc4d5ce7e30e620ac74f6889c585e471c2b84",
+      "outputSha256": "e453426bb62cdeb507e705a591cf6c573db80c03de1ad279cd13ab4216199b60",
+      "outputBytes": 7416
     },
     {
       "id": "china_I01",
@@ -4405,18 +4403,18 @@
     },
     {
       "id": "ice_C001",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "91ec83a9d32c7e3d61e26663.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "cf7bd45eeea77eb2e1748c8a.webp",
       "source": {
-        "archive": "track_ice_C001.rho",
-        "path": "track_/ice_C001/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/ice_C001/xt_trackCard.png"
       },
-      "sourceSha256": "3b12287a8765b15567e93f5d5c7129eeb08f8e5b98badb1571c230ec37d6f534",
-      "rgbaSha256": "c4e0685be58d33c744c4c6a4c370188bb85170b0b962245cde6c309746b6d56f",
-      "outputSha256": "9bc2f7e0b18124a95a03426d1ab2acd07a6da5ac435c3c8096f5af1b8f5e42b6",
-      "outputBytes": 3334
+      "sourceSha256": "858cebb50d38c17d90db3058cafe3ab0a3e019743d3ee3c8bf45da1f49342721",
+      "rgbaSha256": "e0482a21e0dcb0b5aedf9f320cd418267f8b8cd6093faeff356066394157dd01",
+      "outputSha256": "0ea4af0d000f4e59e7e3ca3ad46ca71238483eb544f599350435d78d74809ac2",
+      "outputBytes": 7786
     },
     {
       "id": "ice_C001__xmas",
@@ -8192,6 +8190,66 @@
       "outputBytes": 111666
     },
     {
+      "id": "panda_I01",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "3a37e17eaa66b43f70e62e1a.webp",
+      "source": {
+        "archive": "track_panda_I01.rho",
+        "path": "track_/panda_I01/xt_trackCard.png"
+      },
+      "sourceSha256": "d10a6def4da15f0f325d9c9682448658ca7c5296b5d1a7df2801a8b99c5c58bf",
+      "rgbaSha256": "a16021f7ec3feeed7a84d7a55caf4fdbbd28c4697f454580ae9438d12bdae65d",
+      "outputSha256": "9ac486fa96536f173312b7fe6ce33966737dec08e3f8b9c8a6cdcfed5336e9c6",
+      "outputBytes": 98628
+    },
+    {
+      "id": "panda_R02",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "73b474462c4f729e01d6ea23.webp",
+      "source": {
+        "archive": "track_panda_R02.rho",
+        "path": "track_/panda_R02/xt_trackCard.png"
+      },
+      "sourceSha256": "10e6d014e5df03229c9062f9a247102c29d21d3d1db8e5706aaa4002016c0ca9",
+      "rgbaSha256": "82d8f63d4d743ea2e2ecf4cb793fefbfc8c1082d7258b7fe42f0625668af05db",
+      "outputSha256": "7a8f5364c1737b9460c0398d6f8ad79115f0e0f9b9b4256505710075001f9939",
+      "outputBytes": 104448
+    },
+    {
+      "id": "panda_S01",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "ee9d494f62d6088f0092615d.webp",
+      "source": {
+        "archive": "track_panda_S01.rho",
+        "path": "track_/panda_S01/xt_trackCard.png"
+      },
+      "sourceSha256": "f5f56c86e0a55ab6ceee9d770b10eac06c80fdbd99fb051c423c063e4b72add0",
+      "rgbaSha256": "9928d3afeb866df76a86748326a972260f34a9ac27c7a950aa24e336dc73331c",
+      "outputSha256": "1e9a7243d646abf84b2ac7a240a23d4d31cc82682d386333f656146363d963a6",
+      "outputBytes": 99622
+    },
+    {
+      "id": "panda_S02",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "73b474462c4f729e01d6ea23.webp",
+      "source": {
+        "archive": "track_panda_S02.rho",
+        "path": "track_/panda_S02/xt_trackCard.png"
+      },
+      "sourceSha256": "10e6d014e5df03229c9062f9a247102c29d21d3d1db8e5706aaa4002016c0ca9",
+      "rgbaSha256": "82d8f63d4d743ea2e2ecf4cb793fefbfc8c1082d7258b7fe42f0625668af05db",
+      "outputSha256": "7a8f5364c1737b9460c0398d6f8ad79115f0e0f9b9b4256505710075001f9939",
+      "outputBytes": 104448
+    },
+    {
       "id": "park_I01",
       "kind": "card",
       "width": 222,
@@ -9064,6 +9122,21 @@
       "outputBytes": 67664
     },
     {
+      "id": "tomb_I11",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "d2c89db43b7508414f315112.webp",
+      "source": {
+        "archive": "track_tomb_I11.rho",
+        "path": "track_/tomb_I11/xt_trackCard.png"
+      },
+      "sourceSha256": "5fdee7cff0e6202778e7a57510f0b90c4ddebe996c291b3303958efecdcf1b77",
+      "rgbaSha256": "83ccad78bcf81d72c038f06025cb3a8366e6b083d6b520530905a59a93b55c06",
+      "outputSha256": "171b48d287f5ae7e88511392b05e0e075b0e1a99010c6eacf0417088fafb2b66",
+      "outputBytes": 77426
+    },
+    {
       "id": "tomb_R01",
       "kind": "card",
       "width": 352,
@@ -9169,6 +9242,21 @@
       "outputBytes": 76978
     },
     {
+      "id": "tomb_R06_rvs",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "08411a6d82e13f41fb68d016.webp",
+      "source": {
+        "archive": "DataPack3_00031.rho5",
+        "path": "track_/tomb_R06/xt_trackCard.png"
+      },
+      "sourceSha256": "c0a68d928efda9e79d905e7812dee03720bb00806af1aeb54998f37dac8cc9e3",
+      "rgbaSha256": "3f0e508d2792788925fe2fe24e72d8a889b28d2524e88bfd31299a7912a687c6",
+      "outputSha256": "5aed466e09cd78cd1f91ae37cbc5900c35ac71a07c4eef2b23d8c5e38056830e",
+      "outputBytes": 76978
+    },
+    {
       "id": "tomb_R07",
       "kind": "card",
       "width": 352,
@@ -9182,6 +9270,21 @@
       "rgbaSha256": "8851e24a0ba9ab7be431341efdd52ae80909190f8f59741c27bc0615ec3d9af3",
       "outputSha256": "888bc9c8f2c3bb183f9a509209fd2f9147cb1f303e181563144264b1ad74ca2a",
       "outputBytes": 75654
+    },
+    {
+      "id": "tomb_R08",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "ba53d1c94407cc13dc3ccf97.webp",
+      "source": {
+        "archive": "track_tomb_R08.rho",
+        "path": "track_/tomb_R08/xt_trackCard.png"
+      },
+      "sourceSha256": "881f38fef8f6e7501c60ad4384a55015fc159fb2af191a26c38ad13d7abb98ec",
+      "rgbaSha256": "7d2710cc27acdb0898b444575c6bb26c8ab824f9250fdc5ac264c5d4b72c865d",
+      "outputSha256": "eed6a65c4918e0426986658c14f75e1694e98612e7caadd1d7938cb1411a20b1",
+      "outputBytes": 72054
     },
     {
       "id": "tomb_S01",
@@ -9440,20 +9543,18 @@
     },
     {
       "id": "village_C005",
-      "kind": "scene",
+      "kind": "card",
       "width": 352,
-      "height": 198,
-      "file": "4091af123eae3f9c4d631585.webp",
+      "height": 206,
+      "file": "0cd6f1fe6a9ca909dfa2e901.webp",
       "source": {
-        "path": "client/assets/track-preview-scenes/village_C005.png",
-        "modelArchive": "track_village_C005.rho",
-        "modelPath": "track_/village_C005/track.1s",
-        "modelSha256": "af022dfbabd0bf1cd51b5e030fbdbac71bfa37e4c00fabb38d73e97c3f96218b"
+        "archive": "track_cards.rho",
+        "path": "track_/village_C005/xt_trackCard.png"
       },
-      "sourceSha256": "0fc2ef0eb0aa7894ad3e2cff583f3863b1fbf333c7b29ba7b370047fa0ef16f6",
-      "rgbaSha256": "3c3e8d8b66a837b96b4b32171b5550d4cdc2464b4935cb5a2683c69f8f7dbba5",
-      "outputSha256": "ff3dbb1ab36e0d24a30b67a9b4111082842a2b1120f56033942b1069b7f1d15d",
-      "outputBytes": 75022
+      "sourceSha256": "d4ee2cf8ffa4e1c0dc70c34c6262a1f845116d74fb7a8d1c826cce736903f66c",
+      "rgbaSha256": "5b3e012d01252f7479c878c00756b6551265719d2189deb5affa0fc525fb172f",
+      "outputSha256": "ef66a23c3afa6b6b91fed42faba9eac6101655f2c2086eb4de255ef91a2fa1c5",
+      "outputBytes": 6106
     },
     {
       "id": "village_C01",
@@ -9547,48 +9648,48 @@
     },
     {
       "id": "village_C106",
-      "kind": "map",
-      "width": 256,
-      "height": 256,
-      "file": "6b170cb4c49e15d998738100.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "0a886c7737b57236cd96701b.webp",
       "source": {
-        "archive": "track_village_C106.rho",
-        "path": "track_/village_C106/xt_minimap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_C106/xt_trackCard.png"
       },
-      "sourceSha256": "f99c134f4a4b0d912c411743d2d0fcc108c83a90308777ee4950e0d70267fbb9",
-      "rgbaSha256": "23e1ad7665dbe4049dbcc4588f13df8d9d90a45f9af6284fb89bf909c2782486",
-      "outputSha256": "3a8587edf99247c8f01bc0aedfe74d989103864667d1d4d9cfe849a22cd80172",
-      "outputBytes": 790
+      "sourceSha256": "e163dff7ffed704a71d4513444f417aa60b495e5309b9fcf1faa65ed6b5716f7",
+      "rgbaSha256": "e9c1bdc219a967ff38a03f7347b9af4a879cba06802d1e120f90ad4e2c7a85ce",
+      "outputSha256": "c59f4a63ec28d3804b4a53d88dd04eeceed4cb831b6e45758f46ad53c2776234",
+      "outputBytes": 7954
     },
     {
       "id": "village_C107",
-      "kind": "map",
-      "width": 256,
-      "height": 256,
-      "file": "e76d59cad8f4f4dc829ff48c.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "7a64ac805039ce84a5237597.webp",
       "source": {
-        "archive": "track_village_C107.rho",
-        "path": "track_/village_C107/xt_minimap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_C107/xt_trackCard.png"
       },
-      "sourceSha256": "ec7a64d42128ffd7663bb266ee13295cfd6fb0c96ed2b7cee6e6360ce0ea1f54",
-      "rgbaSha256": "ddbb6eb9a4313785d9cde6e95b75a9eace18a95308be48747c9f3e6c3c86240b",
-      "outputSha256": "7cf12899bd4f5a721a19ad64db71437998dc7b1ad400861181761950818e0e60",
-      "outputBytes": 1622
+      "sourceSha256": "a8b97a40165987b9817638d96c40b2c98322da36e72c8032c64bd6cf67ec154b",
+      "rgbaSha256": "01f53bbd9f0fbbb59d36ccc9fb5afeedaaacae480f76b4277db5186d711cdb8a",
+      "outputSha256": "7b7401cecb35f22d63c104d3b8310c624bfabaa41395d740dd45e0c19399a574",
+      "outputBytes": 6058
     },
     {
       "id": "village_C108",
-      "kind": "map",
-      "width": 256,
-      "height": 256,
-      "file": "925ff7eab550f10f3a87c197.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "92e1c6fa7c7282e6b3ea4f67.webp",
       "source": {
-        "archive": "track_village_C108.rho",
-        "path": "track_/village_C108/xt_minimap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_C108/xt_trackCard.png"
       },
-      "sourceSha256": "eeded8be187c0c239bf9b08638c1c1b99f45ea82c4afde7b2290194f3cafe071",
-      "rgbaSha256": "2217de14a98801e3404f062a707d8364c4a956f94b2e53fd967e9deb0c8fef4b",
-      "outputSha256": "ab7f45cb04f64cb0fe48a38a68563616c26bf779f12c2002f360cddc93abbbd9",
-      "outputBytes": 1726
+      "sourceSha256": "9895f5e1a998c29f1e31471c65602c04b887e886fb39f61bdc3c8262276a776f",
+      "rgbaSha256": "7da9e3af632de1946569651e6894bb82d0cbd72eab09ecc9125cf7b2d820d84b",
+      "outputSha256": "82ffc99590d0c892b14c34cead9529275d2c6d8b970a299047e48858e5fba0b6",
+      "outputBytes": 6056
     },
     {
       "id": "village_C109",
@@ -9607,18 +9708,18 @@
     },
     {
       "id": "village_C110",
-      "kind": "map",
-      "width": 256,
-      "height": 256,
-      "file": "b56e311d382188573966b107.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "da9c8aa72c201f3194ddc3b8.webp",
       "source": {
-        "archive": "track_village_C110.rho",
-        "path": "track_/village_C110/xt_minimap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_C110/xt_trackCard.png"
       },
-      "sourceSha256": "30dfc0c2cd22bddabaed7225ba2addd8a8b289ac34fe621aa6c07e0c1cfdcc6d",
-      "rgbaSha256": "d91f1b1dcad70abda6ecdeed4c1d2ad28e482f2630ba2621bada370fa079ad2e",
-      "outputSha256": "d7250f8c524c99d23ff1a8aa0f4725cd56c28c3b46a8644773af1af91917c75f",
-      "outputBytes": 1582
+      "sourceSha256": "83ded2ee4b935ac07290abea858e2e23d23154c0733528ce5cf04004a5b8f30f",
+      "rgbaSha256": "888e6485d30ee249b4141d7d679c91681c1d5334a8bec8e10a242ce9630bc3a5",
+      "outputSha256": "e6727410690b527257144266967bc168e68bbde54a319029670dc5b62e172fb0",
+      "outputBytes": 7836
     },
     {
       "id": "village_C111",
@@ -9682,18 +9783,18 @@
     },
     {
       "id": "village_C115",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "1252bc6a3a4900ceb2c37232.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "628a032adc8cd3b504732afe.webp",
       "source": {
-        "archive": "track_village_C115.rho",
-        "path": "track_/village_C115/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_C115/xt_trackCard.png"
       },
-      "sourceSha256": "3c70b7cdea3c5a8b91ec861bb6f6107bac809b32abccdc0a9ae2bd7912ed6f64",
-      "rgbaSha256": "ad87b0a3b141e2f4d6bee8e76b8defa1728ccb230360683fa024e27e58afd5c4",
-      "outputSha256": "5b308c06be2771fa040b3663acd303c0f0157062fdf7e315a62a9b06e6256b35",
-      "outputBytes": 2974
+      "sourceSha256": "8bca53ddbd43dfb4c700e2888ec1a7cd265f60e2d63b6e22f06db30b38e050e1",
+      "rgbaSha256": "3435215e39291f0ba3b4e70e321f0ace08c2210d53ecd9809203f7826658ba50",
+      "outputSha256": "68071791a17887448a4545be3f974ef94e431a9db06f075276e5b964cb32aadd",
+      "outputBytes": 8284
     },
     {
       "id": "village_C115_jp",
@@ -9712,18 +9813,18 @@
     },
     {
       "id": "village_C116",
-      "kind": "map",
-      "width": 256,
-      "height": 256,
-      "file": "b56e311d382188573966b107.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "1d36cc67d533af3bd7a77e03.webp",
       "source": {
-        "archive": "track_village_C116.rho",
-        "path": "track_/village_C116/xt_minimap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_C116/xt_trackCard.png"
       },
-      "sourceSha256": "30dfc0c2cd22bddabaed7225ba2addd8a8b289ac34fe621aa6c07e0c1cfdcc6d",
-      "rgbaSha256": "d91f1b1dcad70abda6ecdeed4c1d2ad28e482f2630ba2621bada370fa079ad2e",
-      "outputSha256": "d7250f8c524c99d23ff1a8aa0f4725cd56c28c3b46a8644773af1af91917c75f",
-      "outputBytes": 1582
+      "sourceSha256": "3f744b8f2ad8a85456f9d76a71c728ebbf5d2e870d5ef939dedf896cde6d1182",
+      "rgbaSha256": "f596f22c614077016d7dad00aac6e68068895a2aa3c288f2704b2ee3724ad934",
+      "outputSha256": "8566227be999dc83db9f70d9390f7c913b5942790d5999275b413e8b6cfb5803",
+      "outputBytes": 7838
     },
     {
       "id": "village_F01",
@@ -10552,63 +10653,63 @@
     },
     {
       "id": "village_L01_02",
-      "kind": "map",
-      "width": 256,
-      "height": 256,
-      "file": "ce5549cbc602e485d3d81df8.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "92e1c6fa7c7282e6b3ea4f67.webp",
       "source": {
-        "archive": "track_village_L01_02.rho",
-        "path": "track_/village_L01_02/xt_minimap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L01_02/xt_trackCard.png"
       },
-      "sourceSha256": "cbede79825cdb4f0a5b4f06264406d553a4e761caa41b8aee787345a94627a6a",
-      "rgbaSha256": "d987abd66ece87498c36c81821e8093b61e121eabdca5a87eee59e077f3aa265",
-      "outputSha256": "619c54b90af83f70e643b60796669af820d9757b5b2b45ca1dcad1a62cef6263",
-      "outputBytes": 1620
+      "sourceSha256": "9895f5e1a998c29f1e31471c65602c04b887e886fb39f61bdc3c8262276a776f",
+      "rgbaSha256": "7da9e3af632de1946569651e6894bb82d0cbd72eab09ecc9125cf7b2d820d84b",
+      "outputSha256": "82ffc99590d0c892b14c34cead9529275d2c6d8b970a299047e48858e5fba0b6",
+      "outputBytes": 6056
     },
     {
       "id": "village_L01_04",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "df6a77f87aeb788fd52f8126.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "22f53b03a327d0f424fe2159.webp",
       "source": {
-        "archive": "track_village_L01_04.rho",
-        "path": "track_/village_L01_04/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L01_04/xt_trackCard.png"
       },
-      "sourceSha256": "8cb4ab8a8851720e829ede3e73b7ad0fd5dec9e4d9ac6acc00e7126a833fdc27",
-      "rgbaSha256": "5437e68487f207b262635cdfea39c103290e4dca14bec46893078ff2c95a7aa7",
-      "outputSha256": "384080a50e26d9f8173642d6b51cf62037563dc342fd10abb0ba487122942bd2",
-      "outputBytes": 458
+      "sourceSha256": "2181184889ee7d5337cb114f4f630b32656b02fef70d0a129b1a83a07279980f",
+      "rgbaSha256": "0b6010cfa7b9cc23b52b54236da7a2ddb1ca0d92d096b4808d1dee415caed512",
+      "outputSha256": "73c3189d7724a4465022ef2bd13cf60cb5646c3f108384b98e49a72b3d4cf58f",
+      "outputBytes": 6656
     },
     {
       "id": "village_L02_01",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "0d4e1a1ea5321c06a9cd8944.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "0ce2a97c288f2b260fda40ac.webp",
       "source": {
-        "archive": "track_village_L02_01.rho",
-        "path": "track_/village_L02_01/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L02_01/xt_trackCard.png"
       },
-      "sourceSha256": "4226ec1e69ed901219357eebc8a398f81f10a8b5e84e56a219ce8f2caed298b9",
-      "rgbaSha256": "b97ae8a8fb5eef4744f1f38e71ba409cf0407ac4ae6bac68e11078f4057d6abc",
-      "outputSha256": "8f997704a75b7ae4d44bf1d00893e8ec290603be97aa5acd8e565250e0798dd2",
-      "outputBytes": 636
+      "sourceSha256": "db2dbed4e6cc8a4f83a2fbb42c756ca1beaefe0aa30bf3d7b5aa610cf67981aa",
+      "rgbaSha256": "bc1ecbcceb4c2ce9b55809aabae6199d594f9a9ef17401c9a51d81d4d03e84d8",
+      "outputSha256": "83ab4c64bef069fe8e5a46662a69668717634a4f4f3b24c6bbd38bc0899cf5e4",
+      "outputBytes": 6942
     },
     {
       "id": "village_L02_03",
-      "kind": "map",
-      "width": 256,
-      "height": 256,
-      "file": "ce5549cbc602e485d3d81df8.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "7a64ac805039ce84a5237597.webp",
       "source": {
-        "archive": "track_village_L02_03.rho",
-        "path": "track_/village_L02_03/xt_minimap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L02_03/xt_trackCard.png"
       },
-      "sourceSha256": "cbede79825cdb4f0a5b4f06264406d553a4e761caa41b8aee787345a94627a6a",
-      "rgbaSha256": "d987abd66ece87498c36c81821e8093b61e121eabdca5a87eee59e077f3aa265",
-      "outputSha256": "619c54b90af83f70e643b60796669af820d9757b5b2b45ca1dcad1a62cef6263",
-      "outputBytes": 1620
+      "sourceSha256": "a8b97a40165987b9817638d96c40b2c98322da36e72c8032c64bd6cf67ec154b",
+      "rgbaSha256": "01f53bbd9f0fbbb59d36ccc9fb5afeedaaacae480f76b4277db5186d711cdb8a",
+      "outputSha256": "7b7401cecb35f22d63c104d3b8310c624bfabaa41395d740dd45e0c19399a574",
+      "outputBytes": 6058
     },
     {
       "id": "village_L02_09",
@@ -10627,243 +10728,243 @@
     },
     {
       "id": "village_L03_01",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "c25a5e3a6a8dd56a5ea5c5f2.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "ee82589286f70ea1f6c522c3.webp",
       "source": {
-        "archive": "track_village_L03_01.rho",
-        "path": "track_/village_L03_01/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_01/xt_trackCard.png"
       },
-      "sourceSha256": "0f1323a47fb4a7aa9d2d4b19c5c276b5fa5cfc2c943177fb4ccdb023a27f3f50",
-      "rgbaSha256": "792275d69213c47cdee3ce5e7c2a8f3ee083a6bbda9906157d8ec69dc8f725d9",
-      "outputSha256": "86f37358372d00c63eb52344ab3b4bc468297df14af0df5e81345e142df56a3e",
-      "outputBytes": 1520
+      "sourceSha256": "5e58eab3389ae41b8d65a0059d1e8829b156ea1d6ba09abe19abbd861810528f",
+      "rgbaSha256": "7bcf55bb291ce9e416938456d973c6b75f1676ec09157f70ce3c0800646eee81",
+      "outputSha256": "6ad9aebf88432e09843ed33e8d85a4c4d08c49fb9870f885c3f061a60da0ff3c",
+      "outputBytes": 7642
     },
     {
       "id": "village_L03_02",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "a98c995bbedcb468de5bebf4.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "638ea4318489131fba039842.webp",
       "source": {
-        "archive": "track_village_L03_02.rho",
-        "path": "track_/village_L03_02/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_02/xt_trackCard.png"
       },
-      "sourceSha256": "77c299f98314926d5bf16db9950a10142a616e07d1236fa84117b91d3238995a",
-      "rgbaSha256": "c928c90f97d7b891cc88bb5c48a5a824be6aacf9627cfce09dbc49e88cd8a1dc",
-      "outputSha256": "8301d892ac8787bb7425464761db6e6413b750c4acac4200d44823d6789020cb",
-      "outputBytes": 1848
+      "sourceSha256": "62d93c06ab91e0e366a4904181fb26a2c741e078f825068a661e9c82abfe85a6",
+      "rgbaSha256": "921195a7355d5dca1614874c2bd768197f001b89773ae214034f366c05bd80fd",
+      "outputSha256": "ffc0bb826c2a0106f7f78a8536c37f77aa15b500eb773254404ddf8be23aa293",
+      "outputBytes": 8036
     },
     {
       "id": "village_L03_03",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "7db6a6c8343f65b25264747d.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "14527e02440b0ab59c54799d.webp",
       "source": {
-        "archive": "track_village_L03_03.rho",
-        "path": "track_/village_L03_03/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_03/xt_trackCard.png"
       },
-      "sourceSha256": "64bb3e6b7ee81f27b15985d60c71622cd52bc7e6b050cd09dd3ea5b898631c70",
-      "rgbaSha256": "1cea5cce0ec22a9c18da3e0849d445774f21e38c062e1de1b10c4f9cd65821d5",
-      "outputSha256": "f2d6a16e5e410cf908802c8846d437ffd35a699896c43d2ed9413cde78b92dc8",
-      "outputBytes": 514
+      "sourceSha256": "4c10cf18e4a7aac12b4a5b8b3b205dbefdcf70ab251392f9ccd1b62c5f5482be",
+      "rgbaSha256": "d3d043f9a73aa15e85f713ddb5f15f74001f02d9c03c4a7abf6cd9ddea269298",
+      "outputSha256": "6c3965220a7b16cb5aa6a244742808deba6fcffd6686152640f3c0ac780d8add",
+      "outputBytes": 7130
     },
     {
       "id": "village_L03_03__id",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "7db6a6c8343f65b25264747d.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "14527e02440b0ab59c54799d.webp",
       "source": {
-        "archive": "track_village_L03_03.rho",
-        "path": "track_/village_L03_03/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_03/xt_trackCard.png"
       },
-      "sourceSha256": "64bb3e6b7ee81f27b15985d60c71622cd52bc7e6b050cd09dd3ea5b898631c70",
-      "rgbaSha256": "1cea5cce0ec22a9c18da3e0849d445774f21e38c062e1de1b10c4f9cd65821d5",
-      "outputSha256": "f2d6a16e5e410cf908802c8846d437ffd35a699896c43d2ed9413cde78b92dc8",
-      "outputBytes": 514
+      "sourceSha256": "4c10cf18e4a7aac12b4a5b8b3b205dbefdcf70ab251392f9ccd1b62c5f5482be",
+      "rgbaSha256": "d3d043f9a73aa15e85f713ddb5f15f74001f02d9c03c4a7abf6cd9ddea269298",
+      "outputSha256": "6c3965220a7b16cb5aa6a244742808deba6fcffd6686152640f3c0ac780d8add",
+      "outputBytes": 7130
     },
     {
       "id": "village_L03_03_short",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "7fdc75e8d30bdff244097e03.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "263d871f7dda2ba01ef6dd6a.webp",
       "source": {
-        "archive": "track_village_L03_03_short.rho",
-        "path": "track_/village_L03_03_short/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_03_short/xt_trackCard.png"
       },
-      "sourceSha256": "41e55bf909151f05b70b68b9938c86065409b66d6b267d83469242be4e6b1518",
-      "rgbaSha256": "90d4b0cf639013d1461d1405352a1d5502a4be8a32cab5bc1a952e62221f44ab",
-      "outputSha256": "dbf3ca81c39c526b7cc3ff60710e2ff5014c4fd0c00540c2c5bb1d0bfe6b6736",
-      "outputBytes": 516
+      "sourceSha256": "899adbe9f385e9e208e4c0f448dd2fd75e7fd72ce55239b13cf8f12da6f16803",
+      "rgbaSha256": "1e2213c70913ea97a7f730007b2653863833cae17f53a21631d8b558a939b331",
+      "outputSha256": "c88fe2b5caa452ec5ac7d515b4860face4fd08075ff9a70de6047364144009f8",
+      "outputBytes": 7080
     },
     {
       "id": "village_L03_04",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "af3879940bddc62a50c0d804.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "72b17ab04c40e6413733900c.webp",
       "source": {
-        "archive": "track_village_L03_04.rho",
-        "path": "track_/village_L03_04/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_04/xt_trackCard.png"
       },
-      "sourceSha256": "c2eb9636ab6a48d4d827c643076c7e12f427a94761c30d9bcb1c654d4898df28",
-      "rgbaSha256": "353447a8b7036ba5ad86dcafa0699876a71c0ee9670fdfe2e04851bf295b2198",
-      "outputSha256": "5cccf880b8e3e45090c4f91bbcaefcb46ec4dfeeb7696ee879d08ac7421d3bf6",
-      "outputBytes": 2828
+      "sourceSha256": "e26a632ad66a18709be9d2fcfd63f8f3a01a3174d4d6f0d54f6bf12321dc2615",
+      "rgbaSha256": "e9ef0e8d94001071443b667a8084435d8e2d6a41fc6c89dcd1bd46f209df9cff",
+      "outputSha256": "f8cf2dbe1162621ff9a949222d21fd56a1dc6e1c1495c47e3e07abb44b210527",
+      "outputBytes": 6124
     },
     {
       "id": "village_L03_05",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "447d05a970ebdb81f3e0dcac.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "0b39b709d02243259691d8de.webp",
       "source": {
-        "archive": "track_village_L03_05.rho",
-        "path": "track_/village_L03_05/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_05/xt_trackCard.png"
       },
-      "sourceSha256": "c068b3fda0a76aa2cc39cdc3ad46ff9545cc1d085a074cf0f529f65dded46b5a",
-      "rgbaSha256": "a9448484e60df235ddcb05cc810ee3ed465a499b413362ef0acf4dda4f2f6699",
-      "outputSha256": "6f36814249049790894411f35ddaec9e7ac16b33bc9fa5978b6b71cb7d19bd28",
-      "outputBytes": 1044
+      "sourceSha256": "5ae8326b53ff979413677c2f05df576eb1d1d2fb1ffc377229a4342416c7e0ce",
+      "rgbaSha256": "0bb4123e5e53086204d1136b26d4c754dd2967493cabc2460ac81e4f6e0151e7",
+      "outputSha256": "adf06078f9ee4bb3dcad5130099071b204d56a41b91c361e7a7332cddc529bba",
+      "outputBytes": 6620
     },
     {
       "id": "village_L03_05__id",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "447d05a970ebdb81f3e0dcac.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "0b39b709d02243259691d8de.webp",
       "source": {
-        "archive": "track_village_L03_05.rho",
-        "path": "track_/village_L03_05/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_05/xt_trackCard.png"
       },
-      "sourceSha256": "c068b3fda0a76aa2cc39cdc3ad46ff9545cc1d085a074cf0f529f65dded46b5a",
-      "rgbaSha256": "a9448484e60df235ddcb05cc810ee3ed465a499b413362ef0acf4dda4f2f6699",
-      "outputSha256": "6f36814249049790894411f35ddaec9e7ac16b33bc9fa5978b6b71cb7d19bd28",
-      "outputBytes": 1044
+      "sourceSha256": "5ae8326b53ff979413677c2f05df576eb1d1d2fb1ffc377229a4342416c7e0ce",
+      "rgbaSha256": "0bb4123e5e53086204d1136b26d4c754dd2967493cabc2460ac81e4f6e0151e7",
+      "outputSha256": "adf06078f9ee4bb3dcad5130099071b204d56a41b91c361e7a7332cddc529bba",
+      "outputBytes": 6620
     },
     {
       "id": "village_L03_06",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "9ce5b110bd8cfaf65fd33f0d.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "c095f4625c01a0b500597dae.webp",
       "source": {
-        "archive": "track_village_L03_06.rho",
-        "path": "track_/village_L03_06/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_06/xt_trackCard.png"
       },
-      "sourceSha256": "82922be3ffe186e5c223ced00151ead242bcb3bef4479013f103e90dcb603705",
-      "rgbaSha256": "e74ec0dba11f36436b23ea4a167aedbd128cf0d71e5f0f15bda54b9fcf2ee7e7",
-      "outputSha256": "d70dd9cc0a2e661a285cc17e979c25eeebd129e25450dd5a22728de940cad497",
-      "outputBytes": 3622
+      "sourceSha256": "56c76291e17cd044c9afb2c4f1ce62cc007d13c8e7e193fd268761499d5973d2",
+      "rgbaSha256": "267d37688b3b6e11ebbc33c56a6b5c444d29560629c0764af9877e3b42257312",
+      "outputSha256": "15b912806ab478b8a8d8fdb5734a8d4face914d12fe6ca37f1e2d07e22e4fdd8",
+      "outputBytes": 9202
     },
     {
       "id": "village_L03_07",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "8aef7f628e2bea5a1741f86f.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "bb6b705174ba08531e99b3ea.webp",
       "source": {
-        "archive": "track_village_L03_07.rho",
-        "path": "track_/village_L03_07/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L03_07/xt_trackCard.png"
       },
-      "sourceSha256": "546cabc2d2f0a23e6757e6df0d5b970fb53e570350bf3ed9336d1185a8398d04",
-      "rgbaSha256": "559fc3a74ce769fceaa7caff014b6e7a2837a8dbb6518cf0c0f926eb8a434045",
-      "outputSha256": "43a8280b8dc8ebcf038c0e03439fc69d04e570d043e408f466ce19807ea2b7e3",
-      "outputBytes": 486
+      "sourceSha256": "d54cf99288464fe84197b3b8b9b6050b36f86f78d4620577ae53b544ca18325e",
+      "rgbaSha256": "e3fb9d1777bf96dc9604d99cd4afcbba5b91472ac6ee2a03220f8d1706a75c3c",
+      "outputSha256": "bf156fe284d611b46cbec8113167059bb44851890d62eaa7ecdd889bc29afcbc",
+      "outputBytes": 6702
     },
     {
       "id": "village_L04_01",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "cfde718f44b50a5641a5d4bd.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "c921118ec008a9f854a0ceff.webp",
       "source": {
-        "archive": "track_village_L04_01.rho",
-        "path": "track_/village_L04_01/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L04_01/xt_trackCard.png"
       },
-      "sourceSha256": "65147f617366967129fb7ae38bd1046c190262f99de1dad47e6eef41dcdf0734",
-      "rgbaSha256": "b700c4dd30abe9fb247d2f6c7ac3481177e1859bd0d7f3cfbf7b0a4517c95648",
-      "outputSha256": "a9663ee162466d5415dbf4b3c4d00fcd698d338dfa52fe46ff18442dccff13d6",
-      "outputBytes": 1014
+      "sourceSha256": "e73173b33fa91b8f82b0078da093bc617e6c8db1a7f61087c1d7fa9c4caebe37",
+      "rgbaSha256": "69cd515116a9036826d3cd2764da56ab2a263866d5e062861650647b23dbae8c",
+      "outputSha256": "b2972e671f305194cffeb3609a2c539fb2c9a5662e39b3b787dad746a8ebc5d7",
+      "outputBytes": 7102
     },
     {
       "id": "village_L04_02",
-      "kind": "map",
-      "width": 256,
-      "height": 256,
-      "file": "23e2785bf767ded1b0117315.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "6ac3210397470e943c486b0f.webp",
       "source": {
-        "archive": "track_village_L04_02.rho",
-        "path": "track_/village_L04_02/xt_minimap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L04_02/xt_trackCard.png"
       },
-      "sourceSha256": "e0df57be4ca4b55c44f920f654a4da458212db0254780201c0f967183d81680a",
-      "rgbaSha256": "b1eff561e40333c87b4b3c7d95b2d218050ecf02f3961f6d42c82857dc49158d",
-      "outputSha256": "b0a44475b6361c141a8ba805bd52bc97d09fc75d446263090873a951e732e331",
-      "outputBytes": 1624
+      "sourceSha256": "6cc7e89c80c64043bdc463a29d09b35d17dd3953d665cf4807aac0e367ae395f",
+      "rgbaSha256": "719f801367872eccaa31d14451cba3c6af16d6835107270595290681efc011f3",
+      "outputSha256": "df7d04931249763e517e00802fc4abcbee98a7f7d765d15682c15720d30f5a18",
+      "outputBytes": 9214
     },
     {
       "id": "village_L04_03",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "1479831dff2037831a4ad26c.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "fdeb2af77e3a754a4e3d1a5d.webp",
       "source": {
-        "archive": "track_village_L04_03.rho",
-        "path": "track_/village_L04_03/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L04_03/xt_trackCard.png"
       },
-      "sourceSha256": "f1444e2934c03742487d5f9ebf89e69e35066b4d517111879ebee2ced955ffff",
-      "rgbaSha256": "6e9cd1130a5bd179796ff6822a6e6cd7181cf4ca8c12765b1269199b024dd849",
-      "outputSha256": "bb7ce5f493ac8f6192bfb2a1a3982a6a33765c29b13db4c97d743124b533f2e1",
-      "outputBytes": 402
+      "sourceSha256": "e2a8c820d2316d5ef430c7f57586f5aeb68a629f32be399f607c408429457029",
+      "rgbaSha256": "6b8258adcf21415498e10c6b55879fd2454b30053ba0d0d97fd896bbfe4e9f7f",
+      "outputSha256": "6abe180d795838a1f419c598bfbeed5f256e11b3a5ea3fb14a276b8051b5148d",
+      "outputBytes": 7020
     },
     {
       "id": "village_L04_05",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "7f2862f2720fa9ed294b75e9.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "c2b326d7ca39406325ba428e.webp",
       "source": {
-        "archive": "track_village_L04_05.rho",
-        "path": "track_/village_L04_05/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L04_05/xt_trackCard.png"
       },
-      "sourceSha256": "96b85cc79109a5224ad6739a93b1f62bca8ec4b50766123436a0d77cc50aa237",
-      "rgbaSha256": "9c0afc60fc088ea2646ce10b8163bfbdbfc2e93ff2e8e8e8b166a343a186bb4e",
-      "outputSha256": "1afe919e1d257584648efbbea96b531f7ab7813899e6d7ba8e488868a9adaa0f",
-      "outputBytes": 3220
+      "sourceSha256": "051792888124ce40cf93ed1927b9c4afdb5c74cf124cf0e64fc3a1f4d6a97aac",
+      "rgbaSha256": "b7324fac4466caf007c7e5bfd0b9a1d47c0d04da5a1bcfcee1113d415bbbc48e",
+      "outputSha256": "9f835a590f6d0ac96ee97a7bb847714427dc0b930f4da9fb18f30fdb497963e6",
+      "outputBytes": 8872
     },
     {
       "id": "village_L04_06",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "fde448619970b6a8897f94f9.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "c921118ec008a9f854a0ceff.webp",
       "source": {
-        "archive": "track_village_L04_06.rho",
-        "path": "track_/village_L04_06/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L04_06/xt_trackCard.png"
       },
-      "sourceSha256": "f3a2d72c4451d45e09ae0f8988600d1c315d74f4930833c2b1a13cc53fc75b5a",
-      "rgbaSha256": "52c469117d6c05a7113f0e30a599e8bd38ff35c79554b9d9425b8a8263eed907",
-      "outputSha256": "6749f7a234707bdc81c9fcad21c7cf7f4d06912e2aafc7bac50e2605bed00e94",
-      "outputBytes": 1014
+      "sourceSha256": "e73173b33fa91b8f82b0078da093bc617e6c8db1a7f61087c1d7fa9c4caebe37",
+      "rgbaSha256": "69cd515116a9036826d3cd2764da56ab2a263866d5e062861650647b23dbae8c",
+      "outputSha256": "b2972e671f305194cffeb3609a2c539fb2c9a5662e39b3b787dad746a8ebc5d7",
+      "outputBytes": 7102
     },
     {
       "id": "village_L04_07",
-      "kind": "map",
-      "width": 512,
-      "height": 512,
-      "file": "74add0a01c84b9a8c54db64b.webp",
+      "kind": "card",
+      "width": 352,
+      "height": 206,
+      "file": "c15e08f147a5fea2a54ba5f0.webp",
       "source": {
-        "archive": "track_village_L04_07.rho",
-        "path": "track_/village_L04_07/xt_bigmap.png"
+        "archive": "track_cards.rho",
+        "path": "track_/village_L04_07/xt_trackCard.png"
       },
-      "sourceSha256": "effcf974da5e061bce44b2422e9d24576a809eed7cdb66f9eec1a9ec73ad5722",
-      "rgbaSha256": "21347bb7c1dea3776fdb5d381d9f29e85420fda69bfc6b6bd8c54d81042cfb85",
-      "outputSha256": "f75727ac596b1b6848fbeea1ce51bcbf37ad90ea9482833b1c1909ba97b1a9aa",
-      "outputBytes": 3248
+      "sourceSha256": "f1d960c6426fa2f734d8322e96a71cd14efbe951cede00b6c0d018cd516103af",
+      "rgbaSha256": "ddf898c1b74b215da40dcb0d20a8776fff47635da02d9580b9b072f149121c26",
+      "outputSha256": "c2071ead4bb719ab3814a031070d1f6fdbea5b4f16affb975896946cc6a4b3e5",
+      "outputBytes": 8864
     },
     {
       "id": "village_R01",

@@ -1,5 +1,23 @@
 # 资源层
 
+## 熊猫、墓地与迅系列增量包
+
+`src/codecs/client-update.ts` 列出 19 个增量包。它们采用完整的虚拟路径，直接挂载到根目录。原版 `aaa.pk` 和基础分包保持原样。`client_update.rho` 和 `scenario_panda.rho` 内的合并表优先于旧表，其余分包保留原有的重名检查。修改增量包后需同步更新 `mirror/__p3553/resources` 与 `mirror/__p3553/archive-index`。
+
+熊猫道具箱与原有道具、墓地新纹理与原有墓地主题、青月幽灵村反向赛道与正向赛道分别共享纹理查找范围。下载时仍按实际分包读取。威、筱、美宝、跑宝各自使用独立的 `character_*.rho`，便于按车手查找模型、服装和语音。
+
+`manual-tracks.ts` 补充可手选的剧情、训练、反向和旧赛道。计时赛和普通多人选图共有 803 个选项，道具赛有 258 个。两张熊猫特殊图均可手选，其中 `panda_S01` 有道具箱，也可用于道具赛。`track_cards.rho` 补充 27 张路线预览和 20 张小地图。随机池继续按常规目录生成。部分没有完整路线的场景可供自由探索，详见下方说明。
+
+在「单人游戏 → 故事模式」打开《未知的尖端城市》（`chapter_panda`）。新章节有 20 关和 259 句对白。关卡使用原版指定的车手、赛车、地图和圈数。追击赛首次进入规定距离后才开始检查掉队。逐圈淘汰赛每圈淘汰最后一名，名次赛以第一名冲线为目标。道具对手沿客户端的 KAP 路线行驶，由本地逻辑决定道具使用时机。进度保存在本机浏览器，奖励按客户端内容展示，未接入账号发奖。
+
+可在 `client` 目录运行以下测试，检查增量包的 SHA-256、下载依赖、实际选图与车辆装配。
+
+```sh
+node --import ./src/physics/node-raw-test-hook.mjs --import tsx --test src/resources/resources.test.mjs src/resources/resource-manager.test.ts src/resources/item-track-catalog.test.ts src/physics/imported-karts.test.ts tests/panda-story.test.mjs src/story/*.test.ts src/timeattack/ready-story.test.ts
+```
+
+## 基础资源与原版对照
+
 这里是新工程的物理容器入口，按源码中的三层边界拆开：
 
 1. `manifest.ts` 读取 `/__p3553/resources` 并校验版本、修订号、文件名、大小、时间戳、SHA-256 字段及大小写重复。
@@ -20,7 +38,7 @@
 
 ## 资源分类与按需下载
 
-`resource-groups.ts` 只根据清单文件名和 rho5 分包的文件路径把 1695 个容器分成 14 类，每个容器至少属于一类（共用的容器可同时属于几类）：首页（必需，约 368 MiB：界面、字体、首页场景与背景、国服界面、主菜单音乐、道具与赛道目录 DataPack1/4；启动不等它，进入首页后在后台下载）、比赛通用、赛道（按 `trackLocale@cn` 的主题名分成 33 个主题，每个主题含 `track_<主题>_*`、`theme_<主题>`、`sound_bgm_<主题>*` 及装着该主题赛道的 DataPack3 分包）、车辆、角色、宠物、小屋、商城与饰品、车库、多人游戏、剧情与驾照、活动与抽奖、俱乐部、其他。
+`resource-groups.ts` 根据清单文件名和 rho5 分包路径把 1949 个容器分为 15 类，分别为首页、比赛通用、卡丁城、赛道、车辆、角色、宠物、小屋、商城与饰品、车库、多人游戏、剧情与驾照、活动与抽奖、俱乐部和其他。每个容器至少属于一类。首页资源约 414 MiB，进入首页后在后台下载。赛道分为 36 个主题，每个主题包括 `track_<主题>_*`、`theme_<主题>`、`sound_bgm_<主题>*` 及包含该主题赛道的 DataPack3 分包。
 
 `resource-manager.ts` 在容器仓库之上维护一个共享下载队列：同时下载 3 个容器，高优先级先下载，同一容器只下载一次；低优先级（后台）容器最多同时占 1 个名额，页面和比赛要下载时总有空位；比赛载入时（`holdBackground`）后台下载暂停：在途的容器中止，已下载的字节留在 OPFS（比清单短，不算已缓存），回到队列，载入完后用 `Range: bytes=<已有>-` 续传（服务器不支持 Range 时从头下载）；任务可暂停（未开始的容器离开队列），失败不影响页面——页面读取时仓库仍会按需读取。`ContainerStore` 为此新增 `cachedNames()`（OPFS 中长度正确的容器）、`remove(name)`、`addProgressListener()`、`ensure(name, { background })`（后台下载的进度带 `background`，启动页与加载徽标不显示，请求带 `priority: "low"`）和 `pauseBackground()`（中止只有后台在等的下载，抛 `DownloadPausedError`）。
 
@@ -53,13 +71,13 @@ node --experimental-strip-types --loader ./src/resources/node-test-loader.mjs --
 `extra-tracks.ts` 在原有 `timeAttackTrackCatalog` 后补齐赛道容器中的所有
 `track*.1s` 地图：任务、驾照、特殊模式、扩展赛道和地图变体通过
 `resourceCategory` 分类；`theme` 仍保留真实主题供纹理、音乐及主题筛选使用。
-p3553 共 559 个选项（449 个正向地图及 110 个反向/其他变体），其中新增 188 个。
+合并国服 566 个和台服 362 个赛道 ID 后，目录共收录 928 个 ID。去重后选图显示 803 个选项，旧 ID 仍可用于回放和结算。
 `myRoom` 下的同名文件属于小屋场景，不作为赛道。
 
-新增条目保留原圈数，缺失时使用 1 圈；没有中文名时展示资源编号；没有预览图时
+优先读取原圈数，缺失时使用已核实的手选圈数或默认 1 圈。没有中文名时展示资源编号，缺少预览图时
 使用编号占位卡。变体 ID 使用 `__` 分隔，反向变体统一以 `_rvs` 结尾，兼容回放和结算。
-原始 BML 不改写；加载时按模型提供手动选图 metadata，不将这些条目加入原来的
-随机赛道池或道具赛房间目录。任务地图可独立选择不代表任务专属玩法已实现。
+随机池保留常规道具赛道和已验证的 9 条韩国道具赛道。额外 59 条有道具箱的国服赛道仅供手选。
+任务地图可独立选择，任务专属玩法由故事模式管理。
 
 只更新服务端赛道结算目录可运行 `node --import tsx tools/export-track-catalog.mjs`，
 校验用 `--check`；该命令只读取档案索引和赛道表，不要求下载无关的 LFS 档案。

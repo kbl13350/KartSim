@@ -1,5 +1,26 @@
 /** Story menu titles from zeta_cn_scenario.rho; exact display text only. */
 export const storyMenuTitles: Readonly<Record<string, readonly [string, string]>> = {
+  "未知的尖端城市": ["The Hidden City of Tomorrow","미지의 첨단 도시"],
+  "无聊，是征服世界的大敌！": ["World Domination Is Boring!","세계 정복의 적은 지루함!"],
+  "森林捣蛋鬼": ["Trouble in the Woods","숲속의 말썽꾸러기"],
+  "捕获可疑小熊猫": ["Catch That Red Panda!","수상한 레서판다를 잡아라!"],
+  "林中偶遇": ["A Chance Encounter","숲속의 만남"],
+  "线索与不祥痕迹": ["An Ominous Clue","불길한 단서"],
+  "瀑布秘密之门": ["Behind the Waterfall","폭포의 비밀 문"],
+  "玉色高科技文明": ["A City of Jade","옥빛 첨단 문명"],
+  "天才工程师威": ["Wei, Genius Engineer","천재 엔지니어 웨이"],
+  "机器人的袭击": ["Robot Attack","로봇의 습격"],
+  "营救小熊猫行动": ["Operation Red Panda Rescue","레서판다 구출 작전"],
+  "被夺走的主控密钥": ["The Stolen Master Key","빼앗긴 마스터 제어 키"],
+  "美宝的决心": ["Meibao's Resolve","메이바오의 결심"],
+  "守住捷径！": ["Hold the Shortcut!","지름길을 지켜라!"],
+  "克莉丝的陷阱": ["Kris's Trap","크리스의 함정"],
+  "黑杰克的守卫者部队": ["Black Jack's Guardians","블랙잭의 가디언 부대"],
+  "拔掉黑客芯片！": ["Pull the Chip!","해킹 칩을 뽑아라!"],
+  "机器人军团的阴谋": ["A Robot Conspiracy","로봇 군단의 음모"],
+  "暴走的机器人": ["Robots Run Wild","폭주하는 로봇"],
+  "系统重启": ["System Reboot","시스템 재부팅"],
+  "耀竹城友谊庆典": ["Yaozhu Friendship Festival","뱀부 시티 우정 축제"],
   "车手的诞生": [
     "Birth of a Racer",
     "라이더의 탄생"

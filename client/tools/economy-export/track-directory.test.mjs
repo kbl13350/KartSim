@@ -25,7 +25,8 @@ test("embedded management directory covers every settlement ID exactly once", ()
   const all = directory.tracks.flatMap(track => [track.id, ...track.aliases]);
   assert.equal(new Set(all).size, all.length);
   assert.deepEqual([...all].sort(), settlement.tracks.map(track => track.id).sort());
-  assert.equal(directory.tracks.length, 796);
+  assert.equal(directory.tracks.length, 803);
+  assert.equal(directory.tracks.filter(track => track.theme === "panda").length, 4);
   assert.equal(directory.tracks.filter(track => track.theme === "korea").length, 22);
   assert.ok(directory.tracks.every(track => track.theme && track.themeTitle && typeof track.reverse === "boolean"));
 });

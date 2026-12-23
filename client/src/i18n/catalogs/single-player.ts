@@ -63,6 +63,7 @@ export const singlePlayerTranslations: Record<string, readonly [string, string]>
   "没有完成比赛，本次排位成绩不计。": ["Race not finished. This run does not count toward rankings.", "완주하지 못해 이번 기록은 랭킹에 반영되지 않습니다."],
   "，录像已保存到赛道排名。": [". Replay saved to the track rankings.", ". 리플레이를 트랙 랭킹에 저장했습니다."],
   "章节": ["Chapter", "챕터"], "故事剧情": ["Story", "스토리"], "下一句": ["Next", "다음"],
+  "原版奖励预览": ["Reward Preview", "보상 미리보기"],
   "开始比赛": ["Start Race", "레이스 시작"], "跳过剧情": ["Skip Story", "스토리 건너뛰기"],
   "选择速度": ["Choose Speed", "속도 선택"], "目前记录": ["Current Record", "현재 기록"], "目前纪录": ["Current Record", "현재 기록"],
   "速度": ["Speed", "속도"], "加速模式": ["Boost Mode", "부스터 모드"], "我的幻影": ["My Ghost", "내 고스트"],

@@ -1852,15 +1852,15 @@
     },
     {
       "file": "formats.js",
-      "bytes": 155123,
-      "sha256": "4834ae31cf18fc8491cd1a9a1c8b296e0afa3dc531f8d929656e99a0abb6e06c",
+      "bytes": 155136,
+      "sha256": "c2ab460144d5403978620bf15f25de3741418a96f52ce92f26315cea5879f165",
       "imports": 71,
       "exports": 185
     },
     {
       "file": "library.js",
-      "bytes": 223635,
-      "sha256": "118a0bf39f9bd5e36701e0a9a5e0441279662dc59a66b0362a055a7b61416d1b",
+      "bytes": 223789,
+      "sha256": "c69d40635909b026ba294123e7b4bfe5f27ba012570369adff2605cacb4a6649",
       "imports": 128,
       "exports": 156
     },
@@ -1894,15 +1894,15 @@
     },
     {
       "file": "world.js",
-      "bytes": 123774,
-      "sha256": "d41bacd3bcdf4805dfd7f1632a05dd6c95d258530c5ee6e5fe18115711ebd3c8",
+      "bytes": 123789,
+      "sha256": "12cea96853f057107e5d4a6a01bb228cd39d9c9a7dc481e8afa6278f32fe408d",
       "imports": 186,
       "exports": 81
     },
     {
       "file": "ui.js",
-      "bytes": 80197,
-      "sha256": "593da2233477176282aff426a1f7f28d2d299ec439468ba8efaa79d5f80cdbc4",
+      "bytes": 80224,
+      "sha256": "5c80e4355b2dcfc04f600afcb82ae99124d3bebdfa37af35f62e68e8a5b79369",
       "imports": 120,
       "exports": 34
     },

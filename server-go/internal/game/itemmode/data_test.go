@@ -108,31 +108,30 @@ func TestEmbeddedTracksAndPools(t *testing.T) {
 			t.Errorf("item-only track %s = %+v %v", id, track, ok)
 		}
 	}
-	// The tracks of the client's item catalog (client/src/resources/track-catalog.ts
-	// itemTrackCatalog): 159 item tracks (喜羊羊 青青草原 xyy_I01 rebuilt from the
-	// original AI paths included) and the 29 reverse tracks with an open
-	// trackLocale@cn track_rvs row, plus 9 verified TW Korea courses (2 reverse).
+	// Manual selection includes the extra routes with usable item boxes.
+	// Random pools retain the original locale rules.
+	// The catalog also includes 9 verified Korea courses (2 reverse).
 	reverse := 0
 	for _, track := range d.Tracks {
 		if track.Reverse {
 			reverse++
 		}
 	}
-	if len(d.Tracks) != 197 || reverse != 31 {
-		t.Errorf("%d item tracks, %d reverse; the client catalog has 197 and 31", len(d.Tracks), reverse)
+	if len(d.Tracks) != 258 || reverse != 48 {
+		t.Errorf("%d item tracks, %d reverse; the client catalog has 258 and 48", len(d.Tracks), reverse)
 	}
 	for _, id := range []string{"korea_I01", "korea_I01_rvs", "korea_I02", "korea_I02_old", "korea_I03", "korea_I03_rvs", "korea_I03_old", "korea_I04", "korea_I05"} {
 		if track, ok := d.Track(id); !ok || track.Cubes == 0 || track.Level < 2 {
 			t.Errorf("Korea item track %s = %+v %v", id, track, ok)
 		}
 	}
-	if track, ok := d.Track("xyy_I01"); !ok || track.Cubes == 0 {
-		t.Errorf("xyy_I01 = %+v %v", track, ok)
+	for _, id := range []string{"xyy_I01", "panda_I01", "tomb_I11", "panda_S01", "tomb_I05", "nymph_I03",
+		"desert_I09", "forest_I03_rvs", "transFormer_I01", "desert_I03_rvs"} {
+		if track, ok := d.Track(id); !ok || track.Cubes == 0 {
+			t.Errorf("%s = %+v %v", id, track, ok)
+		}
 	}
-	// Speed tracks, trackLocale-blocked tracks, tracks without cubes or a CN
-	// title, and reverse tracks without a cn track_rvs row are out.
-	for _, id := range []string{"village_R01", "tomb_I05", "nymph_I03", "desert_I09", "ice_I01", "village_I11",
-		"forest_I03_rvs", "transFormer_I01", "desert_I03_rvs"} {
+	for _, id := range []string{"village_R01", "ice_I01", "village_I11", "panda_R02", "panda_S02", "tomb_R08", "tomb_R06_rvs"} {
 		if _, ok := d.Track(id); ok {
 			t.Errorf("%s accepted", id)
 		}

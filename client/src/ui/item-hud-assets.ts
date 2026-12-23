@@ -6,7 +6,7 @@
  */
 
 import type { ItemAimPhase, ItemTeamColor } from "./item-hud-state";
-import { resourceText } from "../i18n/locale";
+import { gameLocale, resourceText } from "../i18n/locale";
 import type { SlotImage, SlotNode, SlotRect } from "./item-slot-hud";
 
 export type HudNode = SlotNode;
@@ -518,11 +518,12 @@ function unescapeXml(value: string): string {
 }
 
 /** Strings of an etc_ bag, with Chinese fallback for missing translations. */
-export function readStringBag(xml: string): Map<string, string> {
+export function readStringBag(xml: string, language?: string): Map<string, string> {
   const strings = new Map<string, string>();
   for (const match of xml.matchAll(/<k n=['"]([^'"]+)['"]>([\s\S]*?)<\/k>/g)) {
     const entries = [...match[2]!.matchAll(/<m c=['"]([^'"]+)['"] v=(?:'([^']*)'|"([^"]*)")/g)];
-    const local = resourceText(entries, (entry, key) => key === "c" ? entry[1] :
+    const rows = language ? entries.filter(entry => entry[1] === language) : entries;
+    const local = resourceText(rows, (entry, key) => key === "c" ? entry[1] :
       unescapeXml(entry[2] ?? entry[3] ?? ""));
     if (local !== undefined) strings.set(match[1]!, local);
   }
@@ -531,7 +532,9 @@ export function readStringBag(xml: string): Map<string, string> {
 
 async function stringBag(library: unknown, name: string,
   deps: ItemHudAssetDependencies): Promise<Map<string, string>> {
-  return readStringBag(decodeText(await deps.findResource(library, ["etc_"], name, ".xml").bytes()));
+  // Some CN item names are intentionally blank. The race catalog supplies their display names.
+  const language = name === "itemDescList" && gameLocale() === "zh-CN" ? "cn" : undefined;
+  return readStringBag(decodeText(await deps.findResource(library, ["etc_"], name, ".xml").bytes()), language);
 }
 
 /** baseStringBag multiplay_itemCubeAbusing: "无法获取更多道具。|请移动至下个道具箱。" */

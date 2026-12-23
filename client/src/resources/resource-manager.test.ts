@@ -74,6 +74,21 @@ test("the release manifest: home stays within separate base and locale image bud
   const groups = buildResourceGroups(manifest.files, index.rho5);
   assert.equal(new Set(groups.flatMap(group => group.containers)).size, manifest.files.length);
   const home = findResourceGroup(groups, "home")!;
+  for (const [id, names] of Object.entries({
+    home: ["client_update.rho"],
+    karts: ["kart_xun.rho"],
+    race: ["dialog2_selectTrackEx_panda.rho", "track_cards.rho"],
+    story: ["scenario_panda.rho", "character_wei.rho", "character_shao.rho", "character_meibao.rho",
+      "character_paobao.rho", "stage_snCheckPoint.rho", "stage_snDriveGame.rho"],
+    characters: ["character_wei.rho", "character_shao.rho", "character_meibao.rho", "character_paobao.rho"],
+    "track:panda": ["track_panda_R02.rho", "track_panda_I01.rho", "track_panda_S01.rho", "track_panda_S02.rho", "theme_panda.rho",
+      "theme_ice.rho", "sound_bgm_panda.rho"],
+    "track:tomb": ["track_tomb_I11.rho", "track_tomb_R08.rho", "track_tomb_R06_rvs.rho",
+      "theme_tomb_update.rho", "theme_camelot.rho", "theme_olympos.rho"],
+  })) {
+    const group = findResourceGroup(groups, id);
+    for (const name of names) assert.ok(group?.containers.includes(name), `${id} needs ${name}`);
+  }
   const locale = manifest.files.find(file => file.name === "locale_ui.rho");
   assert.ok(locale && home.containers.includes(locale.name), "complete language images are a base resource");
   // Keep the original 400 MiB base budget; the complete three-language image
