@@ -126,3 +126,27 @@ test("lines, prices, periods and original strings", () => {
   assert.equal(lotteryErrorMessage("LOTTERY_CLOSED"), "活动当前未开放。");
   assert.equal(lotteryErrorMessage(new AccountServiceError("ALREADY_CLAIMED", 409)), "今天的免费道具已经领取过了。");
 });
+
+test("Christmas stock, sold-out prizes and Beijing window boundaries are preserved", () => {
+  const from = Date.parse("2026-12-25T19:00:00+08:00");
+  const until = Date.parse("2026-12-25T22:00:01+08:00");
+  const row = {stockId: 921, left:0, count:10, weight:30, items:[
+    {category:3,itemId:1234,name:"测试车",count:1,days:0},
+  ]};
+  const source = {
+    lottery:{itemId:1255,name:"圣诞礼物包裹",sets:1,rewards:8},owned:2,
+    activity:{open:true,enabled:true},daily:{available:false,claimed:true,items:[]},packs:[],
+    serverTime:from,windows:[{from,until,limited:true}], limited:[row],
+  };
+  const box=parseGachaDetail(source);
+  assert.deepEqual(box.windows,source.windows);
+  const openEnded = {from:until,until:0,limited:false};
+  assert.deepEqual(parseGachaDetail({...source,windows:[...source.windows,openEnded]}).windows?.[1],openEnded);
+  assert.throws(()=>parseGachaDetail({...source,windows:[openEnded,...source.windows]}));
+  assert.equal(box.limited?.[0]?.left,0);
+  assert.equal(box.limited?.[0]?.items[0]?.name,"测试车");
+  assert.throws(()=>parseGachaDetail({...source,limited:[{...row,left:11}]}));
+  assert.throws(()=>parseGachaDetail({...source,limited:[{...row,left:-1}]}));
+  assert.throws(()=>parseGachaDetail({...source,windows:[...source.windows,...source.windows]}));
+  assert.throws(()=>parseGachaDetail({...source,windows:[{from:until,until:from}]}));
+});

@@ -90,14 +90,22 @@ export class LotteryPictures {
     return this.catalog;
   }
 
-  /** The garage snapshot of a catalog item (undefined without one). */
+  /** Event-only items also have a client model, even when they are absent from the shop. */
   private async snapshot(item: Pick<LotteryItem, "category" | "itemId">, signal: AbortSignal):
     Promise<HTMLCanvasElement | undefined> {
     const source = this.options.pictures;
-    if (!source || !CATEGORY_KINDS[item.category]) return undefined;
-    const known = (await this.catalogItems()).get(`${item.category}:${item.itemId}`);
-    if (!known || signal.aborted) return undefined;
-    return await source.picture(item.category, item.itemId, known.internalId, signal);
+    if (!source || signal.aborted) return;
+    const key = `${item.category}:${item.itemId}`;
+    let internalId: string | undefined;
+    const library = this.options.library;
+    if (library && typeof (library as BmlLibrary).canonicalCandidates === "function") {
+      const { itemModelNames } = await import("../menus/item-icons");
+      internalId = (await itemModelNames(library as BmlLibrary).catch(() => undefined))?.get(key);
+    }
+    if (!internalId && CATEGORY_KINDS[item.category])
+      internalId = (await this.catalogItems()).get(key)?.internalId;
+    if (!internalId || signal.aborted) return;
+    return source.picture(item.category, item.itemId, internalId, signal);
   }
 
   /**
@@ -115,13 +123,12 @@ export class LotteryPictures {
       image.style.backgroundImage = `var(${imageVar(icon)})`;
       host.append(image);
       host.dataset.preview = "ready";
-      return () => {};
-    }
-    host.insertAdjacentHTML("beforeend", kindIconMarkup(CATEGORY_KINDS[item.category] ?? "etc"));
+      if (item.category !== 24) return () => {};
+    } else host.insertAdjacentHTML("beforeend", kindIconMarkup(CATEGORY_KINDS[item.category] ?? "etc"));
     const abort = new AbortController();
     void this.snapshot(item, abort.signal).then(canvas => {
       if (!canvas || abort.signal.aborted) return;
-      host.append(canvas);
+      host.replaceChildren(canvas);
       host.dataset.preview = "ready";
     }).catch(() => { /* The icon stays. */ });
     return () => abort.abort();
@@ -139,7 +146,7 @@ export class LotteryPictures {
     const abort = new AbortController();
     const picture: PictureLookup = item => {
       const icon = materialIcon(item);
-      if (icon) return icons?.named([...LOTTERY_ICON_ROOTS], icon);
+      if (icon && item.category !== 24) return icons?.named([...LOTTERY_ICON_ROOTS], icon);
       const key = `${item.category}:${item.itemId}`;
       const ready = snapshots.get(key);
       if (ready) return ready;
@@ -151,6 +158,7 @@ export class LotteryPictures {
           changed();
         }).catch(() => { /* The icon stays. */ });
       }
+      if (icon) return icons?.named([...LOTTERY_ICON_ROOTS], icon);
       return kindIcon(CATEGORY_KINDS[item.category] ?? "etc", changed);
     };
     return { picture, dispose: () => abort.abort() };

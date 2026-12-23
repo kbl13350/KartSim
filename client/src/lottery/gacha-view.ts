@@ -10,13 +10,12 @@ import { tr, gameLocale } from "../i18n/locale";
  * 1 个使用 / N 个使用 / 兑换 at the bottom. The arrows beside the name and the
  * 选择 button switch between the lotteries (the release's 限量道具 list).
  *
- * The release background is a 3D scene (가챠바탕_1920); its 2D still
- * (통합가챠BG_<size>) stands in for it, and items show the shop's garage
- * snapshots.
+ * The original 가챠바탕 Play1SPanel runs over its matching fallback still.
+ * The client item table also identifies models of event-only rewards.
  */
 import { imageVar, loadLayoutArt, type ShopArt } from "../shop/shop-assets";
 import type { ShopNode, ShopRect } from "../shop/shop-original";
-import { screenRect, ShopLayout } from "../shop/shop-original";
+import { screenRect, shopColor, ShopLayout } from "../shop/shop-original";
 import { BmlTree, createNodeElement, element, setText } from "../shop/shop-widgets";
 import { lotteryErrorMessage, type DrawResult, type GachaDetail, type GachaEntry,
   type LotteryItem } from "./lottery-api";
@@ -50,10 +49,6 @@ const STYLES = `
 .ks-gacha-digits{position:absolute;display:flex;pointer-events:none}
 .ks-gacha-digit{width:16px;height:28px;background:var(${imageVar("num")}) no-repeat}
 .ks-gacha-list{position:absolute;overflow:auto;pointer-events:auto;scrollbar-width:thin}
-.ks-gacha-row{position:relative;height:26px;margin:0 0 1px;padding:0 10px;background:var(${imageVar("labelbox_2")}) 0 0/100% 100% no-repeat;
-  color:#fff;font-size:15px;line-height:26px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ks-gacha-row[data-notice]{color:#ffd84a}
-.ks-gacha-row[data-prize]{color:#7dffb0}
 .ks-gacha-summary{position:absolute;overflow:auto;pointer-events:auto;scrollbar-width:thin;color:#edf1f7;font-size:16px;line-height:1.55}
 .ks-gacha-summary div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ks-gacha-summary div[data-notice]{color:#ffd84a}
@@ -62,20 +57,18 @@ const STYLES = `
 .ks-gacha-select{pointer-events:auto}
 .ks-gacha-key{position:absolute;color:#cfe3ff;font-size:16px;text-align:center;pointer-events:none;white-space:nowrap}
 .ks-gacha-mileage-pic{position:absolute;left:104px;top:40px;width:100px;height:100px}
-.ks-gacha-get{position:absolute;color:#fff;font-size:22px;text-align:center;pointer-events:none;
-  text-shadow:0 0 3px #000,1px 1px 0 #000,-1px -1px 0 #000;animation:ks-gacha-get .5s ease-out both}
-@keyframes ks-gacha-get{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .ks-gacha-pop{animation:ks-gacha-pop .45s ease-out both}
 @keyframes ks-gacha-pop{0%{transform:scale(.2) rotate(-12deg);opacity:0}70%{transform:scale(1.08)}100%{transform:none;opacity:1}}
 `;
 
 /**
- * The 3D panels (background scene, VIP badge) go; the 2D still replaces the
- * scene. The release sizes the name, period and use lines to their text at
+ * Play1SPanel scenes are rendered on a separate surface behind the DOM.
+ * The release sizes the name, period and use lines to their text at
  * run time; here they get room for the longest names.
  */
 function prepareWindow(window: ShopNode): ShopNode {
   let node = prune(window, child => child.name === "Play1SPanel");
+  node = patch(node,"itemGet",{leftTopWH:"0 600 640 30"});
   node = patch(node, "itemName", { leftTopWH: "0 0 760 60" });
   node = patch(node, "itemUsePeriod", { leftTopWH: "0 54 760 30" });
   node = patch(node, "itemUseDesc", { windowSize: "760 30" });
@@ -84,11 +77,27 @@ function prepareWindow(window: ShopNode): ShopNode {
   return node;
 }
 
+/** A string-bag ColorLabel marks the dynamic number or reward name. */
+function richValue(target: HTMLElement, template: string, value: number|string) {
+  setText(target,fillString(template,value));
+  const match = /^(.*?)\[color:([^\]]+)\](.*?)\[\/color\](.*)$/.exec(template);
+  const span = target.querySelector<HTMLElement>(".ks-text");
+  if (!match || !span) return;
+  const part = element("span",undefined,fillString(match[3]!,value));
+  part.style.color = shopColor(match[2]!);
+  span.replaceChildren(match[1]!,part,match[4]!);
+}
+
 export class GachaView {
   readonly shell: LotteryShell;
   readonly layoutWindow: ShopNode;
   private tree: BmlTree;
   private windowTimer?: number;
+  private sceneFrame?: number;
+  private scenePlayer?: import("../season/play-panel").PlayPanels;
+  private sceneCanvas = document.createElement("canvas");
+  private prizePicture = element("div", "ks-gacha-mileage-pic");
+  private slotPictures = [element("div"), element("div")];
   private readonly pictures: LotteryPictures;
   private readonly cleanups = new Map<HTMLElement, () => void>();
   private readonly background = element("div", "ks-gacha-bg");
@@ -96,7 +105,8 @@ export class GachaView {
   private readonly summary = element("div", "ks-gacha-summary");
   private readonly history = element("div", "ks-gacha-list");
   private readonly key = element("div", "ks-gacha-key");
-  private readonly got = element("div", "ks-gacha-get");
+  private get got() { return this.tree.named("itemGet"); }
+  private stockRevision = 0;
   private readonly prev = element("button", "ks-gacha-arrow");
   private readonly next = element("button", "ks-gacha-arrow");
   private readonly select = createNodeElement(SELECT_BUTTON);
@@ -121,6 +131,7 @@ export class GachaView {
     const black = this.tree.element.firstElementChild;
     if (black) black.after(this.background);
     else this.tree.element.prepend(this.background);
+    this.background.append(this.sceneCanvas);
     this.build();
     this.place();
   }
@@ -138,6 +149,8 @@ export class GachaView {
   private relayout(): void {
     this.tree.relayout(new ShopLayout(this.layoutWindow, screenRect(this.shell.screen)));
     this.place();
+    this.setBackground();
+    if (this.detail) this.renderMileage(this.detail);
   }
 
   private build(): void {
@@ -172,6 +185,14 @@ export class GachaView {
       panel.style.removeProperty("--i0");
       panel.replaceChildren(digits);
     }
+    const soldOut = this.el("soldOut","limitedFirstItemInfo");
+    soldOut?.before(this.prizePicture);
+    this.slotPictures.forEach((pic, i) => {
+      const box = this.el("PrizeBg_"+i);
+      if (!box) return;
+      pic.style.inset = "3px";
+      box.prepend(pic);
+    });
     this.prev.type = this.next.type = "button";
     this.select.classList.add("ks-gacha-select");
     this.select.setAttribute("aria-label", tr("选择扭蛋"));
@@ -183,7 +204,7 @@ export class GachaView {
     this.next.addEventListener("click", () => this.step(1));
     this.select.addEventListener("click", () => void this.pick());
     this.got.hidden = true;
-    this.tree.element.append(this.summary, this.history, this.key, this.got, this.prev, this.next, this.select);
+    this.tree.element.append(this.summary, this.history, this.key, this.prev, this.next, this.select);
   }
 
   /** Places the elements this view adds at their original neighbours' rectangles. */
@@ -193,7 +214,7 @@ export class GachaView {
       target.style.left = `${rect.x + dx}px`;
       target.style.top = `${rect.y + dy}px`;
       target.style.width = `${width ?? rect.width}px`;
-      if (height !== undefined || target !== this.got) target.style.height = `${height ?? rect.height}px`;
+      target.style.height = `${height ?? rect.height}px`;
     };
     const summary = this.rect("itemSummary", "itemSummaryInfo");
     const box = this.rect("itemSummaryInfo");
@@ -208,8 +229,6 @@ export class GachaView {
     }
     const useful = this.rect("itemUseful");
     if (useful) at(this.key, useful, 0, -34, useful.width, 26);
-    const preview = this.rect("defaultItemWindow");
-    if (preview) at(this.got, preview, -160, preview.height - 20, preview.width + 320);
   }
 
   private picture(host: HTMLElement, item: Pick<LotteryItem, "category" | "itemId" | "name">): void {
@@ -245,13 +264,17 @@ export class GachaView {
   }
 
   private async show(itemId: number): Promise<void> {
+    window.clearTimeout(this.windowTimer);
+    const revision = ++this.stockRevision;
     this.current = itemId;
     try {
       const detail = await this.options.api.gacha(itemId);
-      if (this.shell.disposed || this.current !== itemId) return;
+      if (this.shell.disposed || this.current !== itemId || revision !== this.stockRevision) return;
       this.render(detail);
     } catch (error) {
+      if (this.shell.disposed || revision !== this.stockRevision) return;
       this.shell.showNotice(lotteryErrorMessage(error));
+      this.current = this.detail?.lottery.itemId;
     }
   }
 
@@ -306,24 +329,9 @@ export class GachaView {
     this.picture(this.preview, { category: 24, itemId: lottery.itemId, name: lottery.name });
     this.preview.classList.remove("ks-gacha-pop");
     this.got.hidden = true;
-
-    const limited = (detail.limited ?? []).map(row => {
-      const line = element("div",undefined,tr("限量 {0}/{1} · {2}", {
-        "0":row.left,"1":row.count,"2":itemsLine(row.items),
-      }));
-      line.title=line.textContent+" · "+(row.weight / 100)+"%";
-      if (row.left) line.dataset.notice="true";
-      return line;
-    });
-    this.summary.replaceChildren(...limited, ...detail.summary.map(row => {
-      const line = element("div", undefined, itemsLine(row.items));
-      if (row.notice) line.dataset.notice = "true";
-      return line;
-    }));
-    const more = this.el("getItemDesc", "itemSummaryInfo");
-    if (more) more.hidden = detail.summary.length >= lottery.rewards;
-    this.summary.title = tr("共 {0} 种道具", { "0": lottery.rewards }) + (lottery.sets > 1 ? tr("，每次从 {0} 个奖池各获得 1 种", { "0": lottery.sets }) : "");
-
+    this.el("itemMileagePrizeConfirmed")!.hidden = true;
+    this.el("itemNotExist")!.hidden = detail.owned > 0;
+    this.renderRewards(detail);
     const keyName = detail.key && translateItemName(detail.key.name);
     const useDesc = this.el("itemUseDesc");
     if (useDesc) setText(useDesc, keyName
@@ -342,22 +350,103 @@ export class GachaView {
     this.prev.hidden = this.next.hidden = single;
   }
 
+  private renderRewards(detail: GachaDetail): void {
+    const {strings, parts} = this.stage;
+    const limited = detail.limited ?? [];
+    const first = limited[0];
+    const ordinary = this.el("itemSummaryInfo")!;
+    const special = this.el("itemSummaryInfoVerLimitedGacha")!;
+    const box = this.el("limitedFirstItemInfo")!;
+    ordinary.hidden = this.summary.hidden = !!first;
+    special.hidden = box.hidden = !first;
+    const list = this.el("itemCountList","itemSummaryInfoVerLimitedGacha")!;
+    list.replaceChildren();
+    list.hidden = !first;
+    if (first) {
+      const label = (key:string) => strings.get(key) ?? "";
+      const name = this.el("firstItemName")!;
+      const count = this.el("firstItemCount")!;
+      const showPrize = (row:typeof first) => {
+        setText(name,itemsLine(row.items));
+        if (row.left) richValue(count,label("limitedCountUnit"),row.left);
+        else setText(count,label("limitedCountSoldOut"));
+        this.el("soldOut")!.hidden = row.left > 0;
+        if(row.items[0]) this.picture(this.prizePicture,row.items[0]);
+      };
+      showPrize(first);
+      list.style.overflow = "auto";
+      list.style.pointerEvents = "auto";
+      list.style.scrollbarWidth = "none";
+      const card = parts.get("limitedItemCard")!;
+      const layout = new ShopLayout(card);
+      const add = (items:LotteryItem[],row?:typeof first) => {
+        const tree = new BmlTree(layout);
+        const entry = tree.element;
+        entry.style.position = "relative";
+        const title = tree.named("itemSummary");
+        setText(title,itemsLine(items));
+        const stock = tree.named("itemCount");
+        setText(stock,!row ? label("unlimitedItemCount") :
+          row.left ? fillString(label("limitedItemCount"),row.left) : label("limitedItemZeroCount"));
+        title.style.width = stock.style.left;
+        title.style.overflow = "hidden";
+        if (row) {
+          entry.title = itemsLine(items)+" · "+row.left+"/"+row.count+" · "+row.weight/100+"%";
+          entry.style.pointerEvents = "auto";
+          entry.addEventListener("pointerenter",()=>showPrize(row));
+          entry.addEventListener("pointerdown",()=>showPrize(row));
+        }
+        list.append(entry);
+      };
+      for (const row of limited) add(row.items,row);
+      for (const row of detail.summary) add(row.items);
+      list.onpointerleave = ()=>showPrize(first);
+    } else {
+      list.onpointerleave = null;
+      this.summary.replaceChildren(...detail.summary.map(row => {
+        const line = element("div",undefined,itemsLine(row.items));
+        if(row.notice) line.dataset.notice="true";
+        return line;
+      }));
+    }
+    const more = this.el("getItemDesc", first ? "itemSummaryInfoVerLimitedGacha" : "itemSummaryInfo");
+    if (more) more.hidden = detail.summary.length >= detail.lottery.rewards;
+    this.summary.title = tr("共 {0} 种道具", { "0":detail.lottery.rewards }) +
+      (detail.lottery.sets > 1 ? tr("，每次从 {0} 个奖池各获得 1 种", { "0":detail.lottery.sets }) : "");
+  }
+
   private renderMileage(detail: GachaDetail): void {
     const mileage = detail.mileage;
     const box = this.el("mileagePrizeItemInfo");
     const bar = this.el("mileagePrizeItemListInfo");
-    if (box) box.hidden = !mileage;
-    if (bar) bar.hidden = !mileage;
-    if (!mileage) return;
+    if (box) box.hidden = !mileage || mileage.prizes.length === 2;
+    const pair = this.el("prizeCountCont_2");
+    if (pair) pair.hidden = mileage?.prizes.length !== 2;
+    if (mileage?.prizes.length === 2) {
+      mileage.prizes.forEach((prize,i) => {
+        const count = this.el("PrizeCount","PrizeBg_"+i)!;
+        setText(count,String(prize.points));
+        const pic = this.slotPictures[i]!;
+        if (prize.items[0]) this.picture(pic,prize.items[0]);
+        const slot = this.el("PrizeBg_"+i)!;
+        slot.style.pointerEvents = "auto";
+        slot.title = itemsLine(prize.items);
+        this.el("PrizeCheckBg_"+i)!.hidden = mileage.points < prize.points;
+      });
+    }
+    if (bar) bar.hidden = !mileage || mileage.prizes.length !== 2;
+    if (!mileage?.prizes.length) return;
     const strings = this.stage.strings;
     const next = mileage.prizes.find(prize => prize.points > mileage.points) ?? mileage.prizes.at(-1)!;
     const last = mileage.prizes.at(-1)!;
     const prizeName = this.el("prizeItemName");
     if (prizeName) setText(prizeName, itemsLine(next.items));
     const info = this.el("prizeInfo", "mileagePrizeItemInfo");
-    if (info) setText(info, mileage.event ? tr("[活动]道具不累计保底次数")
-      : fillString(strings.get("prizeInfoString") ?? tr("%d次以内必得"), next.points - mileage.points));
-    if (box) {
+    if (info) {
+      if (mileage.event) setText(info,tr("[活动]道具不累计保底次数"));
+      else richValue(info,strings.get("prizeInfoString") ?? tr("%d次以内必得"),next.points-mileage.points);
+    }
+    if (box && !box.hidden) {
       let pic = box.querySelector<HTMLElement>(":scope > .ks-gacha-mileage-pic");
       if (!pic) {
         pic = element("div", "ks-gacha-mileage-pic");
@@ -366,7 +455,10 @@ export class GachaView {
       if (next.items[0]) this.picture(pic, next.items[0]);
     }
     const barInfo = this.el("prizeInfo", "mileagePrizeItemListInfo");
-    if (barInfo) setText(barInfo, fillString(strings.get("prizeInfoStringNew") ?? tr("剩余%d次"), next.points - mileage.points));
+    if (barInfo) {
+      if (mileage.event) setText(barInfo,tr("[活动]道具不累计保底次数"));
+      else richValue(barInfo,strings.get("prizeInfoStringNew") ?? tr("剩余%d次"),next.points-mileage.points);
+    }
     const fill = this.el("mileageBar");
     if (fill) {
       fill.hidden = false;
@@ -443,7 +535,7 @@ export class GachaView {
 
   private async use(count: number): Promise<void> {
     const detail = this.detail;
-    if (!detail || this.busy || this.shell.dialogOpen) return;
+    if (!detail || this.current !== detail.lottery.itemId || this.busy || this.shell.dialogOpen) return;
     if (!detail.activity.open) {
       this.shell.showNotice(lotteryErrorMessage("LOTTERY_CLOSED"));
       return;
@@ -455,6 +547,7 @@ export class GachaView {
       else if (detail.packs.length === 0) this.shell.showNotice(message);
       return;
     }
+    this.stockRevision++;
     this.busy = true;
     this.renderButtons();
     try {
@@ -479,22 +572,32 @@ export class GachaView {
     }
   }
 
+  private rewardCard(item:LotteryItem, notice = false, bonus = false): HTMLElement {
+    const card = new BmlTree(new ShopLayout(this.stage.parts.get("rewardStockCard")!));
+    card.element.style.position = "relative";
+    card.element.style.margin = "1px 2px";
+    card.named("rewardStockBg").hidden = !notice && !bonus;
+    const label = card.named("rewardStockLabel");
+    const text = bonus ? tr("保底 {0}",{ "0": itemLine(item) }) :
+      fillString(this.stage.strings.get("getItem") ?? tr("获得%s！"),itemLine(item));
+    setText(label,text);
+    card.element.title=text;
+    return card.element;
+  }
+
   /** Adds the drawn items to the right list and announces premium wins and prizes. */
   private showResult(result: DrawResult): void {
     const rows: HTMLElement[] = [];
     for (const draw of result.draws) {
       for (const item of draw.items) {
-        const row = element("div", "ks-gacha-row", tr("获得 {0}", { "0": itemLine(item) }));
-        if (draw.notice) row.dataset.notice = "true";
-        rows.push(row);
+        rows.push(this.rewardCard(item, draw.notice));
         this.obtained++;
       }
     }
     for (const prize of result.prizes) {
       for (const item of prize.items) {
-        const row = element("div", "ks-gacha-row", tr("保底 {0}", { "0": itemLine(item) }));
-        row.dataset.prize = "true";
-        rows.push(row);
+        rows.push(this.rewardCard(item, true, true));
+        this.obtained++;
       }
     }
     this.history.prepend(...rows.reverse());
@@ -517,9 +620,16 @@ export class GachaView {
     void this.preview.offsetWidth;
     this.preview.classList.add("ks-gacha-pop");
     const template = this.stage.strings.get("getItem") ?? tr("获得%s！");
-    this.got.textContent = result.draws.length > 1
-      ? tr("{0}（共 {1} 次）", { "0": fillString(template, itemLine(last)), "1": result.draws.length }) : fillString(template, itemsLine(result.draws[0]?.items ?? [last]));
+    setText(this.got,fillString(template, result.draws.length > 1
+      ? itemLine(last) : itemsLine(result.draws[0]?.items ?? [last])));
+    this.el("itemNotExist")!.hidden = true;
     this.got.hidden = false;
+    if(result.prizes.length) {
+      const prize=this.el("itemMileagePrizeConfirmed")!;
+      prize.hidden=false;
+      const names=itemsLine(result.prizes.flatMap(p=>p.items));
+      richValue(prize,this.stage.strings.get("prizeConfirmed") ?? tr("必得%s"),names);
+    }
   }
 
   close(): void {
@@ -530,6 +640,8 @@ export class GachaView {
 
   dispose(): void {
     window.clearTimeout(this.windowTimer);
+    if (this.sceneFrame) cancelAnimationFrame(this.sceneFrame);
+    this.scenePlayer?.dispose();
     for (const cleanup of this.cleanups.values()) cleanup();
     this.cleanups.clear();
     this.shell.dispose();
@@ -543,7 +655,38 @@ export class GachaView {
   }
 
   setBackground(): void {
-    this.background.style.backgroundImage = `var(${imageVar(this.backgroundImage())})`;
+    const name = this.backgroundImage();
+    const [,width,height] = BACKGROUNDS.find(row=>row[0]===name)!;
+    const node = findIn(this.stage.window,"bg"+width);
+    const library = this.shell.library();
+    if (this.background.dataset.bg === name) return;
+    this.background.dataset.bg = name;
+    this.background.style.backgroundImage = `var(${imageVar(name)})`;
+    this.background.style.width = width+"px";
+    this.background.style.height = height+"px";
+    const canvas = this.sceneCanvas;
+    canvas.width = width;
+    canvas.height = height;
+    if (this.sceneFrame) cancelAnimationFrame(this.sceneFrame);
+    this.scenePlayer?.dispose();
+    this.sceneFrame = undefined;
+    const ctx = canvas.getContext("2d");
+    if (!library || !node || !ctx) return;
+    void import("../season/play-panel").then(({PlayPanels})=>{
+      if (this.shell.disposed || this.background.dataset.bg !== name) return;
+      const queue = () => {
+        if (!this.sceneFrame && !this.shell.disposed)
+          this.sceneFrame = requestAnimationFrame(()=>{
+            this.sceneFrame = undefined;
+            if (this.shell.disposed || this.scenePlayer !== player) return;
+            ctx.clearRect(0,0,width,height);
+            player.begin();
+            player.show(ctx,GACHA_ROOTS[0],node,{x:0,y:0,width,height});
+          });
+      };
+      const player = this.scenePlayer = new PlayPanels(library,queue);
+      queue();
+    });
   }
 }
 
@@ -551,13 +694,13 @@ export class GachaView {
 export async function openGacha(options: LotteryScreenOptions, itemId?: number): Promise<{ close(): void }> {
   const library = options.library;
   if (!isLotteryLibrary(library)) throw new Error("精品道具场缺少原版资源库。");
-  const stage = await loadLotteryStage(library, GACHA_ROOTS, "stage_window@zz");
+  const stage = await loadLotteryStage(library, GACHA_ROOTS, "stage_window@zz", ["limitedItemCard","rewardStockCard"]);
   const view = new GachaView(options, stage, itemId);
   view.shell.mount();
   view.setBackground();
   const apply = (pending: Promise<ShopArt>) => void pending
     .then(art => { if (!view.shell.disposed) view.shell.applyArt(art); }).catch(() => undefined);
-  apply(loadStageArt(library, GACHA_ROOTS, [view.layoutWindow, SELECT_BUTTON],
+  apply(loadStageArt(library, GACHA_ROOTS, [view.layoutWindow, SELECT_BUTTON, ...stage.parts.values()],
     [...BACKGROUNDS.map(([name]) => name), "num", "labelbox_2"]));
   apply(loadLayoutArt(library, LOTTERY_ICON_ROOTS, LOTTERY_ICON_IMAGES));
   apply(loadLayoutArt(library, ARROW_ROOTS, ARROW_IMAGES));
