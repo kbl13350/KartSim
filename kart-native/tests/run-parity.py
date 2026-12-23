@@ -36,8 +36,12 @@ def race_args(track, options):
             options.ksv_reference, options.ksv_time_reward, options.ksv_route_reward, "", options.kart_build]
     if options.ksv_start > 0 or options.weak_start > 0:
         args.append(options.ksv_start if options.ksv_start > 0 else "")
-    if options.weak_start > 0:
-        args.append(options.weak_start)
+    if options.weak_start > 0 or options.no_link:
+        args.append(options.weak_start if options.weak_start > 0 else "")
+    if options.no_link:
+        # 禁止 Link is the slot after weakStart; the two before it are filled so that it lands in its own place.
+        args += [""] * (38 - len(args))
+        args.append(1)
     return [str(arg) for arg in args]
 
 
@@ -112,6 +116,7 @@ def main():
     parser.add_argument("--ksv-route-reward", type=float, default=0)
     parser.add_argument("--ksv-start", type=float, default=0)
     parser.add_argument("--weak-start", type=float, default=0)
+    parser.add_argument("--no-link", action="store_true", help="禁止 Link: the drift key of a Link start is not pressed")
     parser.add_argument("--coverage", action="store_true", help="also print what the races exercised")
     parser.add_argument("--obstacle-ticks", type=int, default=0,
                         help="on a track with moving obstacles, also animate them alone for this many ticks in both engines")

@@ -390,7 +390,8 @@ def demo_rows(track=""):
         if base in wanted and job["model"] and job["best"] is not None:
             targets.setdefault(base, []).append({"job": job["name"], "kart": job["kart"], "best": job["best"],
                                                  "kartName": kart_names.get(job["kart"], f"车型 {job['kart']}"),
-                                                 "frequency": job["frequency"], "oldRules": job["oldRules"]})
+                                                 "frequency": job["frequency"], "oldRules": job["oldRules"],
+                                                 "noLink": bool(job.get("noLink"))})
     for found in targets.values():
         found.sort(key=lambda entry: entry["best"])
     return {"demos": rows, "targets": targets, "folder": str(demos.FOLDER)}
@@ -1184,7 +1185,7 @@ def track_sections(track):
     sources = ["action-space.ts", "finish-context.ts", "kart-profile.ts", "kart-build.ts", "kartenv.ts", "kartrl.ts",
                "route-shortcuts.ts",
                "stationary-roads.ts", "rail-config.ts", "track-sections.ts", "rho-extract.ts", "obstacle-scene.ts",
-               "virtual-walls.mjs"]
+               "race-telemetry.ts", "weak-spots.ts", "no-link.ts", "virtual-walls.mjs"]
     track_file = client / f"{newmap.virtual_walls.base_track(row['track'])}-track.1s"
     dependencies = [client / "src/resources/track-course-graph.ts", client / "src/resources/track-model-admission.ts",
                     client / "kart-profiles.json", config.SITE / "__p3553" / "resources"]
@@ -1451,6 +1452,8 @@ def jobs(data):
                      # 跨赛道起步: the other track this run's start was trained on; its own first finished timed race
                      # (hours into the run) is what it is compared by with a from-scratch run of the same map.
                      "borrowTrack": borrow_track or None,
+                     # 禁止 Link: the job trains, and its model is driven, with the Link guard (bench/no-link.ts).
+                     "noLink": newmap.no_link_of(job),
                      "firstFinish": next((hours for hours, outcome, _ in races if outcome == "finished"), None),
                      "machine": job["worker"], "status": status, "statusText": "已导入" if job.get("imported") else newmap.status_text(job),
                      "error": job.get("error"),
@@ -1478,7 +1481,7 @@ def overview_job(row, kart_names, map_names):
         "hours", "best", "seed", "started", "ended", "stage", "recent", "collisions", "resources",
         "oldRules", "model", "last", "imported", "extras", "finishMode", "repeat", "frequency", "error",
         "mode", "speedVersion", "speedTier", "build", "buildLabel", "speed", "evolution", "ksvReference",
-        "borrowTrack", "firstFinish")}
+        "borrowTrack", "firstFinish", "noLink")}
     result.update({
         "kartName": kart_names.get(row["kart"], f"车型 {row['kart']}"),
         "mapName": map_names.get(row["map"].lower(), row["map"]),
@@ -1715,6 +1718,8 @@ def export_task_driver(model, out, track, name, laps, kart, source, seconds, rac
         "kart": int(kart),
         "kartName": live_tools.kart_name(int(kart)),
         "finishDriftGuard": live_tools.training_finish_drift_guard(farm.RUNS / source),
+        # 禁止 Link: a task's replay, 指法 and comparison run are driven the way the task was trained.
+        "noLink": setting("no_link", False) is True,
         "finishAware": bool(setting("finish_aware", True)),
         "equalBranches": bool(setting("equal_branches", False)),
         **race_options.fields(race),
@@ -1872,7 +1877,11 @@ def verified_drivers(kart):
                 data = json.loads(path.read_text("utf-8"))
                 if data.get("kart", 0) == kart and data.get("profileDigest") == digest and data.get("rules", {}).get("visual"):
                     race = race_options.from_row(data)
-                    result[(data["track"].lower(), int(data.get("repeat", frequency.DEFAULT_REPEAT)), *race)] = {
+                    key = (data["track"].lower(), int(data.get("repeat", frequency.DEFAULT_REPEAT)), *race)
+                    # A map can have an ordinary driver and a 禁止 Link one: the ordinary driver's time is the map's.
+                    if key in result and data.get("noLink"):
+                        continue
+                    result[key] = {
                         "seconds": data["seconds"], "source": data["source"],
                         "pageSeconds": data["seconds"] - data["tickMs"] / 1000}
             except (OSError, ValueError, KeyError):
@@ -1955,6 +1964,7 @@ def driver_statuses(inventory, tasks):
                          and item["kart"] == row["kart"]
                          and item.get("repeat", frequency.DEFAULT_REPEAT) == row.get("repeat", frequency.DEFAULT_REPEAT)
                          and row_race(item) == row_race(row)
+                         and bool(item.get("noLink")) == bool(row.get("noLink"))
                          and item.get("source") == row.get("source")
                          and item.get("trained") == row.get("trained")), None)
             if row["state"] != "current" and item:
@@ -2016,7 +2026,7 @@ def overview(kart=0, global_only=False, race=race_options.DEFAULT):
                         "stage", "status", "statusText", "extras", "finishMode", "pace", "recent",
                         "collisions", "resources", "oldRules", "init", "start", "imported", "last",
                         "model", "lastUpdate", "repeat", "frequency", "mode", "speedVersion", "speedTier",
-                        "build", "buildLabel", "speed", "evolution", "borrowTrack", "firstFinish")}
+                        "build", "buildLabel", "speed", "evolution", "borrowTrack", "firstFinish", "noLink")}
                     | {"active": True, "lastRace": row["races"][-1] if row.get("races") else None,
                        "races": row.get("races") or [],
                        "recentTimes": [seconds for _, outcome, seconds in (row.get("races") or [])
@@ -2052,7 +2062,8 @@ def overview(kart=0, global_only=False, race=race_options.DEFAULT):
                               and row["kart"] == job["kart"]
                               and (row.get("repeat") or frequency.DEFAULT_REPEAT)
                               == (job.get("repeat") or frequency.DEFAULT_REPEAT)
-                              and row_race(row) == row_race(job)),
+                              and row_race(row) == row_race(job)
+                              and bool(row.get("noLink")) == bool(job.get("noLink"))),
                              {"state": "untrained", "reason": "尚无可用的完赛模型"})
     active_jobs.sort(key=lambda job: job["name"])
     if global_only:
@@ -2211,7 +2222,7 @@ def cross_starts(track, kart, repeat=frequency.DEFAULT_REPEAT, race=race_options
     found = [{"job": row["name"], "map": row["map"], "mapName": track_label(row["map"], map_names), "kart": row["kart"],
               "kartName": kart_names.get(row["kart"], f"车型 {row['kart']}"), "sameKart": row["kart"] == kart,
               "seconds": row.get("best"), "imported": bool(row.get("imported")), "oldRules": bool(row.get("oldRules")),
-              "buildLabel": row.get("buildLabel") or ""}
+              "buildLabel": row.get("buildLabel") or "", "noLink": bool(row.get("noLink"))}
              for _, row in best.values()]
     return sorted(found, key=lambda entry: (not entry["sameKart"], entry["mapName"], entry["kartName"]))
 
@@ -2385,6 +2396,8 @@ def update_all_drivers(task, candidates):
             args = ["driver", row["track"], "--kart", str(row["kart"]), *race_options.cli_args(*race)]
             if repeat != frequency.DEFAULT_REPEAT:
                 args += ["--repeat", str(repeat)]
+            if row.get("noLink"):
+                args.append("--no-link")  # the 禁止 Link models' own driver
             result = run(*args, script=config.LIVE / "live.py")
         except Exception as error:
             result = {"ok": False, "text": str(error)}

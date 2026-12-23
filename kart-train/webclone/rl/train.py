@@ -47,7 +47,7 @@ SOURCES = ["action-space.ts", "finish-context.ts", "kart-profile.ts", "kart-buil
            "stationary-roads.ts", "rail-config.ts", "exceed-reward.ts", "ray-grid.ts", "reverse-guard.ts",
            "ksv.ts", "ksv-info.ts",
            "ksv-graft.ts", "ksv-reference.ts", "ksv-merge.ts", "env-server.ts", "rho-extract.ts", "track-info.ts",
-           "obstacle-scene.ts", "weak-spots.ts", "race-telemetry.ts",
+           "obstacle-scene.ts", "weak-spots.ts", "race-telemetry.ts", "no-link.ts",
            "virtual-walls.mjs"]
 TICK_S = 0.016
 EVAL_WALL_SECONDS = 30
@@ -243,7 +243,7 @@ class Worker:
                  mini_boost_reward=0.0, low_speed_exceed_reward=0.0, reverse_start=False, shortcut_reward=0.0,
                  shortcut_penalty=0.0, shortcut_practice=0.0, shortcut_walls=False,
                  race=race_options.DEFAULT, ksv_reference="", ksv_time_reward=0.0, ksv_route_reward=0.0,
-                 virtual_wall_file="", remote=None, ksv_start=0.0, weak_start=0.0):
+                 virtual_wall_file="", remote=None, ksv_start=0.0, weak_start=0.0, no_link=False):
         # kart=0 is the practice kart (original path); a positive itemId selects an ordinary kart from the CSV catalog.
         # Position 14 of the argv is read by env-server.ts as kartArg; 0/absent keeps byte-for-byte old behaviour.
         argv = [track, "practiceV1-param.xml", str(n), str(seed), mode,
@@ -275,6 +275,10 @@ class Worker:
             # weakStart is the slot after ksvStart; the empty slots before it read as "not set".
             argv += [""] * (fixed + 3 - len(argv))
             argv.append(str(weak_start))
+        if no_link:
+            # noLink is the slot after weakStart; the empty slots before it read as "not set".
+            argv += [""] * (fixed + 4 - len(argv))
+            argv.append("1")
         # A remote env process is the same env-server, started by `--sim-for` on another computer and reached over TCP.
         self.sock = remote
         if remote is None:
@@ -598,7 +602,8 @@ def encode(action):
 # 驾驶体检 the environment counts during a race, in the order of bench/race-telemetry.ts TELEMETRY_FIELDS:
 # (name, digits shown in the RACE line). Nothing here is rewarded; it says where a model wins or loses time.
 TELEMETRY = (("boost_pct", 1), ("dual_pct", 1), ("wall_kmh", 0), ("slow_s", 2), ("path_ratio", 4), ("start_s", 2),
-             ("start_boost", 0), ("drifts", 0), ("drift_s", 3), ("full_s", 2), ("cut_s", 2), ("top_kmh", 0), ("avg_kmh", 1))
+             ("start_boost", 0), ("drifts", 0), ("drift_s", 3), ("full_s", 2), ("cut_s", 2), ("top_kmh", 0), ("avg_kmh", 1),
+             ("links", 0))
 TELEMETRY_FIELDS = tuple(name for name, _ in TELEMETRY)
 
 
@@ -836,6 +841,10 @@ def main():
     ap.add_argument("--weak-start", type=float, default=0.0,
                     help="share of practice episodes that start shortly before the sections where this driver has been "
                          "losing the most time (walls, falls, rescues, stalls), 0–1; the reward is unchanged (0 = off)")
+    ap.add_argument("--no-link", action="store_true",
+                    help="禁止 Link: never begin a drift while 前进 has stayed down and the 小喷 of the drift before it is "
+                         "still waiting (the drift key of such a decision is not pressed). Training, the timed races, the "
+                         "AI driver and an exported 指法 all follow it; --resume and --race keep the checkpoint's setting")
     ap.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto",
                     help="compute device (default: CUDA when available, else the Apple GPU for the network update, else CPU)")
     ap.add_argument("--engine", choices=native_engine.ENGINES, default=os.environ.get("KART_ENGINE", "js"),
@@ -961,6 +970,11 @@ def main():
                                         "--kart-build", checkpoint.get("args", {}).get("kart_build", "")]) != race_setting:
         ap.error("--resume must keep the checkpoint's mode, speed and kart build; use --init and a new --name to change them")
     if checkpoint is not None and (args.resume or args.race):
+        # 禁止 Link belongs to the model: a run goes on the way it was trained, and a model is timed the way it drives.
+        saved_no_link = checkpoint.get("args", {}).get("no_link") is True
+        if args.resume and args.no_link != saved_no_link:
+            ap.error("--resume must keep the checkpoint's --no-link setting; use --init and a new --name to change it")
+        args.no_link = saved_no_link
         if args.resume and args.finish_aware is not None and args.finish_aware != saved_finish:
             ap.error("--resume must retain checkpoint observations; use --init and a new --name")
         args.finish_aware = True
@@ -1035,7 +1049,7 @@ def main():
                               steer_choices=args.steer_choices, finish_aware=args.finish_aware,
                               finish_drift_guard=args.finish_drift_guard, shortcut_reward=args.shortcut_reward,
                               shortcut_penalty=args.shortcut_penalty, shortcut_practice=args.shortcut_practice,
-                              shortcut_walls=args.shortcut_walls, race=race_setting,
+                              shortcut_walls=args.shortcut_walls, race=race_setting, no_link=args.no_link,
                               virtual_wall_file=str(virtual_wall_file) if virtual_wall_file else "")])
 
     eval_env = make_eval_env()
@@ -1091,6 +1105,7 @@ def main():
                       shortcut_walls=args.shortcut_walls, race=race_setting,
                       ksv_reference=args.ksv_reference, ksv_time_reward=args.ksv_time_reward,
                       ksv_route_reward=args.ksv_route_reward, ksv_start=args.ksv_start, weak_start=args.weak_start,
+                      no_link=args.no_link,
                       virtual_wall_file=str(virtual_wall_file) if virtual_wall_file else "", remote=remote)
 
     remote = accept_remote(args.remote_port, args.remote_workers, args.remote_wait, out / "STOP") if args.remote_workers else []

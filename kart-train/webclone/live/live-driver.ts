@@ -4,6 +4,7 @@
 import { Policy } from "./live-policy";
 import { Observer } from "./live-observe";
 import { decodeAction, encodeAction, steerObservation } from "./action-space";
+import { LinkGuard } from "./no-link";
 
 export interface DriverKeys { up: boolean; down: boolean; left: boolean; right: boolean; drift: boolean; boost: boolean; exceed: boolean }
 
@@ -17,12 +18,15 @@ export class Driver {
   readonly keys: DriverKeys = { up: false, down: false, left: false, right: false, drift: false, boost: false, exceed: false };
   private touched = false;
   private prev = [0, 0, 0, 0, 0];
+  /** The drift keys as bench/no-link.ts sees them, exactly as the training environment keeps them (kartrl.ts). */
+  readonly link = new LinkGuard();
 
   constructor(readonly policy: Policy, readonly observer: Observer) {}
 
   /** A new race: the next beforeTick() is for the first physics tick after the start was released. */
   reset(): void {
     this.ticks = 0; this.decisions = 0; this.action = 0; this.touched = false; this.prev = [0, 0, 0, 0, 0];
+    this.link.reset();
     const keys = this.keys;
     keys.up = keys.down = keys.left = keys.right = keys.drift = keys.boost = keys.exceed = false;
   }
@@ -43,10 +47,14 @@ export class Driver {
         decoded[2] = 0;
         this.action = encodeAction(decoded);
       }
-      const [steer, accel, drift, boost, exceed] = decodeAction(this.action);
+      const [steer, accel, wantDrift, boost, exceed] = decodeAction(this.action);
       const keys = this.keys;
       keys.left = steer === 1 || steer === 3; keys.right = steer === 2 || steer === 3; keys.up = accel === 1; keys.down = accel === 2;
-      keys.drift = drift === 1; keys.boost = boost === 1; keys.exceed = exceed === 1;
+      keys.drift = wantDrift === 1; keys.boost = boost === 1; keys.exceed = exceed === 1;
+      // 禁止 Link: a driver trained with the guard is driven with it; the drift key of a Link start stays up.
+      keys.drift = this.link.next(keys, v.runtime.driftLifecycleB50 > 0, this.policy.file.noLink === true).drift;
+      const drift = keys.drift ? 1 : 0;
+      if (drift !== wantDrift) this.action = encodeAction([steer, accel, drift, boost, exceed]);
       this.prev = [steerObservation(steer, this.prev[0]!), accel === 1 ? 1 : accel === 2 ? -1 : 0, drift, boost, exceed];
     }
     this.ticks++;

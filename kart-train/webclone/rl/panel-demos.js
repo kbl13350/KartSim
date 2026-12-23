@@ -21,7 +21,7 @@ function demoTargets(demo) {
   const track = demo.track.toLowerCase();
   const jobs = [...(DEMOS.targets[track] || [])]
     .sort((a, b) => (a.kart === demo.kart ? 0 : 1) - (b.kart === demo.kart ? 0 : 1) || a.best - b.best)
-    .map(job => ["job:" + job.job, `AI · ${job.kartName}${job.kart === demo.kart ? "（同车）" : ""} · ${demoTime(job.best)} · ${job.frequency} · ${job.job}${job.oldRules ? " · 旧规则" : ""}`]);
+    .map(job => ["job:" + job.job, `AI · ${job.kartName}${job.kart === demo.kart ? "（同车）" : ""} · ${demoTime(job.best)} · ${job.frequency} · ${job.job}${job.noLink ? " · 禁止 Link" : ""}${job.oldRules ? " · 旧规则" : ""}`]);
   const others = (DEMOS.rows || []).filter(row => row.file !== demo.file && row.track.toLowerCase() === track)
     .map(row => ["demo:" + row.file, `示范 · ${row.kartName} · ${demoTime(row.seconds)} · ${demoWhen(row.saved)}`]);
   return [...jobs, ...others];

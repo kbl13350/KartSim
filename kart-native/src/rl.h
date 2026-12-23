@@ -1,5 +1,5 @@
 // The trainer's view of a race: ports of bench/kartrl.ts (RlEnv) and its helpers action-space.ts,
-// finish-context.ts, exceed-reward.ts, reverse-guard.ts, weak-spots.ts and race-telemetry.ts.
+// finish-context.ts, exceed-reward.ts, reverse-guard.ts, weak-spots.ts, race-telemetry.ts and no-link.ts.
 #pragma once
 
 #include "env.h"
@@ -14,7 +14,7 @@ namespace kart {
 constexpr int N_ACTIONS = 96;
 constexpr int N_GATES = 5;
 constexpr int OBS_DIM = 82;
-constexpr int TELEMETRY_FIELDS = 13;
+constexpr int TELEMETRY_FIELDS = 14;
 
 namespace Outcome { constexpr int running = 0, finished = 1, fell = 2, stuck = 3, noProgress = 4, truncated = 5; }
 
@@ -50,6 +50,22 @@ struct ExceedRewardTracker {
   double update(bool nowActive, double speedBeforeKmh, double speedAfterKmh, double repeat, double rewardPerKmh);
 };
 
+/** bench/no-link.ts: which key presses begin a Link drift, and the filter of the 禁止 Link switch. */
+struct LinkGuard {
+  /** The keys pressed for the last decision. */
+  Keys held;
+  /** The held drift key has begun a drift. */
+  bool started = false;
+  /** Link starts that were pressed, and drift presses the filter left out, since reset(). */
+  double links = 0, blocked = 0;
+  /** Whether the last next() pressed a Link start. */
+  bool linked = false;
+
+  void reset();
+  /** The keys to press for the coming decision: `want`, or `want` without the drift key. */
+  Keys next(const Keys& want, bool waiting, bool forbid);
+};
+
 /** bench/race-telemetry.ts */
 struct RaceTelemetry {
   double ticks = 0, boostTicks = 0, dualTicks = 0, fullTicks = 0;
@@ -57,18 +73,20 @@ struct RaceTelemetry {
   double startS = -1, startBoost = 0;
   double drifts = 0, driftTicks = 0;
   bool wasDrifting = false;
-  double cutS = 0, lastState = 0, lastBoostTimeS = 0, progress = 0;
+  double cutS = 0, lastState = 0, lastBoostTimeS = 0, progress = 0, links = 0;
   double speeds[160];
 
   RaceTelemetry() { reset(); }
   void reset();
   void update(double sampleTicks, double physicsState, double speedBeforeKmh, double speedKmh, bool wall, bool drifting,
-    double boosters, double boosterCapacity, double boostTimeS, double progressM, double raceMs, bool official);
+    double boosters, double boosterCapacity, double boostTimeS, double progressM, double raceMs, bool official, bool linked);
   void values(double* out) const;
 };
 
 struct RlOptions {
   bool reverseStart = false, finishAware = true, finishDriftGuard = true;
+  /** 禁止 Link: the drift key of a Link start is not pressed (no-link.ts). */
+  bool noLink = false;
   double repeat = 2, maxSteps = 1000, officialProb = 0.25;
   double gaugeReward = 0, miniBoostReward = 0, lowSpeedExceedReward = 0;
   bool hasWallPenalty = false;
@@ -94,6 +112,10 @@ struct RlEnv {
   bool ksvPaceOn = false, ksvLineOn = false, ksvStarted = false, weakStarted = false;
   double ksvStartCount = 0, weakStartCount = 0;
   RaceTelemetry telemetry;
+  /** The drift keys of this episode as no-link.ts sees them. */
+  LinkGuard link;
+  /** The action the last step() really drove with: after the finish drift guard and the Link guard. */
+  int lastAction = 0;
   /** Lifetime shortcut diagnostics; intentionally survive episode resets. */
   std::map<int, double> shortcutEntries, shortcutChoices;
 

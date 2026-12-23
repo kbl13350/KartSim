@@ -13,7 +13,8 @@ const SIXTY_HZ = mode === "60hz";
 const ref = JSON.parse(readFileSync(refPath, "utf8"));
 const kartId = ref.kart ?? 0;
 const repeat = ref.repeat ?? 2;
-const driverId = ref.track.toLowerCase() + (kartId ? `-k${kartId}` : "") + (repeat === 2 ? "" : `-rpt${repeat}`);
+// the page's own key for the driver (live-hook.ts driverKey): a 禁止 Link driver is another driver of the map and kart
+const driverId = ref.track.toLowerCase() + (kartId ? `-k${kartId}` : "") + (ref.noLink ? "-nolink" : "") + (repeat === 2 ? "" : `-rpt${repeat}`);
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 const fail = message => { console.log(`RESULT 没通过：${message}`); process.exit(1); };
 process.on("uncaughtException", error => fail(`自检脚本自己出错了（${String(error?.message ?? error).split("\n")[0]}）`));

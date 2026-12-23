@@ -12,7 +12,7 @@ import { KsvReference } from "./ksv-reference";
 import { WeakSpots } from "./weak-spots";
 
 const tracePath = process.argv[2]!, actionsPath = process.argv[3]!;
-const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, , driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg] = process.argv.slice(4);
+const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, , driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg, noLinkArg] = process.argv.slice(4);
 const finishAware = true;
 const N = Number(nArg ?? 8), repeat = Number(repeatArg ?? 2), maxSteps = Number(maxArg ?? 1000);
 const evalMode = mode === "eval";
@@ -43,7 +43,7 @@ const envs = Array.from({ length: N }, () => new RlEnv(shared, info,
       miniBoostReward: Number(miniBoostRewardArg ?? 0), lowSpeedExceedReward: Number(lowSpeedExceedRewardArg ?? 0),
       reverseStart: reverseStartArg === "1", shortcutReward: Number(shortcutRewardArg ?? 0),
       shortcutPenalty: Number(shortcutPenaltyArg ?? 0), shortcutPractice: Number(shortcutPracticeArg ?? 0),
-      ksvReference, ksvTimeReward, ksvRouteReward, ksvStartProb, weakStartProb, weakSpots }));
+      ksvReference, ksvTimeReward, ksvRouteReward, ksvStartProb, weakStartProb, weakSpots, noLink: noLinkArg === "1" }));
 
 // ---- the text layout ------------------------------------------------------------------------------------------
 const cell = new Float64Array(1), bits = new BigUint64Array(cell.buffer);
@@ -134,7 +134,7 @@ envs.forEach((e, i) => { e.reset(); lines.push(`R ${i} ${observation(e)}`); });
 for (let row = 0; (row + 1) * N <= actions.length; row++) {
   envs.forEach((e, i) => {
     const [reward, done] = e.step(actions[row * N + i]! % 96);
-    lines.push(`D ${i} ${[reward, done, e.outcome, e.progress, e.steps, e.raceMs].map(hex).join(" ")} ${observation(e)}`);
+    lines.push(`D ${i} ${[reward, done, e.outcome, e.progress, e.steps, e.raceMs, e.lastAction, e.link.links, e.link.blocked].map(hex).join(" ")} ${observation(e)}`);
     if (done) { e.reset(); lines.push(`R ${i} ${observation(e)}`); }
   });
   if (lines.length > 20000) { writeFileSync(tracePath, lines.join("\n") + "\n", { flag: "a" }); lines.length = 0; }

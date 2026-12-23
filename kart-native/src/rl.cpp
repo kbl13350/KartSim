@@ -1,4 +1,4 @@
-// Ports of bench/{kartrl,action-space,finish-context,exceed-reward,reverse-guard,weak-spots,race-telemetry}.ts
+// Ports of bench/{kartrl,action-space,finish-context,exceed-reward,reverse-guard,weak-spots,race-telemetry,no-link}.ts
 #include "rl.h"
 
 #include <algorithm>
@@ -182,6 +182,37 @@ std::string WeakSpots::summary(int top) const {
   return out;
 }
 
+// ---------------------------------------------------------------- no-link.ts
+
+void LinkGuard::reset() { held = Keys(); started = false; links = 0; blocked = 0; linked = false; }
+
+Keys LinkGuard::next(const Keys& want, bool waiting, bool forbid) {
+  // 前进 down before and still down: a fresh press would fire the waiting 小喷 before the drift begins.
+  const bool linking = waiting && want.up && held.up;
+  Keys keys = want;
+  if (forbid && want.drift && !held.drift) {
+    const bool begins = want.left || want.right;
+    if (!begins || linking) {
+      keys.drift = false;
+      if (begins) blocked++;
+    }
+  }
+  // The game's drift chord, in the order one tick's keys are dispatched: directions, then the drift key.
+  bool begins = false;
+  if (held.drift && !started && ((keys.left && !held.left) || (keys.right && !held.right))) {
+    started = true; begins = true;
+  }
+  if (keys.drift && !held.drift) {
+    if (keys.left || keys.right) { started = true; begins = true; }
+  } else if (!keys.drift && held.drift) {
+    started = false;
+  }
+  linked = begins && linking;
+  if (linked) links++;
+  held = keys;
+  return keys;
+}
+
 // ---------------------------------------------------------------- race-telemetry.ts
 
 static const double TELEMETRY_TICK_S = 0.016, SPEED_BIN_KMH = 4, START_M = 200, SETTLED_MS = 5000;
@@ -194,12 +225,12 @@ void RaceTelemetry::reset() {
   startS = -1; startBoost = 0;
   drifts = driftTicks = 0; wasDrifting = false;
   cutS = 0; lastState = 0; lastBoostTimeS = 0;
-  progress = 0;
+  progress = 0; links = 0;
   for (double& bin : speeds) bin = 0;
 }
 
 void RaceTelemetry::update(double sampleTicks, double state, double speedBeforeKmh, double speedKmh, bool wall, bool drifting,
-  double boosters, double boosterCapacity, double boostTimeS, double progressM, double raceMs, bool official) {
+  double boosters, double boosterCapacity, double boostTimeS, double progressM, double raceMs, bool official, bool linked) {
   const double seconds = sampleTicks * TELEMETRY_TICK_S;
   ticks += sampleTicks;
   if (boostingState(state)) boostTicks += sampleTicks;
@@ -229,6 +260,7 @@ void RaceTelemetry::update(double sampleTicks, double state, double speedBeforeK
   if (boostingState(lastState) && !boostingState(state) && lastBoostTimeS > seconds * 1.5) cutS += lastBoostTimeS - seconds;
   lastState = state; lastBoostTimeS = boostTimeS;
   progress = progressM;
+  if (linked) links++;
 }
 
 void RaceTelemetry::values(double* out) const {
@@ -256,6 +288,7 @@ void RaceTelemetry::values(double* out) const {
   out[10] = cutS;
   out[11] = top;
   out[12] = speedSum / safeTicks;
+  out[13] = links;
 }
 
 // ---------------------------------------------------------------- kartrl.ts
@@ -374,6 +407,7 @@ void RlEnv::reset(int forceOfficial) {
   guardLap = route.lap;
   lastRaceMs = env.now - env.startAt;
   telemetry.reset();
+  link.reset();
   observe();
 }
 
@@ -488,11 +522,17 @@ double RlEnv::step(int action, int* doneOut) {
   action = actionFor(action);
   int choice[5];
   decodeAction(action, choice);
-  const int steer = choice[0], accel = choice[1], drift = choice[2], boost = choice[3], exceed = choice[4];
-  Keys keys;
-  keys.left = steer == 1 || steer == 3; keys.right = steer == 2 || steer == 3;
-  keys.up = accel == 1; keys.down = accel == 2;
-  keys.drift = drift == 1; keys.boost = boost == 1; keys.exceed = exceed == 1;
+  const int steer = choice[0], accel = choice[1], wantDrift = choice[2], boost = choice[3], exceed = choice[4];
+  Keys wanted;
+  wanted.left = steer == 1 || steer == 3; wanted.right = steer == 2 || steer == 3;
+  wanted.up = accel == 1; wanted.down = accel == 2;
+  wanted.drift = wantDrift == 1; wanted.boost = boost == 1; wanted.exceed = exceed == 1;
+  // 禁止 Link: the keys really pressed are the wanted ones, or the wanted ones without the drift key.
+  const Keys keys = link.next(wanted, env.v.runtime.driftLifecycleB50 > 0, options.noLink);
+  const int drift = keys.drift ? 1 : 0;
+  const bool linked = link.linked;
+  if (drift == wantDrift) lastAction = action;
+  else { const int driven[5] = { steer, accel, drift, boost, exceed }; lastAction = encodeAction(driven); }
   const int sectionBefore = section;
   bool wallNow = false;
   Done ended = Done::Running;
@@ -651,7 +691,7 @@ double RlEnv::step(int action, int* doneOut) {
   const Vehicle& vehicle = env.v;
   telemetry.update(options.repeat, vehicle.runtime.physicsState, speedBeforeKmh, speedKmh, wallNow, vehicle.state.drifting,
     vehicle.state.nitro, vehicle.runtime.speedSlotCount, vehicle.state.boostTime, progress,
-    ended == Done::Finished ? raceMs : raceMsNow, official);
+    ended == Done::Finished ? raceMs : raceMsNow, official, linked);
   *doneOut = done;
   return reward;
 }

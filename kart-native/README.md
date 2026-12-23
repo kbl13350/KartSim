@@ -89,7 +89,7 @@ world_R06 的实际训练（16 进程 × 12 辆车）：JS 约 2.6 万决策/秒
 
 C++ 是照着 JS 手工移植的，`client/src/driving/` 等源码一改，两边就可能不一样。为了不练出和游戏不一样的结果：
 
-- `ported-sources.json` 记着移植时每个 JS 源文件的指纹（64 个文件，清单在 `tools/stamp-sources.py`）。
+- `ported-sources.json` 记着移植时每个 JS 源文件的指纹（65 个文件，清单在 `tools/stamp-sources.py`）。
 - 每次训练前 `kart-train` 会核对；有文件变了就改用 JS 引擎，日志和面板的下拉框提示里会写出是哪个文件。
 
 把改动移植过来的步骤：

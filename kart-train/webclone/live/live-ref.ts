@@ -31,16 +31,16 @@ const info = buildTrackInfo(shared);
 // the limits of the trainer's timed race (train.py: eval_env)
 const maxSteps = Math.trunc(300 / (file.repeat * 0.016));
 const rl = new RlEnv(shared, info, { repeat: file.repeat, maxSteps, officialProb: 1, rng: () => 0,
-  finishAware: true, finishDriftGuard: file.finishDriftGuard === true });
+  finishAware: true, finishDriftGuard: file.finishDriftGuard === true, noLink: file.noLink === true });
 
 const seen: Float32Array[] = [], actions: number[] = [], policyActions: number[] = [];
 let obs = rl.reset(true), done = 0;
 while (!done) {
   seen.push(obs.slice());
-  const rawAction = policy.act(obs), action = rl.actionFor(rawAction);
+  const rawAction = policy.act(obs);
   policyActions.push(rawAction);
-  actions.push(action);
-  done = rl.step(action)[1];
+  done = rl.step(rawAction)[1];
+  actions.push(rl.lastAction);  // what the environment really drove with: after the finish drift guard and the Link guard
 }
 const outcomeA = Object.keys(OUTCOME)[rl.outcome]!;
 const secondsA = rl.outcome === OUTCOME.finished ? rl.raceMs / 1000 : rl.steps * file.repeat * 0.016;
@@ -98,6 +98,7 @@ seen.forEach((row, k) => flat.set(row, k * OBS_DIM));
 writeFileSync(`${prefix}-obs.bin`, Buffer.from(flat.buffer));
 writeFileSync(`${prefix}-ref.json`, JSON.stringify({
   track: file.track, kart, source: file.source, laps, repeat: file.repeat, tickMs: file.tickMs,
+  ...(file.noLink ? { noLink: true } : {}),
   outcome: outcomeA, seconds: secondsA, actions, policyActions, tuning, rules, start,
   columns: ["x", "y", "z", "vx", "vy", "vz", "gauge", "boosters", "physicsState", "animationSlot", "action"], ticks: trace,
 }));

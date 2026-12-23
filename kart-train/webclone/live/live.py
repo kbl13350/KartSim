@@ -1,11 +1,13 @@
 """AI 现场开车（网页里看训练好的 AI 跑真图）的工具。在 webclone\\live 里运行。
 
-  python live.py driver 图 [--kart 编号]  导出这张图和车型的最优 AI 司机（默认练习车），并与训练端核对
+  python live.py driver 图 [--kart 编号] [--no-link]  导出这张图和车型的最优 AI 司机（默认练习车），并与训练端核对；
+                                --no-link 用“禁止 Link”练出的模型做（它是另一个司机，名字带 -nolink）
   python live.py page           开离线驾驶页面（自己开 / AI / 指法重放）：需要时先打包、给练出成绩的图补齐 AI 司机，再开服务并打开浏览器（http://127.0.0.1:8895/），关掉窗口即停
   python live.py drivers        给所有练出成绩的图补齐 AI 司机，有更好的模型就换成新的（page 开头会自动做这一步）
   python live.py build          重新打包 AI 页面（网页版源码加上 AI 接管的几处调用）
   python live.py selftest 图    自检：后台开一个浏览器让 AI 在页面里跑完这张图，逐拍和训练端的记录核对（比这张图的成绩多一分钟左右）
-  python live.py selftest 图 [--kart 编号] [--uncapped | --hz60]  指定车型；--uncapped 检查高刷新率，--hz60 模拟普通 60 Hz 显示器
+  python live.py selftest 图 [--kart 编号] [--no-link] [--uncapped | --hz60]  指定车型；--no-link 自检“禁止 Link”的司机；
+                                --uncapped 检查高刷新率，--hz60 模拟普通 60 Hz 显示器
 
 图用编号（例如 village_R01）。做好的司机文件在 webclone\\live\\drivers 里，打包好的页面在
 webclone\\KartSim-src\\client\\dist-ai 里，都只留在本机。
@@ -42,15 +44,15 @@ PORT = config.LIVE_PORT
 DRIVER_VERSION = 8
 # copied next to the game client and bundled there, like the training environment (train.prepare)
 SOURCES = ["action-space.ts", "finish-context.ts", "route-shortcuts.ts", "stationary-roads.ts", "rail-config.ts",
-           "live-policy.ts", "live-observe.ts", "live-driver.ts", "live-ref.ts", "obstacle-scene.ts",
+           "live-policy.ts", "live-observe.ts", "live-driver.ts", "live-ref.ts", "obstacle-scene.ts", "no-link.ts",
            "virtual-walls.mjs"]
 PAGE_SOURCES = ["live-clock.ts", "live-hook.ts", "live-appearance.ts", "live-policy.ts", "live-observe.ts", "live-driver.ts", "live-trajectory.ts",
-                "live-replays.ts", "action-space.ts", "finish-context.ts", "vite.ai.config.ts"]
+                "live-replays.ts", "action-space.ts", "finish-context.ts", "no-link.ts", "vite.ai.config.ts"]
 
 
 def source_file(name):
     return (config.BENCH if name in ("action-space.ts", "finish-context.ts", "route-shortcuts.ts",
-                                     "stationary-roads.ts", "rail-config.ts", "obstacle-scene.ts",
+                                     "stationary-roads.ts", "rail-config.ts", "obstacle-scene.ts", "no-link.ts",
                                      "virtual-walls.mjs") else HERE) / name
 
 
@@ -68,10 +70,14 @@ def bundle_reference(train):
         train.run(["node", "esbuild-bench.mjs", "live-ref.ts", "live-ref.mjs"], CLIENT)
 
 
-def driver_id(track_id, kart, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT):
-    """One driver per map/kart/race/rhythm: all defaults keep the original names."""
+def driver_id(track_id, kart, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT, no_link=False):
+    """One driver per map/kart/race/rhythm: all defaults keep the original names.
+
+    A model trained with 禁止 Link is another driver of the same map and kart (-nolink): it is never the fastest,
+    and it is the one a player who wants a Link-free line asks for."""
     base = f"{track_id}-k{kart}" if kart else track_id
-    return base + race_options.tag(*race) + frequency.tag(repeat)
+    # the same order as the page's own key for a driver (live-hook.ts driverKey): race, 禁止 Link, rhythm
+    return base + race_options.tag(*race) + ("-nolink" if no_link else "") + frequency.tag(repeat)
 
 
 def kart_name(kart):
@@ -145,12 +151,12 @@ def driver_build_lock():
                 fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def cmd_driver(key, kart=0, repeat=None, race=race_options.DEFAULT):
+def cmd_driver(key, kart=0, repeat=None, race=race_options.DEFAULT, no_link=None):
     with driver_build_lock():
-        _cmd_driver(key, kart, frequency.DEFAULT_REPEAT if repeat is None else repeat, race)
+        _cmd_driver(key, kart, frequency.DEFAULT_REPEAT if repeat is None else repeat, race, no_link)
 
 
-def _cmd_driver(key, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT):
+def _cmd_driver(key, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.DEFAULT, no_link=None):
     import numpy as np
     import newmap
     import train
@@ -165,12 +171,14 @@ def _cmd_driver(key, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.
     track_id = row["track"]
     if newmap.virtual_walls.is_virtual(track_id):
         raise SystemExit("这张虚拟地图只用于训练（空气墙不在游戏里），不能生成 AI 司机。")
-    trained, source = newmap.best_job(track_id, kart, repeat=repeat, race=race)
+    # no_link None: the ordinary models when the map has any, else the 禁止 Link ones (newmap.best_job).
+    trained, source = newmap.best_job(track_id, kart, repeat=repeat, race=race, no_link=no_link)
+    guarded = newmap.no_link_of(newmap.hub()["jobs"][source])
     track_file, about = train.prepare(track_id)
     laps = int(about.get("laps") or row["laps"])
     bundle_reference(train)
     DRIVERS.mkdir(exist_ok=True)
-    ident = driver_id(track_id, kart, repeat, race)
+    ident = driver_id(track_id, kart, repeat, race, guarded)
     model, draft, prefix = DRIVERS / f"{ident}.tmp.pt", DRIVERS / f"{ident}.tmp.json", DRIVERS / ident
     shutil.copyfile(newmap.farm.RUNS / source / "best.pt", model)  # a copy: training may replace the file meanwhile
     try:
@@ -180,6 +188,9 @@ def _cmd_driver(key, kart=0, repeat=frequency.DEFAULT_REPEAT, race=race_options.
                     "profileDigest": driver_profile_digest(kart),
                     "finishDriftGuard": training_finish_drift_guard(newmap.farm.RUNS / source),
                     "builderDigest": driver_builder_digest()}
+        if guarded:
+            # 禁止 Link: the page's driver keeps the drift key of a Link start up, as training did (bench/no-link.ts).
+            metadata["noLink"] = True
         if race_options.build_of(race):
             # A driver of a built kart only takes over a kart with the same build in the game's garage.
             metadata["buildLabel"] = kart_build.label(race_options.build_of(race))
@@ -233,7 +244,7 @@ def driver_builder_digest():
     digest = hashlib.sha256()
     for path in [*(source_file(name) for name in ("live.py", "export_policy.py", "live-ref.ts")),
                  config.BENCH / "kartenv.ts", config.BENCH / "kart-build.ts", config.BENCH / "kartrl.ts",
-                 config.BENCH / "route-shortcuts.ts",
+                 config.BENCH / "no-link.ts", config.BENCH / "route-shortcuts.ts",
                  config.BENCH / "stationary-roads.ts", config.BENCH / "rail-config.ts",
                  config.BENCH / "obstacle-scene.ts", config.BENCH / "ray-grid.ts",
                  config.BENCH / "virtual-walls.mjs"]:
@@ -254,19 +265,25 @@ def driver_inventory(data=None):
             continue
         repeat = newmap.repeat_of(job)
         race = newmap.race_of(job)
-        key = (track, kart, repeat, *race)
+        # 禁止 Link models are a family of their own: their fastest one is a driver beside the ordinary driver.
+        guarded = newmap.no_link_of(job)
+        key = (track, kart, repeat, *race, guarded)
         if key in best:
             continue
         try:
             track_id = newmap.find_map(track)["track"]
-            best[key] = (track_id, kart, repeat, race, *newmap.best_job(track_id, kart, data=data, repeat=repeat, race=race))
+            # (an ordinary job is there, so asking for no family finds the ordinary models: newmap.best_job)
+            best[key] = (track_id, kart, repeat, race, guarded,
+                         *newmap.best_job(track_id, kart, data=data, repeat=repeat, race=race,
+                                          **({"no_link": True} if guarded else {})))
         except SystemExit as error:
             best[key] = None  # no model that finished a race yet, or a map that cannot be trained any more
             result.append({"track": track, "kart": kart, "repeat": repeat, **race_options.fields(race),
+                           **({"noLink": True} if guarded else {}),
                            "state": "untrained", "reason": str(error)})
     builder = driver_builder_digest()
-    for track_id, kart, repeat, race, seconds, job in filter(None, best.values()):
-        ident = driver_id(track_id, kart, repeat, race)
+    for track_id, kart, repeat, race, guarded, seconds, job in filter(None, best.values()):
+        ident = driver_id(track_id, kart, repeat, race, guarded)
         made, failed = DRIVERS / f"{ident}.json", failed_note(ident)
         try:
             file = json.loads(made.read_text("utf-8")) if made.is_file() else None
@@ -279,6 +296,7 @@ def driver_inventory(data=None):
             profile_digest = driver_profile_digest(kart)
         except (OSError, ValueError, KeyError) as error:
             result.append({"track": track_id, "kart": kart, "repeat": repeat, **race_options.fields(race),
+                           **({"noLink": True} if guarded else {}),
                            "state": "unavailable", "reason": str(error)})
             continue
         model = {"source": job, "trained": seconds, "repeat": repeat, "driverVersion": version,
@@ -290,6 +308,7 @@ def driver_inventory(data=None):
                  "speedTier": file.get("speedTier", race_options.DEFAULT_TIER)} if isinstance(file, dict) else None
         current = saved is not None and saved.get("kart", 0) == kart \
             and int(saved.get("repeat", frequency.DEFAULT_REPEAT)) == repeat \
+            and bool(saved.get("noLink")) == guarded \
             and all(saved.get(name) == value for name, value in model.items())
         try:
             previous_failure = json.loads(failed.read_text("utf-8")) == {**model, "builder": builder}
@@ -297,6 +316,7 @@ def driver_inventory(data=None):
             previous_failure = False
         why = "还没有" if not file else "是旧版本做的" if file.get("driverVersion") != version else "不是用现在最好的模型做的"
         result.append({"track": track_id, "kart": kart, "repeat": repeat, **model,
+                       **({"noLink": True} if guarded else {}),
                        "state": "current" if current else "failed" if previous_failure else "outdated" if file else "missing",
                        "reason": "已是最新司机，刷新游戏页面后使用" if current else why})
     return result
@@ -306,7 +326,7 @@ def outdated_drivers():
     """Startup skips cached failures; explicit panel updates can retry them."""
     return [(row["track"], row["kart"], row["repeat"],
              race_options.from_row(row, race_options.DEFAULT),
-             row["reason"], row["trained"], row["source"])
+             row["reason"], row["trained"], row["source"], bool(row.get("noLink")))
             for row in driver_inventory() if row["state"] in ("missing", "outdated")]
 
 
@@ -318,11 +338,11 @@ def cmd_drivers():
     if not todo:
         print("练出成绩的图都有 AI 司机，而且都是用最好的模型做的。", flush=True)
         return
-    for number, (track_id, kart, repeat, race, why, seconds, job) in enumerate(todo, 1):
-        ident = driver_id(track_id, kart, repeat, race)
+    for number, (track_id, kart, repeat, race, why, seconds, job, guarded) in enumerate(todo, 1):
+        ident = driver_id(track_id, kart, repeat, race, guarded)
         print(f"[{number}/{len(todo)}] {ident} 的 AI 司机{why}，现在做（每个约半分钟到一分钟）…", flush=True)
         try:
-            cmd_driver(track_id, kart, repeat, race)
+            cmd_driver(track_id, kart, repeat, race, *([True] if guarded else []))
         except DriverBuildBusy:
             raise  # another export is not evidence that this model cannot be made into a driver
         except (SystemExit, Exception) as error:  # one map failing does not stop the others or the page
@@ -453,11 +473,11 @@ def stop(process):
 
 
 def cmd_selftest(key, uncapped=False, kart=0, hz60=False, repeat=frequency.DEFAULT_REPEAT,
-                 race=race_options.DEFAULT):
+                 race=race_options.DEFAULT, no_link=False):
     import newmap
 
     track_id = newmap.find_map(key)["track"]
-    ident = driver_id(track_id, kart, repeat, race)
+    ident = driver_id(track_id, kart, repeat, race, no_link)
     ref = DRIVERS / f"{ident}-ref.json"
     if not ref.is_file() or not (DRIVERS / f"{ident}.json").is_file():
         extra = "".join(f" {value}" for value in race_options.cli_args(*race))
@@ -498,6 +518,8 @@ def main():
         parser.add_argument("--speed-version", choices=tuple(race_options.SPEEDS), default=race_options.DEFAULT_VERSION)
         parser.add_argument("--speed-tier", default=race_options.DEFAULT_TIER)
         parser.add_argument("--kart-build", default="", help="the kart's garage build code (改装); default: the stock kart")
+        parser.add_argument("--no-link", action="store_true",
+                            help="the driver of the 禁止 Link models (default: the ordinary models when the map has any)")
         if command == "selftest":
             display = parser.add_mutually_exclusive_group()
             display.add_argument("--uncapped", action="store_true")
@@ -512,9 +534,9 @@ def main():
         except ValueError as error:
             parser.error(str(error))
         if command == "driver":
-            cmd_driver(args.track, args.kart, args.repeat, race)
+            cmd_driver(args.track, args.kart, args.repeat, race, True if args.no_link else None)
         else:
-            cmd_selftest(args.track, args.uncapped, args.kart, args.hz60, args.repeat, race)
+            cmd_selftest(args.track, args.uncapped, args.kart, args.hz60, args.repeat, race, args.no_link)
     elif command == "drivers" and not rest:
         cmd_drivers()
     elif command == "build" and not rest:

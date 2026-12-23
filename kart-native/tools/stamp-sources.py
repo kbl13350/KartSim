@@ -40,7 +40,7 @@ PORTED = [
     "src/resources/track-prs-animation.ts", "src/resources/moving-obstacle.ts",
     # bench/*.ts, as train.prepare copies them next to the client sources
     "kartenv.ts", "kartrl.ts", "env-server.ts", "action-space.ts", "finish-context.ts", "exceed-reward.ts",
-    "reverse-guard.ts", "weak-spots.ts", "race-telemetry.ts", "ksv-reference.ts", "ray-grid.ts", "obstacle-scene.ts",
+    "reverse-guard.ts", "weak-spots.ts", "race-telemetry.ts", "no-link.ts", "ksv-reference.ts", "ray-grid.ts", "obstacle-scene.ts",
 ]
 
 

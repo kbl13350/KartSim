@@ -162,6 +162,8 @@ const raceSuffix = (file?: DriverFile) => {
   if (tag) parts.push(tag);
   // A built kart is another kart: its drivers never share a key with the stock kart's.
   if (file?.build) parts.push(`kb${file.build}`);
+  // 禁止 Link: a driver trained with the Link guard is another driver of the same map and kart.
+  if (file?.noLink) parts.push("nolink");
   return parts.length ? "-" + parts.join("-") : "";
 };
 const driverKey = (track: string, kart: number, repeat?: number, file?: DriverFile) => {
@@ -173,7 +175,7 @@ const driverHz = (repeat?: number) => `${1000 / (16 * (repeat ?? DEFAULT_REPEAT)
 const driverRace = (file: DriverFile) => {
   const race = raceOf(file);
   return `${race.mode} · ${race.speedTier}` + (race.speedVersion === "国服" ? "" : ` · ${race.speedVersion}`)
-    + (file.build ? ` · 改装 ${file.buildLabel ?? file.build}` : "");
+    + (file.build ? ` · 改装 ${file.buildLabel ?? file.build}` : "") + (file.noLink ? " · 禁止 Link" : "");
 };
 const selectedKart = (host: any): number => host.session.selection?.vehicleItemId ?? 0;
 const kartName = (file: DriverFile | Trajectory | DemoFile) => file.kartName ?? "练习用卡丁车 V1";
@@ -764,6 +766,8 @@ function begin(host: any, lifecycle: any, file: DriverFile | Trajectory, nowMs: 
       laps: track.data.lapTarget, tickMs: file.tickMs, repeat: repeatOf(file),
       mode: model?.mode ?? "个人", speedVersion: model?.speedVersion ?? "国服", speedTier: model?.speedTier ?? "标准",
       ...(model?.build ? { build: model.build } : {}),
+      // 禁止 Link: the export says the keys were pressed under the Link guard (指法标准, race.noLink).
+      ...(model?.noLink ? { noLink: true } : {}),
       speed: model?.speed ?? 7, booster: model?.booster ?? (model?.mode === "组队" ? 1 : 0) } };
 }
 
@@ -937,7 +941,8 @@ function driverFor(trackId: string, kartId: number, options?: any, v?: any): Dri
   const fits = (file: DriverFile) => !v || !file.tuning || !tuningDifferences(file, v).length;
   const stock = preferred(2) || preferred(4);
   if (stock && fits(stock)) return stock;
-  const found = [...drivers.values()].filter(matches);
+  // 禁止 Link drivers are their own family: without a pinned choice an ordinary driver goes first when there is one.
+  const found = [...drivers.values()].filter(matches).sort((a, b) => Number(!!a.noLink) - Number(!!b.noLink));
   return found.find(fits) || stock || found[0];
 }
 

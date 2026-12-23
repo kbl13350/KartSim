@@ -560,8 +560,16 @@ function customStarts() {
   return [...S.d.jobs].filter(job => jobAtSelection(job))
     .sort((a, b) => (a.best ?? 1e9) - (b.best ?? 1e9)).flatMap(job => [
     job.model && job.imported ? [job.name, `导入 · ${job.imported.filename}（文件名用时，未复测）`] :
-    job.model && job.best != null ? [job.name, `${job.name} · 最好那场 ${sec(job.best)} 秒`] : null,
-    job.last ? [job.name + ":last", job.imported ? `导入 · ${job.imported.filename}（最后模型，未复测）` : `${job.name} · 最后的网络`] : null]).filter(Boolean);
+    job.model && job.best != null ? [job.name, `${job.name} · 最好那场 ${sec(job.best)} 秒${job.noLink ? " · 禁止 Link" : ""}`] : null,
+    job.last ? [job.name + ":last", job.imported ? `导入 · ${job.imported.filename}（最后模型，未复测）` : `${job.name} · 最后的网络${job.noLink ? " · 禁止 Link" : ""}`] : null]).filter(Boolean);
+}
+
+// 禁止 Link belongs to the model: picking one that was trained with it switches it on for the new run (it can be
+// switched off again by hand; a panel program from before the switch has none to set).
+function customFollowNoLink() {
+  const value = String(S.custom.start || ""), name = (value.startsWith(CROSS) ? value.slice(CROSS.length) : value).split(":")[0];
+  const from = value.startsWith(CROSS) ? (S.d.crossStarts || []).find(entry => entry.job === name) : S.d.jobs.find(job => job.name === name);
+  if (from?.noLink && S.d.switches.some(item => item.name === "--no-link")) S.custom.switches["--no-link"] = true;
 }
 
 // 跨赛道起步: [value, label] of the models of OTHER tracks a run here can start from. The value carries CROSS so the
@@ -570,7 +578,8 @@ const CROSS = "cross:";
 function crossStarts() {
   return (S.d?.crossStarts || []).map(entry => [CROSS + entry.job, [entry.mapName, entry.kartName + (entry.sameKart ? "（本车）" : ""),
     entry.buildLabel ? `改装 ${entry.buildLabel}` : null,
-    entry.imported ? "导入的模型（未复测）" : `在那张图 ${sec(entry.seconds)} 秒`, entry.oldRules ? "旧规则" : null].filter(Boolean).join(" · ")]);
+    entry.imported ? "导入的模型（未复测）" : `在那张图 ${sec(entry.seconds)} 秒`, entry.oldRules ? "旧规则" : null,
+    entry.noLink ? "禁止 Link" : null].filter(Boolean).join(" · ")]);
 }
 const customCross = () => String(S.custom.start || "").startsWith(CROSS);
 
@@ -2495,6 +2504,7 @@ document.addEventListener("change", event => {
     event.target.blur(); renderTrain();
   } else if (event.target.id === "customStart" || event.target.id === "customMachine") {
     S.custom[event.target.id === "customStart" ? "start" : "machine"] = event.target.value;
+    if (event.target.id === "customStart") customFollowNoLink();
     event.target.blur(); renderCustom();  // the standard gauge reward, shown in its empty box, follows the start
   } else if (event.target.dataset.knob) {
     S.custom.values[event.target.dataset.knob] = event.target.value;

@@ -184,6 +184,25 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     assert.match(window.__aiLive.text, /带改装训练的（魔方 最高速度3），请先在车库把这辆车改成同样的改装/);
     console.log('PASS a kart with a garage build gets the driver trained on that build, and a mismatch says which build');return;
   }
+  if(mode==='nolink') {
+    // 禁止 Link: such a driver has its own key and label. Alone it still takes over; beside an ordinary driver of the
+    // same map and kart the ordinary one goes first, whichever was loaded first; a row the player picked stays picked.
+    const picked = JSON.parse(vm.runInContext(`drivers.clear();
+      const guarded = {track:'test',name:'禁Link',kart:7,seconds:91,repeat:1,noLink:true};
+      const plain = {track:'test',name:'普通',kart:7,seconds:90,repeat:1};
+      drivers.set(driverKey('test',7,1,guarded),guarded);
+      const alone = driverFor('test',7).name;
+      drivers.set(driverKey('test',7,1,plain),plain);
+      const both = driverFor('test',7).name;
+      pinnedDriver = guarded;
+      const pinned = driverFor('test',7).name;
+      pinnedDriver = undefined;
+      JSON.stringify({ keys: [...drivers.keys()], defaultRhythm: driverKey('test',7,2,guarded), alone, both, pinned,
+        label: driverRace(guarded), plainLabel: driverRace(plain) })`, context));
+    assert.deepEqual(picked, { keys: ['test-k7-nolink-rpt1','test-k7-rpt1'], defaultRhythm: 'test-k7-nolink', alone: '禁Link',
+      both: '普通', pinned: '禁Link', label: '个人 · 标准 · 禁止 Link', plainLabel: '个人 · 标准' });
+    console.log('PASS a 禁止 Link driver has its own key and label, and gives way to an ordinary driver unless it was picked');return;
+  }
   if(mode==='roster') {
     vm.runInContext(`drivers.clear();
       for (const entry of [
