@@ -144,6 +144,7 @@ export class MyRoomView {
   private readonly previousFocus = document.activeElement instanceof HTMLElement
     ? document.activeElement : undefined;
   private disposed = false;
+  private readonly lifetime = new AbortController();
   private inventoryOpen = false;
   private sceneView?: MyRoomSceneView;
   private hud?: MyRoomHud;
@@ -240,6 +241,7 @@ export class MyRoomView {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.lifetime.abort();
     window.removeEventListener("keydown", this.onKeyDown, true);
     this.releaseEvents?.();
     this.options.music?.stop();
@@ -321,6 +323,9 @@ export class MyRoomView {
         onFindRider: () => void this.openFindRider(),
         onRandomVisit: () => void this.randomVisit(),
         onKick: accountId => void this.kick(accountId),
+        onRider: accountId => {
+          if (this.room && this.room.self !== accountId) this.couple(accountId);
+        },
         onChat: text => {
           if (this.room && this.options.social?.connection.chat(text)) return true;
           // Not in a live room: the line shows here only, with its balloon.
@@ -424,9 +429,19 @@ export class MyRoomView {
     scene.setVisitorKarts(karts);
   }
 
+  private couple(rider?: string, event?: import("../myroom/myroom-connection").CoupleEvent) {
+    void import("../myroom/couple-window").then(m => m.openCouple({
+      root: this.options.root, library: this.options.library as unknown as import("./bml-kit").BmlLibrary,
+      signal: this.lifetime.signal, rider, event,
+    })).catch(error => console.warn("情侣窗口加载失败", error));
+  }
+
   private readonly onRoomEvent = (event: RoomEvent): void => {
     if (this.disposed) return;
     switch (event.type) {
+      case "couple":
+        this.couple(undefined, event);
+        break;
       case "joined":
         this.members.set(event.member.accountId, event.member);
         this.hud?.addChatLine(tr(MY_ROOM_TEXT.notifyEnter).replace("%s", event.member.nickname));

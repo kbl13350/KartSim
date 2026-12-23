@@ -412,6 +412,8 @@ func (a *API) PublicHandler() http.Handler {
 	route("GET /api/admin/invites", a.adminInvites)
 	route("GET /api/admin/reward-box", a.adminRewardBoxList)
 
+	route("GET /api/myroom/couple", a.coupleState)
+	route("POST /api/myroom/couple", a.coupleAction)
 	route("GET /api/messenger/state", a.messengerState)
 	route("POST /api/messenger/friends/request", a.friendRequest)
 	route("POST /api/messenger/friends/respond", a.friendRespond)

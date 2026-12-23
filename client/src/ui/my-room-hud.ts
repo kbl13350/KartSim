@@ -64,6 +64,7 @@ export interface MyRoomHudOptions {
   onRandomVisit(): void;
   /** The owner removes a visitor (the rider card's kick button). */
   onKick(accountId: string): void;
+  onRider?(accountId: string): void;
   /**
    * Sends a chat line; true when the room echoes it back (it then arrives
    * through addChatLine), false to show it locally.
@@ -356,6 +357,11 @@ export class MyRoomHud {
     const textures = this.assets.textures.get(node);
     const rect = V0(node, parent, undefined, textures?.[0]) as Rect;
 
+    if (RIDER_CARD.test(name) && this.card && this.options.onRider) {
+      const rider = this.card;
+      this.regions.push({ key: "card:" + rider.slot, rect, label: rider.nickname,
+        activate: () => this.options.onRider?.(rider.accountId) });
+    }
     if (node.name === "ImageButton" && textures) {
       const enabled = this.buttonEnabled(name);
       const key = name === "kick" ? `kick:${this.card?.slot}` : name;

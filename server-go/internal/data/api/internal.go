@@ -673,8 +673,9 @@ func (a *API) raceRewards(request contract.RaceSettlement) []store.SettledReward
 			AccountID: reward.AccountID,
 			Exp:       rewards.ApplyRate(base.Exp, expRate),
 			// The bonus is credited as earned, without the rate.
-			Lucci:    rewards.ApplyRate(base.Lucci, lucciRate) + int64(bonus),
-			Finished: reward.Finished,
+			Lucci:      rewards.ApplyRate(base.Lucci, lucciRate) + int64(bonus),
+			BonusLucci: int64(bonus),
+			Finished:   reward.Finished,
 		})
 	}
 	return credits

@@ -35,3 +35,13 @@ test("changer cards and vouchers are listed with their names, counts and time le
     [[1, "道具换位卡", 480, undefined], [4, "道具换位卡使用券", 1, "剩余 7 天"]]);
   assert.equal(listed[0]!.icon, undefined); // stuff/card/*.1s are models, not icons
 });
+
+test("My Room cards keep their release pictures and exclude unrelated card types", () => {
+  const info = parseStuffInfo(node("itemList", {}, []), node("itemtable", {}, [
+    node("card", { id: "4", name: "봉투" }), node("card", { id: "5", name: "커플링" }),
+  ]));
+  const listed = garageStuffItems([96, 5, 4].map(itemId => ({
+    category: 23, itemId, quantity: 1, expiresAt: null, source: "couple",
+  })), info, Date.now());
+  assert.deepEqual(listed.map(row => row.icon), ["stuff/card/봉투.png", "stuff/card/커플링.png"]);
+});

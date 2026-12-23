@@ -38,7 +38,7 @@ type ItemGrant struct {
 // Counted reports whether an item stacks: the counted categories and the
 // shop's count items (isAdditional, the balloons).
 func (s *Store) Counted(category, itemID int) bool {
-	if countedCategories[category] {
+	if countedCategories[category] || category == 23 && itemID == 4 {
 		return true
 	}
 	if data := s.rules.Data; data != nil && data.Catalog != nil {

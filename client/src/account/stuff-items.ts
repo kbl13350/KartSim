@@ -13,16 +13,17 @@ import { x1 } from "../generated/formats.js";
 import type { InventoryItem } from "./account-session";
 import { remainingLabel } from "./ownership";
 
-export const STUFF_CATEGORIES: ReadonlySet<number> = new Set([7, 24, 34, 56, 62, 67]);
+export const STUFF_CATEGORIES: ReadonlySet<number> = new Set([7, 23, 24, 34, 56, 62, 67]);
 
 /** The item changer cards (道具换位卡 7:1, 道具变更卡 7:2, 使用券 7:3 / 7:4). */
 export const CHANGER_CATEGORY = 7;
 
-/** Boxes, the only stuff 我的物品 can use (开启). */
+/** Boxes that 我的物品 can open (开启). */
 export const BOX_CATEGORY = 24;
 
 /** itemTable.kml element and stuff.rho folder of the categories with icons. */
 const ICONS: Readonly<Record<number, { tag: string; folder: string }>> = {
+  23: { tag: "card", folder: "stuff/card" },
   24: { tag: "lottery", folder: "stuff/lottery" },
   34: { tag: "material", folder: "stuff/material" },
 };
@@ -101,6 +102,7 @@ export interface GarageStuffItem {
 export function garageStuffItems(inventory: readonly InventoryItem[], info: ReadonlyMap<string, StuffInfo>,
   now: number): GarageStuffItem[] {
   return inventory.filter(item => STUFF_CATEGORIES.has(item.category) && item.quantity > 0 &&
+      (item.category !== 23 || item.itemId === 4 || item.itemId === 5) &&
       (item.expiresAt === null || item.expiresAt === undefined || item.expiresAt > now))
     .sort((a, b) => a.category - b.category || a.itemId - b.itemId)
     .map(item => {

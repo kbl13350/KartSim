@@ -50,6 +50,26 @@ export async function garageStuffSupport(options: {
   const icons = new ImageCache(options.library as MyRoomDataLibrary, () => rendering());
   const pictures = new Map<string, HTMLCanvasElement | null>();
   let previews: ReturnType<typeof createItemPictures> | undefined;
+  const lifetime = new AbortController();
+  const refresh = async () => {
+    const catalog = await options.refreshCatalog();
+    const view = options.view();
+    if (!view || lifetime.signal.aborted) return;
+    support.stuff = listStuff();
+    view.options.catalog = { ...catalog, stuff: support.stuff };
+    view.render();
+  };
+  const unsubscribe = session?.subscribe(() => {
+    const next = listStuff();
+    if (JSON.stringify(next) !== JSON.stringify(support.stuff)) {
+      support.stuff = next;
+      const view = options.view();
+      if (view) {
+        view.options.catalog = { ...view.options.catalog, stuff: support.stuff };
+        view.render();
+      }
+    }
+  });
   let opening = false;
 
   const iconOf = (category: number, itemId: number) => {
@@ -76,7 +96,17 @@ export async function garageStuffSupport(options: {
     stuff: listStuff(),
     stuffIcon: item => iconOf(item.category, item.itemId),
     onUseItem: item => {
-      if (opening || !session || item.category !== BOX_CATEGORY) return;
+      if (opening || !session) return;
+      if (item.category === 23 && (item.itemId === 4 || item.itemId === 5)) {
+        opening = true;
+        void import("../myroom/couple-window").then(m => m.openCouple({
+          library: options.library as import("../ui/bml-kit").BmlLibrary, root: options.root,
+          signal: lifetime.signal, item: item.itemId,
+        })).then(refresh).catch(error => console.warn("情侣窗口加载失败", error))
+          .finally(() => { opening = false; });
+        return;
+      }
+      if (item.category !== BOX_CATEGORY) return;
       opening = true;
       const name = item.title ?? info.get(stuffKey(BOX_CATEGORY, item.itemId))?.name ?? String(item.itemId);
       let dialog: { render(): void } | undefined;
@@ -96,13 +126,7 @@ export async function garageStuffSupport(options: {
           rendering = () => options.view()?.render();
           if (!opened) return;
           void session.refresh().catch(() => undefined);
-          void options.refreshCatalog().then(catalog => {
-            const view = options.view();
-            if (!view) return;
-            support.stuff = listStuff();
-            view.options.catalog = { ...catalog, stuff: support.stuff };
-            view.render();
-          }, () => undefined);
+          void refresh().catch(() => undefined);
         },
       }).then(opened => {
         dialog = opened;
@@ -116,6 +140,8 @@ export async function garageStuffSupport(options: {
       });
     },
     dispose: () => {
+      lifetime.abort();
+      unsubscribe?.();
       previews?.dispose();
       for (const picture of pictures.values()) if (picture) picture.width = picture.height = 0;
       pictures.clear();

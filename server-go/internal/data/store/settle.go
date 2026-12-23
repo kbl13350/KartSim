@@ -52,9 +52,10 @@ type ConsumedItem struct {
 
 // SettledReward is what one account earned in a race.
 type SettledReward struct {
-	AccountID string
-	Exp       int64
-	Lucci     int64
+	BonusLucci int64 // Included in Lucci, excluded from rate-based bonuses.
+	AccountID  string
+	Exp        int64
+	Lucci      int64
 	// Finished says the node rewarded the racer as a finisher: the admin-set
 	// per-race grant (EconomySettings.Race) is added for it.
 	Finished bool
@@ -273,12 +274,21 @@ func (s *Store) creditRaceRewards(ctx context.Context, tx *sql.Tx, in Settlement
 	if len(ids) == 0 {
 		return credited, nil
 	}
+	paired, err := raceCouples(ctx, tx, in)
+	if err != nil {
+		return nil, err
+	}
 	settings, err := s.economySettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range ids {
 		reward := byAccount[id]
+		if paired[id] {
+			// 对戒 23:5 applies only to normal rewards, before daily caps.
+			reward.Exp = rewards.ApplyRate(reward.Exp, 1.22)
+			reward.Lucci = rewards.ApplyRate(reward.Lucci-reward.BonusLucci, 1.22) + reward.BonusLucci
+		}
 		l, err := s.lockLedger(ctx, tx, id, in.CreatedAt)
 		if errors.Is(err, errAccountNotFound) {
 			continue // a guest id, or an account that is gone

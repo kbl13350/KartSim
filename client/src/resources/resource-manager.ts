@@ -82,6 +82,7 @@ export interface FeatureNeed {
 export const FEATURES: Readonly<Record<string, FeatureNeed>> = {
   myroom: { title: "小屋", required: ["myRoom.rho", "stage_myRoom.rho", "theme_village.rho"],
     background: ["myroom"] },
+  couple: { title: "情侣", required: ["dialog2_couple.rho", "stuff.rho"], background: [] },
   gift: { title: "礼物箱", required: ["stage_giftBox.rho", "dialog2_giveGift.rho", "dialog2_giveGiftConfirm.rho", "stage_mqShop.rho"],
     background: [] },
   shop: { title: "商城", required: ["stage_mqShop.rho", "dialog2_buyItem.rho", "stuff2_slotBG.rho"],

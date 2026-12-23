@@ -206,12 +206,15 @@ type chatState struct {
 
 // Hub holds the live rooms.
 type Hub struct {
-	backend  Backend
-	opts     Options
-	log      *slog.Logger
-	upgrader websocket.Upgrader
-	ctx      context.Context
-	cancel   context.CancelFunc
+	letters      map[string]*proposal            // one active proposal per rider in a live room
+	declined     map[string]map[string]time.Time // recipient session -> sender -> expiry
+	letterSerial int64
+	backend      Backend
+	opts         Options
+	log          *slog.Logger
+	upgrader     websocket.Upgrader
+	ctx          context.Context
+	cancel       context.CancelFunc
 
 	mu        sync.Mutex
 	closing   bool
@@ -242,8 +245,9 @@ func New(backend Backend, opts Options) *Hub {
 	opts.defaults()
 	h := &Hub{
 		backend: backend,
-		opts:    opts,
-		log:     opts.Logger,
+		letters: map[string]*proposal{}, declined: map[string]map[string]time.Time{},
+		opts: opts,
+		log:  opts.Logger,
 		upgrader: websocket.Upgrader{
 			HandshakeTimeout:  10 * time.Second,
 			CheckOrigin:       opts.CheckOrigin,
@@ -359,6 +363,9 @@ func (h *Hub) leaveLocked(cl *client, reason string) {
 	m := cl.member
 	if m == nil {
 		return
+	}
+	if p := h.letters[cl.accountID]; p != nil && !p.resolving {
+		h.endProposalLocked(p, "cancelled")
 	}
 	cl.member = nil
 	r := m.room

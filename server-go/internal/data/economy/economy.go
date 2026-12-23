@@ -75,7 +75,7 @@ const (
 var Kinds = map[int]string{
 	1: "character", 2: "color", 3: "kart", 4: "plate", 7: "slotChanger", 8: "goggle", 9: "balloon",
 	11: "headBand", 12: "headPhone", 16: "handGearL", 18: "uniform", 20: "decal",
-	21: "pet", 26: "aura", 27: "skidMark", 31: "ridColor", 32: "rpLucciBonus",
+	21: "pet", 23: "card", 26: "aura", 27: "skidMark", 31: "ridColor", 32: "rpLucciBonus",
 	52: "flyingPet", 58: "goItemSkinCard", 61: "tachometer", 70: "dye", 71: "slotBg",
 }
 

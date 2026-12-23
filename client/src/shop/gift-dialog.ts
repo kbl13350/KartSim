@@ -1,9 +1,9 @@
 import { tr } from "../i18n/locale";
 import type { BrowserAccountSession } from "../account/browser-session";
 import { MessengerApi } from "../messenger/messenger-api";
-import { Original, btn, offset, attr, STAGE, type Node, type Rect } from "../season/original";
+import { Original, btn, offset, attr, STAGE, type Rect } from "../season/original";
 import { formatSb, type BmlLibrary, withAttributes } from "../ui/bml-kit";
-import { myRoomHudColor, myRoomHudTextRender } from "../ui/my-room-hud";
+import { place } from "../season/edit";
 import { ensureFeatureResources } from "../ui/resource-panel";
 import { batteryBreakdown, batteryTip } from "./batteries";
 import { Gifts, giftError } from "./gifts";
@@ -34,26 +34,6 @@ function field(label: string) {
   input.spellcheck = false;
   return input;
 }
-function place(u: Original, n: Node, r: Rect, input: HTMLInputElement) {
-  input.maxLength = Number(attr(n, "maxChar"));
-  const size = myRoomHudTextRender(attr(n, "textRender")).size;
-  const scale = u.c.canvas.clientHeight / STAGE.height;
-  Object.assign(input.style, {
-    position: "absolute",
-    left: (100 * (r.x + 7)) / STAGE.width + "%",
-    top: (100 * r.y) / STAGE.height + "%",
-    width: (100 * (r.width - 14)) / STAGE.width + "%",
-    height: (100 * r.height) / STAGE.height + "%",
-    color: myRoomHudColor(attr(n, "textColor")),
-    font: `bold ${size * scale}px "${u.c.shared.fontFamily}"`,
-    border: "0",
-    padding: "0",
-    background: "transparent",
-    outline: "none",
-    margin: "0",
-  });
-}
-
 export async function openGiftDialog(o: Options) {
   const { session, item, signal } = o;
   const offers = orderedOffers(item).filter((x) => x.currency === "coupon");

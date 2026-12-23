@@ -66,7 +66,9 @@ export interface RoomSnapshot {
   self: string;
 }
 
+export type CoupleEvent = { type: "couple"; event: "letter" | "accepted" | "declined" | "cancelled" | "expired" | "broken"; id?: number; nickname?: string };
 export type RoomEvent =
+  | CoupleEvent
   | { type: "joined"; member: RoomMember }
   | { type: "left"; accountId: string; nickname: string; reason?: string }
   | { type: "moved"; accountId: string; pose: RoomPose }
@@ -409,6 +411,12 @@ export class MyRoomConnection {
         } else if (frame.code === "LOGIN_REQUIRED") {
           this.stopped = true;
         }
+        return;
+      case "couple":
+        if (typeof frame.event === "string" && ["letter", "accepted", "declined", "cancelled", "expired", "broken"].includes(frame.event))
+          this.emit({ type: "couple", event: frame.event as CoupleEvent["event"],
+            id: typeof frame.id === "number" ? frame.id : undefined,
+            nickname: typeof frame.nickname === "string" ? frame.nickname : undefined });
         return;
       case "joined": {
         const member = parseMember(frame.member);

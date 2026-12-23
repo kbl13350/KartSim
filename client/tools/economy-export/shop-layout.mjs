@@ -43,7 +43,7 @@ export const KIND_SHOP_CATEGORY = {
   rpLucciBonus: ["useful", "card"], goItemSkinCard: ["useful", "card"], tachometer: ["useful", "card"],
   headPhone: ["useful", "etc"],
   // The item changer vouchers: the current useful/card page lists cards 3975/3976.
-  slotChanger: ["useful", "card"],
+  slotChanger: ["useful", "card"], card: ["useful", "etc"],
 };
 
 /**

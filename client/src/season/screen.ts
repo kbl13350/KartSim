@@ -145,6 +145,12 @@ export function mountSeason(
       if (!controller || h.busy) return;
       const home = controller.activeHome;
       close();
+      if (q.id === 53 && q.shortcut === 5) {
+        void import("../timeattack/ready-house").then((m) =>
+          m.openReadyHouse(controller as unknown as import("../timeattack/ready-house").ReadyHouseController),
+        );
+        return;
+      }
       if (q.kind===10||q.kind===11) {
         void import("../timeattack/ready-competitive").then(m=>m.openCompetitive(controller));
         return;

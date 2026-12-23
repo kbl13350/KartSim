@@ -302,7 +302,9 @@ test("真实目录的原版布局：卡丁车全部以迅引擎卡片开头，�
     ["概念车I 迅", "概念车S 迅-S", "概念车S 迅-B", "概念车S 迅-L", "棉花糖 迅", "爆烈 迅"]);
   assert.deepEqual(names(index.list(RECOMMEND_TAB, "new").slice(0,4)), ["红羊车 迅", "黄金驯鹿 迅", "耀竹飞板 迅", "耀竹飞车 迅"]);
   assert.equal(index.list(RECOMMEND_TAB, "new").length, 18);
-  assert.equal(index.list("useful").length, 15);
+  assert.equal(index.list("useful").length, 16);
+  assert.ok(names(index.list("useful", "etc")).includes("情书"));
+  assert.equal(displayOffer(index.entry(23, 4)!)!.price, 280);
   // The original useful/card page: the item changer vouchers (cards 3975, 3976), then the double cards.
   assert.deepEqual(names(index.list("useful", "card").slice(0, 4)),
     ["道具变更卡使用券", "道具换位卡使用券", "双倍金币卡", "双倍经验卡"]);

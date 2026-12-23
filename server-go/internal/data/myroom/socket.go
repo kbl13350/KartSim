@@ -214,6 +214,7 @@ func (h *Hub) CloseSession(key string) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	delete(h.declined, key)
 	for _, cl := range h.conns {
 		if cl.sessionKey == key {
 			cl.conn.closeAfter(CloseSessionEnded, "session ended")

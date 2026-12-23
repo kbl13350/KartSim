@@ -1127,6 +1127,16 @@ var migrations = []migration{
 		{table: "wallet_ledger", name: "activity_until", definition: "BIGINT NOT NULL DEFAULT 0"},
 		{table: "admin_grants", name: "activity_days", definition: "INT NOT NULL DEFAULT 0"},
 	}},
+	{version: 37, statements: []string{
+		`CREATE TABLE IF NOT EXISTS rider_couples (
+			account_id CHAR(36) ` + idColumn + ` NOT NULL,
+			partner_id CHAR(36) ` + idColumn + ` NOT NULL,
+			since_at BIGINT NOT NULL,
+			PRIMARY KEY (account_id), UNIQUE KEY uq_couple_partner (partner_id),
+			CONSTRAINT fk_couple_account FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+			CONSTRAINT fk_couple_partner FOREIGN KEY (partner_id) REFERENCES accounts(id) ON DELETE CASCADE
+		) ` + tableTail,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "client/tools/export-economy-data.mjs over mirror/p3553 revision 8f099149d1f45280b2fc7322496a051a4fd1034d105449972adaa1879c253afd: etc_/level/leveltable@cn.xml; koinRewards from etc_/level/levelupreward@cn.xml (category-56 koin stocks in zeta_/cn/shop/data/stock.kml). Do not edit by hand.",
+  "generatedFrom": "client/tools/export-economy-data.mjs over mirror/p3553 revision 5ae1172d9a03872f57d2a27d0078c226d6d139efd9bf45cc6e21bcecc03d5d80: etc_/level/leveltable@cn.xml; koinRewards from etc_/level/levelupreward@cn.xml (category-56 koin stocks in zeta_/cn/shop/data/stock.kml). Do not edit by hand.",
   "koinRewards": {"3":20,"9":20,"15":20,"21":20,"27":20,"33":20,"39":20,"45":20,"51":20,"57":20,"63":20,"69":20,"75":20,"81":20,"87":20,"93":20,"99":20,"105":20,"109":20,"115":30,"121":50},
   "levels": [
     {"glove":"노랑5","gloveName":"黄色手套5","level":0,"nextExp":1,"tryLevel":1},
@@ -131,5 +131,5 @@
     {"glove":"금뱃지무지개","gloveName":"彩虹金徽章","level":126,"tryLevel":5}
   ],
   "rpLimit": 75000000,
-  "version": "c8274d08a861a8c27f345f16df937d7710ada8c1dceda9bcd24253aa66113a26"
+  "version": "af919b44f9ed49f56c38a32305123970e239044c2ea98209506d5fad62cc1aed"
 }

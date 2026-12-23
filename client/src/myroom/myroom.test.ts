@@ -187,3 +187,19 @@ test("dictionary responses are validated", async () => {
   assert.equal(calls.at(-1)![1]!.body, JSON.stringify({ nickname: "Owner", password: "" }));
   assert.throws(() => parseDictionarySummary({ nickname: "x", categories: [{ category: 0 }] }));
 });
+
+test("My Room accepts only known letter notifications", () => {
+  const { connection, sockets, events } = setup();
+  connection.start();
+  const ws = sockets[0]!;
+  ws.open();
+  ws.push({ type: "welcome", accountId: "me" });
+  ws.push({ type: "couple", event: "letter", id: 46 });
+  ws.push({ type: "couple", event: "unknown", id: 47 });
+  ws.push({ type: "couple", event: "accepted", id: 46, nickname: "peer" });
+  assert.deepEqual(events.filter(e => e.type === "couple"), [
+    { type: "couple", event: "letter", id: 46, nickname: undefined },
+    { type: "couple", event: "accepted", id: 46, nickname: "peer" },
+  ]);
+  connection.stop();
+});
