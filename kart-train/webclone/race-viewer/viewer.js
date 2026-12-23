@@ -455,7 +455,8 @@ function updateUi(force = false) {
   const bucket = Math.floor(elapsed * 10);
   if (!force && uiClock === bucket) return;
   uiClock = bucket;
-  $('clock').textContent = formatTime(elapsed);
+  // The broadcast HUD's result card plays on past the finish; the replay clock itself ends with the race.
+  $('clock').textContent = formatTime(Math.min(elapsed, totalSeconds));
   $('timeline').value = Math.max(0, elapsed);
   $('play').textContent = playing ? '暂停' : elapsed >= totalSeconds ? '再看一遍' : '播放比赛';
   $('play').setAttribute('aria-pressed', String(playing));
@@ -688,7 +689,9 @@ function draw(now) {
     if (!playing && !redraw) return;
     redraw = false;
     frameMetrics?.begin(now);
-    const maxElapsed = totalSeconds + defaultHoldTailSec();
+    // The tail after the finish belongs to the broadcast HUD's result card. Without that HUD the replay ends
+    // where the race ends, as it does on main.
+    const maxElapsed = totalSeconds + (broadcastHud?.visible ? defaultHoldTailSec() : 0);
     if (playing) elapsed = Math.min(maxElapsed, elapsed + dt * speed);
     if (elapsed >= maxElapsed) playing = false;
     renderSceneFrame(dt, playing, false);
