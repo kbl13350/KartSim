@@ -109,6 +109,9 @@ func rewardStocks(ctx context.Context, tx *sql.Tx, id, source, message string, s
 
 // Called before replacing an account's previous activity timestamp.
 func seasonLogin(ctx context.Context, tx *sql.Tx, id string, seen, now int64) error {
+	if err := contestLogin(ctx, tx, id, now); err != nil {
+		return err
+	}
 	b := season.Data.Back
 	if !b.Active(now) || seen <= 0 || now-seen < int64(b.Offline)*season.Day {
 		return nil

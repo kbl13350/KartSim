@@ -145,6 +145,10 @@ export function mountSeason(
       if (!controller || h.busy) return;
       const home = controller.activeHome;
       close();
+      if (q.kind===10||q.kind===11) {
+        void import("../timeattack/ready-competitive").then(m=>m.openCompetitive(controller));
+        return;
+      }
       switch (q.shortcut) {
         case 2:
         case 3:

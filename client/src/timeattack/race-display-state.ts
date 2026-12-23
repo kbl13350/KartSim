@@ -67,7 +67,7 @@ export class TimeAttackRaceState {
 
 export interface ResultDisplayRenderer {
   update(items: unknown[], timeMs: number): void;
-  render(context: CanvasRenderingContext2D, width: number, height: number): void;
+  render(context: import("three").WebGLRenderer, width: number, height: number): void;
   dispose(): void;
 }
 
@@ -110,7 +110,7 @@ export class TimeAttackResultOverlay {
     this.height = -1;
   }
 
-  render(context: CanvasRenderingContext2D,
+  render(context: import("three").WebGLRenderer,
     width: number, height: number): void {
     if (!this.values) return;
     if (width !== this.width || height !== this.height)

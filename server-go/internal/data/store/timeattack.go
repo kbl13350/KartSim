@@ -297,7 +297,16 @@ func (s *Store) PruneTimeAttackEntries(ctx context.Context, cutoff int64, limit 
 	if err != nil {
 		return 0, err
 	}
-	return result.RowsAffected()
+	n, err := result.RowsAffected()
+	if err != nil || n >= int64(limit) {
+		return n, err
+	}
+	result, err = s.db.ExecContext(ctx, "DELETE FROM contest_entries WHERE created_at < ? LIMIT ?", cutoff, int64(limit)-n)
+	if err != nil {
+		return n, err
+	}
+	extra, err := result.RowsAffected()
+	return n + extra, err
 }
 
 // ---- missions: training goals and duels ------------------------------------

@@ -12,6 +12,9 @@ import { buildGhostKsvHeader } from "./ghost-ksv-export";
 export interface RankedRaceRequest {
   /** The paid entry (POST /api/timeattack/ranked/enter requestId). */
   requestId: string;
+  competitive?: boolean;
+  ghost?: import("../story/story-race").StoryGhostSource;
+  timedOut?: boolean;
   speed: number;
   booster: number;
   /** Put the player's Ready options back. */
@@ -23,6 +26,7 @@ export interface RankedRaceRequest {
 }
 
 export interface RankedSettlement {
+  contest?: import("../account/rewards").ContestScore;
   modeBestMs: number;
   modeNewRecord: boolean;
   rank: number;

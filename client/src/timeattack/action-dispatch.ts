@@ -249,7 +249,8 @@ export function showTimeAttackResult(
     // The ranking window reads the settled rank when the race returns.
     if (ranked) ranked.settlement = settled.then(settlement => settlement && settlement.modeBestMs !== undefined
       ? { modeBestMs: settlement.modeBestMs, modeNewRecord: settlement.modeNewRecord === true,
-        rank: settlement.rank ?? 0, topTen: settlement.topTen === true } : undefined);
+        rank: settlement.rank ?? 0, topTen: settlement.topTen === true,
+        ...(settlement.contest ? { contest: settlement.contest } : {}) } : undefined);
   }
   // A story race is not a time attack record.
   if (action.bestMs === action.elapsedMs && !storyRaceOf(host.session.selection)) {
@@ -285,7 +286,7 @@ function runDetails(stage: TimeAttackActionStage, trackId: string | undefined, e
   if (!trackId || !options || typeof options.speed !== "number") return undefined;
   const ranked = rankedRaceOf(host.session.selection);
   const details: TimeAttackRunDetails = {
-    mode: ranked ? "ranked" : "practice",
+    mode: ranked?.competitive ? "competitive" : ranked ? "ranked" : "practice",
     speed: ranked ? ranked.speed : recordSpeedChannel({ speed: options.speed,
       ...(typeof options.version === "string" ? { version: options.version } : {}),
       ...(typeof options.settingSpeed === "number" ? { settingSpeed: options.settingSpeed } : {}) }),
@@ -301,8 +302,16 @@ function runDetails(stage: TimeAttackActionStage, trackId: string | undefined, e
       const recorder = host.ghostRecorder as { finish(): Array<{ record: { stamps: unknown[] } }> } | undefined;
       const recorded = recorder?.finish()[0];
       const equipment = host.currentGhostEquipment?.() as (Record<string, unknown> & { playerName?: string }) | undefined;
-      if (recorded && recorded.record.stamps.length > 0 && equipment)
-        details.replay = replayBase64(encodeRunReplay(recorded, equipment, trackId, elapsedMs, details.speed));
+      if (recorded && recorded.record.stamps.length > 0 && equipment) {
+        if (ranked.competitive) {
+          // The result opens three seconds after the finish. Only the
+          // seven-second countdown and actual race belong to this recording.
+          const end = Math.floor((elapsedMs + 7000) / 100);
+          details.startSlot = Number(equipment.startSlot ?? 0);
+          const stamps = recorded.record.stamps.filter(v => (v as { time: number }).time <= end);
+          details.replay = replayBase64(encodeRunReplay({ record: { stamps } }, equipment, trackId, elapsedMs, details.speed));
+        } else details.replay = replayBase64(encodeRunReplay(recorded, equipment, trackId, elapsedMs, details.speed));
+      }
     } catch (error) {
       host.hud.showDebugText(`排位录像编码失败：${error instanceof Error ? error.message : String(error)}`, "error");
     }

@@ -4,6 +4,7 @@ import { resetStoryCourse } from "../story/story-course";
 import { attachRaceHazardTraps } from "./race-hazard-traps";
 import type { TimeAttackAction } from "./lifecycle";
 import { formulaOf } from "../formula/formula-runtime";
+import { rankedRaceOf } from "./ranked-race";
 import { aiRaceOf, resetAIRace } from "./ai-race";
 
 interface Resettable {
@@ -188,13 +189,14 @@ export function restartTimeAttackRace(
   const recorder = dependencies.createRecorder(dependencies.recordingKey(track.data.trackId));
   const equipment = host.currentGhostEquipment();
   if (equipment) {
+    const competitive = rankedRaceOf(host.session.selection)?.competitive;
     recorder.addParticipant({
       sample: atMs => stage.captureGhostRuntime(
         dependencies.ghostRelativeTime(atMs, host.session.lifecycle.startAtMs),
       ),
       equipment,
       startSlot: host.currentPlayerSlot,
-      recordingDurationMs: aiRaceOf(host.session.selection)?.input.durationMs !== undefined
+      recordingDurationMs: competitive ? 607_100 : aiRaceOf(host.session.selection)?.input.durationMs !== undefined
         ? aiRaceOf(host.session.selection)!.input.durationMs + 7100 : undefined,
     });
   }

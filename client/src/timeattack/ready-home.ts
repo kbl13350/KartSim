@@ -50,6 +50,8 @@ export interface ReadyHomeController extends ReadyFlowController {
   accountPanel?: AccountPanelHandle;
   trainingWindow?: TrainingWindowHandle;
   trainingOpening?: boolean;
+  contest?: { dispose(): void };
+  afterContestGarage?: () => void;
   aiRankingWindow?: { dispose(): void };
   multiplayer?: unknown;
   /** The lobby's resources are being read before it is created (ready-multiplayer.ts). */
@@ -217,6 +219,8 @@ export async function openReadyHome(controller: ReadyHomeController,
       // 排位计时赛 (TIMEATTACK.md): the ranking window over this page.
       onRanking: () => { void openRankingWindow(controller as ReadyRankingController); },
       onDuel: () => showDuel(controller),
+      onCompetitive: () => { void import("./ready-competitive").then(m => m.openCompetitive(controller))
+        .catch(error => controller.activeHome?.showNotice(String(error))); },
       onAIRanking: () => { void import("./ready-ai-ranking").then(module => module.openReadyAIRanking(controller))
         .catch(error => controller.activeHome?.single.showNotice(`AI 榜：${error instanceof Error ? error.message : String(error)}`)); },
       onChannel: channel => {
@@ -475,6 +479,8 @@ async function refreshHomeScene(controller: ReadyHomeController, view: HomeScree
 }
 
 export function closeReadyHome(controller: ReadyHomeController): void {
+  controller.contest?.dispose();
+  controller.afterContestGarage=undefined;
   controller.aiRankingWindow?.dispose();
   controller.aiRankingWindow = undefined;
   const view = controller.activeHome;

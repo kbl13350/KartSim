@@ -63,6 +63,7 @@ export interface ReadyGarageController {
   activeTimeAttackReady?: ReadyView;
   activeTaskbar?: unknown;
   activeGarage?: GarageView;
+  afterContestGarage?: () => void;
   activeWindowNotice?: Notice;
   readyModalBusy(): boolean;
   closeMultiplayer(openReady?: boolean, restoreReady?: boolean): void;
@@ -139,7 +140,7 @@ export async function openReadyGarage(controller: ReadyGarageController,
         close();
         host.selectReadyGarage(selection, options, choice);
       },
-      onCancel: close,
+      onCancel: () => {close(); resumeContest(controller);},
       onFavoriteChange: (items: unknown) => controller.changeFavoriteItems(items),
       onHover: () => host.getInterfaceAudio()?.playHover(),
       onActivate: () => host.getInterfaceAudio()?.playClick(),
@@ -153,6 +154,12 @@ export async function openReadyGarage(controller: ReadyGarageController,
     controller.showGarageError(error);
     if (host.shell.modal === "garage") host.shell.closeModal("garage");
   }
+}
+
+function resumeContest(controller: ReadyGarageController) {
+  const next=controller.afterContestGarage;
+  controller.afterContestGarage=undefined;
+  if (!controller.disposed) next?.();
 }
 
 /** Commit a classic garage choice only after Ready successfully reloads. */
@@ -180,6 +187,7 @@ export async function selectReadyGarage(controller: ReadyGarageController,
     host.setVehicleTitle(previousTitle);
     host.setReadyOptions(previousOptions);
     controller.showGarageError(error);
+    resumeContest(controller);
     return;
   }
   host.setProfile(profile);
@@ -188,6 +196,7 @@ export async function selectReadyGarage(controller: ReadyGarageController,
   } catch (error) {
     tellPlayer(host.hud, tr("本次装备选择未保存：{0}", { "0": String(error) }));
   }
+  resumeContest(controller);
 }
 
 /** Open the full-screen garage, leaving a multiplayer room first if needed. */

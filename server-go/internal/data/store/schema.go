@@ -1068,6 +1068,39 @@ var migrations = []migration{
 	{version: 34, columns: []tableColumn{
 		{table: "tier_scores", name: "last_kart", definition: "INT NOT NULL DEFAULT 0"},
 	}},
+	{version: 35, statements: []string{
+		`CREATE TABLE IF NOT EXISTS contest_entries(
+    account_id CHAR(36) ` + idColumn + ` NOT NULL, request_id VARCHAR(64) ` + idColumn + ` NOT NULL,
+    season_id INT NOT NULL, week_id INT NOT NULL, track_id VARCHAR(64) ` + idColumn + ` NOT NULL,
+    kart_id INT NOT NULL, ticket BOOLEAN NOT NULL, created_at BIGINT NOT NULL, settled_at BIGINT,
+    PRIMARY KEY(account_id,request_id),
+    KEY idx_contest_day(account_id,season_id,week_id,track_id,created_at),
+    KEY idx_contest_expire(created_at),
+    CONSTRAINT fk_contest_entries FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+  ) ` + tableTail,
+		`CREATE TABLE IF NOT EXISTS contest_best(
+    season_id INT NOT NULL, week_id INT NOT NULL, account_id CHAR(36) ` + idColumn + ` NOT NULL,
+    track_id VARCHAR(64) ` + idColumn + ` NOT NULL, kart_id INT NOT NULL, elapsed_ms INT NOT NULL,
+    points INT NOT NULL, crashes INT NOT NULL, boosters INT NOT NULL, updated_at BIGINT NOT NULL,
+    replay MEDIUMBLOB, PRIMARY KEY(season_id,week_id,account_id,track_id),
+    CONSTRAINT fk_contest_best FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+  ) ` + tableTail,
+		`CREATE TABLE IF NOT EXISTS contest_standings(
+    season_id INT NOT NULL, week_id INT NOT NULL, account_id CHAR(36) ` + idColumn + ` NOT NULL,
+    points INT NOT NULL, elapsed_ms INT NOT NULL, updated_at BIGINT NOT NULL, claim_json TEXT,
+    PRIMARY KEY(season_id,week_id,account_id),
+    KEY idx_contest_rank(season_id,week_id,points DESC,elapsed_ms,updated_at,account_id),
+    KEY idx_contest_claim(account_id,season_id,week_id),
+    CONSTRAINT fk_contest_standings FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+  ) ` + tableTail,
+		`CREATE TABLE IF NOT EXISTS contest_reports(
+    season_id INT NOT NULL, week_id INT NOT NULL, account_id CHAR(36) ` + idColumn + ` NOT NULL,
+    rider_id CHAR(36) ` + idColumn + ` NOT NULL, created_at BIGINT NOT NULL, points INT NOT NULL,
+    PRIMARY KEY(account_id,season_id,week_id,rider_id), KEY idx_contest_reports(season_id,week_id,rider_id),
+    CONSTRAINT fk_contest_reports FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+    CONSTRAINT fk_contest_reported FOREIGN KEY(rider_id) REFERENCES accounts(id) ON DELETE CASCADE
+  ) ` + tableTail,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

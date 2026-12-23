@@ -20,7 +20,7 @@ function offerState(h: Host, o: Offer) {
     : "";
   return { name, items, reason, limit, ok: !reason && !h.busy };
 }
-export function preview(h: Host) {
+export function preview(h: Pick<Host,"library"|"rider">) {
   const renderer = createShopPreview(h.library, h.rider);
   let stage: ShopStage | undefined, owner: HTMLDivElement | undefined, frame: HTMLCanvasElement | undefined;
   let selection = 0,

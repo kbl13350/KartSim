@@ -41,6 +41,8 @@ const SETTLE_ERROR_MESSAGES: Record<string, string> = {
   ...accountErrorMessages,
   INVALID_ELAPSED_MS: tr("成绩时间无效，本次不发放奖励。"),
   NO_RANKED_ENTRY: tr("本局没有排位入场记录，成绩不计入排名。"),
+  INVALID_COMPETITIVE_RUN: tr("本局不符合竞争排位赛条件，成绩未计入排行。"),
+  SEASON_CLOSED: tr("本周竞争排位赛已结束，成绩未计入排行。"),
   INVALID_REPLAY: tr("录像无效，本局成绩未能上传。"),
   INVALID_TRACK: tr("该赛道不发放计时赛奖励。"),
   INVALID_REQUEST_ID: tr("结算请求无效，请重新完成一次比赛。"),
@@ -85,7 +87,8 @@ export async function settleTimeAttackRun(options: TimeAttackSettleOptions):
     options.report?.(tr("计时赛奖励结算失败：{0}", { "0": settleErrorMessage(error) }));
     return undefined;
   }
-  options.result?.patch?.({ rewardExp: settlement.exp, rewardLucci: settlement.lucci });
+  options.result?.patch?.({ rewardExp: settlement.exp, rewardLucci: settlement.lucci,
+    ...(settlement.contest ? {contest:settlement.contest, newCompetitive:settlement.modeNewRecord, modeBestMs:settlement.modeBestMs} : {}) });
   if (!settlement.summary) await session.refresh?.().catch(() => undefined);
   if (settlement.capped && settlement.exp === 0 && settlement.lucci === 0)
     options.notify?.(tr("今日计时赛奖励次数已用完，明天再来吧。"));

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"kartsim/internal/data/airuns"
 	"kartsim/internal/data/economy"
 	"kartsim/internal/data/store"
 	"kartsim/internal/data/timeattack"
@@ -496,6 +497,7 @@ func (a *API) settleTimeAttack(w http.ResponseWriter, r *http.Request) error {
 		CrashCount   int                  `json:"crashCount"`
 		BoosterCount int                  `json:"boosterCount"`
 		Replay       string               `json:"replay"`
+		StartSlot    int                  `json:"startSlot"`
 	}
 	if err := decodeJSON(w, r, &request); err != nil {
 		return err
@@ -515,7 +517,7 @@ func (a *API) settleTimeAttack(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	switch request.Mode {
-	case "", timeattack.ModePractice, timeattack.ModeRanked:
+	case "", timeattack.ModePractice, timeattack.ModeRanked, timeattack.ModeCompetitive:
 	default:
 		return errInvalidRequest
 	}
@@ -529,9 +531,16 @@ func (a *API) settleTimeAttack(w http.ResponseWriter, r *http.Request) error {
 		return errInvalidRequest
 	}
 	var replay []byte
-	if request.Mode == timeattack.ModeRanked {
+	if request.Mode == timeattack.ModeRanked || request.Mode == timeattack.ModeCompetitive {
 		if replay, err = decodeReplay(request.Replay); err != nil {
 			return err
+		}
+		if request.Mode == timeattack.ModeCompetitive {
+			elapsed := int(*request.ElapsedMs)
+			config := airuns.Config{KartID: request.Kart.ItemID, Speed: request.Speed, TrackID: request.TrackID, StartSlot: request.StartSlot}
+			if elapsed > airuns.MaxDurationMs || config.StartSlot < 0 || config.StartSlot > 8 || airuns.ValidateReplay(replay, config, elapsed, elapsed) != nil {
+				return errInvalidReplay
+			}
 		}
 	}
 	if err := a.accountWrite(r.Context(), account.ID); err != nil {

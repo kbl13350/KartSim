@@ -1,3 +1,4 @@
+import { rankedRaceOf } from "./ranked-race";
 import { trackDisplayTitle } from "../resources/track-names";
 import { beginRaceLoad } from "../resources/resource-manager";
 import { c5, y9 } from "../generated/formats.js";
@@ -312,7 +313,8 @@ async function buildLoadedSoloRace(
     try {
       const recordKey = host.timeAttackRecordKey(selection, raceOptions);
       // Story races bring their rival ghosts instead of the local record.
-      const ghostRecord = ai ? undefined : selection.story
+      const contest = rankedRaceOf(selection);
+      const ghostRecord = ai ? undefined : contest?.competitive ? {participants:contest.ghost ? [contest.ghost] : []} : selection.story
         ? { participants: selection.story.ghosts }
         : raceOptions.showGhost &&
           host.timeAttackRecords.get(recordKey)?.hasGhost === true
@@ -425,7 +427,9 @@ async function buildLoadedSoloRace(
           return undefined;
         });
       }
-      result = ops.createResult(await ops.loadResult(host.getLibrary()));
+      result = rankedRaceOf(selection)?.competitive
+        ? await (await import("./competitive-result")).loadCompetitiveResult(host.getLibrary())
+        : ops.createResult(await ops.loadResult(host.getLibrary()));
       if (ops.versionTag("p3553") === "p3553") {
         const trackDirectory = map.path.replaceAll("\\", "/").split("/").at(-2);
         if (!trackDirectory) throw new Error("赛道信息卡缺少赛道目录。");

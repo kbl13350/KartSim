@@ -506,7 +506,7 @@ export async function resolveRandomSelection(
 ): Promise<ReadySelection> {
   const group = controller.activeRandomGroup;
   // A story race keeps its own track and leaves the time attack pool alone.
-  if (!group || selection.story || selection.aiRace) return selection;
+  if (!group || selection.story || selection.aiRace || selection.ranked) return selection;
   const library = controller.host.getLibrary();
   if (!library) throw new Error("随机赛道启动缺少资源库。");
   await refreshTrackDisplaySettings();

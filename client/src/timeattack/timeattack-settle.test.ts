@@ -80,7 +80,7 @@ test("the result overlay redraws with the settled reward", async () => {
       return [];
     },
   } as unknown as ConstructorParameters<typeof TimeAttackResultOverlay>[1]);
-  const context = {} as CanvasRenderingContext2D;
+  const context = {} as import("three").WebGLRenderer;
   overlay.patch({ rewardExp: 1 });
   assert.equal(overlay.values, undefined, "nothing to patch before show");
   overlay.show({ elapsedMs: 90_000, bestMs: 90_000 });
@@ -132,4 +132,25 @@ test("a run the service does not reward (too soon, too fast, unknown track) stay
   assert.deepEqual(reports, []);
   assert.equal(settleErrorMessage(new AccountServiceError("REQUEST_ID_CONFLICT", 409)),
     "结算请求编号冲突，本次不发放奖励。");
+});
+
+test("竞争排位赛 uses the paid entry on retry and patches the original score panel", async () => {
+  const patches: unknown[] = [], posts: unknown[] = [];
+  const contest = { points: 10507, grade: 3, record: 10007, crash: 200, booster: 300,
+    previous: 0, weekly: 10507, total: 0, boosters: 28, crashes: 0 };
+  const details = { mode: "competitive" as const, kart: { itemId: 1644, name: "" },
+    speed: 7, booster: 0, crashCount: 0, boosterCount: 28, startSlot: 1, replay: "ksv" };
+  const settled = await settleTimeAttackRun({
+    session: { requestJson: async (_, init) => {
+      posts.push(JSON.parse(String(init?.body)));
+      if (posts.length === 1) throw new AccountServiceError("DATA_SERVICE_UNAVAILABLE", 503);
+      return { contest, modeBestMs: 105000, modeNewRecord: true };
+    } },
+    details, retryDelayMs: 1, requestId: "entered", trackId: "nemo_I01", elapsedMs: 105000,
+    result: { patch: values => patches.push(values) },
+  });
+  const post = { ...details, requestId: "entered", trackId: "nemo_I01", elapsedMs: 105000 };
+  assert.deepEqual(posts, [post, post]);
+  assert.deepEqual(settled?.contest, contest);
+  assert.deepEqual(patches, [{ rewardExp: 0, rewardLucci: 0, contest, modeBestMs: 105000, newCompetitive: true }]);
 });

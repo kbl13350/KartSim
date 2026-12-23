@@ -34,8 +34,9 @@ const (
 
 // Record modes (timeattack_records.mode).
 const (
-	ModePractice = "practice"
-	ModeRanked   = "ranked"
+	ModePractice    = "practice"
+	ModeRanked      = "ranked"
+	ModeCompetitive = "competitive"
 )
 
 // Goal types (GoalSet.Type).

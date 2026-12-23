@@ -562,6 +562,7 @@ const TimeAttackTolerance = 3_000
 
 // TimeAttackResult is what settling a run granted.
 type TimeAttackResult struct {
+	Contest   *ContestResult        `json:"contest,omitempty"`
 	Exp       int64                 `json:"exp"`
 	Lucci     int64                 `json:"lucci"`
 	NewRecord bool                  `json:"newRecord"`
@@ -601,7 +602,13 @@ func (s *Store) SettleTimeAttack(ctx context.Context, run TimeAttackRun) (TimeAt
 			if track != run.TrackID || elapsed != run.ElapsedMs {
 				return errRequestIDReuse
 			}
-			return json.Unmarshal([]byte(stored), &result)
+			if err := json.Unmarshal([]byte(stored), &result); err != nil {
+				return err
+			}
+			if (result.Contest != nil) != (run.Mode == timeattack.ModeCompetitive) {
+				return errRequestIDReuse
+			}
+			return nil
 		}
 		var (
 			stored, storedTrack string
@@ -660,7 +667,11 @@ func (s *Store) SettleTimeAttack(ctx context.Context, run TimeAttackRun) (TimeAt
 				return err
 			}
 		}
-		if run.Mode != "" {
+		if run.Mode == timeattack.ModeCompetitive {
+			if err := settleContest(ctx, tx, run, &result); err != nil {
+				return err
+			}
+		} else if run.Mode != "" {
 			if run.Mode == timeattack.ModeRanked {
 				if err := settleRankedEntry(ctx, tx, run); err != nil {
 					return err
@@ -718,7 +729,8 @@ func (s *Store) SettleTimeAttack(ctx context.Context, run TimeAttackRun) (TimeAt
 		if err != nil {
 			return err
 		}
-		if !result.Capped {
+		if !result.Capped || result.Contest != nil {
+			// Competitive receipts also outlive the next run when capped.
 			// The ledger rows reference this request id; past the daily cap
 			// nothing was granted and only timeattack_state remembers the run.
 			if _, err := tx.ExecContext(ctx, `INSERT INTO timeattack_runs(account_id, request_id, track_id, elapsed_ms,

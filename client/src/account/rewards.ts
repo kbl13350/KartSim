@@ -47,7 +47,18 @@ export function formatRaceRewardLines(reward: RaceReward): [string, string] {
   return [tr("+{amount}经验", { amount: reward.exp }), money.join(" ")];
 }
 
+export interface ContestScore {
+  points: number; grade: number; record: number; booster: number; crash: number;
+  previous: number; weekly: number; total: number; boosters: number; crashes: number;
+}
+function contestScore(value: unknown): ContestScore | undefined {
+  if (!record(value)) return;
+  const keys = ["points","grade","record","booster","crash","previous","weekly","total","boosters","crashes"];
+  if (!keys.every(k => amount(value[k]) !== undefined) || Number(value.grade) < 1 || Number(value.grade) > 5) return;
+  return value as unknown as ContestScore;
+}
 export interface TimeAttackSettlement {
+  contest?: ContestScore;
   exp: number;
   lucci: number;
   newRecord: boolean;
@@ -64,7 +75,8 @@ export interface TimeAttackSettlement {
 
 /** TIMEATTACK.md: what a practice or ranked run reports besides its time. */
 export interface TimeAttackRunDetails {
-  mode: "practice" | "ranked";
+  mode: "practice" | "ranked" | "competitive";
+  startSlot?: number;
   speed: number;
   booster: number;
   kart: { itemId: number; systemKey?: string; name: string };
@@ -116,6 +128,7 @@ export async function settleTimeAttack(session: SettleSession,
     capped: value.capped === true,
     ...(summary ? { summary } : {}),
     ...(run.details ? {
+      ...(run.details.mode === "competitive" ? { contest: contestScore(value.contest) } : {}),
       modeBestMs: amount(value.modeBestMs) ?? 0,
       modeNewRecord: value.modeNewRecord === true,
       rank: amount(value.rank) ?? 0,

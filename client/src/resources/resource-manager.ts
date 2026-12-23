@@ -98,7 +98,7 @@ export const FEATURES: Readonly<Record<string, FeatureNeed>> = {
   tier: { title: "等级赛", required: ["stage_mqTierMatchingReady.rho", "dialog2_tierMatchingRewardInfo.rho",
     "dialog2_tierMatchingResultReward.rho", "dialog2_tierMatchingTopRank.rho", "dialog2_selectTrackEx.rho"],
     background: ["multiplayer", "race"] },
-  competitive: { title: "竞争排位赛", required: ["stage_timeAttackCompetitiveReady.rho", "dialog2_timeAttackCompetitive.rho"],
+  competitive: { title: "竞争排位赛", required: ["stage_timeAttackCompetitiveReady.rho", "dialog2_timeAttackCompetitive.rho","dialog2_selectTrackEx.rho"],
     background: ["race"] },
   battle: { title: "挑战赛", required: ["stage_battleReady.rho", "stage_gameReady.rho", "dialog.rho"],
     background: ["race"] },
