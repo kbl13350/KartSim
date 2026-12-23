@@ -307,6 +307,21 @@ func (a *API) putAccountProfile(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := a.store.SaveAccountProfile(ctx, account.ID, doc, a.nowMillis()); err != nil {
+		if err == store.ErrGarageOwnership {
+			equipment, e := parseEquipment(fields["equipment"])
+			if e != nil {
+				return errInvalidEquipment
+			}
+			items, e := equipment.items()
+			if e != nil {
+				return errInvalidEquipment
+			}
+			missing, _, e := a.missingItems(ctx, account.ID, items)
+			if e != nil {
+				return e
+			}
+			return writeItemNotOwned(w, missing)
+		}
 		return err
 	}
 	a.rooms.RefreshOwner(account.ID) // room settings and looks live in the profile

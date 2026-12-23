@@ -145,7 +145,7 @@ export interface ReadyFlowController {
   startRaceFromReady(selection: ReadySelection, options: ReadyOptions): Promise<void>;
   openTrackSelect(selection: ReadySelection, options: ReadyOptions): Promise<void>;
   openGarage(selection: ReadySelection, options: ReadyOptions): void;
-  openGarageX(selection: ReadySelection, options: ReadyOptions): void;
+  openGarageX(selection: ReadySelection, options: ReadyOptions, initial?: "parts" | "disassemble" | "level"): void;
   openSettings(): void;
   openMultiplayer(): void;
   returnMultiplayerToSinglePlayer(): void;

@@ -30,7 +30,7 @@ const modelTags = new Map(Object.entries({character:1,color:2,kart:3,plate:4,slo
   balloon:9,headBand:11,headPhone:12,handGearL:16,uniform:18,decal:20,pet:21,card:23,lottery:24,
   aura:26,skidMark:27,roomCard:28,lucciItem:29,ridColor:31,rpLucciBonus:32,material:34,tune:38,
   enchantProtect:49,flyingPet:52,enchantProtect2:53,money:56,goItemSkinCard:58,partsPiece:67,dye:70,
-  slotBg:71,partsBoosterEffect12:78,ethisItem:79}));
+  slotBg:71,partsEngine12:72,partsHandle12:73,partsWheel12:74,partsBooster12:75,partsBoosterEffect12:78,ethisItem:79}));
 const models = new WeakMap<object,Promise<Map<string,string>>>();
 export function itemModelNames(library:BmlLibrary) {
   let promise=models.get(library);

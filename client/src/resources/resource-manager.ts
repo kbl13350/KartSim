@@ -87,6 +87,8 @@ export const FEATURES: Readonly<Record<string, FeatureNeed>> = {
     background: [] },
   shop: { title: "商城", required: ["stage_mqShop.rho", "dialog2_buyItem.rho", "stuff2_slotBG.rho"],
     background: ["shop", "karts"] },
+  disassemble: { title: "分解", required: ["stage_disassemble.rho", "stage_garageX.rho", "gui_windowTemplate.rho", "stuff2_parts.rho", "dialog.rho"],
+    background: [] },
   garage: { title: "车库", required: ["stage_garageX.rho", "stage_tuning.rho", "stage_kartune.rho"],
     background: ["garage"] },
   multiplayer: { title: "多人游戏", required: ["stage_mqReady.rho", "stage_globalChatSystem.rho",

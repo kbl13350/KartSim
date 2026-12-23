@@ -202,7 +202,7 @@ export async function selectReadyGarage(controller: ReadyGarageController,
 /** Open the full-screen garage, leaving a multiplayer room first if needed. */
 export async function openReadyGarageX(controller: ReadyGarageController,
   selection: ReadySelection, options: ReadyOptions,
-  deps: ReadyGarageDependencies): Promise<void> {
+  deps: ReadyGarageDependencies, initial?: "parts" | "disassemble" | "level"): Promise<void> {
   const lobby = controller.multiplayer;
   const restoreReady = () => {
     if (lobby) void controller.enterTimeAttackReady().catch(
@@ -244,7 +244,24 @@ export async function openReadyGarageX(controller: ReadyGarageController,
   const ready = controller.activeTimeAttackReady;
   ready?.freeze();
   try {
+    const lifetime = new AbortController();
+    let busy = false;
+    const openDisassemble = async () => {
+      if (busy || lifetime.signal.aborted) return;
+      busy = true;
+      try {
+        const { disassemble } = await import("../season/garage");
+        await disassemble({ root: host.root, library: library as unknown as import("../ui/bml-kit").BmlLibrary,
+          view: view as unknown as import("../season/garage").Garage, signal: lifetime.signal,
+          currentKart: () => host.getSelection()?.vehicleItemId,
+          play: () => host.getInterfaceAudio()?.playClick() });
+      } catch (error) {
+        if (!lifetime.signal.aborted) controller.showGarageError(error);
+      } finally { busy = false; }
+    };
     const view = await deps.loadGarageX({
+      onDisassemble: () => void openDisassemble(),
+      onGarageDispose: () => lifetime.abort(),
       library, taskbar: controller.activeTaskbar, environment,
       catalog: garageViewCatalog(await library.timeAttackGarageCatalog(),
         selectionKeep(selection)), root: host.root,
@@ -269,6 +286,8 @@ export async function openReadyGarageX(controller: ReadyGarageController,
     controller.activeGarage = view;
     view.show();
     host.getBgm()?.playGarage();
+    if (initial === "disassemble") void openDisassemble();
+    if (initial === "level") (view as unknown as import("../season/garage").Garage).selectPage("level");
   } catch (error) {
     ready?.unfreeze();
     controller.showGarageError(error);

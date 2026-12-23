@@ -148,9 +148,9 @@ export class ReadyController {
       options, choice);
   }
   async openGarageX(selection: Parameters<typeof openReadyGarageX>[1],
-    options: Parameters<typeof openReadyGarageX>[2]) {
+    options: Parameters<typeof openReadyGarageX>[2], initial?: Parameters<typeof openReadyGarageX>[4]) {
     return openReadyGarageX(own<ReadyGarageController>(this), selection, options,
-      services(this).garage);
+      services(this).garage, initial);
   }
   returnGarageToReady() { return returnReadyGarage(
     own<ReadyGarageController>(this)); }

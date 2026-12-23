@@ -167,6 +167,17 @@ test("Garage controls construction and authored placement match As", () => {
   assert.deepEqual(run(false), run(true));
 });
 
+test("Garage opens disassembly through the original partsDisassemble control", () => {
+  const f = fixture(false);
+  let calls = 0;
+  f.host.options = { onDisassemble: () => { calls++; } };
+  f.host.buildControls();
+  const button = f.buttons.get("partsDisassemble")!;
+  assert.equal(button.dataset.garageCommon, "disassemble");
+  button.onclick?.();
+  assert.equal(calls, 1);
+});
+
 test("Garage catalog and inventory event callbacks match As", () => {
   const run = (released: boolean) => {
     const f = fixture(released);

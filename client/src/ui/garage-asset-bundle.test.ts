@@ -36,7 +36,7 @@ async function run(released: boolean, variant: Variant): Promise<unknown> {
     node("Panel", { name: "menuTab", image: "custom-image" }, [
       node("Button", { name: "child", autoLoadImage: "auto_button" }),
     ]),
-    node("Panel", { name: "partsDisassemble", image: "excluded-image" }),
+    node("Panel", { name: "partsComposite", image: "excluded-image" }),
   ]);
   const stageStrings = node("root", {}, [node("String", { n: "car" },
     [node("Locale", { c: "cn", v: "赛车" })])]);

@@ -26,6 +26,7 @@ var (
 )
 
 type SeasonAction struct {
+	Scrap     []GarageChoice `json:"scrap,omitempty"`
 	RequestID string         `json:"requestId"`
 	Action    string         `json:"action"`
 	Key       string         `json:"key,omitempty"`
@@ -36,12 +37,13 @@ type SeasonAction struct {
 	Moves     []PixelMove    `json:"moves,omitempty"`
 }
 type SeasonResult struct {
-	Message string       `json:"message"`
-	Stocks  []int        `json:"stocks,omitempty"`
-	Wallet  Wallet       `json:"wallet"`
-	Score   int          `json:"score,omitempty"`
-	Battle  *CampaignRun `json:"battle,omitempty"`
-	Round   *PixelRound  `json:"round,omitempty"`
+	Components []season.Component `json:"components,omitempty"`
+	Message    string             `json:"message"`
+	Stocks     []int              `json:"stocks,omitempty"`
+	Wallet     Wallet             `json:"wallet"`
+	Score      int                `json:"score,omitempty"`
+	Battle     *CampaignRun       `json:"battle,omitempty"`
+	Round      *PixelRound        `json:"round,omitempty"`
 }
 type SeasonView struct {
 	Now       int64            `json:"now"`
@@ -136,7 +138,7 @@ func (s *Store) SeasonView(ctx context.Context, id string, now int64) (SeasonVie
 
 func (s *Store) SeasonAction(ctx context.Context, id string, now int64, in SeasonAction) (SeasonResult, error) {
 	var result SeasonResult
-	if len(in.Key) > 96 || len(in.Action) > 30 || in.RequestID == "" || len(in.Moves) > 128 {
+	if len(in.Key) > 96 || len(in.Action) > 30 || in.RequestID == "" || len(in.Moves) > 128 || len(in.Scrap) > 16 {
 		return result, errSeasonAction
 	}
 	command := seasonCommand(in)
@@ -167,6 +169,8 @@ func (s *Store) SeasonAction(ctx context.Context, id string, now int64, in Seaso
 		}
 		inv := newLotteryTx(l, data)
 		switch in.Action {
+		case "disassemble", "pieceExchange":
+			err = s.garageAction(t, in, &result)
 		case "exchange", "mix":
 			err = t.exchange(in, inv, &result)
 		case "activate", "level", "pass", "passAll":

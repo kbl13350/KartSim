@@ -7,6 +7,19 @@ import (
 	"kartsim/internal/data/store"
 )
 
+func (a *API) garageInventory(w http.ResponseWriter, r *http.Request) error {
+	account, err := a.signedIn(r)
+	if err != nil {
+		return err
+	}
+	state, err := a.store.GarageInventory(r.Context(), account.ID, a.nowMillis())
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "private,no-store")
+	return writeJSON(w, http.StatusOK, state)
+}
+
 func (a *API) seasonView(w http.ResponseWriter, r *http.Request) error {
 	account, err := a.signedIn(r)
 	if err != nil {

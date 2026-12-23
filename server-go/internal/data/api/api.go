@@ -492,6 +492,7 @@ func (a *API) PublicHandler() http.Handler {
 	route("POST /api/story/finish", a.finishStory)
 	route("GET /api/tier", a.tierView)
 	route("POST /api/tier/claim", a.tierClaim)
+	route("GET /api/garage/disassemble", a.garageInventory)
 	route("GET /api/season", a.seasonView)
 	route("POST /api/season/action", a.seasonAction)
 	route("POST /api/season/pulse", a.seasonPulse)

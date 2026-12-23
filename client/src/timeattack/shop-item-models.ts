@@ -61,7 +61,15 @@ export const SHOP_ITEM_MODEL_KINDS: ReadonlyMap<number, ShopModelKind> = new Map
   [49, { folder: "protectEnchant", names: (id: string) => [id], panel: "Tune" }],
   [53, { folder: "protectEnchant", names: (id: string) => [id], panel: "Tune" }],
   [56, { folder: "money", names: (id: string) => [id], panel: "Material" }],
-  [67, { folder: "parts", names: (id: string) => [id], panel: "Material" }],
+  // itemPanels.bml uses dedicated Parts12 and PartsPiece cameras.
+  [67, { folder: "parts", names: (id: string) => [id], panel: {
+    defaultCameraPos: "0 -2.5 0", defaultSpotPos: "0 0 0", zoom: "1.5", viewSize: "136 100",
+  } }],
+  ...[72, 73, 74, 75].map((category): [number, ShopModelKind] => [
+    category, { folder: "parts", names: (id: string) => [id], panel: {
+      defaultCameraPos: "0 -2.5 0.85", defaultSpotPos: "0 0 0", zoom: "1.5", viewSize: "136 100",
+    } },
+  ]),
   [78, { folder: "boosterEffect", names: (id: string) => [id + "/boosterShop"], panel: "Material" }],
   [79, { folder: "ethisItem", names: (id: string) => [id], panel: "Material" }],
   [32, { folder: "card", names: (id: string) => [id], panel: "Card" }],

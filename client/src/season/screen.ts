@@ -176,8 +176,8 @@ export function mountSeason(
         case 8: {
           const gear = controller.host.getSelection();
           if (gear) {
-            if (q.shortcut === 6) controller.openGarage(gear, controller.host.getReadyOptions());
-            else controller.openGarageX(gear, controller.host.getReadyOptions());
+            controller.openGarageX(gear, controller.host.getReadyOptions(),
+              q.shortcut === 6 ? "parts" : q.shortcut === 8 ? "disassemble" : "level");
           }
           break;
         }

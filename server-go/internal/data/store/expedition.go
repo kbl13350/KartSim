@@ -162,7 +162,7 @@ func expeditionAssetsOf(ctx context.Context, q rowsQueryer, accountID string, no
 		}
 	}
 	rows, err := q.QueryContext(ctx, `SELECT category, item_id, system_key FROM inventory_items
-		WHERE account_id = ? AND category IN (1, 3) AND (expires_at IS NULL OR expires_at > ?)
+		WHERE account_id = ? AND category IN (1, 3) AND quantity > 0 AND (expires_at IS NULL OR expires_at > ?)
 		ORDER BY category, item_id, system_key`, accountID, now)
 	if err != nil {
 		return assets, err

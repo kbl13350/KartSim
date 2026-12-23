@@ -119,6 +119,7 @@ export interface GarageLifecycleHost {
   search: { focus(): void };
   options: {
     taskbar?: { composite(view: GarageLifecycleHost, paint: () => void): () => void };
+    onGarageDispose?(): void;
   };
   releaseTaskbar?: () => void;
   raf: number;
@@ -189,6 +190,7 @@ export function disposeGarageView(view: GarageLifecycleHost, dependencies: Garag
   view.preparation?.dispose();
   view.preparation = undefined;
   view.disposed = true;
+  view.options.onGarageDispose?.();
   view.exceedTypeChange?.dispose();
   view.exceedTypeChange = undefined;
   dependencies.cancelAnimationFrame(view.raf);

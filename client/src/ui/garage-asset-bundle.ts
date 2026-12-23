@@ -73,7 +73,7 @@ const VISIBLE_LAYOUT_NODES = new Set([
 ]);
 
 const EXCLUDED_LAYOUT_NODES = new Set([
-  "partsDisassemble", "partsComposite", "growthAlert", "growthLock",
+  "partsComposite", "growthAlert", "growthLock",
 ]);
 
 function namedDescendant(node: GarageAssetNode, name: string,

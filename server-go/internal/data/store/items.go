@@ -38,7 +38,8 @@ type ItemGrant struct {
 // Counted reports whether an item stacks: the counted categories and the
 // shop's count items (isAdditional, the balloons).
 func (s *Store) Counted(category, itemID int) bool {
-	if countedCategories[category] || category == 23 && itemID == 4 {
+	if countedCategories[category] || category == 23 && itemID == 4 ||
+		category >= 63 && category <= 69 || category >= 72 && category <= 78 {
 		return true
 	}
 	if data := s.rules.Data; data != nil && data.Catalog != nil {
@@ -67,7 +68,7 @@ func (s *Store) grantItem(ctx context.Context, tx *sql.Tx, accountID string, g I
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return InventoryItem{}, err
 	}
-	active := owned && (!expires.Valid || expires.Int64 > now)
+	active := owned && quantity > 0 && (!expires.Valid || expires.Int64 > now)
 	item := InventoryItem{Category: g.Category, ItemID: g.ItemID, Quantity: 1, Source: source}
 	if s.Counted(g.Category, g.ItemID) {
 		item.Quantity = max(g.Count, 1)

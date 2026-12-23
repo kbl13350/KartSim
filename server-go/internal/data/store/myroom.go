@@ -111,14 +111,14 @@ func careerFacts(ctx context.Context, q rowsQueryer, accountID string, now int64
 	}); err != nil {
 		return f, err
 	}
-	if err := each("SELECT category, item_id, expires_at FROM inventory_items WHERE account_id = ?", func(rows *sql.Rows) error {
-		var category, item int
+	if err := each("SELECT category, item_id, expires_at, quantity FROM inventory_items WHERE account_id = ?", func(rows *sql.Rows) error {
+		var category, item, quantity int
 		var expires sql.NullInt64
-		if err := rows.Scan(&category, &item, &expires); err != nil {
+		if err := rows.Scan(&category, &item, &expires, &quantity); err != nil {
 			return err
 		}
 		add(f.Collected, category, item)
-		if !expires.Valid || expires.Int64 > now {
+		if quantity > 0 && (!expires.Valid || expires.Int64 > now) {
 			add(f.Owned, category, item)
 		}
 		return nil

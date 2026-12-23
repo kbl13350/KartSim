@@ -366,7 +366,7 @@ func (s *Store) AccountProfile(ctx context.Context, accountID string) (string, b
 
 // SaveAccountProfile stores the account-bound client profile.
 func (s *Store) SaveAccountProfile(ctx context.Context, accountID, profile string, now int64) error {
-	err := saveProfile(ctx, s.db, accountID, profile, now)
+	err := s.saveGarageProfile(ctx, accountID, profile, now)
 	if missingParent(err) {
 		return errAccountNotFound
 	}
@@ -456,7 +456,7 @@ func (s *Store) Purchase(ctx context.Context, in Purchase) (PurchaseResult, erro
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		active := owned && (!expires.Valid || expires.Int64 > in.Now)
+		active := owned && quantity > 0 && (!expires.Valid || expires.Int64 > in.Now)
 		item := InventoryItem{Category: in.Item.Category, ItemID: in.Item.ItemID, Quantity: 1, Source: SourceShop}
 		if in.Item.IsAdditional {
 			// Count items are not consumed yet: buying again adds to the pile.

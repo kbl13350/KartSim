@@ -2,6 +2,7 @@ import { tr } from "../i18n/locale";
 import type { GaragePreviewRect } from "./garage-transform-preview";
 
 export interface GarageBuildControlsHost {
+  options?: { onDisassemble?: () => void };
   assets: {
     partScrollbar: unknown;
     kartCardLayout: { width: number; height: number; gapX: number };
@@ -59,6 +60,11 @@ function buildGaragePageMenu(host: GarageBuildControlsHost): void {
   const parts = host.nativeButton("partsInstall", tr("部件"), () => host.selectPage("parts"));
   parts.dataset.garageCommon = "parts";
   parts.classList.add("selected", "garage-menu-button");
+  if (host.options?.onDisassemble) {
+    const button = host.nativeButton("partsDisassemble", tr("分解"), host.options.onDisassemble);
+    button.dataset.garageCommon = "disassemble";
+    button.classList.add("garage-menu-button");
+  }
   for (const [name, label] of [["kartLevelUp", tr("升级")], ["partsFactory", tr("改装")]]) {
     const button = host.nativeButton(name!, label!, () =>
       host.selectPage(name === "partsFactory" ? "factory" : "level"));

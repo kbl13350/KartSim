@@ -171,7 +171,7 @@ func (s *Store) ownsForGood(ctx context.Context, tx *sql.Tx, accountID string, i
 	}
 	var expires sql.NullInt64
 	err := tx.QueryRowContext(ctx, `SELECT expires_at FROM inventory_items
-		WHERE account_id = ? AND category = ? AND item_id = ? AND system_key = ''`,
+		WHERE account_id = ? AND category = ? AND item_id = ? AND system_key = '' AND quantity > 0`,
 		accountID, items[0].Category, items[0].ItemID).Scan(&expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil

@@ -129,7 +129,10 @@ export interface SeasonAccount {
   };
 }
 export type SeasonView = { catalog: Catalog; account: SeasonAccount };
+export type GarageChoice = { category: number; itemId: number; updated: number; count: number };
+export type GaragePart = Goods & { quality: number; engine: number; value?: number };
 export type Action = {
+  scrap?: GarageChoice[];
   action: string;
   key?: string;
   index?: number;
@@ -139,6 +142,7 @@ export type Action = {
   battle?: BattlePlan & { laps?: number; elapsedMs?: number; times?: number[] };
 };
 export type Result = {
+  components?: GaragePart[];
   stocks?: number[];
   message: string;
   round?: PixelRound;
@@ -168,6 +172,8 @@ export function seasonError(error: unknown): string {
   const errors: Record<string, string> = {
     SEASON_CLOSED: "活动时间已过或还未开始",
     SEASON_CLAIMED: "奖励已经领取",
+    GARAGE_CHANGED: "车辆或部件状态已变化，请重新选择",
+    QUANTITY_LIMIT: "超过部件碎片携带数量上限",
     SEASON_LOCKED: "尚未满足条件",
     SEASON_LIMIT: "已达到本期上限",
     SEASON_OWNED: "已永久拥有该道具",
