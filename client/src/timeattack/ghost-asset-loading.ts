@@ -6,6 +6,8 @@ export interface GhostEquipment {
   systemKey?: unknown;
   character: number;
   characterColor?: number;
+  /** Validated by the AI race setup. Older KSV apparel is not a costume override. */
+  riderUniform?: number;
   itemIds: Record<number, number>;
 }
 
@@ -33,6 +35,7 @@ export interface GhostAssetLibrary {
     karts: GhostKartCatalogEntry[];
     characters: Array<{ itemId: number; path: string }>;
   }>;
+  itemTableGarageDefinitions?(): Promise<Array<{ kind: string; itemId: number; internalId: string }>>;
   timeAttackLinkedCharacterItem(id: number): Promise<{ path: string }>;
   timeAttackCharacterItem(id: number, path: string): Promise<unknown>;
   timeAttackDecorationItem(slot: number, itemId: number | undefined): Promise<{
@@ -145,13 +148,25 @@ export async function loadGhostKartAssets(builder: GhostAssetBuilder,
   if (!firstCharacter) {
     throw new Error(`影子录制的 ItemCharacter ${ghost.equipment.character} 不在当前车库目录。`);
   }
-  const characterItem = await library.timeAttackCharacterItem(
-    ghost.equipment.character, firstCharacter.path);
-  const character = await builder.loadCharacterAsset(
-    firstCharacter.path, characterItem, vehicle.visual.reverse,
-    kart.characterAniType, motorcycle, scene, importer,
+  const base = await library.timeAttackCharacterItem(ghost.equipment.character, firstCharacter.path);
+  let characterItem = base;
+  if (ghost.equipment.riderUniform && library.itemTableGarageDefinitions) {
+    const uniform = (await library.itemTableGarageDefinitions()).find(row =>
+      row.kind === "uniform" && row.itemId === ghost.equipment.riderUniform);
+    if (uniform && characterItem && typeof characterItem === "object")
+      characterItem = { ...characterItem, uniform: uniform.internalId };
+  }
+  const load = (item: unknown) => builder.loadCharacterAsset(
+    firstCharacter.path, item, vehicle.visual.reverse, kart.characterAniType, motorcycle, scene, importer,
     undefined, itemIds, signal,
   );
+  const character = await load(characterItem).catch(error => {
+    // Some legacy stages put a costume on a rider with no matching model
+    // (e.g. bazzi/beijingGirl). Retain the original rider in that case.
+    if (base !== characterItem && error instanceof Error && error.message.includes("costume descriptor 缺少"))
+      return load(base);
+    throw error;
+  });
   return {
     imported: vehicle.imported,
     visual: vehicle.visual,

@@ -57,6 +57,8 @@ export interface StoryRaceRequest {
   judge?(elapsedMs: number): boolean;
   /** Starts account settlement at the line, even if Ready is rebuilt much later. */
   onClear?(elapsedMs: number, completedLaps: number): void;
+  /** Team item challenges count legal finishes, including a loss. */
+  onFinish?(elapsedMs: number, completedLaps: number): void;
   /** Runs once Ready has been rebuilt after the race. */
   onReturn(outcome: StoryRaceOutcome): void;
 }

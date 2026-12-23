@@ -26,19 +26,21 @@ var (
 )
 
 type SeasonAction struct {
-	RequestID string      `json:"requestId"`
-	Action    string      `json:"action"`
-	Key       string      `json:"key,omitempty"`
-	Index     int         `json:"index,omitempty"`
-	Price     int         `json:"price,omitempty"`
-	Moves     []PixelMove `json:"moves,omitempty"`
+	RequestID string         `json:"requestId"`
+	Action    string         `json:"action"`
+	Key       string         `json:"key,omitempty"`
+	Index     int            `json:"index,omitempty"`
+	Price     int            `json:"price,omitempty"`
+	Battle    *CampaignInput `json:"battle,omitempty"`
+	Moves     []PixelMove    `json:"moves,omitempty"`
 }
 type SeasonResult struct {
-	Message string      `json:"message"`
-	Stocks  []int       `json:"stocks,omitempty"`
-	Wallet  Wallet      `json:"wallet"`
-	Score   int         `json:"score,omitempty"`
-	Round   *PixelRound `json:"round,omitempty"`
+	Message string       `json:"message"`
+	Stocks  []int        `json:"stocks,omitempty"`
+	Wallet  Wallet       `json:"wallet"`
+	Score   int          `json:"score,omitempty"`
+	Battle  *CampaignRun `json:"battle,omitempty"`
+	Round   *PixelRound  `json:"round,omitempty"`
 }
 type SeasonView struct {
 	Now       int64            `json:"now"`
@@ -163,6 +165,8 @@ func (s *Store) SeasonAction(ctx context.Context, id string, now int64, in Seaso
 			err = t.promise(in, &result)
 		case "online":
 			err = t.online(in, &result)
+		case "campaignStart", "campaignEnd":
+			err = t.campaign(in, &result)
 		case "pixelStart", "pixelEnd":
 			err = t.pixel(in, inv, &result)
 		default:

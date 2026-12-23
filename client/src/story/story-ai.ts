@@ -33,6 +33,11 @@ export interface StoryAi {
   opponents?: StoryAi[];
   freeItems?: boolean;
   uniform?: number;
+  headBand?: number;
+  handGearL?: number;
+  goggle?: number;
+  battle?: {team: 1 | 2; useGap: number; useProb: number; specialStart: number;
+    saGap: number; saProb: number; specials: number[]};
   balloon?: number;
   /** Shared item settings, explicit per-rider equipment and movement. */
   mode?: "speed" | "item";
@@ -151,6 +156,8 @@ export class StoryAiRace {
   private immuneUntil = 0;
   private lastPickup = -Infinity;
   private useAt = 0;
+  private nextSpecial = Infinity;
+  private specials = 0;
   private held?: number;
   private readonly pendingPoints: Vec3[] = [];
   private distances: number[] = [];
@@ -164,7 +171,8 @@ export class StoryAiRace {
       progress: { objective: false }, ai: this };
     const { playerName, character, kart, kartPaint, characterColor } = config;
     this.ghost = {
-      equipment: { playerName, character, kart, kartPaint, characterColor, startSlot: lane, uniform: config.uniform, balloon: config.balloon },
+      equipment: { playerName, character, kart, kartPaint, characterColor, startSlot: lane, uniform: config.uniform, riderUniform: config.uniform,
+        balloon: config.balloon, goggle: config.goggle, headBand: config.headBand, handGearL: config.handGearL },
       // Only used to preload the visuals the kart can switch to at runtime.
       record: { stamps: [{ status: 0 }, { status: 1 }] }, solid: true,
     };
@@ -226,7 +234,9 @@ export class StoryAiRace {
     this.stoppedUntil = this.elapsed;
     this.shieldUntil = this.boostUntil = this.immuneUntil = 0;
     this.finishMs = Infinity;
-    this.lastPickup = -Infinity;
+    this.lastPickup = this.config.battle ? this.lane * 430 - 1200 : -Infinity;
+    this.nextSpecial = this.config.battle?.specialStart ?? Infinity;
+    this.specials = 0;
     this.held = undefined;
     this.motion = undefined;
     this.pendingPoints.length = 0;
@@ -235,7 +245,18 @@ export class StoryAiRace {
     this.target.ground = this.target.pose.position;
   }
 
-  won(elapsedMs: number): boolean { return elapsedMs > 0 && this.racers.every(r=>elapsedMs < r.finishMs); }
+  finishTimes(elapsedMs: number): number[] {
+    return this.racers.map(r => r.finishMs <= elapsedMs ? Math.round(r.finishMs) : 0);
+  }
+  won(elapsedMs: number): boolean {
+    if (elapsedMs <= 0) return false;
+    if (this.config.battle) {
+      const first = this.finishTimes(elapsedMs).reduce((best, ms, i) => ms && ms < best.time
+        ? {time: ms, team: this.racers[i]!.config.battle!.team} : best, {time: Math.round(elapsedMs), team: 1});
+      return first.team === 1;
+    }
+    return this.racers.every(r => elapsedMs < r.finishMs);
+  }
 
   private pose() {
     const p = this.path;
@@ -274,9 +295,9 @@ export class StoryAiRace {
   }
 
   get ahead(): boolean { return this.lead > 0; }
-  get opponentFinished(): boolean { return this.racers.some(r=>!r.target.alive); }
+  get opponentFinished(): boolean { return !this.config.battle && this.racers.some(r => !r.target.alive); }
   aheadTarget(first = false): LicenseTarget | undefined {
-    const racers = this.racers.filter(r=>r.target.alive && r.ahead).sort((a,b)=>a.lead-b.lead);
+    const racers = this.racers.filter(r=>r.target.alive && r.ahead && r.config.battle?.team !== 1).sort((a,b)=>a.lead-b.lead);
     return racers.at(first ? -1 : 0)?.target;
   }
 
@@ -335,6 +356,8 @@ export class StoryAiRace {
     cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
     for (const racer of this.racers)
       racer.tick(elapsedMs, now, player, playerDistance, catalog, cubes, authority, presenter);
+    if (this.config.battle) for (const r of this.racers)
+      r.teamItems(this, elapsedMs, player, catalog, authority);
   }
   private tick(elapsedMs: number, now: number, player: Vec3, playerDistance: number, catalog: ItemCatalog,
     cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
@@ -349,7 +372,7 @@ export class StoryAiRace {
     const toDistance = this.distances[this.segment + 1]!;
     const t = this.offset / this.path[this.segment]!.distanceTo(this.path[this.segment + 1]!);
     this.lead = fromDistance + (toDistance - fromDistance) * t - playerDistance;
-    if (dt <= 0 || !this.config.items.length) return;
+    if (dt <= 0 || !this.config.items.length || this.config.battle) return;
     const radius = catalog.cube.states.get("Stay")?.size ?? 2;
     // Each racer has its own boxes, as in multiplayer. Only take one per row.
     const free = this.config.freeItems && elapsedMs > 1600 && elapsedMs-this.lastPickup>8500-this.config.level*600;
@@ -387,5 +410,61 @@ export class StoryAiRace {
       authority.attack(item, from, etaMs);
     }
     this.held = undefined;
+  }
+
+  protect(team: number, item: number, behaviour: ItemBehaviour): string[] {
+    const members = this.racers.filter(r => r.config.battle?.team === team && r.target.alive);
+    if (item === ItemIdx.angel) {
+      for (const r of members) r.angelUntil = r.elapsed + behaviour.effectMs;
+    }
+    return members.map(r => r.target.id);
+  }
+
+  /** Battle uses the campaign's BP row. Each driver attacks only the other team.
+   * The leader can also cast its team's finite set of area skills. */
+  private teamItems(group: StoryAiRace, elapsed: number, player: Vec3, catalog: ItemCatalog,
+    authority: LicenseItemAuthority<LicenseTarget>) {
+    const b = this.config.battle;
+    if (!b || !this.target.alive || this.elapsed < this.stoppedUntil) return;
+    const from = this.target.id;
+    const foes = group.racers.filter(r => r.target.alive && r.config.battle?.team !== b.team)
+      .map(r => ({id: r.target.id, lead: r.lead, point: r.target.pose.position}));
+    if (b.team === 2) foes.push({ id: authority.options.playerId, lead: 0, point: new Vector3().copy(player) });
+    if (this.specials < b.specials.length && elapsed >= this.nextSpecial) {
+      this.nextSpecial = elapsed + b.saGap;
+      if (Math.random() * 100 < b.saProb) {
+        const special = b.specials[this.specials++]!;
+        authority.attack(special, from, 900, {targets: foes.map(f => f.id)});
+        return;
+      }
+    }
+    if (elapsed - this.lastPickup < b.useGap) return;
+    this.lastPickup = elapsed;
+    if (Math.random() * 100 >= b.useProb) return;
+    const item = this.draw();
+    const behaviour = catalog.get(item)!.behaviour;
+    if (item === ItemIdx.shield || item === ItemIdx.booster) {
+      if (item === ItemIdx.shield) this.shieldUntil = elapsed + behaviour.effectMs;
+      else this.boostUntil = elapsed + behaviour.effectMs;
+      authority.attack(item, from, 0, { targets: [from] });
+      return;
+    }
+    if (item === ItemIdx.angel) {
+      const targets = group.protect(b.team, item, behaviour);
+      if (b.team === 1) targets.push(authority.options.playerId);
+      authority.attack(item, from, 0, {targets});
+      return;
+    }
+    const ahead = foes.filter(f => f.lead > this.lead).sort((a, b) => a.lead - b.lead);
+    const target = ahead.at(item === ItemIdx.ufo ? -1 : 0);
+    if (!target) return;
+    if (item === ItemIdx.waterBomb) {
+      const landing = waterBombPoint(this.target.pose, scale(this.target.pose.forward, this.velocity), behaviour, ITEM_RULES.waterBombLeadMs);
+      authority.attack(item, from, 0, {targets: [], point: threeToClient(landing)});
+      return;
+    }
+    const gap = distance(this.target.pose.position, target.point);
+    const eta = behaviour.speed ? Math.max(300, Math.min(behaviour.maxEtaMs ?? 2500, Math.round(gap * 1000 / behaviour.speed))) : 0;
+    authority.attack(item, from, eta, {targets: [target.id]});
   }
 }

@@ -53,6 +53,8 @@ export interface LicenseItemAuthorityOptions<Target extends LicenseItemTarget = 
   /** Story duels draw from the chapter pool and can hit a moving, shielded opponent. */
   draw?(): number;
   ahead?(first?: boolean): Target | undefined;
+  team?(id: string): number | undefined;
+  protectAllies?(itemId: number): string[];
   resolveHit?(target: Target, itemId: number): HitDecision;
   /** A target was hit (the mission counts it). */
   onTargetHit?(target: Target, itemId: number): void;
@@ -62,8 +64,8 @@ export interface LicenseItemAuthorityOptions<Target extends LicenseItemTarget = 
   onRequest?(action: ItemRequestAction, fields: Record<string, unknown>): void;
 }
 
-interface PendingHit { at: number; useId: number; itemId: number; targetIds: string[] }
-interface PendingArea { at: number; until?: number; useId: number; itemId: number; point: Vec3; radius: number }
+interface PendingHit { from?: string; at: number; useId: number; itemId: number; targetIds: string[] }
+interface PendingArea { from?: string; at: number; until?: number; useId: number; itemId: number; point: Vec3; radius: number }
 
 export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItemTarget>
   implements ItemRaceConnection {
@@ -182,8 +184,10 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
     let etaMs = 0;
     switch (behaviour.target) {
       case "self":
-      case "team":
         targets = [me];
+        break;
+      case "team":
+        targets = [me, ...(this.options.protectAllies?.(itemId) ?? [])];
         break;
       case "first":
       case "ahead":
@@ -249,7 +253,18 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
    * use of `itemId` by `from` (an NPC that is not drawn), arriving after `etaMs`.
    */
   attack(itemId: number, from: string, etaMs: number, extra: Record<string, unknown> = {}): void {
-    this.emit({ action: "used", useId: ++this.useId, itemId, playerId: from,
+    const useId = ++this.useId;
+    if (this.options.team && Array.isArray(extra.targets)) {
+      const ids = extra.targets.filter(id => this.opponents(id, from));
+      if (ids.length) this.hits.push({ from, at: this.options.now() + etaMs, useId, itemId, targetIds: ids });
+      if (extra.point) {
+        const b = this.definition(itemId).behaviour;
+        const at = this.options.now() + b.delayMs;
+        this.areas.push({ from, at, until: at + (b.lifetimeMs ?? 0), useId, itemId,
+          point: clientToThreePoint(extra.point as Vec3), radius: b.radius ?? 0 });
+      }
+    }
+    this.emit({ action: "used", useId, itemId, playerId: from,
       targets: [this.options.playerId], startAt: this.options.now(), etaMs, ...extra });
   }
 
@@ -261,7 +276,7 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
       this.hits.splice(index, 1);
       for (const id of hit.targetIds) {
         const target = this.options.targets?.find(entry => entry.id === id);
-        if (target?.alive) this.hitTarget(target, hit.useId, hit.itemId);
+        if (target?.alive && this.opponents(id, hit.from)) this.hitTarget(target, hit.useId, hit.itemId, hit.from);
       }
     }
     for (let index = this.areas.length - 1; index >= 0; index--) {
@@ -269,8 +284,8 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
       if (area.at > nowMs) continue;
       let hit = false;
       for (const target of this.options.targets ?? []) {
-        if (target.alive && distance(target.ground ?? target.pose.position, area.point) <= area.radius) {
-          this.hitTarget(target, area.useId, area.itemId);
+        if (target.alive && this.opponents(target.id, area.from) && distance(target.ground ?? target.pose.position, area.point) <= area.radius) {
+          this.hitTarget(target, area.useId, area.itemId, area.from);
           hit = true;
         }
       }
@@ -279,9 +294,13 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
     }
   }
 
-  private hitTarget(target: Target, useId: number, itemId: number): void {
+  private opponents(id: string, from = this.options.playerId): boolean {
+    return !this.options.team || this.options.team(id) !== this.options.team(from);
+  }
+
+  private hitTarget(target: Target, useId: number, itemId: number, from = this.options.playerId): void {
     const decision = this.options.resolveHit?.(target, itemId) ?? { result: "hit" };
-    this.emit({ action: "hit", playerId: target.id, useId, itemId, userId: this.options.playerId, ...decision });
+    this.emit({ action: "hit", playerId: target.id, useId, itemId, userId: from, ...decision });
     if (decision.result === "hit") this.options.onTargetHit?.(target, itemId);
   }
 }

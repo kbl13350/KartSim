@@ -333,6 +333,8 @@ export class LicenseItemRace {
     this.targets.reset();
     const ai = this.spec.ai;
     ai?.reset();
+    const team = (id: string): 1 | 2 | null => !ai?.config.battle ? null : id === LICENSE_PLAYER
+      ? 1 : ai.racers.find(r => r.target.id === id)?.config.battle?.team ?? null;
     const targets = ai ? ai.racers.map(r=>r.target) : this.targets.targets;
     this.objectiveMet = !this.targets.targets.some(target => target.role === "board");
     // The race judges the step on these (ready-license.ts).
@@ -349,6 +351,10 @@ export class LicenseItemRace {
       targets,
       ...(ai ? {
         ...(ai.config.items.length ? {draw: () => ai.draw()} : {}),
+        ...(ai.config.battle ? {
+          team: (id: string) => team(id) ?? undefined,
+          protectAllies: (item: number) => ai.protect(1, item, this.catalog.get(item)!.behaviour),
+        } : {}),
         ahead: (first?: boolean) => ai.aheadTarget(first),
         resolveHit: (target: LicenseTarget, itemId: number) =>
           ai.racers.find(r=>r.target===target)!.hit(itemId, this.catalog.get(itemId)!.behaviour),
@@ -359,11 +365,11 @@ export class LicenseItemRace {
     this.controller = new ItemRaceController({
       playerId: LICENSE_PLAYER,
       roster: [
-        { playerId: LICENSE_PLAYER, name: "", team: null },
-        ...targets.map(target => ({ playerId: target.id, name: target.name, team: null })),
+        { playerId: LICENSE_PLAYER, name: "", team: team(LICENSE_PLAYER) },
+        ...targets.map(target => ({ playerId: target.id, name: target.name, team: team(target.id) })),
         ...(ai ? [] : [{ playerId: ATTACKER, name: "海盗船长", team: null }]),
       ],
-      teamRace: false,
+      teamRace: !!ai?.config.battle,
       trackId: this.trackId,
       catalog: this.catalog,
       physics: this.physics,

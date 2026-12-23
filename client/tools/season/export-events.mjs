@@ -1,6 +1,7 @@
 // Run with node --import tsx tools/season/export-events.mjs [--check].
 import {source,fields as a,rows,numbers,period,write} from "./source.mjs";
-const {read,stock,stocks,items}=await source();
+import {campaignRules} from "./campaign.mjs";
+const {read,stock,stocks,items,library,formats}=await source();
 const offers=[],tasks=[],rewards={};
 const grant=value=>numbers(value).map(id=>{rewards[id]??=stock(id);return id});
 const cost=(category,itemId,count)=>({category,itemId,count,name:items.get(category+":"+itemId)?.name??""});
@@ -76,9 +77,7 @@ const jackpot={...timed(jackpotNode),winners:numbers(top.rank).length,stocks:gra
 const block=a(event("blockCatch"));
 const pixel={...period(block.value),cost:cost(34,+block.useItemId,1),
   stages:[1000,3000,5000,6000].map((points,i)=>({points,stocks:grant(String(13469-2*i))}))};
-const campaigns=await read("/etc_/aiCampaign@cn.xml");
-const santa=campaigns.children.find(n=>a(n).name==="santa");
-const campaign={id:+a(santa).id,...period(a(santa).openPeriod),riders:rows(santa,"AiRider").map(n=>Object.fromEntries(Object.entries(a(n)).map(([k,v])=>[k,k==="name"?v:Number(v)])))};
+const campaign=await campaignRules(read,library,formats);
 const promiseTable=await read("content/promiseEvent.xml");
 const promises=promiseTable.children.map(n=>({...period(a(n).period),target:a(n).target,
   choices:n.children.map(row=>({days:+a(row).openDays,stages:row.children.map(r=>({level:+a(r).days,stocks:grant(a(r).stockId),upgrade:grant(a(r).specialStockId)}))}))}));

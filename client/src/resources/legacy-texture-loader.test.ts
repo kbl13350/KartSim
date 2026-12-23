@@ -164,6 +164,15 @@ test("PNG 普通、补透明边和采样模式与发行版一致", async () => {
     }
 });
 
+test("战队配饰的空 min 字段按最近点采样并保留 mip 选择", async () => {
+  for (const mipFilter of [0, 1, 2]) {
+    const input = resource("png", tinyPng(), "stuff/hat/a.png");
+    const state = { ...sampler, mipFilter };
+    assert.deepEqual(snapshot(await loadLegacyTexture(input, { ...state, minFilter: 0 })),
+      snapshot(await loadLegacyTexture(input, { ...state, minFilter: 1 })));
+  }
+});
+
 test("DDS 压缩格式和 TGA 解码与发行版一致", async () => {
   const original = await releaseLoader();
   for (const input of [resource("dds", tinyDds(), "track/road.dds"),

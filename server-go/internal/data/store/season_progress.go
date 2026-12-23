@@ -35,6 +35,8 @@ type seasonState struct {
 	PromiseDays   int              `json:"promiseDays"`
 	PromiseAt     int64            `json:"promiseAt"`
 	PromiseCount  int              `json:"promiseCount"`
+	BP            int              `json:"battlePoints"`
+	Campaign      *CampaignRun     `json:"campaign,omitempty"`
 	Pixel         *PixelRound      `json:"pixel,omitempty"`
 }
 
@@ -168,6 +170,11 @@ func seasonProgress(ctx context.Context, tx *sql.Tx, id string, now int64, e sea
 	if err != nil {
 		return err
 	}
+	return t.advance(e, active, attendance)
+}
+
+func (t *seasonTx) advance(e season.Signal, active []season.Task, attendance bool) error {
+	ctx, tx, id, now := t.ctx, t.tx, t.id, t.now
 	s := &t.state
 	if attendance {
 		day := season.DayStart(now, 0)

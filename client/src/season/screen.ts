@@ -8,6 +8,8 @@ import { ensureFeatureResources } from "../ui/resource-panel";
 import { beijing, SeasonApi, seasonError, type Action, type PixelRound, type SeasonView } from "./api";
 import { button, node, renderPanel, RewardArt, sections, type PanelState, type Section } from "./panels";
 import { mountPixel } from "./pixel";
+import type { ReadyHomeController } from "../timeattack/ready-home";
+import { launchCampaign } from "./campaign";
 import { seasonStyles } from "./styles";
 
 export async function openSeason(host: ReadyLotteryController, initial: Section) {
@@ -33,6 +35,7 @@ export async function openSeason(host: ReadyLotteryController, initial: Section)
         host.activeLottery = undefined;
       },
       () => host.host.getInterfaceAudio?.()?.playClick(),
+      host as unknown as ReadyHomeController,
     );
   } catch (error) {
     host.activeHome?.showNotice(error instanceof Error ? error.message : "活动资源载入失败");
@@ -48,6 +51,7 @@ export function mountSeason(
   initial: Section,
   onClose: () => void,
   play: () => void,
+  controller?: ReadyHomeController,
 ) {
   const layer = popupLayer(root, { dim: true, zIndex: 9900 });
   const ui: PanelState = { section: initial, filters: {}, track: "normal", timeline: "" };
@@ -187,6 +191,24 @@ export function mountSeason(
         submit,
         claim,
         go,
+        battle: (plan) => {
+          if (!controller || !view) return say("请从主菜单的活动中心进入挑战赛", true);
+          const rules = view.catalog.campaign;
+          void exclusive(async () => {
+            say("准备战队和赛道中…");
+            try {
+              await launchCampaign(controller, api, rules, plan, abort.signal, close);
+            } catch (error) {
+              if (!closed)
+                say(
+                  error instanceof Error && /[一-龥]/.test(error.message)
+                    ? error.message
+                    : seasonError(error),
+                  true,
+                );
+            }
+          });
+        },
         resume: () => {
           const round = view?.account.state.pixel;
           if (round) start(round);

@@ -3,7 +3,17 @@ import type { RewardBox } from "../menus/menus-api";
 import { kindIconMarkup } from "../shop/shop-icons";
 import { drawFitted, type BmlLibrary } from "../ui/bml-kit";
 import type { BrowserAccountSession } from "../account/browser-session";
-import { beijing, dates, isOpen, levelOf, type Action, type Goods, type Range, type SeasonView } from "./api";
+import {
+  beijing,
+  dates,
+  isOpen,
+  levelOf,
+  type Action,
+  type BattlePlan,
+  type Goods,
+  type Range,
+  type SeasonView,
+} from "./api";
 
 export const sections = {
   season: "活动任务",
@@ -14,6 +24,7 @@ export const sections = {
   return: "回归任务",
   online: "在线有礼",
   pixel: "娃娃机",
+  battle: "战队挑战赛",
   box: "奖励箱",
 };
 export type Section = keyof typeof sections;
@@ -121,12 +132,14 @@ export interface PanelState {
   filters: Partial<Record<Section, string>>;
   track: string;
   timeline: string;
+  battle?: BattlePlan;
 }
 type Controls = {
   redraw: () => void;
   submit: (input: Action, question?: string) => void;
   claim: (ids: number[]) => void;
   resume: () => void;
+  battle?: (plan: BattlePlan) => void;
   go: (section: Section) => void;
 };
 
@@ -249,6 +262,9 @@ export function renderPanel(
             : meta(locked ? "请先完成任务 " + q.pre : resetText(q.reset) + " · " + q.id),
         ),
         node("div", "", q.desc),
+        ...(((q.group === "event" && q.kind === 6) || (returning && [7, 8, 9].includes(q.kind))) && !done
+          ? [button("前往战队挑战赛", () => controls.go("battle"))]
+          : []),
         loot(q.stocks, q.emblem),
         row(
           meta(returning && !s.returnAt ? "待回归" : dates(q)),
@@ -499,6 +515,88 @@ export function renderPanel(
     const g = grid();
     card(g).append(node("h3", "", "参与奖励"), loot(j.all));
     card(g, "ks-live").append(node("h3", "", "幸运大奖 · 每日 " + j.winners + " 名"), loot(j.stocks));
+  } else if (section === "battle") {
+    const c = d.campaign;
+    const plan = (ui.battle ??= {
+      team: isOpen(c, now) ? c.id : c.teams[0]!.id,
+      track: c.courses[0]!.id,
+      difficulty: 1,
+    });
+    const team = c.teams.find((v) => v.id === plan.team)!;
+    const course = c.courses.find((v) => v.id === plan.track)!;
+    const bp = s.battlePoints ?? 0;
+    const level = Math.min(c.thresholds.length, c.thresholds.filter((n) => bp >= n).length + 1);
+    title(
+      "战队挑战赛",
+      "4 对 4 道具赛 · 第一名所属的队伍获胜，冲线后记录完赛。",
+      highlight("战斗等级 " + level + "  ·  " + bp + " 积分"),
+    );
+    const stage = card(main, "ks-banner");
+    const target = d.tasks.find((q) => q.id === 2195);
+    const start = button("开始挑战", () => controls.battle?.({ ...plan }), isOpen(team, now));
+    start.className = "ks-action";
+    stage.append(
+      row(node("h3", "", team.title), highlight(course.title + " · " + course.laps + " 圈"), start),
+      row(
+        node("span", "", "蓝队  你、宝宝、皮蛋、黑妞"),
+        meta(
+          "完赛 " +
+            (s.progress["campaign.finished"] ?? 0) +
+            " 回 · 胜 " +
+            (s.progress["campaign.won"] ?? 0) +
+            " 回",
+        ),
+      ),
+      node("span", "", "红队  " + team.riders.map((r) => r.name).join("、")),
+    );
+    if (team.from || team.until) stage.append(meta(schedule(team)));
+    if (target && target.target === team.id)
+      stage.append(
+        row(meta(target.desc), highlight((a.tasks[target.id] ?? 0) + " / " + target.goal)),
+        meta(schedule(target)),
+        loot(target.stocks),
+      );
+    const difficulties = ["简单", "普通", "困难"];
+    tabs(
+      difficulties,
+      difficulties[plan.difficulty]!,
+      (name) => (plan.difficulty = difficulties.indexOf(name)),
+    );
+    const options = (label: string, children: HTMLElement[]) => {
+      const group = node("div", "ks-season-tools");
+      group.append(node("strong", "", label), ...children);
+      main.append(group);
+    };
+    options(
+      "赛道",
+      c.courses.map((t) =>
+        button(
+          t.title,
+          () => {
+            plan.track = t.id;
+            controls.redraw();
+          },
+          true,
+          plan.track === t.id,
+        ),
+      ),
+    );
+    options(
+      "战队",
+      [...c.teams]
+        .sort((a, b) => Number(b.id === c.id) - Number(a.id === c.id))
+        .map((t) =>
+          button(
+            t.title + (isOpen(t, now) ? "" : " · " + status(t)),
+            () => {
+              plan.team = t.id;
+              controls.redraw();
+            },
+            true,
+            t.id === team.id,
+          ),
+        ),
+    );
   } else if (section === "pixel") {
     const p = d.pixel;
     title("像素娃娃机", schedule(p), highlight("最佳 " + (s.progress.pixelBest ?? 0) + " 分"));

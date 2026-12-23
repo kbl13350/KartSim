@@ -184,9 +184,11 @@ export function handleTimeAttackFinishAction(
       const forced = (action as { missionCleared?: boolean }).missionCleared;
       const story = storyRaceOf(host.session.selection);
       const cleared = forced === false ? false : story?.judge?.(action.elapsedMs);
-      if (cleared && story?.onClear) {
+      if (story && (cleared && story.onClear || story.onFinish && forced === undefined)) {
         const timing = (host.session.lifecycle as { lapTiming?: { timedLap: number } }).lapTiming;
-        story.onClear(action.elapsedMs, Math.max(0, (timing?.timedLap ?? 1) - 1));
+        const laps = Math.max(0, (timing?.timedLap ?? 1) - 1);
+        if (cleared) story.onClear?.(action.elapsedMs, laps);
+        if (forced === undefined) story.onFinish?.(action.elapsedMs, laps);
       }
       // The rider cheers (12) or cries (13): over the mission's verdict when
       // the race has one, else over the record it raced.

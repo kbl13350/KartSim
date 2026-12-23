@@ -114,10 +114,7 @@ type Events struct {
 		Cost   Item
 		Stages []Level
 	}
-	Campaign struct {
-		Period
-		ID int
-	}
+	Campaign CampaignData
 	Promises []Promise
 }
 
@@ -133,6 +130,9 @@ func init() {
 }
 
 func (d *Events) Validate() error {
+	if err := d.Campaign.validate(); err != nil {
+		return err
+	}
 	ids := map[string]bool{}
 	check := func(key string, idsToCheck []int) error {
 		if ids[key] {

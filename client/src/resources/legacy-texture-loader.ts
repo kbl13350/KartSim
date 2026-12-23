@@ -57,6 +57,8 @@ function magnificationFilter(filter: number) {
 }
 
 function minificationFilter(filter: number, mipFilter: number) {
+  // Some battle accessories leave min unset, like mag.
+  if (filter === 0) filter = 1;
   if (filter !== 1 && filter !== 2 && filter !== 3)
     throw new Error(`D3DTEXF min ${filter} 尚未映射。`);
   const linear = filter !== 1;

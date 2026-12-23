@@ -15,6 +15,7 @@ export type Task = Range & {
   desc: string;
   name: string;
   pre?: number;
+  target?: number;
   rule?: string;
   emblem?: number;
   goal: number;
@@ -39,6 +40,38 @@ export type Timed = Range & {
   start: number;
   end: number;
 };
+export type BattleRider = {
+  character: number;
+  name: string;
+  kart: number;
+  color: number;
+  dye: number;
+  uniform?: number;
+  balloon?: number;
+  headBand?: number;
+  goggle?: number;
+  handGearL?: number;
+};
+export type BattleTeam = Range & {
+  id: number;
+  title: string;
+  name: string;
+  level: number;
+  riders: BattleRider[];
+  specials: string[];
+};
+export type BattleRules = { speedCm: number; useProb: number; useGap: number; saProb: number; saGap: number };
+export type BattlePlan = { track: string; team: number; difficulty: number };
+export type BattleRun = BattlePlan & { start: number; key: string; level: number };
+export type Campaign = BattleTeam & {
+  courses: { id: string; title: string; laps: number; minimum: number }[];
+  teams: BattleTeam[];
+  levels: BattleRules[][];
+  factors: number[];
+  thresholds: number[];
+  points: number[];
+  specialStart: number;
+};
 export interface Catalog {
   offers: Offer[];
   rewards: Record<number, Reward>;
@@ -50,7 +83,7 @@ export interface Catalog {
   online: Timed[];
   jackpot: Timed & { winners: number; all: number[] };
   pixel: Range & { cost: Goods; stages: Stage[] };
-  campaign: Range & { id: number; riders: Array<{ character: number; name: string; kart: number }> };
+  campaign: Campaign;
 }
 export type PixelRound = { key: string; start: number; end: number; seed: number; level: number };
 export type PixelMove = { at: number; column: number };
@@ -83,11 +116,25 @@ export interface SeasonAccount {
     promiseAt: number;
     promiseCount: number;
     pixel?: PixelRound;
+    battlePoints: number;
   };
 }
 export type SeasonView = { catalog: Catalog; account: SeasonAccount };
-export type Action = { action: string; key?: string; index?: number; price?: number; moves?: PixelMove[] };
-export type Result = { stocks?: number[]; message: string; round?: PixelRound; score?: number };
+export type Action = {
+  action: string;
+  key?: string;
+  index?: number;
+  price?: number;
+  moves?: PixelMove[];
+  battle?: BattlePlan & { laps?: number; elapsedMs?: number; times?: number[] };
+};
+export type Result = {
+  stocks?: number[];
+  message: string;
+  round?: PixelRound;
+  score?: number;
+  battle?: BattleRun;
+};
 
 export function isOpen(range: Range, now: number): boolean {
   return (!range.from || range.from <= now) && (!range.until || now < range.until);
@@ -118,6 +165,7 @@ export function seasonError(error: unknown): string {
     INSUFFICIENT_FUNDS: "电池余额不足",
     PRICE_CHANGED: "价格已变化，请刷新后重试",
     LOGIN_REQUIRED: "请先登录账号",
+    INVALID_CAMPAIGN_RESULT: "挑战赛已失效或成绩不符合本局条件，请重新开始",
     INVALID_SEASON_ACTION: "操作无效，请刷新后重试",
     REQUEST_ID_CONFLICT: "请求冲突，请刷新重试",
   };
