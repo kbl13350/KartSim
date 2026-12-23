@@ -148,6 +148,13 @@ func TestPassAndAttendance(t *testing.T) {
 	}
 	_, err = command(15, at+season.Day, "pass", "special", 4)
 	expectCode(t, err, "SEASON_LOCKED")
+	for range 2 {
+		if r, err := command(16, at+season.Day, "passAll", "", 0); err != nil || len(r.Stocks) != 60 {
+			t.Fatal(len(r.Stocks), err)
+		}
+	}
+	_, err = command(17, at+season.Day, "passAll", "", 0)
+	expectCode(t, err, "SEASON_CLAIMED")
 }
 func TestOnlineJackpotAndPixel(t *testing.T) {
 	db := datatest.MySQL(t)
@@ -259,13 +266,79 @@ func TestSeasonReturnAndPromise(t *testing.T) {
 		expectCode(t, err, "SEASON_CLOSED")
 	}
 }
+func TestSeasonWishesAndDefaultPromise(t *testing.T) {
+	db := datatest.MySQL(t)
+	st := newGrantlessStore(db)
+	ctx := context.Background()
+	ids, _ := messengerAccounts(t, db, 1)
+	id := ids[0]
+	giveItems(t, db, id, map[[2]int]int{{34, 864}: 4})
+	now := time.Date(2026, 12, 20, 1, 0, 0, 0, time.UTC).UnixMilli()
+	key := fmt.Sprint(season.DayStart(now, 6))
+	// Pre-deal two multiple-choice wishes and one free redraw. The following day
+	// is drawn by the real selection algorithm.
+	datatest.Exec(t, db, `INSERT INTO season_accounts(account_id,season_id,state_json,updated_at) VALUES(?,?,?,?)`, id, season.Data.Pass.ID, fmt.Sprintf(`{"returnAt":%d,"returnDays":1,"wishes":{"day":%s,"cards":[{"id":24},{"id":25},{"id":13}]}}`, now, key), now)
+	for range 2 {
+		if _, err := st.SeasonPulse(ctx, id, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply := func(n int, action string, index, price, stock int, at int64) error {
+		_, err := st.SeasonAction(ctx, id, at, store.SeasonAction{RequestID: seasonID(n), Action: action, Index: index, Key: key, Stock: stock, Price: price})
+		return err
+	}
+	for range 2 {
+		if err := apply(101, "wishChange", 24, 0, 0, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expectCode(t, apply(102, "wishComplete", 25, 0, 0, now), "PRICE_CHANGED")
+	if err := apply(103, "wishComplete", 25, 1, 0, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(104, "wishComplete", 13, 1, 0, now); err != nil {
+		t.Fatal(err)
+	}
+	if inventoryRow(t, db, id, 34, 864).quantity != 2 {
+		t.Fatal("wish price")
+	}
+	if err := apply(105, "wishClaim", 25, 0, 29095, now); err == nil {
+		t.Fatal("accepted another wish's prize")
+	}
+	if err := apply(106, "wishClaim", 25, 0, 12458, now); err != nil {
+		t.Fatal(err)
+	}
+	expectCode(t, apply(107, "wishClaim", 25, 0, 12458, now), "SEASON_LOCKED")
+	view, err := st.SeasonView(ctx, id, now)
+	w := view.State.Wishes
+	if err != nil || w.Cards[0].ID == 24 || w.Total != 2 || w.Changed != 3 || w.Cards[1].Stock != 12458 || w.Cards[2].Stock != 0 {
+		t.Fatal(err, w)
+	}
+	if _, err = st.SeasonPulse(ctx, id, now+season.Day); err != nil {
+		t.Fatal(err)
+	}
+	expectCode(t, apply(108, "wishClaim", 13, 0, 29095, now+season.Day), "SEASON_LOCKED")
+	view, err = st.SeasonView(ctx, id, now+season.Day)
+	w = view.State.Wishes
+	if err != nil || w.Changed != 0 || len(w.Cards) != 3 || view.State.ReturnDays != 2 || view.State.PromiseDays != 10 || view.State.PromiseTarget != "return" {
+		t.Fatal(view.State, err)
+	}
+	var count int
+	for _, sid := range []int{30002, 27879, 12458, 29097} {
+		count += len(season.Data.Rewards[sid].Items)
+	}
+	box, err := st.RewardBox(ctx, id, now+season.Day)
+	if err != nil || len(box) != count {
+		t.Fatal(err, box, count)
+	}
+}
 func TestPixelReplayVector(t *testing.T) {
 	round := store.PixelRound{Level: 3, Seed: 4294967294}
 	var moves []store.PixelMove
 	for i, column := range []int{2, 5, 5, 3, 5, 8, 3} {
-		moves = append(moves, store.PixelMove{At: i*1100 + 500, Column: column})
+		moves = append(moves, store.PixelMove{At: i*1600 + 500, Column: column})
 	}
-	if score, err := store.PixelScore(round, moves); score != 1020 || err != nil {
+	if score, err := store.PixelScore(round, moves); score != 1200 || err != nil {
 		t.Fatal(score, err)
 	}
 }

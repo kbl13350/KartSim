@@ -1,6 +1,6 @@
 {
   "version": "p3553",
-  "revision": "8f099149d1f45280b2fc7322496a051a4fd1034d105449972adaa1879c253afd",
+  "revision": "efbd482d8eb2aace82f903ff6183bd5be5ce5767e3e421071304f7aac442969f",
   "files": [
     {
       "name": "aaa.pk",
@@ -11698,9 +11698,9 @@
     },
     {
       "name": "season_catalog.rho",
-      "size": 2579200,
-      "sha256": "e87dae8b197f40c3cebf7f71f92d17a54b3596c3ef351feb9fe7b4400706618d",
-      "mtimeMs": 1798052134932
+      "size": 2606592,
+      "sha256": "0e2385c6cbe5cc5e83b012245d32926e489a8c245c9da5ff10fe4d90d46ca27c",
+      "mtimeMs": 1798058644761
     },
     {
       "name": "season_room.rho",

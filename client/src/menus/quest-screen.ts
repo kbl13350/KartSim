@@ -15,8 +15,7 @@ import { QUEST_DISTANCE, type MenusApi, type Quest, type QuestGroup, type QuestR
  * without a club) — and the selected quest's title, 任务时间, description,
  * 可进行状态, 任务详情 with its gauge and the QuestUX2ndReward slots on the
  * right. The quests are the server's (server-go MENUS.md 2); rewards go to
- * the 奖励箱, 通行证积分 to the account. There is no 跑跑通行证 system, so
- * its shortcut (goKartPassBtn) is left out.
+ * the 奖励箱, 通行证积分 to the account.
  */
 
 const FOLDER = "dialog2_/questInfo2KartPass";
@@ -54,6 +53,7 @@ export interface QuestScreenOptions {
   session?: AccountSession;
   now?(): number;
   onClose(): void;
+  onPass?(): void;
   onActivate?(): void;
   /** Where the quests already shown are remembered (img_queNew marks the others); localStorage by default. */
   storage?: Pick<Storage, "getItem" | "setItem">;
@@ -268,8 +268,6 @@ export class QuestScreen {
               Math.floor(index / 2) * (REWARD.height + REWARD.gapY)} ${REWARD.width} ${REWARD.height}` },
             templates.reward.children.map(clone))) };
       }
-      if (entry.children.some(child => nodeName(child) === "goKartPassBtn"))
-        return { ...entry, children: entry.children.filter(child => nodeName(child) !== "goKartPassBtn") };
       return undefined;
     });
     const prepared = prepare(library, definition, ROOTS);
@@ -338,11 +336,12 @@ export class QuestScreen {
     switch (name) {
       case "cancelButton":
       case "okButton": return { label: this.strings.get("ok") ?? tr("确认"), action: () => this.options.onClose() };
+      case "goKartPassBtn": return { visible: !!this.options.onPass, label: this.strings.get("goKartPass") ?? tr("跑跑通行证"), action: () => this.options.onPass?.() };
       case "listZeroInfo": return { visible: boxes.pass.length === 0 };
       case "clubDim": return { visible: !this.hasClub };
       case "QuestTitleCaption": return { text: !quest ? "" : quest.group === "pass"
         ? `[${this.stageOf(quest)}${this.strings.get("KartPassDaily") ?? tr("阶段")}] ${quest.title}` : quest.title };
-      case "period": return { text: !quest ? "" : quest.reset === "none" ? tr("无期限") : periodText(quest.periodStart, quest.periodEnd) };
+      case "period": return { text: !quest ? "" : !quest.periodEnd ? tr("无期限") : periodText(quest.periodStart, quest.periodEnd) };
       // multiLine, vcenter: the lines are centred in the label's 100 px.
       case "QuestDesc": return this.centredLines((quest?.desc ?? "").replaceAll("|", "\n"), TEXT.dark);
       // The black plate under it is quest_img_baseBG's; only the word is coloured.

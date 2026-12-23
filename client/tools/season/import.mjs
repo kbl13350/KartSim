@@ -56,7 +56,8 @@ const tables = [
     "content/timeAttack/timeAttackCompetitiveData.xml","content/timeAttack/timeAttackCompetitiveReward.xml",
     "content/kartPass/kartPassReward.xml","content/kartPass/kartPassPoint.xml","content/kartPass/kartPassShop.xml",
     "content/eventReward.xml","content/promiseEvent.xml","content/tcCashEvent.xml","content/itemDictionary.xml",
-    "content/returnMission/returnMission@cn.xml","content/returnMission/returnMissionReward@cn.xml"
+    "content/returnMission/returnMission@cn.xml","content/returnMission/returnMissionReward@cn.xml",
+    "content/returnMission/returnMissionAddMissionReward@cn.xml"
   ].map(k=>"zeta_/cn/"+k)
 ];
 for(const key of tables) {
@@ -73,6 +74,13 @@ for(const key of ["quest/QuestAutomation","quest/kartPassQuestAutomation","quest
   "TierMatching/TierMatching","TierMatching/TierMatchingRewardList"]) {
   add(catalog,"zeta_/cn/"+key+".bml",load("zeta/cn/"+key+".xml"));
 }
+// Only these five window/string definitions differ from the previous CN build.
+// The remaining original BML and PNGs are already mounted byte-for-byte (or
+// with the same decoded tree). Keep the new definitions in the priority overlay.
+for(const key of [
+  "stage/mainMenu/mq_window@cn","dialog2/buyItem/mqBuyItem@cn","dialog2/buyItem/buyItem_stringBag",
+  "dialog2/giveGift/giveGift@zz","dialog2/giveGift/giveGift_stringBag",
+]) add(catalog,key.replace("/", "_/")+".bml", load(key+".xml"));
 for(const name of ["myRoom","myRoomLocale@cn"]) add(rooms,"myRoom/common/"+name+".bml",load("myRoom/common/"+name+".xml"));
 add(pets,"flyingPet_/flyingwave/param@cn.bml",load("flyingPet/flyingwave/param@cn.xml"));
 add(costumes,"character_/costumeSet.bml",load("character/costumeSet.xml"));

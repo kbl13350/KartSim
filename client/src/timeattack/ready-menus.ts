@@ -76,6 +76,10 @@ export function openReadyQuests(controller: ReadyMenusController): Promise<void>
   const ready = context(controller, tr("任务"));
   if (!ready) return Promise.resolve();
   return openModal(controller, tr("任务"), close => QuestScreen.open({
+    onPass: () => {
+      close();
+      void import("../season/screen").then(m => m.openSeason(controller as unknown as import("./ready-lottery").ReadyLotteryController, "pass"));
+    },
     library: ready.library, root: ready.host.root, api: ready.api, session: ready.session,
     now: () => ready.session.serverNow(),
     onClose: close,

@@ -25,6 +25,7 @@ type seasonState struct {
 	Premium       bool             `json:"premium"`
 	Special       bool             `json:"special"`
 	ReturnAt      int64            `json:"returnAt"`
+	Wishes        wishState        `json:"wishes"`
 	ReturnDays    int              `json:"returnDays"`
 	Attendance    int              `json:"attendance"`
 	LastVisit     int64            `json:"lastVisit"`
@@ -176,6 +177,9 @@ func seasonProgress(ctx context.Context, tx *sql.Tx, id string, now int64, e sea
 func (t *seasonTx) advance(e season.Signal, active []season.Task, attendance bool) error {
 	ctx, tx, id, now := t.ctx, t.tx, t.id, t.now
 	s := &t.state
+	if err := t.rollWishes(); err != nil {
+		return err
+	}
 	if attendance {
 		day := season.DayStart(now, 0)
 		k := fmt.Sprintf("distance.%d", day)
@@ -190,7 +194,10 @@ func (t *seasonTx) advance(e season.Signal, active []season.Task, attendance boo
 		}
 	}
 	for _, q := range active {
-		if q.Group == "return" && (s.ReturnAt == 0 || now < s.ReturnAt) {
+		if q.Group == "return" {
+			if err := t.applyWish(q, e); err != nil {
+				return err
+			}
 			continue
 		}
 		if q.Pre > 0 && !done[q.Pre] {
@@ -212,6 +219,7 @@ func (t *seasonTx) advance(e season.Signal, active []season.Task, attendance boo
 			continue
 		}
 		s.Claimed[key] = true
+		s.Progress[key+".at"] = now
 		if err := t.award("season", q.Name, q.Stocks); err != nil {
 			return err
 		}
@@ -247,4 +255,42 @@ func seasonSignIn(ctx context.Context, tx *sql.Tx, id string, now int64) error {
 		return err
 	}
 	return seasonLogin(ctx, tx, id, seen, now)
+}
+
+// EventQuestStates joins the active original tasks to the existing quest
+// window. Reading the taskbar (including notices) never advances an event.
+func (s *Store) EventQuestStates(ctx context.Context, id string, now int64) (map[int]QuestState, error) {
+	data := map[int]QuestState{}
+	for _, q := range season.Data.Tasks {
+		if q.Group == "event" && q.Active(now) {
+			data[q.ID] = QuestState{ID: q.ID}
+		}
+	}
+	if len(data) == 0 {
+		return data, nil
+	}
+	var raw string
+	err := s.db.QueryRowContext(ctx, "SELECT state_json FROM season_accounts WHERE account_id=? AND season_id=?", id, season.Data.Pass.ID).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return data, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var state seasonState
+	if err = json.Unmarshal([]byte(raw), &state); err != nil {
+		return nil, err
+	}
+	for _, q := range season.Data.Tasks {
+		if _, ok := data[q.ID]; !ok {
+			continue
+		}
+		k := taskKey(q.ID, q.Reset, now)
+		entry := QuestState{ID: q.ID, Value: state.Progress[k]}
+		if state.Claimed[k] {
+			entry.CompletedAt = max(int64(1), state.Progress[k+".at"])
+		}
+		data[q.ID] = entry
+	}
+	return data, nil
 }

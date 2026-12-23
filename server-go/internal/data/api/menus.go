@@ -7,8 +7,10 @@ import (
 	"unicode/utf8"
 
 	"kartsim/internal/data/economy"
+	"kartsim/internal/data/lottery"
 	"kartsim/internal/data/messenger"
 	"kartsim/internal/data/quest"
+	"kartsim/internal/data/season"
 	"kartsim/internal/data/store"
 	"kartsim/internal/shared/apierr"
 )
@@ -169,6 +171,34 @@ func (a *API) quests(r *http.Request, accountID string) ([]questJSON, error) {
 		period := quest.PeriodOf(q.Reset, now)
 		rows[i] = questJSON{Quest: q, Value: states[i].Value, CompletedAt: states[i].CompletedAt,
 			Locked: q.Pre != 0 && !done[q.Pre], PeriodStart: period.Start, PeriodEnd: period.End}
+	}
+	events, err := a.store.EventQuestStates(r.Context(), accountID, now)
+	if err != nil {
+		return nil, err
+	}
+	for _, q := range season.Data.Tasks {
+		progress, ok := events[q.ID]
+		if !ok {
+			continue
+		}
+		data := quest.Quest{ID: q.ID, Group: quest.GroupNormal, Reset: q.Reset, Kind: q.Kind, Target: q.Goal, Pre: q.Pre, Title: q.Name, Desc: q.Desc, Mission: q.Desc, Channels: []string{}, Rewards: []quest.Reward{}}
+		for _, sid := range q.Stocks {
+			for _, g := range season.Data.Rewards[sid].Items {
+				currency, _ := lottery.CurrencyOf(lottery.ItemKey{Category: g.Category, ItemID: g.ItemID})
+				data.Rewards = append(data.Rewards, quest.Reward{Name: g.Name, Category: g.Category, ItemID: g.ItemID, Days: g.Days, Count: g.Count, Currency: string(currency)})
+			}
+		}
+		if q.Emblem > 0 {
+			data.Rewards = append(data.Rewards, quest.Reward{Name: "徽章", Emblem: q.Emblem, Count: 1})
+		}
+		start, end := q.From, q.Until
+		if period := quest.PeriodOf(q.Reset, now); period.End > 0 {
+			start = max(start, period.Start)
+			if end == 0 || period.End < end {
+				end = period.End
+			}
+		}
+		rows = append(rows, questJSON{Quest: data, Value: progress.Value, CompletedAt: progress.CompletedAt, Locked: q.Pre > 0 && events[q.Pre].CompletedAt == 0, PeriodStart: start, PeriodEnd: end})
 	}
 	return rows, nil
 }

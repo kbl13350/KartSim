@@ -1816,6 +1816,7 @@
     "eE"
   ],
   "developmentExports": [
+    "Tl0",
     "ny",
     "Sw",
     "AL",
@@ -1909,10 +1910,10 @@
     },
     {
       "file": "multiplayer.js",
-      "bytes": 37722,
-      "sha256": "38e2b25e32f6513d1270e46853c17b568ed5f8630cb03e5399d02a9ad357f120",
+      "bytes": 37727,
+      "sha256": "ce9df9dcbd23348c5bb446abac87d0a1681b5e0ec111bf9696c6ced2e19f5d3f",
       "imports": 98,
-      "exports": 18
+      "exports": 19
     },
     {
       "file": "timeattack.js",

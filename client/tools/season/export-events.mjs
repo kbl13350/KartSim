@@ -30,12 +30,15 @@ for(const row of (await read("quest/QuestAutomation.bml")).children){
 tasks.sort((x,y)=>x.id-y.id);
 const returnTable=await read("content/returnMission/returnMission@cn.xml");
 const returnRewards=await read("content/returnMission/returnMissionReward@cn.xml");
-const back={id:+a(returnTable).seasonId,offline:+a(returnTable).lastLogoutDays,days:+a(returnTable).maxAttendDays,...period(a(returnRewards).period)};
+const returnMilestones=await read("content/returnMission/returnMissionAddMissionReward@cn.xml");
+const back={cost:cost(+a(returnTable).itemCatId,+a(returnTable).itemId,1),
+  stages:returnMilestones.children.map(row=>({level:+a(row).missionCount,stocks:grant(a(row).rewardStockId)})),
+  id:+a(returnTable).seasonId,offline:+a(returnTable).lastLogoutDays,days:+a(returnTable).maxAttendDays,...period(a(returnRewards).period)};
 for(const row of returnTable.children){
   const f=a(row), reward=returnRewards.children.find(x=>a(x).id===f.id);
   tasks.push({id:+f.id,group:"return",name:"回归任务",desc:f.missionDesc.replace(/%d\//g,""),...period(a(returnRewards).period),
     reset:f.missionType==="3"?"daily":"none",kind:+f.missionType,goal:+f.clearValue*(f.missionType==="3"?100:1),
-    game:+f.gameType||0,target:+f.missionValue||+f.partsCatId||0,grade:+f.engineGrade||0,stocks:grant(a(reward).rewardStockId)});
+    shortcut:+f.shortcut,retry:f.isRetryable==="1",difficulty:+f.difficulty,game:+f.gameType||0,target:+f.missionValue||+f.partsCatId||0,grade:+f.engineGrade||0,stocks:grant(a(reward).rewardStockId)});
 }
 const info=(await read("quest/kartPassQuestAutomation.bml")).children[0];
 const presets=(await read("quest/kartPassQuestPreset.bml")).children;
@@ -79,7 +82,9 @@ const pixel={...period(block.value),cost:cost(34,+block.useItemId,1),
   stages:[1000,3000,5000,6000].map((points,i)=>({points,stocks:grant(String(13469-2*i))}))};
 const campaign=await campaignRules(read,library,formats);
 const promiseTable=await read("content/promiseEvent.xml");
+// Initial five-day certificate referenced by the original promiseInfo2 notice.
+const promiseWelcome=grant("30002");
 const promises=promiseTable.children.map(n=>({...period(a(n).period),target:a(n).target,
   choices:n.children.map(row=>({days:+a(row).openDays,stages:row.children.map(r=>({level:+a(r).days,stocks:grant(a(r).stockId),upgrade:grant(a(r).specialStockId)}))}))}));
 if(offers.length!==59||tasks.length!==81||pass.days.length!==21||attend.goals.length!==13)throw Error("Season catalog changed, review");
-write("events",{offers,tasks,back,pass,attend,online,jackpot,pixel,campaign,promises,rewards});
+write("events",{offers,tasks,back,pass,attend,online,jackpot,pixel,campaign,promises,promiseWelcome,rewards});

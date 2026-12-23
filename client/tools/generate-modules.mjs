@@ -1523,6 +1523,7 @@ const activeRaceMethodOverrides = new Map([
   ["dispose", "  dispose() { return disposeActiveRace(this); }"],
 ]);
 const developmentExports = new Set([
+  "Tl0", // Reuse the complete room avatar renderer for the original battle lobby.
   "ny", // the Ready rider preview, for the 排位计时赛 window (ui/ranking-ready-window.ts)
   "Sw",
   "AL",

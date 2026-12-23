@@ -48,6 +48,8 @@ type Offer struct {
 type Task struct {
 	Period
 	ID, Kind, Target, Pre, Criterion, Emblem, Grade, Game int
+	Shortcut, Difficulty                                  int
+	Retry                                                 bool
 	Group, Name, Desc, Reset, Rule                        string
 	Goal                                                  int64
 	Stocks                                                []int
@@ -106,6 +108,8 @@ type Events struct {
 	Back struct {
 		Period
 		ID, Days, Offline int
+		Stages            []Level
+		Cost              Item
 	}
 	Online  []Timed
 	Jackpot Timed
@@ -114,8 +118,9 @@ type Events struct {
 		Cost   Item
 		Stages []Level
 	}
-	Campaign CampaignData
-	Promises []Promise
+	Campaign       CampaignData
+	Promises       []Promise
+	PromiseWelcome []int
 }
 
 var Data Events
@@ -162,6 +167,14 @@ func (d *Events) Validate() error {
 			}
 		}
 		if err := check(o.ID, o.Stocks); err != nil {
+			return err
+		}
+	}
+	for _, level := range d.Back.Stages {
+		if level.Level < 1 || len(level.Stocks) == 0 {
+			return fmt.Errorf("bad wish milestone")
+		}
+		if err := check(fmt.Sprintf("wish%d", level.Level), level.Stocks); err != nil {
 			return err
 		}
 	}

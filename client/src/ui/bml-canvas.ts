@@ -126,6 +126,17 @@ export class BmlCanvas {
   pointer?: { x: number; y: number };
   private readonly hits: CanvasHitController<string>;
   private readonly observer?: ResizeObserver;
+  private scope?: string;
+  /** Each original window has its own texture namespace, including nested dialogs. */
+  inFolder(folder: string, draw: () => void): void {
+    const previous = this.scope;
+    this.scope = folder;
+    try { draw(); } finally { this.scope = previous; }
+  }
+
+  /** A modal child owns all pointer and keyboard hit targets while it is open. */
+  modal(): void { this.regions.length = 0; }
+
   private readonly textures = new Map<string, string | null>();
   private regions: Array<CanvasHitRegion<string>> = [];
   private disposed = false;
@@ -188,11 +199,12 @@ export class BmlCanvas {
   /** A complete locale texture, falling back to the original release image. */
   texture(name: string | undefined): HTMLCanvasElement | undefined {
     if (!name) return undefined;
-    let path = this.textures.get(name);
+    const id = this.scope ? this.scope + "/" + name : name;
+    let path = this.textures.get(id);
     if (path === undefined) {
       const names = name.includes("@zz") ? [name.replace("@zz", "@cn"), name, name.replace("@zz", "")] : [name];
       path = null;
-      search: for (const folder of [...this.options.folders, "gui_/monocoque"]) {
+      search: for (const folder of [...(this.scope ? [this.scope] : []), ...this.options.folders, "gui_/monocoque"]) {
         for (const candidate of names) {
           const file = resolveLocalizedPngPath(this.shared.library, `${folder}/${candidate}.png`);
           if (this.shared.library.canonicalCandidates(file).length > 0) {
@@ -201,7 +213,7 @@ export class BmlCanvas {
           }
         }
       }
-      this.textures.set(name, path);
+      this.textures.set(id, path);
     }
     return path ? this.images.get(path) : undefined;
   }
@@ -263,7 +275,11 @@ export class BmlCanvas {
         .map(item => item.name === "leftTopWH" && position?.length === 2
           ? { ...item, value: `${position.join(" ")} ${parent.width} ${parent.height}` } : item) }
       : node;
-    return V0(layout, parent, this.nodeFrame(node), image
+    const frame = this.nodeFrame(node);
+    if (attribute(layout, "frame") && !frame)
+      return V0({ ...layout, attributes: layout.attributes.filter(item => item.name !== "frame") },
+        parent, undefined, image) as Rect;
+    return V0(layout, parent, frame, image
       ? { image, width: image.width, height: image.height } : undefined) as Rect;
   }
 
@@ -332,7 +348,8 @@ export class BmlCanvas {
     hooks.after?.(node, name, rect);
     if (TEXT_NODES.has(node.name)) {
       const label = this.label(node, name, hooks);
-      if (label) this.drawLabel(node, label, frameName ? E9(this.nodeFrame(node) ?? this.frame(frameName)!, rect) : rect,
+      const frame = this.nodeFrame(node);
+      if (label) this.drawLabel(node, label, frame ? E9(frame, rect) : rect,
         button ? state : 0);
     }
     if (button) this.addButton(key, rect, button.label ?? this.label(node, name, hooks) ?? name,

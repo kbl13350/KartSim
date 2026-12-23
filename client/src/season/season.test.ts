@@ -23,13 +23,13 @@ test("inclusive release start and exclusive end in Beijing time", () => {
   );
 });
 test("pixel replay agrees with the server for uint32 wrap, missed and repeated grabs", () => {
-  const r = { level: 3, seed: 4294967294, key: "round", start: 0, end: 45000 };
-  const moves = [2, 5, 5, 3, 5, 8, 3].map((column, i) => ({ column, at: i * 1100 + 500 }));
+  const r = { level: 3, seed: 4294967294, key: "round", start: 0, end: 60000 };
+  const moves = [2, 5, 5, 3, 5, 8, 3].map((column, i) => ({ column, at: i * 1600 + 500 }));
   const replay = replayPixel(r, moves);
-  assert.equal(replay.score, 1020);
-  assert.deepEqual([...replay.taken], [0, 4, 10]);
+  assert.equal(replay.score, 1200);
+  assert.deepEqual([...replay.taken], [16, 20, 19, 21, 28, 36]);
   for (const move of [
-    { at: 45000, column: 4 },
+    { at: 60000, column: 4 },
     { at: 0, column: 3 },
     { at: 200, column: 9 },
     { at: 400, column: -1 },

@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/binary"
-	"fmt"
 
 	"kartsim/internal/data/season"
 )
@@ -26,13 +25,11 @@ func (s *Store) SeasonPulse(ctx context.Context, id string, now int64) (int, err
 		}
 		last := state.LastPulse
 		state.LastPulse = now
-		day := season.DayStart(now, 0)
-		if state.ReturnAt > 0 && season.Data.Back.Active(now) && state.ReturnDays < season.Data.Back.Days {
-			k := fmt.Sprintf("returnDay.%d", day)
-			if !state.Claimed[k] {
-				state.Claimed[k] = true
-				state.ReturnDays++
-			}
+		if err = t.offerPromise(); err != nil {
+			return err
+		}
+		if err = t.rollWishes(); err != nil {
+			return err
 		}
 		for _, event := range season.Data.Online {
 			start, end := event.Bounds(now)

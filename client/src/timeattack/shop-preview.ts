@@ -304,7 +304,7 @@ export interface ShopPreviewSnapshot {
  * colour 31, cards 32/61/7, item skin card 58, slot background 71, pet 21).
  */
 export const SHOP_PREVIEW_CATEGORIES: ReadonlySet<number> =
-  new Set([1, 3, 52, 9, 8, 11, 16, 26, 27, 2, 70, 4, 18, 20, 12, 31, 32, 61, 7, 58, 71, 21]);
+  new Set([1, 3, 52, 9, 8, 11, 16, 26, 27, 2, 70, 4, 18, 20, 12, 31, 32, 61, 7, 58, 71, 21, 23, 24, 28, 29, 34, 38, 49, 53, 56, 67, 78, 79]);
 
 /** Copies a cached snapshot into its own 2D canvas inside host. */
 export function presentShopSnapshot(snapshot: ShopPreviewSnapshot, host: HTMLElement): () => void {

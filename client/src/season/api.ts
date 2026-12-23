@@ -17,6 +17,9 @@ export type Task = Range & {
   pre?: number;
   target?: number;
   rule?: string;
+  shortcut?: number;
+  difficulty?: number;
+  retry?: boolean;
   emblem?: number;
   goal: number;
   stocks: number[];
@@ -77,7 +80,7 @@ export interface Catalog {
   rewards: Record<number, Reward>;
   tasks: Task[];
   pass: Range & { id: number; name: string; tracks: Track[]; days: PassQuest[][] };
-  back: Range & { id: number; days: number; offline: number };
+  back: Range & { id: number; days: number; offline: number; cost: Goods; stages: Stage[] };
   promises: Array<Range & { target: string; choices: Array<{ days: number; stages: Stage[] }> }>;
   attend: Range & { id: number; goals: number[]; stages: Stage[] };
   online: Timed[];
@@ -111,6 +114,12 @@ export interface SeasonAccount {
     onlineClaims: Record<number, number>;
     returnAt: number;
     returnDays: number;
+    wishes: {
+      day: number;
+      changed: number;
+      total: number;
+      cards?: { id: number; progress: number; complete: boolean; stock: number }[];
+    };
     promiseDays: number;
     promiseTarget: string;
     promiseAt: number;
@@ -125,6 +134,7 @@ export type Action = {
   key?: string;
   index?: number;
   price?: number;
+  stock?: number;
   moves?: PixelMove[];
   battle?: BattlePlan & { laps?: number; elapsedMs?: number; times?: number[] };
 };

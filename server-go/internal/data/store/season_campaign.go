@@ -2,9 +2,12 @@ package store
 
 import (
 	"fmt"
+	"kartsim/internal/data/economy"
 	"kartsim/internal/data/season"
 	"kartsim/internal/shared/apierr"
+	"kartsim/internal/shared/rewards"
 	"net/http"
+	"time"
 )
 
 type CampaignRun struct {
@@ -27,7 +30,7 @@ type CampaignInput struct {
 
 var errCampaignResult = apierr.New(http.StatusConflict, "INVALID_CAMPAIGN_RESULT")
 
-func (t *seasonTx) campaign(in SeasonAction, out *SeasonResult) error {
+func (t *seasonTx) campaign(in SeasonAction, l *ledger, out *SeasonResult) error {
 	b := in.Battle
 	if b == nil {
 		return errSeasonAction
@@ -92,6 +95,33 @@ func (t *seasonTx) campaign(in SeasonAction, out *SeasonResult) error {
 	s.Progress["campaign.finished"]++
 	out.Message = fmt.Sprintf("%s · %s · 第 %d 名 · 战斗积分 %+d（%d）", team.Title, verdict, rank, s.BP-before, s.BP)
 	out.Score = s.BP
+	// The difficulty captions specify +30% and +50%. Use the normal team
+	// race payout and the very same per-day cap as multiplayer settlements.
+	rate := []float64{1, 1.30, 1.50}[run.Difficulty]
+	winning := 2
+	if won {
+		winning = 1
+	}
+	reward := rewards.RaceRewards(rewards.RaceInput{Counted: 8, Mode: rewards.ModeTeam, WinningTeam: winning,
+		Racers: []rewards.Racer{{PlayerID: t.id, Rank: rank, Finished: true, Team: 1}}, Rates: rewards.Rates{Exp: rate, Lucci: rate}})[0]
+	day := rewards.BeijingDay(time.UnixMilli(t.now))
+	counter, err := l.lockDaily(day, DailyRace)
+	if err != nil {
+		return err
+	}
+	exp := rewards.CapDaily(counter.exp, reward.Exp, rewards.DailyRaceExpCap)
+	lucci := rewards.CapDaily(counter.lucci, reward.Lucci, rewards.DailyRaceLucciCap)
+	applied, _, err := l.addExp(exp, "campaign", run.Key, team.Title)
+	if err != nil {
+		return err
+	}
+	if _, err = l.add(economy.Lucci, lucci, "campaign", run.Key, team.Title); err != nil {
+		return err
+	}
+	if err = l.addDaily(day, DailyRace, exp, lucci); err != nil {
+		return err
+	}
+	out.Message += fmt.Sprintf(" · 经验 +%d 金币 +%d", applied, lucci)
 	signal := season.Signal{Kind: "campaign", Campaign: run.Team, Difficulty: run.Difficulty, Track: run.Track, Finished: true, Rank: rank, Won: won}
 	var active []season.Task
 	for _, task := range season.Data.Tasks {

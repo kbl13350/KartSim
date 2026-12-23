@@ -40,6 +40,8 @@ func TestCampaignTeamSettlement(t *testing.T) {
 	now++
 	input.Difficulty = 3
 	action("campaignStart", "", "INVALID_SEASON_ACTION")
+	previous := int64(store.DefaultStartingLucci)
+	var normal int64
 	for i, diff := range []int{0, 1, 2, 1, 2} {
 		input.Difficulty = diff
 		r := action("campaignStart", "", "")
@@ -58,7 +60,15 @@ func TestCampaignTeamSettlement(t *testing.T) {
 		if i == 0 {
 			input.Times[4] = 0
 		}
-		action("campaignEnd", key, "")
+		result := action("campaignEnd", key, "")
+		delta := result.Wallet.Lucci - previous
+		if delta <= 0 || i == 2 && delta <= normal {
+			t.Fatal("campaign payouts", delta, normal)
+		}
+		previous = result.Wallet.Lucci
+		if i == 1 {
+			normal = delta
+		}
 		action("campaignEnd", key, "INVALID_CAMPAIGN_RESULT")
 		view, err := s.SeasonView(ctx, id, now)
 		if err != nil || view.Tasks[2195] != min(int64(i), 3) || view.State.Progress["campaign.won"] != int64(i) || view.State.BP != i+5 || view.State.Campaign != nil {

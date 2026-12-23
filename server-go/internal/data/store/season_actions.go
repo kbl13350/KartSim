@@ -30,6 +30,7 @@ type SeasonAction struct {
 	Action    string         `json:"action"`
 	Key       string         `json:"key,omitempty"`
 	Index     int            `json:"index,omitempty"`
+	Stock     int            `json:"stock,omitempty"`
 	Price     int            `json:"price,omitempty"`
 	Battle    *CampaignInput `json:"battle,omitempty"`
 	Moves     []PixelMove    `json:"moves,omitempty"`
@@ -67,6 +68,14 @@ func (s *Store) SeasonView(ctx context.Context, id string, now int64) (SeasonVie
 		if err != nil {
 			return err
 		}
+		if t.state.ReturnAt > 0 && t.state.Wishes.Day < season.DayStart(now, 6) {
+			if err = t.rollWishes(); err != nil {
+				return err
+			}
+			if err = t.save(); err != nil {
+				return err
+			}
+		}
 		view = SeasonView{Now: now, Day: season.DayStart(now, 0), Week: quest.PeriodOf(quest.ResetWeekly, now).Start, Wallet: l.wallet, State: t.state,
 			Tasks: map[int]int64{}, Usage: map[string]int64{}, Holdings: map[string]int{}, Daily: make([]int64, 3)}
 		if err = tx.QueryRowContext(ctx, "SELECT created_at FROM accounts WHERE id=?", id).Scan(&view.CreatedAt); err != nil {
@@ -74,6 +83,9 @@ func (s *Store) SeasonView(ctx context.Context, id string, now int64) (SeasonVie
 		}
 		for _, q := range season.Data.Tasks {
 			view.Tasks[q.ID] = t.state.Progress[taskKey(q.ID, q.Reset, now)]
+		}
+		for _, c := range t.state.Wishes.Cards {
+			view.Tasks[c.ID] = c.Progress
 		}
 		for _, o := range season.Data.Offers {
 			view.Usage[o.ID] = t.state.Progress[seasonKey(o.ID, o.Reset, now)]
@@ -157,16 +169,18 @@ func (s *Store) SeasonAction(ctx context.Context, id string, now int64, in Seaso
 		switch in.Action {
 		case "exchange", "mix":
 			err = t.exchange(in, inv, &result)
-		case "activate", "level", "pass":
+		case "activate", "level", "pass", "passAll":
 			err = t.pass(in, inv, &result)
 		case "attend":
 			err = t.attend(&result)
+		case "wishChange", "wishClaim", "wishComplete":
+			err = t.wishAction(in, inv, &result)
 		case "promise", "checkin":
 			err = t.promise(in, &result)
 		case "online":
 			err = t.online(in, &result)
 		case "campaignStart", "campaignEnd":
-			err = t.campaign(in, &result)
+			err = t.campaign(in, l, &result)
 		case "pixelStart", "pixelEnd":
 			err = t.pixel(in, inv, &result)
 		default:
@@ -239,6 +253,30 @@ func (t *seasonTx) pass(in SeasonAction, inv *lotteryTx, result *SeasonResult) e
 	p := season.Data.Pass
 	if !p.Active(t.now) {
 		return errSeasonClosed
+	}
+	if in.Action == "passAll" {
+		for _, track := range p.Tracks {
+			if track.Kind == "premium" && !t.state.Premium || track.Kind == "special" && !t.state.Special {
+				continue
+			}
+			points := t.state.PassPoints
+			if track.Kind == "special" {
+				points = t.state.SpecialPoints
+			}
+			for _, stage := range track.Stages {
+				k := "pass." + track.Kind + "." + strconv.Itoa(stage.Level)
+				if stage.Points > points || t.state.Claimed[k] {
+					continue
+				}
+				t.state.Claimed[k] = true
+				result.Stocks = append(result.Stocks, stage.Stocks...)
+			}
+		}
+		if len(result.Stocks) == 0 {
+			return errSeasonClaimed
+		}
+		result.Message = "获得跑跑通行证奖励"
+		return nil
 	}
 	track := p.Track(in.Key)
 	if track == nil {
@@ -343,6 +381,7 @@ func (t *seasonTx) attend(result *SeasonResult) error {
 	result.Message = fmt.Sprintf("第 %d 次签到", stage.Level)
 	if s.Attendance > 0 && s.Attendance <= len(a.Goals) && s.Progress[fmt.Sprintf("distance.%d", s.LastVisit)] >= a.Goals[s.Attendance-1] {
 		result.Stocks = append(result.Stocks, stage.Upgrade...)
+		s.Claimed[fmt.Sprintf("attendUpgrade.%d", stage.Level)] = true
 		result.Message += " · 已升级"
 	}
 	s.LastVisit = day
@@ -350,7 +389,56 @@ func (t *seasonTx) attend(result *SeasonResult) error {
 	return nil
 }
 
+// Start the original 10-day default if the player leaves the first login
+// day without picking a duration. The voucher is issued on that first login.
+func (t *seasonTx) offerPromise() error {
+	s := &t.state
+	if s.PromiseDays > 0 || !season.Data.Back.Active(t.now) {
+		return nil
+	}
+	var created int64
+	if s.ReturnAt == 0 {
+		if err := t.tx.QueryRowContext(t.ctx, "SELECT created_at FROM accounts WHERE id=?", t.id).Scan(&created); err != nil {
+			return err
+		}
+	}
+	for _, p := range season.Data.Promises {
+		if !p.Active(t.now) || p.Target == "return" && s.ReturnAt == 0 || p.Target == "newbie" && !p.Active(created) {
+			continue
+		}
+		start := s.ReturnAt
+		if p.Target == "newbie" {
+			start = created
+		}
+		if start <= 0 || start > t.now {
+			continue
+		}
+		if !s.Claimed["promise.welcome"] {
+			if err := t.award("season", "初次约定凭证", season.Data.PromiseWelcome); err != nil {
+				return err
+			}
+			s.Claimed["promise.welcome"] = true
+		}
+		next := season.DayStart(start, 0) + season.Day
+		if next <= t.now {
+			for _, c := range p.Choices {
+				if len(c.Stages) == 10 {
+					s.PromiseDays = 10
+					s.PromiseTarget = p.Target
+					s.PromiseAt = next
+					break
+				}
+			}
+		}
+		break
+	}
+	return nil
+}
+
 func (t *seasonTx) promise(in SeasonAction, result *SeasonResult) error {
+	if err := t.offerPromise(); err != nil {
+		return err
+	}
 	s := &t.state
 	var created int64
 	if err := t.tx.QueryRowContext(t.ctx, "SELECT created_at FROM accounts WHERE id=?", t.id).Scan(&created); err != nil {

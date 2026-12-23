@@ -14,6 +14,24 @@ func TestSeasonHTTP(t *testing.T) {
 	h.post("/api/season/pulse", nil, nil).expect(t, http.StatusUnauthorized, "LOGIN_REQUIRED")
 	_, _, token := h.messengerUser()
 	headers := bearerHeader(token)
+	var missions struct{ Quests []questJSON }
+	h.get("/api/quests", headers).expect(t, 200, "").json(t, &missions)
+	seen, active := map[int]bool{}, 0
+	for _, q := range missions.Quests {
+		if seen[q.ID] {
+			t.Fatal("duplicate quest", q.ID)
+		}
+		seen[q.ID] = true
+		if q.ID >= 2178 && q.ID <= 2211 {
+			if q.PeriodEnd <= q.PeriodStart || len(q.Rewards) == 0 {
+				t.Fatal(q)
+			}
+			active++
+		}
+	}
+	if active == 0 || !seen[9301] {
+		t.Fatal("missing quests", seen)
+	}
 	h.post("/api/season/pulse", nil, headers).expect(t, http.StatusOK, "")
 	h.post("/api/season/action", map[string]any{"action": "attend"}, headers).expect(t, 400, "INVALID_REQUEST_ID")
 	action := map[string]any{"action": "attend", "requestId": newUUID()}

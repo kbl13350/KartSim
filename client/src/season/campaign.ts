@@ -16,7 +16,7 @@ import {
   type SeasonApi,
 } from "./api";
 
-const playerTeam: BattleRider[] = [
+export const playerTeam: BattleRider[] = [
   { name: "宝宝", character: 1, kart: 1644, dye: 1, color: 1 },
   { name: "皮蛋", character: 2, kart: 1645, dye: 1, color: 1 },
   { name: "黑妞", character: 3, kart: 1644, dye: 1, color: 1 },
