@@ -95,6 +95,8 @@ export const FEATURES: Readonly<Record<string, FeatureNeed>> = {
   club: { title: "俱乐部", required: ["stage_clubMain.rho", "stage_clubList.rho"], background: ["club"] },
   lottery: { title: "活动", required: ["stage_treasureHunt.rho", "stage_gachaUse.rho"],
     background: ["activities"] },
+  bingo: { title: "BINGO2", required: ["dialog.rho", "stage_gachaUse.rho"],
+    background: ["activities"] },
 };
 
 let nextJobId = 0;

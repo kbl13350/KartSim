@@ -89,6 +89,10 @@ export function stopMessage(result: Pick<DrawResult, "stopped" | "draws">): stri
       return tr("抽到了已永久持有的「{0}」，本次未消耗道具，请重新尝试。", { "0": name });
     case "LOTTERY_EMPTY":
       return tr("这个抽奖道具目前没有可抽取的奖励。");
+    case "BINGO_COMPLETE":
+      return tr("BINGO面板已完成，请领取奖励。");
+    case "BINGO_MILEAGE_READY":
+      return tr("积分已达标，请领取积分奖励。");
     default:
       return tr("已停止（{0}）。", { "0": stopped.code });
   }

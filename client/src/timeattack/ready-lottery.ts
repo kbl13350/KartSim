@@ -11,7 +11,7 @@ import { LotteryApi } from "../lottery/lottery-api";
 import type { LotteryScreenOptions } from "../lottery/lottery-shell";
 import { createItemPictures } from "./shop-preview";
 
-export type LotteryScreen = "treasureHunt" | "gacha";
+export type LotteryScreen = "treasureHunt" | "gacha" | "bingo";
 
 export interface ReadyLotteryController {
   host: {
@@ -31,6 +31,7 @@ type Opener = (options: LotteryScreenOptions, itemId?: number) => Promise<{ clos
 const openers: Record<LotteryScreen, () => Promise<Opener>> = {
   treasureHunt: async () => (await import("../lottery/treasure-hunt-view")).openTreasureHunt,
   gacha: async () => (await import("../lottery/gacha-view")).openGacha,
+  bingo: async () => (await import("../lottery/bingo-view")).openBingo,
 };
 
 function report(controller: ReadyLotteryController, message: string): void {
@@ -56,7 +57,7 @@ export async function openReadyLottery(controller: ReadyLotteryController, scree
     pictures = undefined;
   };
   try {
-    await ensureFeatureResources(controller.host.root, "lottery");
+    await ensureFeatureResources(controller.host.root, screen === "bingo" ? "bingo" : "lottery");
     if (controller.disposed) return;
     try { pictures = createItemPictures(library); } catch { pictures = undefined; }
     const open = await openers[screen]();
@@ -85,7 +86,7 @@ export async function openReadyLottery(controller: ReadyLotteryController, scree
     };
   } catch (error) {
     release();
-    report(controller, `${screen === "treasureHunt" ? tr("寻宝活动") : tr("精品道具场")}：${
+    report(controller, `${screen === "treasureHunt" ? tr("寻宝活动") : screen === "bingo" ? "BINGO2" : tr("精品道具场")}：${
       error instanceof Error ? error.message : String(error)}`);
   } finally {
     controller.lotteryOpening = false;

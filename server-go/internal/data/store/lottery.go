@@ -38,6 +38,8 @@ type BoxOpening struct {
 	Rewards []BoxReward     `json:"rewards"`
 	Left    int             `json:"left"`  // boxes of this kind left
 	Items   []InventoryItem `json:"items"` // the inventory rows changed
+	Bingo   *BingoProgress  `json:"bingo,omitempty"`
+	Prizes  []Draw          `json:"prizes,omitempty"`
 }
 
 // OpenBox opens one box (category 24, item boxID); roll draws uniform
@@ -74,6 +76,16 @@ func (s *Store) OpenBox(ctx context.Context, data *lottery.Data, accountID strin
 		}
 		if box.RpLimit > 0 && l.exp < int64(box.RpLimit) {
 			return errBoxRpLimit
+		}
+		var bingo *BingoProgress
+		bingoTx := newLotteryTx(l, data)
+		if data.IsBingoItem(boxID) {
+			if bingo, err = bingoTx.loadBingo(intRand(roll)); err != nil {
+				return err
+			}
+			if err := bingoReadinessError(bingo, data); err != nil {
+				return err
+			}
 		}
 		if box.Key > 0 {
 			if _, err := consumeItem(ctx, tx, accountID, lottery.Category, box.Key, 1, now); err != nil {
@@ -115,6 +127,12 @@ func (s *Store) OpenBox(ctx context.Context, data *lottery.Data, accountID strin
 			return err
 		}
 		result.Items = append(result.Items, left)
+		if bingo != nil {
+			if _, result.Prizes, err = bingoTx.advanceBingo(bingo, boxID, intRand(roll), requestID+":bingo"); err != nil {
+				return err
+			}
+			result.Bingo = bingo
+		}
 		encoded, err := json.Marshal(result)
 		if err != nil {
 			return err

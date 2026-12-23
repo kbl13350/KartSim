@@ -14,6 +14,7 @@ import (
 const (
 	ActivityTreasureHunt = "treasureHunt" // the 寻宝 board
 	ActivityGacha        = "gacha"        // the 精品道具场 as a whole
+	ActivityBingo        = "bingo"        // the current Bingo2 boards
 	lotteryPrefix        = "lottery:"     // one lottery item: "lottery:<itemId>"
 )
 
@@ -25,6 +26,8 @@ func LotteryActivity(itemID int) string { return lotteryPrefix + strconv.Itoa(it
 func (d *Data) ParseActivity(activity string) (lotteryItem int, err error) {
 	switch {
 	case activity == ActivityTreasureHunt || activity == ActivityGacha:
+		return 0, nil
+	case activity == ActivityBingo && d.Bingo != nil:
 		return 0, nil
 	case strings.HasPrefix(activity, lotteryPrefix):
 		id, err := strconv.Atoi(strings.TrimPrefix(activity, lotteryPrefix))
@@ -39,6 +42,15 @@ func (d *Data) ParseActivity(activity string) (lotteryItem int, err error) {
 
 // DailyItemCount is the daily free count of each default material.
 const DailyItemCount = 5
+
+// DailyActivity keeps the current Bingo and legacy gacha entry point on one
+// free-material allowance. Existing gacha claims remain valid after migration.
+func DailyActivity(activity string) string {
+	if activity == ActivityBingo {
+		return ActivityGacha
+	}
+	return activity
+}
 
 // Built-in daily free items of the 精品道具场: [活动]光明骑士幸运宝石 and the
 // 幸运车胎 every use of it needs (the latest original [活动] gacha).
@@ -60,6 +72,17 @@ func (d *Data) DefaultDaily(activity string) []StockItem {
 		keys = []ItemKey{{MaterialCategory, magnifier}, {MaterialCategory, hunt.OtherMaterial}}
 	case ActivityGacha:
 		keys = defaultGachaDaily
+	case ActivityBingo:
+		if d.Bingo != nil {
+			id := d.Bingo.EventItemID
+			if id == 0 {
+				id = d.Bingo.LotteryItemID
+			}
+			keys = append(keys, ItemKey{Category, id})
+			if row := d.lotteries[id]; row != nil && row.Key > 0 {
+				keys = append(keys, ItemKey{Category, row.Key})
+			}
+		}
 	}
 	items := []StockItem{}
 	for _, key := range keys {

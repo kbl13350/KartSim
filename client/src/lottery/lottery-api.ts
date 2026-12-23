@@ -170,6 +170,12 @@ export interface LotteryItemName {
 }
 
 const MESSAGES: Record<string, string> = {
+  BINGO_UNAVAILABLE: tr("BINGO活动暂未开放。"),
+  BINGO_BOARD_LOCKED: tr("当前面板已有进度，请先完成面板或领取积分奖励。"),
+  BINGO_NOT_READY: tr("当前尚未达到领奖条件。"),
+  INVALID_BINGO_SET: tr("找不到这个BINGO面板。"),
+  BINGO_COMPLETE: tr("BINGO面板已完成，请领取奖励。"),
+  BINGO_MILEAGE_READY: tr("积分已达标，请领取积分奖励。"),
   LOTTERY_CLOSED: tr("活动当前未开放。"),
   LOTTERY_NOT_FOUND: tr("找不到这个抽奖道具。"),
   PACK_NOT_FOUND: tr("该礼包已下架。"),
@@ -286,6 +292,10 @@ function ownedRef(value: unknown): OwnedItemRef {
   return { category: int(body.category, "材料分类"), itemId: int(body.itemId, "材料编号"),
     name: text(body.name, "材料名称"), owned: int(body.owned ?? 0, "材料数量") };
 }
+
+/** Shared response fields used by the Bingo activity. */
+export { activity as parseLotteryActivity, packs as parseLotteryPacks,
+  daily as parseLotteryDaily, ownedRef as parseOwnedItemRef };
 
 const RARITIES = new Set(["normal", "rare", "epic", "unique", "legend", "special", "ultimate"]);
 
@@ -443,7 +453,7 @@ export class LotteryApi {
     return { wallet: wallet(body.wallet), items: items(body.items), purchaseId: int(body.purchaseId, "购买编号") };
   }
 
-  async claimDaily(activity: "treasureHunt" | "gacha"): Promise<DailyResult> {
+  async claimDaily(activity: "treasureHunt" | "gacha" | "bingo"): Promise<DailyResult> {
     const body = record(await this.post("/api/lottery/daily", { activity }), "每日免费");
     return { wallet: wallet(body.wallet), items: items(body.items) };
   }

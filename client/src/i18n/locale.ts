@@ -7,6 +7,7 @@ import { singlePlayerTranslations } from "./catalogs/single-player";
 import { cityTranslations } from "./catalogs/city";
 import { editorTranslations } from "./catalogs/editor";
 import { accountTranslations } from "./catalogs/account";
+import { bingoTranslations } from "./catalogs/bingo";
 
 export type GameLocale = "zh-CN" | "en" | "ko";
 
@@ -38,6 +39,7 @@ export function setGameLocale(locale: GameLocale): void {
 
 const translations: Record<string, readonly [string, string]> = {
   ...accountTranslations,
+  ...bingoTranslations,
   ...lobbyTranslations,
   ...taskbarTranslations,
   ...resourcesSettingsTranslations,

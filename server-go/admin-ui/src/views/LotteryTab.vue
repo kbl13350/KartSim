@@ -11,7 +11,7 @@ import { formatTime, parseBeijing, toBeijingString } from '../utils/time'
 import { confirmAction, showError } from '../utils/ui'
 
 // 抽奖活动 (LOTTERY.md 5): GET /api/admin/lottery lists the treasure hunt,
-// the 精品道具场 switch, the lotteries packs sell and every customised
+// 精品道具场, BINGO2, the lotteries packs sell and every customised
 // lottery; PUT /api/admin/lottery {activity, enabled, start?, end?, daily?}
 // saves one, {activity, reset: true} restores its default.
 
@@ -179,7 +179,7 @@ async function reset() {
 <template>
   <el-card shadow="never" class="page-card">
     <p class="page-note">
-      没有自定义设置的活动一直开放（不按原版日期）。“精品道具场”的开关作用于所有扭蛋；单个扭蛋可另行关闭或设置时段。每日免费道具每个北京日领取一次。
+      没有自定义设置的活动一直开放（不按原版日期）。寻宝、精品道具场和 BINGO2 可分别设置；单个扭蛋可另行关闭或设置时段。每日免费道具每个北京日领取一次。
     </p>
     <div class="toolbar">
       <el-select v-model="pick" filterable clearable placeholder="选择其他扭蛋进行设置" class="pick">

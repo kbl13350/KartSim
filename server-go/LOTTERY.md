@@ -1,4 +1,4 @@
-# 抽奖：寻宝活动与精品道具场（通用扭蛋）
+# 抽奖：寻宝、精品道具场与 BINGO2
 
 本文是抽奖功能的约定，补充 `ECONOMY.md`。抽奖结果、材料数量、保底进度都以**数据服务**为准；浏览器只显示。
 
@@ -19,6 +19,7 @@
 - `lotteries`：`zeta_/cn/lottery/lottery.xml` 中每个以 24 类道具为 id 的抽奖（210 个）。`sets` 为 rewardList 引用的奖池，**每次使用从每个奖池各抽一件**（原版“可获得共6种道具”的礼盒即 6 个奖池）。`key` 为 `needOther`：每次使用另外消耗 1 个的钥匙道具（幸运车胎、变形齿轮）；`clientNeedOther` 只是客户端显示用的道具，不消耗。`start`/`end` 是原版期限，只作参考。
 - `rewardSets`：奖池，`weight` 为原版 `prob`（0 永不抽中），`notice` 为原版 `needToNotice`（精品道具），`summary` 为“可获得道具”列表的顺序。
 - `mileage`：`lotteryMileage.xml` 中类型为 lottery 的保底（目前只有启程加速箱 24:1233：500 次必得）。`eventItemId` 是不累计保底的 [活动] 版本。
+- `bingo`：`bingoGacha.xml`、`bingoGachaSet.xml` 与 `lotteryMileage.xml` 的当前 `bingoSet` 活动；保留 event、普通/活动宝石、25 项概率表、5 套最终奖励、两级连线奖池及各套积分门槛。号码变更表只保留数据，不开启已过期的旧道具功能（见第 10 节）。
 - `treasureHunts`：`treasureHunt.xml` 的寻宝表（夏日主题，174 项）。`summary` 1–9 为九个格子，`acquireCount` 为保底次数（750/450/150/50）。材料：`material` 海洋寻宝放大镜（34:883）、`eventMaterial` [活动]海洋寻宝放大镜（34:884）、`otherMaterial` 幸运藏宝图（34:834）。
 - `packs`：stock.kml 中正在出售、含抽奖道具或寻宝材料、或只含钥匙道具的原版礼包（465 个；规则同商店报价，但允许多物品礼包；含 `setEventTemp` 钩子、一天一次、特殊限制的除外）。
 - `stocks`：上面引用的全部 stock 及其物品（数量、天数，0 为永久）。
@@ -41,7 +42,7 @@
 
 ## 5. 活动开关（`lottery_activities`）
 
-活动 id：`treasureHunt`（寻宝）、`gacha`（精品道具场整体）、`lottery:<道具id>`（单个扭蛋；需要 `gacha` 与它自己都开放）。没有设置行时一直开放、用默认每日道具。管理员可设 `enabled`、`start`/`end`（Unix 毫秒，[start, end)）以及 `treasureHunt`/`gacha` 的每日道具（最多 8 种，数量 1–1000，天数 0–365）。礼包只在它出售的东西所属活动开放时可买。
+活动 id：`treasureHunt`（寻宝）、`gacha`（精品道具场整体）、`bingo`（BINGO2）、`lottery:<道具id>`（单个扭蛋）。普通扭蛋需要 `gacha` 与单品都开放；当前 Bingo 宝石需要 `bingo` 与单品都开放，无论从 Bingo、精品道具还是“我的物品”入口使用。没有设置行时一直开放、用默认每日道具。管理员可设 `enabled`、`start`/`end`（Unix 毫秒，[start, end)）以及 `treasureHunt`/`gacha`/`bingo` 的每日道具（最多 8 种，数量 1–1000，天数 0–365）。礼包只在它出售的东西所属活动开放时可买。
 
 ## 6. 接口（都需要 Bearer 会话；POST 套账号写入限流）
 
@@ -54,19 +55,20 @@
 | `GET /api/lottery/gacha/{itemId}` | `{lottery{itemId,name,caption,desc,effect,dialog,sets,rewards}, activity, owned, key?, summary:[{stockId,notice,items}], mileage?{points,event,prizes:[{points,items}]}, packs, daily}`；未知 404 `LOTTERY_NOT_FOUND` |
 | `POST /api/lottery/gacha/draw` | `{requestId, itemId, count: 1..10}` → 同寻宝结果（另有 `prizes` 为保底奖励，`draws[].notice`） |
 | `POST /api/lottery/packs/buy` | `{requestId, stockId, expectedPrice?, expectedCurrency?}` → `{wallet, items, purchaseId}`；错误同商店购买（`PRICE_CHANGED`、`EXP_REQUIRED`、`INSUFFICIENT_FUNDS`、`REQUEST_ID_CONFLICT`），另有 404 `PACK_NOT_FOUND`、403 `LOTTERY_CLOSED`。写入 `purchases`（`offer_id` = `p<stockId>`）与 `wallet_ledger`（原因 `purchase`，计入商城累计消费） |
-| `POST /api/lottery/daily` | `{activity: "treasureHunt"\|"gacha"}` → `{items, wallet}`；当天已领 409 `ALREADY_CLAIMED`，没有道具 409 `NOTHING_TO_CLAIM` |
+| `POST /api/lottery/daily` | `{activity: "treasureHunt"\|"gacha"\|"bingo"}` → `{items, wallet}`；当天已领 409 `ALREADY_CLAIMED`，没有道具 409 `NOTHING_TO_CLAIM`；`gacha` 与 `bingo` 共用当天领取额度 |
 | `GET /api/admin/lottery` | 管理员：`{activities:[…], lotteries:[{itemId,name}], serverTime}` |
 | `PUT /api/admin/lottery` | 管理员：`{activity, enabled, start?, end?, daily?}` 保存，或 `{activity, reset:true}` 恢复默认 |
 
 抽奖请求以 `requestId` 幂等（`lottery_draws` 保存结果，同一 id 重放返回原结果；类型、对象或次数不同 409 `REQUEST_ID_CONFLICT`）；一次也没抽成的请求不保存，可用同一 id 重试。货币道具的流水原因为 `lottery`（每日免费为 `lotterydaily`）。
 
-## 7. 存储（schema v8）
+## 7. 存储（抽奖基础 v8，Bingo 面板 v29）
 
 ```
-lottery_draws(account_id, request_id, kind 'treasure'|'gacha', ref, count, result_json, created_at, PK(account_id, request_id))
+lottery_draws(account_id, request_id, kind 'treasure'|'gacha'|'bingo-select'|'bingo-board'|'bingo-mileage', ref, count, result_json, created_at, PK(account_id, request_id))
 lottery_counters(account_id, counter, value, updated_at, PK(account_id, counter))   -- hunt:<id>:<stockId> / mileage:<itemId>
 lottery_daily(account_id, activity, day, created_at, PK(account_id, activity, day))
 lottery_activities(activity PK, enabled, start_at NULL, end_at NULL, daily_json NULL, updated_by, updated_at)
+bingo_boards(account_id, event_id, state_json, updated_at, PK(account_id, event_id))
 ```
 
 材料用完后库存行保留在数量 0（道具图鉴仍算收藏过），`GET /api/inventory` 不再列出数量为 0 的行。
@@ -80,3 +82,75 @@ lottery_activities(activity PK, enabled, start_at NULL, end_at NULL, daily_json 
 - 大厅右侧“活动”面板（原版 mq 大厅 `eventmenu_pop`，按钮图 `stage_/mainMenu` 的 `event_thg_0x`、`limitedGacha_0x`）：寻宝活动、精品道具。
 - 两个界面按原版 BML（运行时从资源库读取 `stage_window@zz`）用商店的 BML 组件渲染在 1080 高的虚拟屏幕上，全屏覆盖（含任务栏），Esc 或右上角关闭。原版 3D 场景（格子特效、扭蛋机背景、道具模型）用原版 2D 贴图代替：结果光效 `아이템출현광원_<稀有度>`、扭蛋背景 `통합가챠BG_<尺寸>`，道具图片用商店的车库快照。
 - 代码：`client/src/lottery/`（`lottery-api.ts` 接口与校验，`treasure-hunt-view.ts`，`gacha-view.ts`，`lottery-shell.ts` 共用的全屏舞台、对话框与“兑换”窗口），入口 `client/src/timeattack/ready-lottery.ts`。
+
+## 10. BINGO2（2026-10-16）
+
+### 原版资源确认的规则
+
+当前 `eventId = 16`，普通宝石为 `24:1241`，活动宝石为 `24:1242`，每次都消耗 `24:862` 幸运车胎。面板 5×5，横排 5 条、竖排 5 条、对角线 2 条，共 12 条连线奖励；全部 25 格激活后可领取最终奖励。
+
+| setId | 最终 stockId | 奖励 | 积分门槛 |
+| --- | --- | --- | --- |
+| 1 | 32337 | 光明骑士迅 | 900 |
+| 2 | 32338 | 音律迅 | 600 |
+| 3 | 30415 | 黑骑士迅 | 900 |
+| 4 | 30416 | 海德拉迅 | 600 |
+| 5 | 30132 | 超负荷稀有部件迅 | 400 |
+
+积分由 5 套面板共享，普通宝石成功使用一次加 1 分，活动宝石不加分。任一号码激活后不能换最终奖励，直到领取并重置面板。集齐面板领取只重置面板、保留积分；通过积分领取则同时把积分清零。连抽遇到面板完成或当前奖励积分达标立即停止，不自动领奖。未命中任何格时允许选择其他奖励；重复选择当前奖励不重洗面板。
+
+每日默认发活动宝石 ×5、车胎 ×5。Bingo 与原精品道具入口共用一个北京日领取额度，实际继续使用 `lottery_daily.activity = gacha`，迁移前已经领过的玩家不能再领一份。管理员可分别配置两入口的赠品，但每天只能从其中一个入口领取一次。
+
+### 明确属于本项目的兼容规则
+
+客户端资源没有原服务端抽号算法，也没有解释两级奖池如何分配到 12 条线。以下规则已实现并测试，但不声称是官方算法：
+
+- 根据原版 `White_1..50` / `Red_1..50` 资源，面板从 1–50 无放回抽 25 个不同号码。
+- 用已激活格数 `n` 索引原表 `duplicateProbs[n]`，将值除以 10000 作为抽到新未激活格的概率；命中时在未激活格中均匀抽取，未命中时在已激活号码与板外号码中均匀抽取。表名本身不足以证明该概率语义，故保留本条明确说明。
+- 创建面板时，10 条横/竖线从 `level2` 按原权重抽奖励，两条对角线从 `level1` 抽奖励；各线独立抽取，可重复。奖品在面板创建时确定并持久化，刷新不会重抽。
+- 连线自动发奖且每轮每条线最多一次；连线或最终奖已永久拥有、或叠加后超出库存数量上限时，整组奖替换为该套 `replaceStockId = 10775`（30 酷币）。普通宝石本身的抽奖继续沿用第 4 节的已拥有则停止规则。
+- 当前 CN 主窗口已没有换号按钮。旧字符串和概率表仍保留，但换号卡 `23:30027` 的原说明已于 2017 年到期，且当前表没有有效道具引用，因此本次不开放换号、付费换板或换礼物卡操作。
+
+### 接口和幂等
+
+所有接口都需要 Bearer 会话，写入使用现有账号限流和 UUID 请求 ID。
+
+| 接口 | 请求 / 返回 |
+| --- | --- |
+| `GET /api/lottery/bingo` | 返回下述 `BingoState`；首次打开为账号创建面板，后续读取同一面板 |
+| `POST /api/lottery/bingo/select` | `{requestId,setId}` → `BingoResult` |
+| `POST /api/lottery/bingo/draw` | `{requestId,itemId,count:1\|10}` → `BingoResult`，只接受当前普通/活动宝石 |
+| `POST /api/lottery/bingo/claim` | `{requestId,mode:"board"\|"mileage"}` → `BingoResult` |
+
+```ts
+type BingoState = {
+  activity: { open: boolean; enabled: boolean; start: number | null; end: number | null };
+  eventId: number; setId: number; points: number;
+  sets: { id: number; mileagePoints: number; rewards: DrawnItem[] }[];
+  board: {
+    round: number;
+    cells: { index: number; number: number; marked: boolean }[];
+    lines: { index: number; cells: number[]; stockId: number; rewards: DrawnItem[];
+             complete: boolean; rewarded: boolean }[];
+    completedLines: number[]; rewardedLines: number[];
+    lastNumber: number | null; complete: boolean;
+  };
+  canSelect: boolean; canClaimMileage: boolean;
+  materials: { regular: ItemRef; event: ItemRef; key: ItemRef };
+  packs: Pack[]; daily: Daily; serverTime: number;
+};
+type BingoResult = {
+  bingo: BingoState;
+  draws: (Draw & { bingo?: { number: number; duplicate: boolean; lines: number[] } })[];
+  prizes: Draw[]; wallet: Wallet; holdings: Record<string, number>;
+  stopped?: { code: string; item?: DrawnItem };
+};
+```
+
+格索引为 0–24，线索引 0–4 为行、5–9 为列、10–11 为对角线；`duplicate` 表示此次未激活新格（包括板外号码）。所有数组即便为空也返回 `[]`；未抽号的 `lastNumber` 为 `null`。`DrawnItem`、`Draw`、`ItemRef`、`Pack`、`Daily`、`Wallet` 延续现有抽奖接口格式。
+
+错误包括 `BINGO_UNAVAILABLE`、`INVALID_BINGO_SET`、`INVALID_BINGO_MODE`、`BINGO_BOARD_LOCKED`、`BINGO_NOT_READY`，另沿用登录、活动关闭、请求 ID 和次数校验。连抽停止原因在 `stopped.code`：`BINGO_COMPLETE`、`BINGO_MILEAGE_READY`、`INSUFFICIENT_ITEMS`、`ALREADY_OWNED`、`LOTTERY_EMPTY`。
+
+卡片、材料扣除、连线/最终发奖、积分和请求结果在同一账号钱包锁及 MySQL 事务中提交。选板与领奖即使没有普通抽奖也保存幂等记录；同一个请求在重置后重放仍返回第一次的面板快照，不再发奖或修改现存卡片。无一次成功抽取的 draw 保留既有“可重试、不保存”规则。
+
+旧 `POST /api/lottery/gacha/draw` 与 `POST /api/inventory/open` 使用当前 Bingo 宝石时，在实际成功消耗的同一事务里推进同一面板和积分。旧开箱仍保留第 8 节的原日期、奖池合并与重抽规则；不能绕过 Bingo 关闭、全盘完成和积分达标的限制。管理记录可筛选 `bingo-select`、`bingo-board`、`bingo-mileage`；宝石抽取继续记录为 `gacha`。

@@ -157,7 +157,13 @@ export function antiCheatAction(action: string | null | undefined): { label: str
   return (action && antiCheatActions[action]) || { label: text(action), type: 'info' }
 }
 
-export const drawKindNames: Record<string, string> = { treasure: '寻宝', gacha: '精品道具场' }
+export const drawKindNames: Record<string, string> = {
+  treasure: '寻宝',
+  gacha: '精品道具场',
+  'bingo-select': 'BINGO2 换面板',
+  'bingo-board': 'BINGO2 面板领奖',
+  'bingo-mileage': 'BINGO2 积分领奖',
+}
 
 export function drawKindName(kind: string | null | undefined): string {
   return kind ? drawKindNames[kind] ?? kind : '—'

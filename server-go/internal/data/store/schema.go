@@ -990,6 +990,17 @@ var migrations = []migration{
 	}, indexes: []tableIndex{
 		{table: "ai_runs", name: "idx_ai_run_input", columns: "input_hash"},
 	}},
+	// Bingo2 progress is shared by all entry points and serialized with the wallet.
+	{version: 29, statements: []string{
+		`CREATE TABLE IF NOT EXISTS bingo_boards (
+			account_id CHAR(36) ` + idColumn + ` NOT NULL,
+			event_id INT NOT NULL,
+			state_json MEDIUMTEXT NOT NULL,
+			updated_at BIGINT NOT NULL,
+			PRIMARY KEY (account_id, event_id),
+			CONSTRAINT fk_bingo_boards_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+		) ` + tableTail,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

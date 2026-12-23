@@ -156,12 +156,27 @@ func (a *API) drawSummary(row store.LotteryDrawRow) (string, any) {
 			pity = append(pity, gotItem{a.named(item.Name, item.Category, item.ItemID), item.Count, item.Days})
 		}
 	}
+	if result.Bingo != nil {
+		switch row.Kind {
+		case "bingo-select":
+			summary = fmt.Sprintf("BINGO2 选择第 %d 套奖励", result.Bingo.SetID)
+		case "bingo-board":
+			summary = "BINGO2 全盘领奖"
+		case "bingo-mileage":
+			summary = "BINGO2 积分领奖"
+		}
+	}
 	if len(pity) > 0 {
-		summary += "；保底奖励：" + summarizeItems(pity)
+		label := "；保底奖励："
+		if result.Bingo != nil {
+			label = "；Bingo 奖励："
+		}
+		summary += label + summarizeItems(pity)
 	}
 	if result.Stopped != nil {
 		reason, known := map[string]string{store.StopInsufficient: "材料不足", store.StopOwned: "抽到已永久拥有的物品",
-			store.StopEmpty: "没有可抽的物品"}[result.Stopped.Code]
+			store.StopEmpty: "没有可抽的物品", "BINGO_COMPLETE": "Bingo 面板已完成",
+			"BINGO_MILEAGE_READY": "Bingo 积分已达标"}[result.Stopped.Code]
 		if !known {
 			reason = result.Stopped.Code
 		}

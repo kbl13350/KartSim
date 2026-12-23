@@ -252,6 +252,15 @@ func (a *API) openBox(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if a.lottery.IsBingoItem(request.ItemID) {
+		stored, err := a.lotterySettings(r.Context())
+		if err != nil {
+			return err
+		}
+		if !a.lotteryOpen(stored, request.ItemID, a.nowMillis()) {
+			return errLotteryClosed
+		}
+	}
 	if err := a.accountWrite(r.Context(), account.ID); err != nil {
 		return err
 	}

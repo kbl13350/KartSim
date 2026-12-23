@@ -187,6 +187,7 @@ type Data struct {
 	Packs         []Pack         `json:"packs"`
 	Stocks        []Stock        `json:"stocks"`
 	Items         []ItemInfo     `json:"items"`
+	Bingo         *Bingo         `json:"bingo,omitempty"`
 
 	lotteries map[int]*Lottery
 	sets      map[int]*RewardSet
@@ -357,6 +358,11 @@ func (d *Data) index() error {
 				seen[item.Key()] = true
 				d.packsByItem[item.Key()] = append(d.packsByItem[item.Key()], pack)
 			}
+		}
+	}
+	if d.Bingo != nil {
+		if err := d.Bingo.prepare(d); err != nil {
+			return fmt.Errorf("bingo: %w", err)
 		}
 	}
 	return nil

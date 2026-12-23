@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"kartsim/internal/data/economy"
 	"kartsim/internal/data/store"
@@ -262,7 +263,8 @@ func (a *API) adminLotteryDraws(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var filter store.DrawFilter
-	if filter.Kind, err = oneOfParam(r, "kind", store.DrawTreasure, store.DrawGacha); err != nil {
+	if filter.Kind, err = oneOfParam(r, "kind", store.DrawTreasure, store.DrawGacha,
+		"bingo-select", "bingo-board", "bingo-mileage"); err != nil {
 		return err
 	}
 	var matched bool
@@ -281,6 +283,8 @@ func (a *API) adminLotteryDraws(w http.ResponseWriter, r *http.Request) error {
 		refName := "寻宝"
 		if row.Kind == store.DrawGacha {
 			refName = a.lotteryName(row.Ref)
+		} else if strings.HasPrefix(row.Kind, "bingo-") {
+			refName = "BINGO2"
 		}
 		items[i] = lotteryDrawRowJSON{At: row.At, RequestID: row.RequestID, AccountID: row.AccountID,
 			Username: row.Username, Nickname: row.Nickname, Kind: row.Kind, Ref: row.Ref, RefName: refName,

@@ -73,7 +73,8 @@ type Draw struct {
 	Pity   bool   `json:"pity,omitempty"`
 	Event  bool   `json:"event,omitempty"`
 	// Notice marks a premium win (lottery.xml needToNotice).
-	Notice bool `json:"notice,omitempty"`
+	Notice bool       `json:"notice,omitempty"`
+	Bingo  *BingoStep `json:"bingo,omitempty"`
 }
 
 // DrawStop says why a request made fewer uses than asked.
@@ -95,6 +96,7 @@ type DrawResult struct {
 	Holdings map[string]int `json:"holdings"`
 	// Counters are the 保底 counters after the request.
 	Counters map[string]int64 `json:"counters"`
+	Bingo    *BingoProgress   `json:"bingo,omitempty"`
 }
 
 // holding is an inventory row of an item as read under its lock.
@@ -525,7 +527,20 @@ func (s *Store) Gacha(ctx context.Context, in GachaDraw) (DrawResult, error) {
 			return err
 		}
 		t := newLotteryTx(l, in.Data)
+		var bingo *BingoProgress
+		if in.Data.IsBingoItem(in.Lottery.ItemID) {
+			if bingo, err = t.loadBingo(in.Rand); err != nil {
+				return err
+			}
+			result.Bingo = bingo
+		}
 		for use := 0; use < in.Count; use++ {
+			if bingo != nil {
+				if code := bingoStop(bingo, in.Data.Bingo); code != "" {
+					result.Stopped = &DrawStop{Code: code}
+					break
+				}
+			}
 			for _, needed := range keys {
 				if amount, err := t.amount(needed); err != nil {
 					return err
@@ -583,6 +598,14 @@ func (s *Store) Gacha(ctx context.Context, in GachaDraw) (DrawResult, error) {
 				draw.Stocks = append(draw.Stocks, stock.StockID)
 				draw.Items = append(draw.Items, items...)
 			}
+			if bingo != nil {
+				var prizes []Draw
+				if draw.Bingo, prizes, err = t.advanceBingo(bingo, in.Lottery.ItemID, in.Rand,
+					in.RequestID+":bingo:"+strconv.Itoa(use)); err != nil {
+					return err
+				}
+				result.Prizes = append(result.Prizes, prizes...)
+			}
 			result.Draws = append(result.Draws, draw)
 			if hasMileage && !eventVariant {
 				name := MileageCounter(mileage.ItemID)
@@ -611,7 +634,11 @@ func (s *Store) Gacha(ctx context.Context, in GachaDraw) (DrawResult, error) {
 				}
 			}
 		}
-		if result.Holdings, err = t.holdingsOf(keys); err != nil {
+		holdingKeys := keys
+		if bingo != nil {
+			holdingKeys = BingoMaterials(in.Data)
+		}
+		if result.Holdings, err = t.holdingsOf(holdingKeys); err != nil {
 			return err
 		}
 		result.Counters = map[string]int64{}
@@ -735,6 +762,7 @@ type DailyResult struct {
 // ClaimLotteryDaily grants the daily free materials once per activity and
 // day (409 ALREADY_CLAIMED).
 func (s *Store) ClaimLotteryDaily(ctx context.Context, in DailyClaim) (DailyResult, error) {
+	in.Activity = lottery.DailyActivity(in.Activity)
 	var result DailyResult
 	err := inEconomyTx(ctx, s.db, nil, func(tx *sql.Tx) error {
 		result = DailyResult{}
