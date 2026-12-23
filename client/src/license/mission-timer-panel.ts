@@ -60,6 +60,7 @@ export class MissionTimerPanel {
     if (course && !(course.kind === "Delivery" && course.maxCollisions === 0)) {
       const names: CourseReadout["panel"][] = course.kind === "Delivery" ? ["collisions"]
         : course.kind === "MaxSpeed" ? ["speed", "passed"] : ["bonus"];
+      if ("rockets" in course && course.rockets) names.push("ammo");
       await Promise.all(names.map(async name => {
         try { timer.counters.set(name, await ChasePanel.load(library, name,
           course.kind === "Delivery" ? course.maxCollisions : undefined)); }

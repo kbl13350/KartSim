@@ -303,7 +303,7 @@ export class LicenseItemRace {
   }
 
   private target(id: string): LicenseTarget | undefined {
-    if (this.spec.ai?.target.id === id) return this.spec.ai.target;
+    if (this.spec.ai) return this.spec.ai.racers.find(r=>r.target.id===id)?.target;
     return this.targets.targets.find(target => target.id === id);
   }
 
@@ -333,14 +333,14 @@ export class LicenseItemRace {
     this.targets.reset();
     const ai = this.spec.ai;
     ai?.reset();
-    const targets = ai ? [ai.target] : this.targets.targets;
+    const targets = ai ? ai.racers.map(r=>r.target) : this.targets.targets;
     this.objectiveMet = !this.targets.targets.some(target => target.role === "board");
     // The race judges the step on these (ready-license.ts).
     this.spec.progress.objective = this.objectiveMet;
     if (this.failure) this.spec.progress.failure = this.failure;
     this.authority = new LicenseItemAuthority({
       playerId: LICENSE_PLAYER, catalog: this.catalog, capacity: this.plan.capacity,
-      startSlots: this.plan.startSlots,
+      startSlots: this.plan.startSlots, ammo: this.spec.ammo,
       ...(this.plan.cubeItem !== undefined ? { cubeItem: this.plan.cubeItem } : {}),
       refill: this.plan.refill, changers: this.plan.changers,
       ...(this.plan.changeTo !== undefined ? { changeTo: this.plan.changeTo } : {}),
@@ -348,9 +348,10 @@ export class LicenseItemRace {
       position: () => ({ ...this.physics.body.position }),
       targets,
       ...(ai ? {
-        draw: () => ai.draw(),
-        ahead: () => ai.ahead ? ai.target : undefined,
-        resolveHit: (_target: LicenseTarget, itemId: number) => ai.hit(itemId, this.catalog.get(itemId)!.behaviour),
+        ...(ai.config.items.length ? {draw: () => ai.draw()} : {}),
+        ahead: (first?: boolean) => ai.aheadTarget(first),
+        resolveHit: (target: LicenseTarget, itemId: number) =>
+          ai.racers.find(r=>r.target===target)!.hit(itemId, this.catalog.get(itemId)!.behaviour),
       } : {}),
       onTargetHit: (target, itemId) => this.targetHit(target, itemId),
       landing: itemId => !ai && this.catalog.get(itemId)?.behaviour.family === "waterBomb" ? this.lobPoint() : undefined,

@@ -55,6 +55,8 @@ export interface StoryRaceRequest {
   restore(): void;
   /** Clear rule of a finished race, asked at the finish line for the mission result. */
   judge?(elapsedMs: number): boolean;
+  /** Starts account settlement at the line, even if Ready is rebuilt much later. */
+  onClear?(elapsedMs: number, completedLaps: number): void;
   /** Runs once Ready has been rebuilt after the race. */
   onReturn(outcome: StoryRaceOutcome): void;
 }

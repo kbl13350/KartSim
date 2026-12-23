@@ -6,24 +6,30 @@ import { storyRaceOf } from "./story-race";
 export type StoryCourseRule =
   | { kind: "MaxSpeed"; speeds: readonly number[] }
   | { kind: "TimeCheckPoint"; times: readonly number[] }
-  | { kind: "ItemAttackCheckPoint"; times: readonly number[]; target: string; rockets: number }
+  | { kind: "ItemAttackCheckPoint"; times: readonly number[]; target: string; rockets: number; booster?: boolean }
+  | { kind: "ItemAttack"; target: string; rockets: number }
   | { kind: "Delivery"; maxCollisions: number };
 
-export type CourseReadout = { panel: "speed" | "passed" | "bonus" | "collisions"; value: number };
+export type CourseReadout = { panel: "speed" | "passed" | "bonus" | "collisions" | "ammo"; value: number };
 
 /** The same one-slot missile/target race as the rider school, with the chapter's shield model. */
 export function storyCourseItems(rule?: StoryCourseRule): LicenseMissionSpec | undefined {
-  if (rule?.kind !== "ItemAttackCheckPoint") return undefined;
+  if (rule?.kind !== "ItemAttackCheckPoint" && rule?.kind !== "ItemAttack") return undefined;
+  const booster = rule.kind === "ItemAttackCheckPoint" && rule.booster;
   return {
     step: 14, mission: 36, rule: "item", progress: { objective: false },
-    setup: { slotCount: 1, slots: rule.rockets > 0 ? ["rocket"] : [], cubeItem: "rocket",
-      targetName: rule.target, targetArrow: true, wrongWayOff: true, hideMiniMap: true },
+    ...(rule.rockets ? {ammo:rule.rockets} : {}),
+    setup: { slotCount: 1, slots: rule.rockets > 0 ? ["rocket"] : [],
+      ...(!rule.rockets ? {cubeItem:booster ? "booster" : "rocket"} : {}),
+      targetName: rule.target || undefined, targetArrow: !!rule.target, wrongWayOff: true, hideMiniMap: true },
   };
 }
 
 /** A retry reuses the selection and lifecycle, so the race reset explicitly replaces the run. */
 class CourseRun {
   passed = 0;
+  ammo = 0;
+  targetsCleared = false;
   bonusMs = 0;
   collisions = 0;
   missed = false;
@@ -39,6 +45,7 @@ class CourseRun {
     this.gates = [...new Set(sections.map(section =>
       Number(/^checkpoint(\d+)$/i.exec(section.surface)?.[1] ?? 0)).filter(id => id > 0))].sort((a, b) => a - b);
     this.count = this.gates.length * laps;
+    this.ammo = "rockets" in rule ? rule.rockets : 0;
   }
 
   speed(): number | undefined {
@@ -54,6 +61,8 @@ class CourseRun {
       return { panel: "collisions", value: Math.max(0, this.rule.maxCollisions - this.collisions) };
     }
     if (this.flash && this.flash.until > now) return this.flash.value;
+    if ("rockets" in this.rule && this.rule.rockets)
+      return {panel:"ammo",value:this.ammo};
     const speed = this.speed();
     if (speed !== undefined) return { panel: "speed", value: speed };
     return undefined;
@@ -79,6 +88,12 @@ export function storyCourseCleared(rule: StoryCourseRule, elapsedMs: number, lim
   const run = runs.get(rule);
   if (!run || run.missed || (limitMs > 0 && elapsedMs > courseTimeLimit(rule, limitMs))) return false;
   if (rule.kind === "Delivery") return rule.maxCollisions === 0 || run.collisions <= rule.maxCollisions;
+  if (rule.kind === "ItemAttack") return run.targetsCleared;
+  if (rule.kind === "ItemAttackCheckPoint") {
+    if (rule.target && !run.targetsCleared && !run.count) return false;
+    if (!rule.times.length && !run.count) return !!rule.booster;
+    if (rule.target === "target_gate" && !run.targetsCleared) return false;
+  }
   return run.count > 0 && run.passed === run.count;
 }
 
@@ -99,7 +114,7 @@ export interface StoryCourseStage {
         effectiveTime(now: number): number;
         forceFinish(now: number, result: { failed: boolean }): unknown[];
       };
-      licenseItems?: { targets: { targets: readonly { id: string; alive: boolean }[] } };
+      licenseItems?: { authority?: {remainingAmmo?:number}; targets: { targets: readonly { id: string; alive: boolean }[] } };
       speedResetState?: { phase?: number };
     };
     getPhysics(): { displaySpeedKmh(): number; timeAttackResultCounts(): { crashCount: number } };
@@ -117,7 +132,7 @@ export function storyCourseTag(stage: StoryCourseStage, tag: string, rawNowMs: n
   const { selection, lifecycle, licenseItems, speedResetState } = host.session;
   const story = storyRaceOf(selection);
   const rule = story?.course;
-  if (!rule || rule.kind === "Delivery" || lifecycle.phase !== 2 || lifecycle.finishAtMs ||
+  if (!rule || rule.kind === "Delivery" || rule.kind === "ItemAttack" || lifecycle.phase !== 2 || lifecycle.finishAtMs ||
       speedResetState?.phase) return;
   const run = runs.get(rule);
   if (!run || run.missed || run.blocked || run.passed >= run.count) return;
@@ -145,7 +160,7 @@ export function storyCourseTag(stage: StoryCourseStage, tag: string, rawNowMs: n
     }
     run.flash = { until: now + 750, value: { panel: "passed", value: Math.floor(speed) } };
   } else {
-    if (rule.kind === "ItemAttackCheckPoint") {
+    if (rule.kind === "ItemAttackCheckPoint" && rule.target) {
       const target = licenseItems?.targets.targets.find(entry => entry.id === `target${gate - 1}`);
       if (!target || target.alive) {
         // The holographic wall is still up. Restart from the last cleared
@@ -181,6 +196,12 @@ export function updateStoryCourse(stage: StoryCourseStage, rawNowMs: number): vo
   if (!rule || lifecycle.phase !== 2 || lifecycle.finishAtMs) return;
   const run = runs.get(rule);
   if (!run) return;
+  if (rule.kind === "ItemAttack" || rule.kind === "ItemAttackCheckPoint") {
+    const items=host.session.licenseItems;
+    const targets=items?.targets.targets;
+    run.targetsCleared=!!targets?.length && targets.every(t=>!t.alive);
+    run.ammo=items?.authority?.remainingAmmo??run.ammo;
+  }
   if (run.blocked) {
     run.blocked = false;
     stage.initiateSpeedReset(false);

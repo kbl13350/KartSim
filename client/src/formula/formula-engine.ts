@@ -1,6 +1,6 @@
 import { FORMULA_GROUPS, FORMULA_BOOSTER_DURATIONS, getFormulaNpcTuning, isFormulaPitPosition, type FormulaDifficulty,
   type FormulaGroupId, type FormulaRound } from "./formula-data";
-import { projectSectionDistance, type RouteFrame, type RouteSection, type Vec3 } from "../world/route";
+import { circuitIndices, projectSectionDistance, type RouteFrame, type RouteSection, type Vec3 } from "../world/route";
 
 /** Charge rates, grid, contact, timeout and scoring are reconstructed.
  * crushBooster/item.bml preserves Use life=2400 and Affect life=2000; use those
@@ -80,24 +80,6 @@ const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * 
 const unit = (v: Vec3, fallback: Vec3): Vec3 => length(v) > 1e-7 ? times(v, 1 / length(v)) : { ...fallback };
 const lerp = (a: Vec3, b: Vec3, t: number) => plus(a, times(minus(b, a), t));
 const mod = (n: number, d: number) => ((n % d) + d) % d;
-
-/** Follow an actual directed circuit; array order is not route order. */
-function circuitIndices(sections: readonly RouteSection[], first: number, last: number): number[] {
-  if (!sections[first] || !sections[last]) throw new Error("极速方程赛道缺少起终点路线段。");
-  const path: number[] = [];
-  const visiting = new Set<number>();
-  const walk = (index: number): boolean => {
-    if (visiting.has(index) || !sections[index]) return false;
-    visiting.add(index); path.push(index);
-    if (index === last && sections[index]!.outgoing.some(edge => edge.section === first)) return true;
-    for (const edge of sections[index]!.outgoing) {
-      if (edge.section !== first && walk(edge.section)) return true;
-    }
-    path.pop(); visiting.delete(index); return false;
-  };
-  if (!walk(first)) throw new Error("极速方程需要从起点经终点闭合的比赛路线。");
-  return path;
-}
 
 function makeCircuit(options: FormulaRaceOptions): { sections: CircuitSection[]; length: number } {
   const indices = circuitIndices(options.sections, options.firstSection, options.lastSection);

@@ -182,8 +182,12 @@ export function handleTimeAttackFinishAction(
       // A story race shows whether the mission is met at the finish line.
       // A race the stage ended itself (a chase, a 驾照 time limit) carries its verdict.
       const forced = (action as { missionCleared?: boolean }).missionCleared;
-      const cleared = forced === false ? false
-        : storyRaceOf(host.session.selection)?.judge?.(action.elapsedMs);
+      const story = storyRaceOf(host.session.selection);
+      const cleared = forced === false ? false : story?.judge?.(action.elapsedMs);
+      if (cleared && story?.onClear) {
+        const timing = (host.session.lifecycle as { lapTiming?: { timedLap: number } }).lapTiming;
+        story.onClear(action.elapsedMs, Math.max(0, (timing?.timedLap ?? 1) - 1));
+      }
       // The rider cheers (12) or cries (13): over the mission's verdict when
       // the race has one, else over the record it raced.
       host.session.pendingCharacterFinishMotion =

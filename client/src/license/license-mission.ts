@@ -29,6 +29,8 @@ export interface LicenseMissionSpec {
   step: number;
   /** A live opponent on a story item course. */
   ai?: StoryAiRace;
+  /** Finite stock of missiles carried on a scripted obstacle run. */
+  ammo?: number;
   /** The release mission id (0 行驶练习, 20 time trial, 21 duel, others item missions). */
   mission: number;
   /** The step's clear rule; "item" races with items (license-item-race.ts). */
@@ -172,6 +174,14 @@ class LicenseMissionRun {
       if (this.drill) scenes?.play(DRILL_PROMPTS[0]!.scene, nowMs, true);
       else if (this.spec.setup.startTutoScene) scenes?.play(this.spec.setup.startTutoScene, nowMs);
     }
+    if (this.spec.ai?.config.mode === "speed") {
+      this.spec.ai.updateSpeed(nowMs-lifecycle.startAtMs);
+      if (this.spec.ai.opponentFinished) {
+        const actions = lifecycle.forceFinish?.(rawNowMs, { failed: true }) ?? [];
+        if (actions.length) host.handleTimeAttackActions?.(actions, rawNowMs);
+      }
+      return;
+    }
     const items = licenseItemsOf(host.session);
     if (items) {
       const events = host.getTrack().data?.licenseEvents;
@@ -180,7 +190,7 @@ class LicenseMissionRun {
         if (scene) scenes?.play(scene, nowMs);
       }
       if (items.consumeClear()) this.clear(stage, rawNowMs);
-      if (this.spec.ai && !this.spec.ai.target.alive) {
+      if (this.spec.ai?.opponentFinished) {
         const actions = lifecycle.forceFinish?.(rawNowMs, { failed: true }) ?? [];
         if (actions.length) host.handleTimeAttackActions?.(actions, rawNowMs);
       }

@@ -1043,6 +1043,15 @@ var migrations = []migration{
 			PRIMARY KEY(event_id,draw_at)
 		) ` + tableTail,
 	}},
+	{version: 32, statements: []string{
+		`CREATE TABLE IF NOT EXISTS story_progress (
+       account_id CHAR(36) ` + idColumn + ` NOT NULL,
+       progress_json MEDIUMTEXT NOT NULL,
+       updated_at BIGINT NOT NULL,
+       PRIMARY KEY(account_id),
+       CONSTRAINT fk_story_progress FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+    ) ` + tableTail,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

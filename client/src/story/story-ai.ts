@@ -12,7 +12,7 @@ import type { LicenseItemAuthority } from "../license/license-item-authority";
 import type { LicenseTarget } from "../license/license-item-targets";
 import type { LicenseMissionSpec } from "../license/license-mission";
 import { constrainRemotePose, type RemoteGroundTrack } from "../multiplayer/remote-pose-grounding";
-import { scale } from "../world/route";
+import { circuitIndices, scale } from "../world/route";
 import { requireRouteState, resetRouteState, updateRoute, type RouteWorldHost } from "../world/route-state";
 import type { StoryNode } from "./story-data";
 import { storySpeakerText } from "./story-dialogue-text";
@@ -30,34 +30,47 @@ export interface StoryAi {
   startTick: number;
   level: number;
   items: number[];
+  opponents?: StoryAi[];
+  freeItems?: boolean;
+  uniform?: number;
+  balloon?: number;
+  /** Shared item settings, explicit per-rider equipment and movement. */
+  mode?: "speed" | "item";
 }
 
 const allowedItems = new Map<string, number>([
   ["Rocket", ItemIdx.rocket], ["WaterBomb", ItemIdx.waterBomb], ["Booster", ItemIdx.booster],
-  ["WaterFly", ItemIdx.waterFly], ["Shield", ItemIdx.shield],
+  ["WaterFly", ItemIdx.waterFly], ["Shield", ItemIdx.shield], ["Shild", ItemIdx.shield],
+  ["Magnet", ItemIdx.magnet], ["Ufo", ItemIdx.ufo], ["Angel", ItemIdx.angel],
 ]);
 
-/** Only the 1-on-1 variant where both racers have to pick up their own items. */
+/** Some early tables spell Shield as Shild. Speed grids have no item pool. */
 export function readStoryAi(race: StoryNode, content?: StoryNode): StoryAi | undefined {
   const attr = (node: StoryNode, key: string) => node.attributes.find(a => a.name === key)?.value;
-  if (!content || attr(race, "gameType") !== "item" || attr(content, "isAiItemFree") !== "false") return;
-  const riders = content.children.filter(child => child.name === "AiKart");
-  const rider = riders[0];
-  if (riders.length !== 1 || !rider) return;
+  const mode = attr(race, "gameType");
+  if (!content || mode !== "item" && mode !== "speed") return;
+  const level = Number(attr(content, "aiItemLevel") ?? 0);
   const items: number[] = [];
   for (const name of (attr(content, "item") ?? "").split(";").filter(Boolean)) {
     const idx = allowedItems.get(name);
     if (!idx) return;
     items.push(idx);
   }
-  const number = (key: string) => Number(attr(rider, key) ?? 0);
-  const speed = number("speed"), accel = number("accel"), kart = number("kartId"), character = number("characterId");
-  const startTick = number("startTick"), level = Number(attr(content, "aiItemLevel") ?? 0);
-  if (!items.length || ![speed, accel, kart, character].every(n => Number.isFinite(n) && n > 0)) return;
-  if (!Number.isFinite(startTick) || !Number.isInteger(level) || level < 0 || level > 4) return;
-  return { speed, accel, kart, character, items, startTick, level,
-    kartPaint: number("colorId"), characterColor: number("dyeId"),
-    playerName: storySpeakerText(attr(rider, "characterName") ?? "") };
+  if ((mode === "item" && !items.length) || !Number.isInteger(level) || level < 0 || level > 4) return;
+  const racers: StoryAi[] = [];
+  for (const rider of content.children.filter(child => child.name === "AiKart")) {
+    const number = (key: string) => Number(attr(rider, key) ?? 0);
+    const speed = number("speed"), accel = number("accel"), kart = number("kartId"), character = number("characterId");
+    const startTick = number("startTick");
+    if (![speed, accel, kart, character].every(n => Number.isFinite(n) && n > 0) || !Number.isFinite(startTick)) return;
+    racers.push({ speed, accel, kart, character, items, mode, startTick, level,
+      freeItems: mode === "item" && attr(content, "isAiItemFree") !== "false",
+      kartPaint: number("colorId"), characterColor: number("dyeId"),
+      uniform: number("uniformId"), balloon: number("balloonId"),
+      playerName: storySpeakerText(attr(rider, "characterName") || "车手 " + (racers.length + 1)) });
+  }
+  if (!racers.length || racers.length > 7) return;
+  return {...racers[0]!, opponents: racers.slice(1)};
 }
 
 /** The KAP stores a whole race in Z-up coordinates, including repeated start positions. */
@@ -81,10 +94,37 @@ export function decodeStoryPath(bytes: Uint8Array): Vector3[] {
 }
 
 export async function createStoryAiRace(library: StoryLibrary, ai: StoryAi, trackId: string, laps: number) {
-  const path = `track_/common/aiPath/${trackId}_1.kap`;
-  const resource = library.canonicalCandidates(path)[0];
-  if (!resource) throw new Error(`缺少故事对手的行车路线 ${path}`);
-  return new StoryAiRace(ai, decodeStoryPath(await resource.bytes()), laps);
+  const configs = [ai, ...(ai.opponents ?? [])];
+  const racers = await Promise.all(configs.map(async (config,index) => {
+    const path = (n:number) => library.canonicalCandidates("track_/common/aiPath/" + trackId + "_" + n + ".kap")[0];
+    const resource = path(index + 1) ?? path(1);
+    return new StoryAiRace(config, resource ? decodeStoryPath(await resource.bytes()) : [], laps, index);
+  }));
+  const main = racers[0]!;
+  main.racers = racers;
+  return main;
+}
+
+type Route = RouteWorldHost["data"] & Pick<RouteWorldHost,"sections">;
+
+/** On tracks without KAP files, follow the same connected route as Formula.
+ * Start just before the line and keep an extra frame beyond the final gate. */
+export function storyCircuit(data: Route, laps: number, lane: number): Vector3[] {
+  const order = circuitIndices(data.sections, data.firstSection, data.lastSection);
+  const loop: Vector3[] = [];
+  for (const i of order) {
+    for (const frame of data.sections[i]!.frames) {
+      const { position, forward } = frame;
+      const offset = lane === 0 ? 0 : (lane % 2 ? 1 : -1) * Math.ceil(lane / 2) * 0.74;
+      const v = new Vector3(position.x + offset * forward.z, position.y, position.z - offset * forward.x);
+      if (!loop.length || loop.at(-1)!.distanceTo(v) > 0.05) loop.push(v);
+    }
+  }
+  const first = loop[0]!;
+  while (loop.length>1 && loop.at(-1)!.distanceTo(first) < 0.05) loop.pop();
+  if (loop.length < 2) throw Error("故事模式缺少有效路线");
+  const before = loop.at(-1)!.clone().lerp(first,Math.max(0,1-(6+lane*1.5)/loop.at(-1)!.distanceTo(first)));
+  return [before,...Array.from({length:laps},()=>loop).flat(),first,loop[1]!];
 }
 
 /**
@@ -93,7 +133,10 @@ export async function createStoryAiRace(library: StoryLibrary, ai: StoryAi, trac
  * and allowed items. The AI's reaction times and item choices are local rules.
  */
 export class StoryAiRace {
+  racers: StoryAiRace[] = [this];
   readonly target: LicenseTarget;
+  private slowUntil = 0;
+  private angelUntil = 0;
   readonly spec: LicenseMissionSpec;
   readonly ghost: StoryGhostSource;
   private segment = 0;
@@ -115,23 +158,35 @@ export class StoryAiRace {
   private motion?: ReturnType<NonNullable<ItemRacePresenter["kartMotion"]>>;
   private lead = 0;
 
-  constructor(readonly config: StoryAi, private readonly path: Vector3[], readonly laps: number) {
-    this.spec = { step: 0, mission: 35, rule: "item", setup: { slotCount: 2 },
+  constructor(readonly config: StoryAi, private path: Vector3[], readonly laps: number, private readonly lane = 0) {
+    if (!path.length) this.path = [new Vector3(), new Vector3(0,0,1)];
+    this.spec = { step: 0, mission: 35, rule: config.mode === "speed" ? "finish" : "item", setup: { slotCount: 2 },
       progress: { objective: false }, ai: this };
     const { playerName, character, kart, kartPaint, characterColor } = config;
     this.ghost = {
-      equipment: { playerName, character, kart, kartPaint, characterColor, startSlot: 0 },
+      equipment: { playerName, character, kart, kartPaint, characterColor, startSlot: lane, uniform: config.uniform, balloon: config.balloon },
       // Only used to preload the visuals the kart can switch to at runtime.
       record: { stamps: [{ status: 0 }, { status: 1 }] }, solid: true,
     };
     const pose = this.pose();
-    this.target = { id: "story-rival", role: "racer", name: playerName, alive: true,
+    this.target = { id: lane ? "story-rival-" + lane : "story-rival", role: "racer", name: playerName, alive: true,
       pose, ground: pose.position };
   }
 
   /** Run the line through the same gates as the player. A KAP continues past the goal. */
   bindRoute(data: RouteWorldHost["data"] & Pick<RouteWorldHost, "sections">, track: RemoteGroundTrack): void {
-    this.track = track;
+    for (const racer of this.racers) {
+      racer.track = track;
+      if (racer.path.length > 2 && racer.tryRoute(data)) continue;
+      racer.path = storyCircuit(data,racer.laps,racer.lane);
+      if (racer.tryRoute(data)) continue;
+      racer.path = storyCircuit(data,racer.laps,0);
+      if (!racer.tryRoute(data)) throw Error("故事 AI 行车路线未通过指定圈数的终点。");
+    }
+    this.reset();
+  }
+
+  private tryRoute(data: Route): boolean {
     const world: RouteWorldHost = { data, sections: data.sections, routeStates: new WeakMap() };
     resetRouteState(world, this, this.path[0]!);
     let state = requireRouteState(world, this);
@@ -154,16 +209,20 @@ export class StoryAiRace {
         this.path[i] = high;
         this.distances[i] = state.completedDistance;
         this.finishIndex = i;
-        return;
+        return true;
       }
     }
-    throw new Error("故事 AI 行车路线未通过指定圈数的终点。");
+    return false;
   }
 
   reset(): void {
+    for (const racer of this.racers) racer.resetKart();
+  }
+  private resetKart(): void {
+    this.slowUntil = this.angelUntil = 0;
     this.segment = this.offset = this.velocity = this.lead = 0;
-    // startTick is the rival's head start in seconds (zero for both Panda duels).
-    this.elapsed = -this.config.startTick * 1000;
+    // startTick is the rival's head start in milliseconds (zero for both Panda duels).
+    this.elapsed = -this.config.startTick;
     this.stoppedUntil = this.elapsed;
     this.shieldUntil = this.boostUntil = this.immuneUntil = 0;
     this.finishMs = Infinity;
@@ -176,7 +235,7 @@ export class StoryAiRace {
     this.target.ground = this.target.pose.position;
   }
 
-  won(elapsedMs: number): boolean { return elapsedMs > 0 && elapsedMs < this.finishMs; }
+  won(elapsedMs: number): boolean { return elapsedMs > 0 && this.racers.every(r=>elapsedMs < r.finishMs); }
 
   private pose() {
     const p = this.path;
@@ -215,6 +274,11 @@ export class StoryAiRace {
   }
 
   get ahead(): boolean { return this.lead > 0; }
+  get opponentFinished(): boolean { return this.racers.some(r=>!r.target.alive); }
+  aheadTarget(first = false): LicenseTarget | undefined {
+    const racers = this.racers.filter(r=>r.target.alive && r.ahead).sort((a,b)=>a.lead-b.lead);
+    return racers.at(first ? -1 : 0)?.target;
+  }
 
   draw(): number {
     const items = this.config.items;
@@ -224,9 +288,11 @@ export class StoryAiRace {
   /** Missiles and water bubbles halt the rival, followed by normal acceleration. */
   hit(item: number, behaviour: ItemBehaviour): HitDecision {
     const decision = decideHit(item, behaviour, { immune: this.elapsed < this.immuneUntil,
-      shield: this.elapsed < this.shieldUntil, angel: false, suspended: false });
+      shield: this.elapsed < this.shieldUntil, angel: this.elapsed < this.angelUntil, suspended: false });
     if (decision.by === "shield") this.shieldUntil = 0;
-    if (decision.result === "hit") {
+    if (decision.result === "hit" && behaviour.effect === "slow") {
+      this.slowUntil = this.elapsed + behaviour.effectMs;
+    } else if (decision.result === "hit") {
       this.velocity = 0;
       this.stoppedUntil = this.elapsed + behaviour.effectMs;
       if (behaviour.effect === "trap") this.immuneUntil = this.stoppedUntil + (behaviour.escapeShieldMs ?? 0);
@@ -236,7 +302,7 @@ export class StoryAiRace {
 
   private advance(ms: number): void {
     const dt = ms / 1000;
-    const speed = this.config.speed * (this.elapsed < this.boostUntil ? 1.35 : 1);
+    const speed = this.config.speed * (this.elapsed < this.boostUntil ? 1.35 : 1) * (this.elapsed < this.slowUntil ? .4 : 1);
     const accelerating = Math.min(dt, Math.max(0, (speed - this.velocity) / this.config.accel));
     const next = Math.min(speed, this.velocity + this.config.accel * accelerating);
     this.offset += (this.velocity + next) / 2 * accelerating + next * (dt - accelerating);
@@ -257,7 +323,20 @@ export class StoryAiRace {
     this.target.ground = this.target.pose.position;
   }
 
+  updateSpeed(elapsedMs: number): void {
+    for (const r of this.racers) {
+      if (!r.target.alive || !r.finishIndex) continue;
+      const dt=elapsedMs-r.elapsed;
+      r.elapsed=elapsedMs;
+      if(dt>0)r.advance(dt);
+    }
+  }
   update(elapsedMs: number, now: number, player: Vec3, playerDistance: number, catalog: ItemCatalog,
+    cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
+    for (const racer of this.racers)
+      racer.tick(elapsedMs, now, player, playerDistance, catalog, cubes, authority, presenter);
+  }
+  private tick(elapsedMs: number, now: number, player: Vec3, playerDistance: number, catalog: ItemCatalog,
     cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
     if (!this.target.alive || this.finishIndex === 0) return;
     this.motion = presenter?.kartMotion?.(this.target.id, now);
@@ -270,10 +349,11 @@ export class StoryAiRace {
     const toDistance = this.distances[this.segment + 1]!;
     const t = this.offset / this.path[this.segment]!.distanceTo(this.path[this.segment + 1]!);
     this.lead = fromDistance + (toDistance - fromDistance) * t - playerDistance;
-    if (dt <= 0) return;
+    if (dt <= 0 || !this.config.items.length) return;
     const radius = catalog.cube.states.get("Stay")?.size ?? 2;
     // Each racer has its own boxes, as in multiplayer. Only take one per row.
-    if (cubes && elapsedMs - this.lastPickup > 500 && cubes.cubes.some(c =>
+    const free = this.config.freeItems && elapsedMs > 1600 && elapsedMs-this.lastPickup>8500-this.config.level*600;
+    if (free || cubes && !this.config.freeItems && elapsedMs - this.lastPickup > 500 && cubes.cubes.some(c =>
       sweptThrough(previous, this.target.ground, cubes.position(c.id) ?? c.position, radius))) {
       this.lastPickup = elapsedMs;
       this.held = this.draw();
@@ -287,8 +367,13 @@ export class StoryAiRace {
     const gap = distance(player, point);
     const speed = behaviour.speed;
     const etaMs = speed ? Math.min(behaviour.maxEtaMs!, Math.max(300, Math.round(gap * 1000 / speed))) : 0;
-    if (item === ItemIdx.booster || item === ItemIdx.shield) {
+    if (item === ItemIdx.magnet) {
+      if (this.lead >= 0 || gap > 180) return;
+      this.boostUntil = elapsedMs + behaviour.effectMs;
+      authority.attack(item, from, 0);
+    } else if (item === ItemIdx.booster || item === ItemIdx.shield || item === ItemIdx.angel) {
       if (item === ItemIdx.booster) this.boostUntil = elapsedMs + behaviour.effectMs;
+      else if (item === ItemIdx.angel) this.angelUntil = elapsedMs + behaviour.effectMs;
       else this.shieldUntil = elapsedMs + behaviour.effectMs;
       authority.attack(item, from, 0, { targets: [from] });
     } else if (item === ItemIdx.waterBomb) {

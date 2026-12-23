@@ -1,3 +1,5 @@
+import { activeBrowserSession } from "../account/account-runtime";
+import { beginStory, fetchStory, finishStory, multiplayerGoal, storyError, type StorySnapshot } from "../story/story-api";
 import { findTrackChoice } from "../resources/track-duplicates";
 import { gameLocale, tr } from "../i18n/locale";
 import { ensureFeatureResources } from "../ui/resource-panel";
@@ -51,6 +53,7 @@ export interface ReadyStoryController extends ReadyHomeController {
    * still loading from before then drops its window.
    */
   storyGeneration?: number;
+  storySnapshot?: StorySnapshot;
 }
 
 const KSV_Z_CEILINGS = [1500, 3000];
@@ -163,7 +166,7 @@ export async function loadStoryMenu(controller: ReadyStoryController): Promise<S
   const story = resources(controller);
   if (!story) return [];
   const chapters = await story.loadChapters();
-  const progress = loadStoryProgress();
+  const { progress } = await fetchStory(activeBrowserSession());
   const stepsByChapter = new Map<string, StoryStep[]>();
   await Promise.all(chapters.map(async chapter => {
     try {
@@ -206,13 +209,19 @@ export async function openStoryChapter(controller: ReadyStoryController, name: s
   try {
     await ensureFeatureResources(controller.host.root, "story").catch(() => undefined);
     const chapter = await chapterOf(story, name);
-    const [steps, map] = await Promise.all([story.loadSteps(name), story.loadMap(name)]);
-    if (stale(controller, started)) return;
-    // Multiplayer goal steps have no race here; once reached they count as done.
-    const saved = loadStoryProgress();
-    const opened = clearOpenMultiplayerSteps(saved, name, steps);
-    if (opened !== saved) saveStoryProgress(opened);
-    const progress = (): StoryProgress => loadStoryProgress();
+    const account = activeBrowserSession();
+    const [steps, map, snapshot] = await Promise.all([story.loadSteps(name), story.loadMap(name),
+      fetchStory(account,chapter.id)]);
+    if (stale(controller, started) || account!==activeBrowserSession()) return;
+    controller.storySnapshot = snapshot;
+    // Offline practice retains the old local save. It can never unlock an
+    // account reward. Signed-in riders advance these goals in multiplayer.
+    if (!account) {
+      const opened = clearOpenMultiplayerSteps(snapshot.progress, name, steps);
+      if (opened !== snapshot.progress) saveStoryProgress(opened);
+      snapshot.progress = opened;
+    }
+    const progress = (): StoryProgress => snapshot.progress;
     closeStory(controller);
     const window = await openStoryMap({
       library: story.library, root: controller.host.root, chapter, steps, map,
@@ -252,6 +261,16 @@ async function openStoryStep(controller: ReadyStoryController, chapter: StoryCha
   controller.storyBusy = true;
   const started = generation(controller);
   try {
+    const info = controller.storySnapshot?.steps[step.id];
+    const progress = controller.storySnapshot?.progress ?? loadStoryProgress();
+    if (step.mode === "multi") {
+      const amount = controller.storySnapshot?.progress.goals?.[chapter.id+"."+step.id] ?? 0;
+      const goal = info ? multiplayerGoal(info, amount) : step.howToClear;
+      showStoryMessage(controller, [goal, info?.reward && "首次奖励  "+info.reward,
+        isStepCleared(progress,chapter.name,step.id) ? "已完成" : "请到多人游戏参赛，结算后再打开本章查看进度。"]
+        .filter(Boolean).join("|"));
+      return;
+    }
     const mission = await story.loadMission(chapter.name, step);
     const library = story.library as StoryReadyLibrary;
     const tracks = await library.timeAttackTrackCatalog();
@@ -266,9 +285,10 @@ async function openStoryStep(controller: ReadyStoryController, chapter: StoryCha
     if (stale(controller, started)) return;
     closeStoryWindow(controller);
     const window = await openStoryReady({
-      library, root: controller.host.root, chapter, step, mission, trackCard,
+      library, root: controller.host.root, chapter,
+      step: info?.reward ? {...step, prize:info.reward} : step, mission, trackCard, rewardEmblem: info?.emblem,
       trackTitle: trackCard?.title ?? await trackTitle(library, mission.track),
-      cleared: isStepCleared(loadStoryProgress(), chapter.name, step.id), previewPrize: true,
+      cleared: isStepCleared(progress, chapter.name, step.id), previewPrize: !info,
       unavailable: track ? undefined : tr("赛道 {track} 不在本地资源中", { track: mission.track }),
       onStart: () => { void playStoryStep(controller, chapter, step, mission); },
       onClose: () => {
@@ -435,11 +455,21 @@ async function startStoryRace(controller: ReadyStoryController, chapter: StoryCh
       ? { ...mission.chase, kind: mission.kind, rivalTimeMs } : undefined;
     const knockout = mission.knockout && new KnockoutRace(mission.knockout, mission.laps);
     const ai = mission.ai && await createStoryAiRace(library, mission.ai, track.id, mission.laps);
-    if (ai) ghosts = [ai.ghost];
+    if (ai) ghosts = ai.racers.map(r => r.ghost);
     const cleared = (outcome: StoryRaceOutcome): boolean =>
       !knockout?.failed && (!ai || (outcome.finished && ai.won(outcome.elapsedMs))) &&
       storyStepResult(mission, outcome, rivalTimeMs).cleared;
     if (stale(controller, started)) return;
+    const account = activeBrowserSession();
+    const run = account && await beginStory(account,chapter.id,step.id,track.id);
+    if (stale(controller, started) || account!==activeBrowserSession()) return;
+    let settlement: Promise<{notice?:string;failed?:boolean}> | undefined;
+    const settle = (elapsedMs:number,laps:number) => {
+      if (settlement || !account || !run) return;
+      settlement=finishStory(account,{key:run.key,track:run.track,laps,elapsedMs:Math.round(elapsedMs)})
+        .then(result=>({notice:result.first&&result.reward?"首次通关奖励  "+result.reward:undefined}),
+          e=>({notice:storyError(e),failed:true}));
+    };
     const restore = (): void => {
       host.setSelection(previous);
       host.setReadyOptions(previousOptions);
@@ -458,13 +488,22 @@ async function startStoryRace(controller: ReadyStoryController, chapter: StoryCh
         timeLimitMs: mission.timeLimitMs,
         ...(ai ? { license: ai.spec } : {}),
         judge: (elapsedMs: number) => cleared({ finished: true, elapsedMs }),
+        onClear: settle,
         onReturn: (outcome: StoryRaceOutcome) => {
           const success = cleared(outcome);
-          if (success)
+          if (success && !account)
             saveStoryProgress(clearStoryStep(loadStoryProgress(), chapter.name, step.id));
-          // The finish line already showed the release mission result.
-          void returnToStory(controller, chapter.name, undefined,
-            success ? step.extraScene : undefined);
+          if (success && !settlement) settle(outcome.elapsedMs, mission.kind==="Tracing"?0:mission.laps);
+          void (async () => {
+            const result = await settlement;
+            if (account !== activeBrowserSession()) return;
+            if (result?.notice && step.extraScene && !result.failed) {
+              const { showGameToast } = await import("../ui/game-popups");
+              showGameToast(result.notice);
+            }
+            await returnToStory(controller, chapter.name, result?.failed || !step.extraScene ? result?.notice : undefined,
+              success && !result?.failed ? step.extraScene : undefined);
+          })().catch(error=>report(controller,error));
         },
       },
     };

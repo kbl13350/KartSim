@@ -153,6 +153,11 @@ func (s *Store) SaveSettlement(ctx context.Context, in Settlement) (duplicate bo
 				// And to the rider's quests (MENUS.md 2); a clubmate in the race counts on the club quest.
 				race := raceQuestResult(in, racer)
 				race.ClubMates = clubMates(clubs, racer.AccountID)
+				if in.SeasonVerified {
+					if err := s.storyRace(ctx, tx, racer.AccountID, race, in.CreatedAt); err != nil {
+						return err
+					}
+				}
 				if err := recordSeasonRace(ctx, tx, in, racer, race); err != nil {
 					return err
 				}

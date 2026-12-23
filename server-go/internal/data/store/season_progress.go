@@ -86,9 +86,13 @@ func (t *seasonTx) award(source, message string, ids []int) error {
 }
 
 func seasonStocks(ctx context.Context, tx *sql.Tx, id, source, message string, stocks []int, now int64) error {
+	return rewardStocks(ctx, tx, id, source, message, stocks, season.Data.Rewards, now)
+}
+
+func rewardStocks(ctx context.Context, tx *sql.Tx, id, source, message string, stocks []int, rewards map[int]season.Reward, now int64) error {
 	var entries []RewardBoxEntry
 	for _, stockID := range stocks {
-		stock, ok := season.Data.Rewards[stockID]
+		stock, ok := rewards[stockID]
 		if !ok {
 			return fmt.Errorf("unknown season stock %d", stockID)
 		}

@@ -48,17 +48,18 @@ const panels = {
   speed: ["snCheckPoint", "mq_window@zz", "chSpeedPanel", "chSpeed"],
   passed: ["snCheckPoint", "mq_window@zz", "okSpeedPanel", "okSpeed"],
   bonus: ["snCheckPoint", "mq_window@zz", "timeCheckPanel", "timeCheckLeft"],
+  ammo: ["speedIndiGame", "collisionMission", "mission", "count"],
   collisions: ["speedIndiGame", "collisionMission", "mission", "count"],
 } as const;
 
 /** The overlay renderer accepts Panel textures. Rasterize the delivery
  * objective once, with the Label's original outline, alignment and bounds. */
-function collisionCaption(panel: Node, textures: Map<string, unknown>, limit: number): void {
+function collisionCaption(panel: Node, textures: Map<string, unknown>, limit: number, ammo = false): void {
   const label = named(panel, "missionText");
   const box = lt(label);
   const style = labelStyle(label, T);
   const image = new HudTextRasterizer().draw({ style, maxWidth: box.width,
-    text: tr("撞击次数%s次以内").replace("%s", String(limit)) });
+    text: ammo ? "剩余导弹" : tr("撞击次数%s次以内").replace("%s", String(limit)) });
   if (!image) {
     panel.children = panel.children.filter(child => child !== label);
     return;
@@ -87,7 +88,7 @@ export class ChasePanel {
     const digits = named(panel, digitName);
     const textures = new Map(await Promise.all(textureNames(panel).map(async name =>
       [name, await p2(await (U1(library, TEXTURE_ROOTS, name) as ResourceFile).bytes())] as const)));
-    if (kind === "collisions") collisionCaption(panel, textures, maxCollisions);
+    if (kind === "collisions" || kind === "ammo") collisionCaption(panel, textures, maxCollisions, kind==="ammo");
     return new ChasePanel(d5(panel, textures), panel, digits, textures);
   }
 

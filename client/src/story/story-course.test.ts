@@ -223,3 +223,32 @@ test("panda_S01 原件能加载全息门、移动道具箱、陷阱和任务面�
     map.environment.dispose();
   }
 });
+
+test("五个目标四个检查站的关卡必须击破终点前的额外目标", () => {
+  const run = race({ ...pandaItems, target: "target_gate" }, 40000);
+  run.targets.push({ id: "target4", alive: true });
+  for (let i = 0; i < 4; i++) {
+    run.targets[i]!.alive = false;
+    run.pass(i + 1, (i + 1) * 4000);
+  }
+  updateStoryCourse(run.stage, 18000);
+  assert.equal(run.cleared(20000), false);
+  run.targets[4]!.alive = false;
+  updateStoryCourse(run.stage, 19000);
+  assert.equal(run.cleared(20000), true);
+});
+
+test("连续目标攻击没有检查站，只有击破全部目标才算通关", () => {
+  const rule = { kind: "ItemAttack", target: "target", rockets: 11 } as const;
+  const run = race(rule, 65000, 1, 0);
+  assert.equal(storyCourseItems(rule)?.ammo, 11);
+  assert.deepEqual(courseReadout(rule, 1000), { panel: "ammo", value: 11 });
+  run.targets.push({ id: "target0", alive: true });
+  updateStoryCourse(run.stage, 10000);
+  assert.equal(run.cleared(20000), false);
+  run.targets[0]!.alive = false;
+  updateStoryCourse(run.stage, 11000);
+  assert.equal(run.cleared(20000), true);
+  run.restart();
+  assert.equal(run.cleared(20000), false);
+});

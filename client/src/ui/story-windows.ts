@@ -644,7 +644,8 @@ export interface StoryReadyOptions {
   trackTitle: string;
   trackCard?: StoryTrackCard;
   cleared: boolean;
-  /** Story progress is local. City quests using this window grant real account rewards. */
+  /** Offline practice previews the prizes without granting them. */
+  rewardEmblem?: number;
   previewPrize?: boolean;
   /** Why the step cannot start here, if it cannot. */
   unavailable?: string;
@@ -751,7 +752,8 @@ export async function openStoryReady(options: StoryReadyOptions): Promise<Window
   const { library, step, chapter, mission } = options;
   const roots = ["stage_/scenarioReady", "stage_/common"];
   const raw = await F9(library, "stage_/scenarioReady", "mq_window@zz") as StoryNode;
-  const prizeIcon = !options.previewPrize ? undefined
+  const prizeIcon = options.rewardEmblem ? { resourceRoot: "etc_/emblem", texture: options.rewardEmblem+"_51" }
+    : !options.previewPrize && !step.prize ? undefined
     : step.prize === "耀竹城徽章" ? { resourceRoot: "etc_/emblem", texture: "8881_51" }
     : /^金币\s*\d+$/.test(step.prize ?? "") ? { resourceRoot: "stage_/mqShop", texture: "common_icon_lucci" }
     : undefined;
@@ -762,6 +764,8 @@ export async function openStoryReady(options: StoryReadyOptions): Promise<Window
       return withAttributes(node, { ...prizeIcon, uvRect: undefined, visible: "true" });
     if (options.previewPrize && T(node, "text") === "#sb(prize)")
       return withAttributes(node, { text: tr("原版奖励预览") });
+    if (options.rewardEmblem !== undefined && T(node,"text")==="#sb(prize)")
+      return withAttributes(node, { text: options.cleared?"已获奖励":"首通奖励" });
     if (name(node) === "missionImage")
       return withAttributes(node, { texture: options.missionImage ?? storyMissionImage(mission) });
     // The lobby drops the placeholder theme texture the same way.

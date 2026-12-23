@@ -551,7 +551,7 @@ async function buildLoadedSoloRace(
         // Read by setAssets / setDecorations (ghost-visual-assets.ts).
         if (source.solid) ghostView.solid = true;
         ghosts.push({ view: ghostView,
-          playback: formula ? formula.playback(ghosts.length) : storyAI ?? ops.createGhostPlayback(source.record,
+          playback: formula ? formula.playback(ghosts.length) : storyAI?.racers[ghosts.length] ?? ops.createGhostPlayback(source.record,
             () => host.ghostSamplingMode),
           startSlot: source.equipment.startSlot,
           name: source.equipment.playerName?.trim() || "Ghost",

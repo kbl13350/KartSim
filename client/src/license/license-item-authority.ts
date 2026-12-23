@@ -39,6 +39,8 @@ export interface LicenseItemAuthorityOptions<Target extends LicenseItemTarget = 
   cubeItem?: number;
   /** nonLimitItem: the slot-0 item comes back after it is used. */
   refill?: boolean;
+  /** Finite copies of the first slot, including the one already loaded. */
+  ammo?: number;
   /** 道具换位卡 / 道具变更卡 counts (-1 unlimited, 0 none). */
   changers?: { slot: number; item: number };
   /** What 道具变更卡 (Z) turns slot 0 into (itemslot1 of a one-slot step). */
@@ -50,7 +52,7 @@ export interface LicenseItemAuthorityOptions<Target extends LicenseItemTarget = 
   targets?: readonly Target[];
   /** Story duels draw from the chapter pool and can hit a moving, shielded opponent. */
   draw?(): number;
-  ahead?(): Target | undefined;
+  ahead?(first?: boolean): Target | undefined;
   resolveHit?(target: Target, itemId: number): HitDecision;
   /** A target was hit (the mission counts it). */
   onTargetHit?(target: Target, itemId: number): void;
@@ -76,13 +78,16 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
   private readonly uses = new Map<number, number>();
   private started = false;
   private cubeItem?: number;
+  private remaining = 0;
 
   constructor(readonly options: LicenseItemAuthorityOptions<Target>) {
     this.slots = new Array(Math.max(1, options.capacity)).fill(EMPTY);
     this.changerCards = { ...(options.changers ?? { slot: 0, item: 0 }) };
     this.cubeItem = options.cubeItem;
+    this.remaining = options.ammo ?? 0;
   }
 
+  get remainingAmmo(): number { return this.remaining; }
   get currentSlots(): readonly number[] { return this.slots; }
 
   /** What the item boxes give from now on (连续导弹: the magnet once every board is down). */
@@ -163,13 +168,15 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
     const definition = this.definition(itemId);
     const behaviour = definition.behaviour;
     // Slot 0 leaves; nonLimitItem puts the same item back (导弹练习, 磁铁练习).
-    this.slots = this.options.refill ? [...this.slots] : [...this.slots.slice(1), EMPTY];
+    if (this.remaining > 0) this.remaining--;
+    this.slots = this.options.refill || this.remaining > 0 ? [...this.slots] : [...this.slots.slice(1), EMPTY];
     this.itemArmed = this.slots[0] !== EMPTY && this.itemArmed && this.changerCards.item !== 0;
     const useId = ++this.useId;
     this.uses.set(useId, itemId);
     const now = this.options.now();
     const me = this.options.playerId;
-    const target = behaviour.target === "ahead" ? this.options.ahead?.() : typeof fields.targetId === "string"
+    const target = behaviour.target === "first" ? this.options.ahead?.(true)
+      : behaviour.target === "ahead" ? this.options.ahead?.() : typeof fields.targetId === "string"
       ? this.options.targets?.find(entry => entry.id === fields.targetId && entry.alive) : undefined;
     let targets: string[] = [];
     let etaMs = 0;
@@ -178,6 +185,7 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
       case "team":
         targets = [me];
         break;
+      case "first":
       case "ahead":
       case "locked":
         // No lock: a misfire with no target (TargetAimed).

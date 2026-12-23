@@ -184,3 +184,21 @@ export function sampleRoute(
   }
   return { surface: section.surface, sampled: false };
 }
+
+/** Follow an actual directed circuit; array order is not route order. */
+export function circuitIndices(sections: readonly RouteSection[], first: number, last: number): number[] {
+  if (!sections[first] || !sections[last]) throw new Error("赛道缺少起终点路线段。");
+  const path: number[] = [];
+  const visiting = new Set<number>();
+  const walk = (index: number): boolean => {
+    if (visiting.has(index) || !sections[index]) return false;
+    visiting.add(index); path.push(index);
+    if (index === last && sections[index]!.outgoing.some(edge => edge.section === first)) return true;
+    for (const edge of sections[index]!.outgoing) {
+      if (edge.section !== first && walk(edge.section)) return true;
+    }
+    path.pop(); visiting.delete(index); return false;
+  };
+  if (!walk(first)) throw new Error("需要从起点经终点闭合的比赛路线。");
+  return path;
+}

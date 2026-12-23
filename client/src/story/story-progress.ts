@@ -1,8 +1,8 @@
 import type { StoryChapter, StoryStep } from "./story-data";
 
 /**
- * Cleared story steps per chapter. The release kept these on its servers;
- * the Web build keeps them in this browser.
+ * Cleared steps per chapter. This storage is for offline practice only.
+ * Authenticated sessions load their own progress through story-api.ts.
  */
 export interface StoryProgress {
   cleared: Record<string, number[]>;
@@ -117,8 +117,8 @@ export function requiredStepCount(
 }
 
 /**
- * Multiplayer goal steps have no race here; once open they count as done so
- * the story behind them can go on.
+ * Offline practice has no multiplayer service. These local skips are never
+ * submitted to the account service.
  */
 export function clearOpenMultiplayerSteps(progress: StoryProgress, chapter: string,
   steps: readonly Pick<StoryStep, "id" | "mode" | "preConditionIds" | "otherWayLockIds">[]):

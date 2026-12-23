@@ -1,4 +1,5 @@
 import { licenseItemsOf } from "../license/license-item-race";
+import { storyRaceOf } from "../story/story-race";
 import { resetStoryCourse } from "../story/story-course";
 import { attachRaceHazardTraps } from "./race-hazard-traps";
 import type { TimeAttackAction } from "./lifecycle";
@@ -199,6 +200,8 @@ export function restartTimeAttackRace(
   }
   host.ghostRecorder = recorder;
   host.session.coordinator = stage.createCoordinator(admission, track, physics);
+  const ai = storyRaceOf(host.session.selection)?.license?.ai;
+  if (ai?.config.mode === "speed") ai.reset();
   resetStoryCourse(host.session.selection, track.data.sections ?? []);
   // 驾照考试 item steps: fresh items and targets, the boxes paired with the new coordinator.
   licenseItemsOf(host.session)?.restart(host.session.coordinator as never);

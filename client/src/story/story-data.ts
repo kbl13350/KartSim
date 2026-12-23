@@ -112,6 +112,7 @@ export function playableStoryMission(mission: StoryMission): boolean {
     case "AiKart": return !!mission.ai;
     case "Delivery":
     case "CheckPoint":
+    case "ItemAttack":
     case "ItemAttackCheckPoint": return !!mission.course;
     default: return false;
   }
@@ -215,10 +216,16 @@ function storyCourse(race: string, kind: string | undefined,
   const times = series("timeValue");
   if (kind === "CheckPoint" && race === "TimeAttack" && times.length)
     return { kind: "TimeCheckPoint", times };
-  if (race === "ItemAttackCheckPoint" && value("targetBlockName") === "target_panda" && times.length) {
-    const rockets = integer(value("RocketCount"));
-    if (rockets !== undefined && rockets >= 0)
-      return { kind: "ItemAttackCheckPoint", times, target: "target_panda", rockets };
+  if (race === "ItemAttackCheckPoint" || race === "ItemAttack") {
+    const target = value("targetBlockName") ?? "";
+    const rockets = integer(value("RocketCount")) ?? 0;
+    if (rockets < 0 || rockets > 100) return undefined;
+    if (race === "ItemAttack" && rockets && ["targetBlock1","targetBlock2"].includes(target))
+      return {kind:"ItemAttack", target, rockets};
+    if (value("useItemId") === "6" && !target)
+      return {kind:"ItemAttackCheckPoint",times, target, rockets, booster:true};
+    if (times.length && ["target_panda","target_gate","targetOrgel"].includes(target))
+      return {kind:"ItemAttackCheckPoint", times, target, rockets};
   }
   return undefined;
 }
