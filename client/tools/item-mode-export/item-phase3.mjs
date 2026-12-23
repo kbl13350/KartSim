@@ -154,8 +154,7 @@ export function tableProbability(raw) {
  * transformByKart: an item a kart gets from a cube may turn into another.
  * Key (kartId, srcIdx, gitType), a missing gitType counting as no_flag;
  * bossOnly rows (boss races) and rows cancelled to 0/-1 are dropped, and so
- * are rows whose source no item race produces (cloud, rainbowCloud,
- * rollingBomb). Returns [{kart, src, dst, p}] by kart and source.
+ * are rows whose source no item race produces (cloud, rainbowCloud). Returns [{kart, src, dst, p}] by kart and source.
  */
 export function transformRows(baseRoot, regionRoot, index, problem) {
   const gitType = row => row.gitType ?? "no_flag";
@@ -340,7 +339,7 @@ export function passiveRows(merged, problem) {
 /**
  * enchantCatalog.xml: what each passive key defends against. Every Tune with
  * EnchanterShield rows gives {group, tune, key?, items (idx), names}, the
- * vs-AI rows (gameType aiGame) left out; names without an idx (rollingBomb…)
+ * vs-AI rows (gameType aiGame) left out; names without an idx
  * are kept in names only.
  */
 export function enchantShields(root, index, problem) {

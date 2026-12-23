@@ -41,6 +41,32 @@ func TestSpecialItemTables(t *testing.T) {
 		}
 	}
 }
+func TestFlagKartRollingBombs(t *testing.T) {
+	pick := 0
+	for _, entry := range rotation.Tables["flag"].Entries {
+		if entry.Idx == RollingBomb {
+			break
+		}
+		pick += entry.Weight(GroupTop)
+	}
+	for want, karts := range map[int][]int{
+		RollingBomb:         {0},
+		RollingCokeBomb:     {42, 43, 69, 77, 96, 400, 401},
+		RollingInfectedBomb: {55, 142, 432, 55055, 55432},
+	} {
+		for _, kart := range karts {
+			r, err := NewRace(defaultData(t), TableIndividual, []Member{{ID: "a", Equipment: Equipment{Kart: kart}}, {ID: "b"}}, &picks{values: []int{pick, 0}}, Options{Gameplay: competition.FlagIndividual})
+			if err != nil {
+				t.Fatal(err)
+			}
+			grant, _, _ := r.Cube("a", 1, 0, order("a", "b"))
+			if grant.ItemID != want {
+				t.Errorf("kart %d received %d, want %d", kart, grant.ItemID, want)
+			}
+		}
+	}
+}
+
 func TestRocket5UsesAndSwap(t *testing.T) {
 	r := soloRace(t, nil)
 	give(r, "p1", Rocket5, Ghost)

@@ -36,6 +36,8 @@ export const ItemIdx = {
   rocket5: 15,
   ghost: 16,
   rollingBomb: 19,
+  rollingCokeBomb: 22,
+  rollingInfectedBomb: 29,
   mine: 17,
   superShield: 18,
   cokeBomb: 20,
@@ -130,6 +132,8 @@ export const CLASSIC_ITEM_REGISTRY: readonly ItemRegistryEntry[] = [
   entry(ItemIdx.rocket5, "rocket5", "rocket"),
   entry(ItemIdx.ghost, "ghost", "ghost"),
   entry(ItemIdx.rollingBomb, "rollingBomb", "rollingBomb"),
+  entry(ItemIdx.rollingCokeBomb, "rollingCokeBomb", "rollingCokeBomb"),
+  entry(ItemIdx.rollingInfectedBomb, "rollingInfectedBomb", "rollingInfectedBomb"),
   entry(ItemIdx.mine, "mine", "mine"),
   entry(ItemIdx.guideRocket, "guideRocket", "rocket"),
   entry(ItemIdx.waterMine, "waterMine", "waterMine"),
@@ -622,6 +626,8 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
     case "oil":
       return dropped("oil", { effect: "overlay", effectMs: life("Affect"), overlay: "oil" });
     case "rollingBomb":
+    case "rollingCokeBomb":
+    case "rollingInfectedBomb":
     case "waterBomb":
     case "snowBomb":
     case "cokeBomb":

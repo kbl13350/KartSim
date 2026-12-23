@@ -87,7 +87,7 @@ test("the catalog maps idx, names, folders, CN texts and icons from the original
   assert.deepEqual(titles, {
     2: "大魔王", 3: "飞碟", 4: "水苍蝇", 5: "磁铁", 6: "加速器", 7: "导弹", 8: "香蕉皮",
     9: "水炸弹", 10: "盾牌", 11: "天使", 12: "电磁波", 13: "定时水炸弹", 14: "组队加速器",
-    15: "火箭炮", 16: "幽灵", 19: "水柱炸弹",
+    15: "火箭炮", 16: "幽灵", 19: "水柱炸弹", 22: "可口可乐滚动炸弹", 29: "捆绑毒性炸弹",
     17: "地雷", 33: "追踪导弹", 37: "水地雷", 109: "透视镜", 110: "道具锁", 111: "闪电",
     113: "路障", 114: "乌云", 127: "随机导弹",
     // The special items (C.4); 119, 126, 137 and 139 have no CN name in itemDescList.xml.
@@ -118,9 +118,10 @@ test("the catalog maps idx, names, folders, CN texts and icons from the original
   for (const item of catalog.items) {
     assert.ok(catalog.has(catalog.slotIcon(item.idx)), `slot ${item.idx}`);
     assert.ok(catalog.has(catalog.smallIcon(item.idx)), `small ${item.idx}`);
-    // The booster and the team booster never appear in hit notices and have no notice icon.
+    // CN ships no dedicated notice icons for the two boosts, rocket5 or rollingCokeBomb.
     assert.equal(catalog.has(catalog.noticeIcon(item.idx)),
-      item.idx !== ItemIdx.booster && item.idx !== ItemIdx.teamBooster && item.idx !== ItemIdx.rocket5, `notice ${item.idx}`);
+      item.idx !== ItemIdx.booster && item.idx !== ItemIdx.teamBooster && item.idx !== ItemIdx.rocket5 &&
+        item.idx !== ItemIdx.rollingCokeBomb, `notice ${item.idx}`);
     // Every model and sound the base-0 states name resolves to an original file.
     for (const state of item.states.values()) {
       for (const stem of [state.item, state.firing, state.fired])
@@ -193,7 +194,7 @@ test("item behaviours reproduce ITEM_MODE.md Appendix B from the parsed duration
   row(ItemIdx.waterMine, { effect: "trap", effectMs: 2000, radius: 10, triggerRadius: 2, escapeShieldMs: 2000 });
   // Only the water and time bombs catch teammates.
   assert.deepEqual(catalog.items.filter(item => item.behaviour.hitsTeammates).map(item => item.idx)
-    .sort((a, b) => a - b), [9, 13, 19, 20, 21, 27, 28, 34, 35, 44, 47]);
+    .sort((a, b) => a - b), [9, 13, 19, 20, 21, 22, 27, 28, 29, 34, 35, 44, 47]);
   assert.throws(() => itemBehaviour("unknown", new Map()));
   assert.throws(() => itemBehaviour("banana", new Map()), /item.bml 缺少 \w+ 状态/);
 });
@@ -302,6 +303,8 @@ test("special item behaviours follow ITEM_MODE.md C.4 with each base's durations
     row(idx, { family: "waterBomb", use: "throw", target: "area", effect: "trap", effectMs: trap,
       postLockMs: postLock, radius: 10, shieldBlocks: false, angelBlocks: true, hitsTeammates: true });
   // The infected bombs have no EscapeAffect (no blue shield) and no AfterBoost (no escape boost).
+  row(22, { family: "waterBomb", radius: 15, effectMs: 2500, escapeShieldMs: 2000, afterBoost: true });
+  row(29, { family: "waterBomb", radius: 15, effectMs: 2000, escapeShieldMs: undefined, afterBoost: false, postLockMs: 5000 });
   row(27, { escapeShieldMs: undefined, afterBoost: false });
   row(34, { escapeShieldMs: 2000, afterBoost: true });
   for (const [idx, trap, postLock] of [[21, 2500, undefined], [35, 3000, undefined], [28, 2000, 5000]] as const)

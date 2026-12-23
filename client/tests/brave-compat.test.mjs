@@ -5,6 +5,7 @@ import test from "node:test";
 import { parse } from "@babel/parser";
 import { applyBraveCompatibility } from "../tools/brave-compat.mjs";
 import { applyDeathmatchCompatibility } from "../tools/deathmatch-compat.mjs";
+import { applySeasonModes } from "../tools/season/modes.mjs";
 import { BraveSignals, noteBraveKartContact } from "../src/multiplayer/brave-signals.ts";
 import { noteDeathmatchKartContact } from "../src/multiplayer/deathmatch-runtime.ts";
 
@@ -59,22 +60,23 @@ test("normal generator writes run brave compatibility after localization", async
 
   const calls = [];
   let disk = worldBeforeContactHook;
-  const writeIfChanged = new Function("localizeGeneratedModule", "applyBraveCompatibility", "applyDeathmatchCompatibility", "path",
+  const writeIfChanged = new Function("localizeGeneratedModule", "applyBraveCompatibility", "applyDeathmatchCompatibility", "applySeasonModes", "path",
     "outputDir", "readFile", "writeFile", `${declarations(source)("writeIfChanged")}\nreturn writeIfChanged;`)(
     (filename, contents) => { calls.push(["localize", filename]); return contents; },
     (filename, contents) => { calls.push(["brave", filename]); return applyBraveCompatibility(filename, contents); },
     (filename, contents) => { calls.push(["deathmatch", filename]); return applyDeathmatchCompatibility(filename, contents); },
+    (filename, contents) => { calls.push(["season", filename]); return applySeasonModes(filename, contents); },
     path, "/memory/generated",
     async filename => { calls.push(["read", filename]); return disk; },
     async (filename, contents) => { calls.push(["write", filename]); disk = contents; },
   );
   await writeIfChanged("world.js", worldBeforeContactHook);
   assert.equal(disk, generated["world.js"]);
-  assert.deepEqual(calls, [["localize", "world.js"], ["brave", "world.js"], ["deathmatch", "world.js"],
+  assert.deepEqual(calls, [["localize", "world.js"], ["brave", "world.js"], ["deathmatch", "world.js"], ["season", "world.js"],
     ["read", "/memory/generated/world.js"], ["write", "/memory/generated/world.js"]]);
   calls.length = 0;
   await writeIfChanged("world.js", worldBeforeContactHook);
-  assert.deepEqual(calls.map(call => call[0]), ["localize", "brave", "deathmatch", "read"]);
+  assert.deepEqual(calls.map(call => call[0]), ["localize", "brave", "deathmatch", "season", "read"]);
 });
 
 test("released lobby admission and SX feed the frozen brave mode returned by vI", async () => {

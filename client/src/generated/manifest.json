@@ -1855,7 +1855,7 @@
     {
       "file": "formats.js",
       "bytes": 156107,
-      "sha256": "afac7e05a14b254eaae5375531034f259226efd1b6c723e3109db38821abec76",
+      "sha256": "5a583e1c063d595fb2079f043fb5a9e2e2a537452e0c2bcf95968fed03636aef",
       "imports": 71,
       "exports": 185
     },
@@ -1883,7 +1883,7 @@
     {
       "file": "vehicle.js",
       "bytes": 190198,
-      "sha256": "b84e3f34ade0292344bf860714785a21b38c02d538378c599f9c545afa6b646c",
+      "sha256": "2ae9755f10dec213a947438d3bb8253bf7f4e78926fb4c87dd375ce9e8c898b7",
       "imports": 183,
       "exports": 104
     },

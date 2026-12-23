@@ -4,79 +4,81 @@ package itemmode
 // item<idx>.png), the track-placed hazards' items, and the special items
 // the per-kart tables lead to (ITEM_MODE.md C.4, special-item registry).
 const (
-	DarkCloud        = 1   // 黑云 (cloud base 1)
-	Devil            = 2   // 大魔王
-	UFO              = 3   // 飞碟
-	WaterFly         = 4   // 水苍蝇
-	Magnet           = 5   // 磁铁
-	Booster          = 6   // 加速器
-	Rocket           = 7   // 导弹
-	Banana           = 8   // 香蕉皮
-	WaterBomb        = 9   // 水炸弹
-	Shield           = 10  // 护盾
-	Angel            = 11  // 天使
-	EMP              = 12  // 电磁波
-	TimeBomb         = 13  // 定时水炸弹
-	TeamBoost        = 14  // 组队加速器 / 个人加速赛
-	Rocket5          = 15  // 火箭炮
-	Ghost            = 16  // 幽灵
-	RollingBomb      = 19  // 水柱炸弹
-	Mine             = 17  // 地雷 (also track-placed)
-	SuperShield      = 18  // 超级盾牌 (shield base 1)
-	CokeBomb         = 20  // 可口可乐水炸弹
-	TimeCokeBomb     = 21  // 可口可乐定时炸弹
-	DrrMine          = 23  // R博士
-	Siren            = 24  // 警灯
-	ForceZone        = 25  // 弹性陷阱
-	InfectedBomb     = 27  // 毒性水炸弹
-	TimeInfectedBomb = 28  // 定时毒性水炸弹
-	CokeRocket       = 30  // 可口可乐导弹
-	AnimalBoost      = 31  // 特殊加速器
-	GoldRocket       = 32  // 黄金导弹
-	GuideRocket      = 33  // 追踪导弹
-	SnowBomb         = 34  // 冰冻水炸弹
-	TimeSnowBomb     = 35  // 定时冰冻水炸弹
-	GoldShield       = 36  // 黄金盾牌
-	WaterMine        = 37  // 水雷 (also track-placed)
-	NewDevil         = 38  // 恶魔阿哥
-	PumpkinBomb      = 44  // 南瓜水炸弹 (infectedBomb base 1)
-	DuckMine         = 45  // 丫丫炸弹 (mine base 2)
-	Oil              = 46  // 废油弹
-	PrisonBomb       = 47  // 铁网水炸弹 (waterBomb base 2)
-	ProtectShield    = 81  // 保护盾 (goldShield base 1)
-	EggMine          = 82  // 蛋蛋弹 (mine base 3)
-	GoldEggMine      = 83  // 黄金蛋蛋弹 (mine base 4)
-	BigBanana        = 85  // 巨型香蕉皮 (banana base 3)
-	TigerRocket      = 99  // 老虎导弹
-	TigerGhost       = 101 // 隐身 (ghost base 1)
-	CandyRocket      = 102 // 糖果导弹 (goldRocket base 1)
-	SuperMagnet      = 103 // 黄金磁铁
-	LockdownRocket   = 104 // 电磁导弹
-	SirenShield      = 106 // 防护警灯
-	DinoEggRocket    = 107 // 恐龙导弹 (goldRocket base 2)
-	DinoClawRocket   = 108 // 恐龙爪牙导弹
-	Scanning         = 109 // 透视镜
-	SlotLock         = 110 // 道具锁
-	Thunderbolt      = 111 // 闪电
-	Snowman          = 112 // 雪精灵
-	Barricade        = 113 // 路障
-	Cloud            = 114 // 乌云 (cloud2)
-	DarkCloud2       = 115 // 黑云 (cloud2 base 1)
-	BlockRocket      = 117 // 像素导弹 (lockdownRocket base 1)
-	SnowWaterFly     = 118 // 冰冻水苍蝇
-	InfectedWaterFly = 119 // 毒性水苍蝇
-	WaterbombFly     = 120 // 定时水炸弹苍蝇
-	FoxTailRocket    = 126 // 狐尾导弹 (goldRocket base 3)
-	RandomRocket     = 127 // 随机导弹
-	SpringMine       = 129 // 发条炸弹 (mine base 7)
-	CogWheelMine     = 130 // 锯齿地雷 (mine base 8)
-	DeliveryRocket   = 131 // 特快导弹
-	HoneyBee         = 132 // 蜜蜂
-	LionMaskRocket   = 134 // 舞狮车导弹
-	AbyssBarricade   = 135 // 龙卷风
-	PantherRocket    = 136 // 黑豹导弹
-	Talisman         = 137 // 符咒
-	CashPlusRocket   = 139 // 炫金导弹
+	DarkCloud           = 1   // 黑云 (cloud base 1)
+	Devil               = 2   // 大魔王
+	UFO                 = 3   // 飞碟
+	WaterFly            = 4   // 水苍蝇
+	Magnet              = 5   // 磁铁
+	Booster             = 6   // 加速器
+	Rocket              = 7   // 导弹
+	Banana              = 8   // 香蕉皮
+	WaterBomb           = 9   // 水炸弹
+	Shield              = 10  // 护盾
+	Angel               = 11  // 天使
+	EMP                 = 12  // 电磁波
+	TimeBomb            = 13  // 定时水炸弹
+	TeamBoost           = 14  // 组队加速器 / 个人加速赛
+	Rocket5             = 15  // 火箭炮
+	Ghost               = 16  // 幽灵
+	RollingBomb         = 19  // 水柱炸弹
+	Mine                = 17  // 地雷 (also track-placed)
+	SuperShield         = 18  // 超级盾牌 (shield base 1)
+	CokeBomb            = 20  // 可口可乐水炸弹
+	TimeCokeBomb        = 21  // 可口可乐定时炸弹
+	RollingCokeBomb     = 22  // 可口可乐滚动炸弹
+	DrrMine             = 23  // R博士
+	Siren               = 24  // 警灯
+	ForceZone           = 25  // 弹性陷阱
+	InfectedBomb        = 27  // 毒性水炸弹
+	TimeInfectedBomb    = 28  // 定时毒性水炸弹
+	RollingInfectedBomb = 29  // 捆绑毒性炸弹
+	CokeRocket          = 30  // 可口可乐导弹
+	AnimalBoost         = 31  // 特殊加速器
+	GoldRocket          = 32  // 黄金导弹
+	GuideRocket         = 33  // 追踪导弹
+	SnowBomb            = 34  // 冰冻水炸弹
+	TimeSnowBomb        = 35  // 定时冰冻水炸弹
+	GoldShield          = 36  // 黄金盾牌
+	WaterMine           = 37  // 水雷 (also track-placed)
+	NewDevil            = 38  // 恶魔阿哥
+	PumpkinBomb         = 44  // 南瓜水炸弹 (infectedBomb base 1)
+	DuckMine            = 45  // 丫丫炸弹 (mine base 2)
+	Oil                 = 46  // 废油弹
+	PrisonBomb          = 47  // 铁网水炸弹 (waterBomb base 2)
+	ProtectShield       = 81  // 保护盾 (goldShield base 1)
+	EggMine             = 82  // 蛋蛋弹 (mine base 3)
+	GoldEggMine         = 83  // 黄金蛋蛋弹 (mine base 4)
+	BigBanana           = 85  // 巨型香蕉皮 (banana base 3)
+	TigerRocket         = 99  // 老虎导弹
+	TigerGhost          = 101 // 隐身 (ghost base 1)
+	CandyRocket         = 102 // 糖果导弹 (goldRocket base 1)
+	SuperMagnet         = 103 // 黄金磁铁
+	LockdownRocket      = 104 // 电磁导弹
+	SirenShield         = 106 // 防护警灯
+	DinoEggRocket       = 107 // 恐龙导弹 (goldRocket base 2)
+	DinoClawRocket      = 108 // 恐龙爪牙导弹
+	Scanning            = 109 // 透视镜
+	SlotLock            = 110 // 道具锁
+	Thunderbolt         = 111 // 闪电
+	Snowman             = 112 // 雪精灵
+	Barricade           = 113 // 路障
+	Cloud               = 114 // 乌云 (cloud2)
+	DarkCloud2          = 115 // 黑云 (cloud2 base 1)
+	BlockRocket         = 117 // 像素导弹 (lockdownRocket base 1)
+	SnowWaterFly        = 118 // 冰冻水苍蝇
+	InfectedWaterFly    = 119 // 毒性水苍蝇
+	WaterbombFly        = 120 // 定时水炸弹苍蝇
+	FoxTailRocket       = 126 // 狐尾导弹 (goldRocket base 3)
+	RandomRocket        = 127 // 随机导弹
+	SpringMine          = 129 // 发条炸弹 (mine base 7)
+	CogWheelMine        = 130 // 锯齿地雷 (mine base 8)
+	DeliveryRocket      = 131 // 特快导弹
+	HoneyBee            = 132 // 蜜蜂
+	LionMaskRocket      = 134 // 舞狮车导弹
+	AbyssBarricade      = 135 // 龙卷风
+	PantherRocket       = 136 // 黑豹导弹
+	Talisman            = 137 // 符咒
+	CashPlusRocket      = 139 // 炫金导弹
 )
 
 // TargetRule is how the server picks an item's targets at use
@@ -279,8 +281,9 @@ func init() {
 
 	for idx, r := range map[int]rule{
 		// Appendix B.
-		Booster: self, TeamBoost: self, Ghost: self, RollingBomb: thrown(nil), Rocket5: missile(0, shieldAndAngel),
-		Banana:       dropped(),
+		Booster: self, TeamBoost: self, Ghost: self, Rocket5: missile(0, shieldAndAngel),
+		Banana:      dropped(),
+		RollingBomb: thrown(nil), RollingCokeBomb: thrown(nil), RollingInfectedBomb: thrown(postAffectLock),
 		WaterBomb:    thrown(nil),
 		WaterFly:     fly(hitTargets, true),
 		Rocket:       missile(0, shieldAndAngel),
@@ -376,11 +379,11 @@ var (
 	goldRocketFamily = []int{GoldRocket, CandyRocket, DinoEggRocket, FoxTailRocket}
 	// balloonRockets: what a balloon may soften; never the gold rocket kind
 	// (itemDescList.xml:350, bonusStageProperty@cn.xml:110).
-	balloonRockets = []int{Rocket, GuideRocket, RandomRocket, CokeRocket}
+	balloonRockets = []int{Rocket, Rocket5, GuideRocket, RandomRocket, CokeRocket}
 	flyFamily      = []int{WaterFly, SnowWaterFly, InfectedWaterFly, WaterbombFly}
 	// waterBombFamily: the pet water-bomb defence (水炸弹类, timeBomb included).
 	waterBombFamily = []int{WaterBomb, TimeBomb, CokeBomb, TimeCokeBomb, InfectedBomb, TimeInfectedBomb,
-		SnowBomb, TimeSnowBomb, PumpkinBomb, PrisonBomb}
+		SnowBomb, TimeSnowBomb, PumpkinBomb, PrisonBomb, RollingBomb, RollingCokeBomb, RollingInfectedBomb}
 	devilFamily  = []int{Devil, DrrMine, NewDevil}
 	snowFamily   = []int{SnowBomb, TimeSnowBomb}
 	bananaFamily = []int{Banana, BigBanana}

@@ -132,6 +132,8 @@ const rotationItems = [
   { name: "rocket5", idx: 15, folder: "rocket", base: 0 },
   { name: "ghost", idx: 16, folder: "ghost", base: 0 },
   { name: "rollingBomb", idx: 19, folder: "rollingBomb", base: 0 },
+  { name: "rollingCokeBomb", idx: 22, folder: "rollingCokeBomb", base: 0 },
+  { name: "rollingInfectedBomb", idx: 29, folder: "rollingInfectedBomb", base: 0 },
 ];
 for (const special of [...SPECIAL_ITEMS, ...rotationItems]) {
   if (idxByName.has(special.name) || items.some(item => item.idx === special.idx)) {
@@ -150,7 +152,7 @@ for (const special of [...SPECIAL_ITEMS, ...rotationItems]) {
     base: special.base || undefined, states: bases[special.base] });
 }
 items.sort((a, b) => a.idx - b.idx);
-const index = itemIndex([...idxByName].map(([name, idx]) => ({ name, idx })));
+const index = itemIndex(items, []);
 for (const kind of ["indiChanger", "teamChanger"]) {
   const race = tables[kind === "indiChanger" ? "indi" : "team"].items;
   for (const row of tables[kind].items) {

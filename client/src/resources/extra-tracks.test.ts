@@ -51,7 +51,10 @@ test("expanded maps stay out of speed random pools; verified CN and Korean item 
   for (const group of await timeAttackRandomTrackGroups(library))
     assert.ok(group.trackIds.every(id => !extras.has(id)), group.id);
   const items = await itemTrackCatalog(library);
-  assert.equal(items.filter(track => !taiwanTrack(track.id)).length, 249);
+  const cn = items.filter(track => !taiwanTrack(track.id));
+  assert.equal(cn.filter(track => !track.id.includes("__crz")).length, 249);
+  assert.equal(new Set(cn.filter(track => track.id.includes("__crz")).map(track => track.id)).size, 9);
+  assert.equal(cn.length, 258);
   assert.equal(items.filter(track => taiwanTrack(track.id)).length, 9);
   assert.ok(items.filter(track => taiwanTrack(track.id)).every(track => track.theme === "korea"));
 });

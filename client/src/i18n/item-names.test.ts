@@ -61,7 +61,8 @@ test("shop index translates all server names while API data, resource IDs and of
   const original = structuredClone(catalog);
   for (const lang of ["zh-CN", "en", "ko"] as const) await locale(lang, () => {
     const index = new ShopIndex(catalog);
-    assert.equal(index.entries.length, 6982);
+    assert.equal(index.entries.length, 6983);
+    assert.equal(index.entries.find(entry => entry.key === "23:4")?.item.name, itemDisplayName(23, 4, "情书"));
     for (const entry of index.entries) {
       const source = catalog.items[entry.order]!;
       assert.equal(entry.item.name, itemDisplayName(source.category, source.itemId, source.name));

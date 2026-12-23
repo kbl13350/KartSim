@@ -1,6 +1,10 @@
 // Generated bridge for the release channel resolver, vehicle assembly and
 // frozen race identities. Keep the runtime and menus on the same TS rules.
 export function applySeasonModes(file, text) {
+  // Preserve the adjacent Brave and Deathmatch guards when those transforms
+  // run again on generated output.
+  const afterChannel = '  if (n === "deathmatch") return e === "speedTeamCombine" && (t === void 0 || t === "p3553"); // deathmatch(lobby)';
+  const afterRace = "  validateDeathmatchRace(n, e); // deathmatch(frozen-race)";
   const patch = (before, after) => {
     if (text.split(before).length !== 2)
       throw Error(file + " season bridge missing or ambiguous: " + before.slice(0, 80));
@@ -19,8 +23,8 @@ export function applySeasonModes(file, text) {
     );
     patch("function cw(n) {", "function cw(n) {\n  if(isTier(n)||seasonRP(n))return true;");
     patch(
-      "function To(n, e, t) {",
-      "function To(n, e, t) {\n  if(isTier(n)||tierFromChannel(e))return isTier(n)&&tierFromChannel(e)===n&&(t===undefined||t==='p3553');\n  if(seasonRP(n)||rpModeForChannel(e))return seasonRP(n)&&rpModeForChannel(e)===n&&(t===undefined||t==='p3553');",
+      afterChannel,
+      afterChannel + "\n  if(isTier(n)||tierFromChannel(e))return isTier(n)&&tierFromChannel(e)===n&&(t===undefined||t==='p3553');\n  if(seasonRP(n)||rpModeForChannel(e))return seasonRP(n)&&rpModeForChannel(e)===n&&(t===undefined||t==='p3553');",
     );
     patch(
       '    case "rp":',
@@ -52,7 +56,7 @@ export function applySeasonModes(file, text) {
   if (file === "vehicle.js") {
     text = 'import { assertTierRace } from "../multiplayer/tier-rules.ts";\n' + text;
     patch("    tierSeasonId: 0,", "    tierSeasonId: e.tierSeason ?? 0,");
-    patch("function w40(n, e) {", "function w40(n, e) {\n  assertTierRace(n,e);");
+    patch(afterRace, afterRace + "\n  assertTierRace(n,e);");
     // The 光棍节 balloon references @zz but ships only @cn and @tw.
     // Prefer the exact reference, then use the CN variant if present.
     patch(
@@ -73,7 +77,7 @@ export function applySeasonModes(file, text) {
     patch('He[n].mode === e && He[n].speed === t', '(He[n].mode === e || n === "RotationMode" && e === "team") && He[n].speed === t');
     patch("const xX = {", "const xX = {\n  ...Object.fromEntries(specialModes.map(m=>[m.gameplay,m.name])),");
     patch("function cw(n) {", "function cw(n) {\n  if(specialMode(n))return true;");
-    patch("function To(n, e, t) {", "function To(n, e, t) {\n  if(specialMode(n))return specialMode(n).channel===e && (t===undefined||t==='p3553');");
+    patch(afterChannel, afterChannel + "\n  if(specialMode(n))return specialMode(n).channel===e && (t===undefined||t==='p3553');");
     patch('  const e = He[n.channelName].mode === "team";', '  if(specialMode(n.gameplay))return specialMode(n.gameplay).gameType;\n  const e = He[n.channelName].mode === "team";');
     patch("function roomModeLabelSource(n) {", "function roomModeLabelSource(n) {\n  if(specialMode(n.gameplay))return specialMode(n.gameplay).name;");
   }

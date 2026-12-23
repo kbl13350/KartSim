@@ -5868,12 +5868,12 @@ function m40(n, e) {
 }
 
 function w40(n, e) {
-  assertTierRace(n,e);
-  const special = specialMode(n.gameplay);
-  if(special && (special.team !== (n.mode === "team") || (isDuo(n.gameplay) && !validDuoRace(e)) || (isFlag(n.gameplay) && !validFlagState(e.flag,n.gameplay,new Set(e.roster.map(x=>x.playerId))))))throw Error("本局队伍或夺旗规则无效。");
   if (G2(n) === "brave" ? !isBraveRaceRules(e.brave) || !sameBraveRaceRules(e.brave, n.race?.brave) || !isBraveRoster(e.roster) || e.trackId !== "village_R07" : e.brave !== void 0)
     throw new Error("勇者模式冻结参数无效。");
   validateDeathmatchRace(n, e); // deathmatch(frozen-race)
+  assertTierRace(n,e);
+  const special = specialMode(n.gameplay);
+  if(special && (special.team !== (n.mode === "team") || (isDuo(n.gameplay) && !validDuoRace(e)) || (isFlag(n.gameplay) && !validFlagState(e.flag,n.gameplay,new Set(e.roster.map(x=>x.playerId))))))throw Error("本局队伍或夺旗规则无效。");
   if (
     (MI(G2(n)),
     ["rp","rpItem","rpSpeed"].includes(G2(n))

@@ -4729,11 +4729,11 @@ function G2(n) {
 }
 
 function To(n, e, t) {
+  if (n === "brave") return e === "speedTeamCombine" && (t === void 0 || t === "p3553"); // brave(lobby)
+  if (n === "deathmatch") return e === "speedTeamCombine" && (t === void 0 || t === "p3553"); // deathmatch(lobby)
   if(specialMode(n))return specialMode(n).channel===e && (t===undefined||t==='p3553');
   if(isTier(n)||tierFromChannel(e))return isTier(n)&&tierFromChannel(e)===n&&(t===undefined||t==='p3553');
   if(seasonRP(n)||rpModeForChannel(e))return seasonRP(n)&&rpModeForChannel(e)===n&&(t===undefined||t==='p3553');
-  if (n === "brave") return e === "speedTeamCombine" && (t === void 0 || t === "p3553"); // brave(lobby)
-  if (n === "deathmatch") return e === "speedTeamCombine" && (t === void 0 || t === "p3553"); // deathmatch(lobby)
   if (itemChannelMismatch(n, e)) return !1; // item-mode(lobby)
   return (n !== void 0 && !cw(n)) || !$6(e)
     ? !1
