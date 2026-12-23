@@ -32,6 +32,7 @@ export function applySeasonModes(file, text) {
     );
   }
   if (file === "library.js") {
+    patch("const Yc = [", 'const Yc = [\n  {code:20,groupId:"item:crazy:1",title:"疯狂随机",cardToken:"crazyRandom@zz"},');
     text = 'import { validDraws, sameDraw, rolledSlots } from "../multiplayer/season-rp.ts";\n' + text;
     patch(
       text.slice(text.indexOf('const Y00 = "web-rp-speed-v1"'), text.indexOf("function mI(n) {")),

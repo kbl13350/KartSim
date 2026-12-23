@@ -117,8 +117,8 @@ func TestEmbeddedTracksAndPools(t *testing.T) {
 			reverse++
 		}
 	}
-	if len(d.Tracks) != 258 || reverse != 48 {
-		t.Errorf("%d item tracks, %d reverse; the client catalog has 258 and 48", len(d.Tracks), reverse)
+	if len(d.Tracks) != 267 || reverse != 48 {
+		t.Errorf("%d item tracks, %d reverse; the client catalog has 267 and 48", len(d.Tracks), reverse)
 	}
 	for _, id := range []string{"korea_I01", "korea_I01_rvs", "korea_I02", "korea_I02_old", "korea_I03", "korea_I03_rvs", "korea_I03_old", "korea_I04", "korea_I05"} {
 		if track, ok := d.Track(id); !ok || track.Cubes == 0 || track.Level < 2 {

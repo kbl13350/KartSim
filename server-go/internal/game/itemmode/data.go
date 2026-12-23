@@ -231,9 +231,9 @@ type Data struct {
 }
 
 // RandomCodes are the random-track codes an item room accepts (the
-// client's codes for hot1-hot5, all, new and reverse; 40, speed only, is
+// client's codes for hot1-hot5, all, new, crazy and reverse; 40, speed only, is
 // not one of them).
-var RandomCodes = []int{0, 3, 4, 5, 6, 7, 8, 30}
+var RandomCodes = []int{0, 3, 4, 5, 6, 7, 8, 20, 30}
 
 var trackIDPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,63}$`)
 

@@ -36,6 +36,8 @@ export interface TrackMetadata {
   cnTitle?: string;
   speedPool: boolean;
   crazy?: boolean;
+  /** track_crz is a sibling model with its own laps and difficulty. */
+  crazyVariant?: { laps?: number; difficulty?: number };
   isOnlyItemTrack?: boolean;
   isOnlyRoadBlockTrack?: boolean;
   isOnlyTraining?: boolean;
@@ -201,11 +203,19 @@ export function trackMetadataCatalog(library: TrackLibrary): Promise<TrackMetada
     const pool = speedPoolIds(randomRoot);
     for (const table of tables) {
       try {
-        return decodeBinaryXml(await table.bytes()).children
-          .filter(node => node.name === "track")
+        const rows = decodeBinaryXml(await table.bytes()).children;
+        const crazy = new Map(rows.filter(node => node.name === "track_crz")
+          .map(node => [attribute(node, "refId"), node]));
+        return rows.filter(node => node.name === "track")
           .flatMap(node => {
             const metadata = metadataFromNode(node, titles, pool);
-            return metadata ? [metadata] : [];
+            if (!metadata) return [];
+            const variant = crazy.get(metadata.id);
+            if (variant) metadata.crazyVariant = {
+              difficulty: Number(attribute(variant, "difficulty")) || metadata.difficulty,
+              laps: Number(attribute(variant, "laps")) || metadata.laps,
+            };
+            return [metadata];
           });
       } catch { /* The release tries the next regional table. */ }
     }
@@ -437,7 +447,7 @@ async function standardItemTracks(library: TrackLibrary): Promise<TrackChoice[]>
   // CN locale rows omit Korea titles/reverse availability and its original
   // folders are unmounted. Use the verified TW choices with their exact paths.
   release.push(...extraTrackChoices(library, await library.trackMetadataCatalog(), release)
-    .filter(track => TAIWAN_ITEM_TRACK_IDS.has(track.id) && track.gameType === "item"));
+    .filter(track => (TAIWAN_ITEM_TRACK_IDS.has(track.id) || isCrazyTrack(track.id)) && track.gameType === "item"));
   return release;
 }
 
@@ -453,6 +463,9 @@ export async function itemTrackCatalog(library: TrackLibrary): Promise<TrackChoi
     library.findSibling(choice.path, ["track.1s"]) !== undefined);
   return custom.length ? [...release, ...custom] : release;
 }
+
+// Preserve IDs used by saved KSVs and by the settlement catalogue.
+export const isCrazyTrack = (id: string) => id.endsWith("__crz") && !taiwanTrack(id);
 
 const SPECIAL_RANDOM_TYPES = new Set(["hot1", "hot2", "hot3", "hot4", "hot5", "crazy", "clubSpeed"]);
 const NEW_TRACK_DISPLAY_LIMIT = 10;
@@ -519,10 +532,11 @@ export function randomTrackGroupsFromBml(
       const id = attribute(node, "id");
       return id ? [id] : [];
     });
-    add(gameType, type, level, ids);
+    add(gameType, type, level, type === "crazy"
+      ? ids.map(id => byId.has(id) ? id : id.replace(/_crz$/, "__crz")) : ids);
   }
 
-  const normal = tracks.filter(track => !track.reverse).map(track => track.id);
+  const normal = tracks.filter(track => !track.reverse && !isCrazyTrack(track.id)).map(track => track.id);
   add("item", "all", undefined, normal, ["item"], "allRandom_TimeAttack@zz");
   add("speed", "all", undefined, normal, ["item", "speed"], "allRandom_TimeAttack@zz");
   add("speed", "speedAll", undefined,

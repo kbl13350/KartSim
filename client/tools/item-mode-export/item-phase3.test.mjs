@@ -290,6 +290,7 @@ test("itemmode.json changer tables, track levels and titles are the original one
   const levels = new Map(xmlRows(common, "track").map(row => [row.id, Number(row.level ?? 0)]));
   levels.set("panda_I01", 0).set("tomb_I11", 0);
   for (const row of xmlRows(common, "track_rvs")) levels.set(`${row.refId}_rvs`, Number(row.level ?? 0));
+  for (const row of xmlRows(common, "track_crz")) levels.set(row.refId + "__crz", Number(row.level));
   // Story and training courses can have no entry in the normal difficulty table.
   for (const track of data.tracks) {
     const level = taiwanTrack(track.id)?.sourceMetadata?.level ?? levels.get(track.id) ?? 0;

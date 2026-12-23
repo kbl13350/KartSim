@@ -415,6 +415,7 @@ async function Cw(n) {
 }
 
 const Yc = [
+  {code:20,groupId:"item:crazy:1",title:"疯狂随机",cardToken:"crazyRandom@zz"},
   {
     code: 3,
     groupId: "speed:hot1:1",

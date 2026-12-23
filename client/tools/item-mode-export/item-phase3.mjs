@@ -272,6 +272,7 @@ export function trackLevels(root) {
   for (const node of root?.children ?? []) {
     const level = attr(node, "level") === undefined ? 0 : integer(attr(node, "level"));
     if (node.name === "track" && attr(node, "id")) levels.set(attr(node, "id"), level);
+    else if (node.name === "track_crz" && attr(node, "refId")) levels.set(attr(node, "refId") + "__crz", level);
     else if (node.name === "track_rvs" && attr(node, "refId")) levels.set(`${attr(node, "refId")}_rvs`, level);
   }
   return levels;

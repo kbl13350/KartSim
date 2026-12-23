@@ -101,7 +101,7 @@ export async function loadItemTrackChoices(library: unknown):
 
 /**
  * Random track codes keep their numbers in item rooms (3-7 人气, 0 全部,
- * 8 新图, 30 反向) but name the item groups, which the server draws from its
+ * 8 新图, 20 疯狂, 30 反向) but name the item groups, which the server draws from its
  * item pools; 竞速随机 (40) has no item counterpart.
  */
 export function lobbyRandomTrackRules<Rule extends RandomTrackRule>(
@@ -112,6 +112,7 @@ export function lobbyRandomTrackRules<Rule extends RandomTrackRule>(
     .map(rule => ({ ...rule, groupId: DEATHMATCH_RANDOM_GROUP }));
   if (gameplay !== "item") return rules as Rule[];
   return rules.flatMap(rule => {
+    if (rule.groupId === "item:crazy:1") return [rule];
     const [gameType, type, level] = rule.groupId.split(":");
     return gameType === "speed" && type !== "speedAll" && level !== undefined
       ? [{ ...rule, groupId: `item:${type}:${level}` }] : [];

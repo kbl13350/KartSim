@@ -121,7 +121,7 @@ test("item rooms keep the random codes but name the item groups", () => {
   assert.equal(lobbyRandomTrackRules(undefined, Yc), Yc);
   const item = lobbyRandomTrackRules("item", Yc);
   assert.deepEqual(item.map(rule => [rule.code, rule.groupId]), [
-    [3, "item:hot1:1"], [4, "item:hot2:2"], [5, "item:hot3:3"], [6, "item:hot4:4"],
+    [20, "item:crazy:1"], [3, "item:hot1:1"], [4, "item:hot2:2"], [5, "item:hot3:3"], [6, "item:hot4:4"],
     [7, "item:hot5:5"], [0, "item:all:0"], [8, "item:new:0"], [30, "item:reverse:0"],
   ]);
   // The cards keep the release titles and art.

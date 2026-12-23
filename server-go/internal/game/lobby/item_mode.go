@@ -92,7 +92,7 @@ func (l *Lobby) validateTrack(r *room, trackID string) error {
 }
 
 // validateRandomTrack checks a random-track code: item rooms accept the
-// codes of the item pools (3-7 hot1-hot5, 0 all, 8 new, 30 reverse).
+// codes of the item pools (3-7 hot1-hot5, 0 all, 8 new, 20 crazy, 30 reverse).
 func (l *Lobby) validateRandomTrack(r *room, code int) error {
 	if !itemGameplay(r.gameplay) || r.gameplay == competition.ItemRP {
 		return validateRandomTrack(r, code)

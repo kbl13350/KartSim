@@ -286,7 +286,7 @@ test("item rooms are valid on the item channels in every phase", () => {
       assert.equal(isValidRoomSnapshot(itemRoom({ phase, mode })), true, `${mode}/${phase}`);
     }
   }
-  for (const code of [0, 3, 4, 5, 6, 7, 8, 30]) {
+  for (const code of [0, 3, 4, 5, 6, 7, 8, 20, 30]) {
     assert.equal(isValidRoomSnapshot(itemRoom({ randomTrackCode: code })), true, `random ${code}`);
   }
 });

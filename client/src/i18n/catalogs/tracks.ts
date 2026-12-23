@@ -7,6 +7,15 @@
  * Keep resource/region metadata and player-created map names out of this table.
  */
 export const trackNames: Readonly<Record<string, readonly [string, string, string]>> = {
+  "forest_I03__crz": ["森林 疯狂山谷","Forest Crazy Valley","포레스트 크레이지 골짜기"],
+  "desert_I03__crz": ["沙漠 疯狂绿洲","Desert Crazy Oasis","사막 크레이지 오아시스"],
+  "village_I04__crz": ["城镇 疯狂运河","Village Crazy Canal","빌리지 크레이지 운하"],
+  "ice_I03__crz": ["冰河 疯狂企鹅岛","Ice Crazy Penguin Island","아이스 크레이지 펭귄타운"],
+  "factory_I04__crz": ["工厂 疯狂神秘之门","Factory Crazy Secret Gate","팩토리 크레이지 모험"],
+  "gold_I03__crz": ["黄金文明 疯狂黄金神","Golden Civilization Crazy Golden God","황금문명 크레이지 고디우스"],
+  "china_I02__crz": ["龙行华夏 疯狂龙之都市","China Crazy Dragon City","차이나 크레이지 동방명주"],
+  "beach_I02__crz": ["滨海 疯狂游轮","Beach Crazy Cruise","비치 크레이지 여객선"],
+  "world_I03__crz": ["环游世界 疯狂希腊","World Crazy Greece","월드 크레이지 그리스"],
   "forest_F01": ["草原竞技场","Meadow Arena","포레스트 숨겨진 초원"],
   "forest_I01": ["森林 木桶","Forest Log Run","포레스트 통나무"],
   "forest_I10": ["森林 瀑布滑道","Forest Waterfall Slide","포레스트 폭포 슬라이드"],

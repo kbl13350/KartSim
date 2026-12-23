@@ -173,7 +173,7 @@ export function trackRows(choices, { cubes, onlyItem }, problem) {
 /**
  * The random codes of an item room and the client random groups they draw
  * from (generated library.js Yc numbers the speed groups the same way:
- * 3-7 hot1-hot5, 0 all, 8 new, 30 reverse; 40 speedAll has no item group).
+ * 3-7 hot1-hot5, 0 all, 8 new, 20 crazy, 30 reverse; 40 speedAll has no item group).
  */
 export const RANDOM_CODES = [
   { code: 3, group: "item:hot1:1" },
@@ -184,6 +184,7 @@ export const RANDOM_CODES = [
   { code: 0, group: "item:all:0" },
   { code: 8, group: "item:new:0" },
   { code: 30, group: "item:reverse:0" },
+  { code: 20, group: "item:crazy:1" },
 ];
 
 /**

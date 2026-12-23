@@ -234,7 +234,12 @@ test("真实 p3553 赛道档案索引及 BML 与原始 release 生成相同赛�
   // 喜羊羊三张图（xyy-tracks.ts）：原版没有名字也没有模型，release 把它们
   // 滤掉；重建后多了名字和这三条赛道，其余逐项相同
   const restored = (id: string) => id.replace(/_rvs$/i, "") in XYY_TRACK_TITLES;
-  assert.deepEqual(authoredMetadata.map(track => restored(track.id) ? { ...track, cnTitle: undefined } : track), originalMetadata);
+  const crazy = authoredMetadata.filter(track => track.crazyVariant);
+  assert.equal(crazy.length, 9);
+  for (const t of crazy)
+    assert.deepEqual(t.crazyVariant, { laps: t.id === "world_I03" ? 2 : 3, difficulty: 2 });
+  assert.deepEqual(authoredMetadata.map(({ crazyVariant: _, ...track }) =>
+    restored(track.id) ? { ...track, cnTitle: undefined } : track), originalMetadata);
   const originalTracks = await original.timeAttackTrackCatalog();
   const authoredTracks = await timeAttackTrackCatalogAll(authored);
   assert.deepEqual(authoredTracks.filter(track => !restored(track.id) && !track.resourceCategory), originalTracks);

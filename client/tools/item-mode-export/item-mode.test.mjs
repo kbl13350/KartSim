@@ -197,6 +197,13 @@ test("itemmode.json keeps trackLocale@cn for random pools and adds manual tracks
   const ids = new Set(standard.map(track => track.id));
   const common = path.join(dataFull, "track_common.rho");
   const types = new Map(xmlRows(path.join(common, "track@zz.bml.xml"), "track").map(row => [row.id, row.gameType]));
+  const variants = xmlRows(path.join(common, "track@zz.bml.xml"), "track_crz");
+  assert.equal(variants.length, 9);
+  for (const row of variants) {
+    const id = row.refId + "__crz";
+    assert.ok(ids.has(id));
+    types.set(id, types.get(row.refId));
+  }
   // The update's two item tracks are outside the recovered base archive.
   for (const id of ["panda_I01", "tomb_I11"]) {
     types.set(id, "item");
@@ -217,7 +224,7 @@ test("itemmode.json keeps trackLocale@cn for random pools and adds manual tracks
   for (const id of ["village_C01", "mine_C04", "china_C01", "world_C02", "nemo_C02"])
     assert.equal(data.tracks.find(track => track.id === id)?.onlyItem, true, id);
   // 158 条原版道具赛道、按原版 AI 线重建的喜羊羊 青青草原和 2 条新增道具赛道
-  assert.equal(standard.filter(track => !track.reverse && !imported.has(track.id)).length, 161);
+  assert.equal(standard.filter(track => !track.reverse && !imported.has(track.id)).length, 161 + variants.length);
   assert.equal(standard.filter(track => track.reverse && !imported.has(track.id)).length, 29);
   assert.deepEqual(standard.filter(track => imported.has(track.id)).map(track => track.id).sort(), [...imported].sort());
   assert.ok(data.tracks.every(track => track.cubes > 0));

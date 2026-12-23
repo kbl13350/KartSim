@@ -1300,7 +1300,7 @@ func (l *Lobby) applyMutation(r *room, m *member, c *Client, typ string, in Requ
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(randomTrackCodes, code) {
+		if !slices.Contains(randomTrackCodes, code) && !(code == 20 && r.gameplay == "item") {
 			return fail(http.StatusBadRequest, "INVALID_TRACK")
 		}
 		if err := l.validateRandomTrack(r, code); err != nil {

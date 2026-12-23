@@ -173,8 +173,8 @@ const gameplayNames = new Set<Gameplay>([
   "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "tierSpeed", "tierItem", "item", "brawl", "brave", "deathmatch",
 ]);
 const randomTrackCodes = new Set([0, 3, 4, 5, 6, 7, 8, 30, 40]);
-/** Item rooms draw the item hot 1-5, all, new and reverse pools; 40 is 竞速随机. */
-const itemRandomTrackCodes = new Set([0, 3, 4, 5, 6, 7, 8, 30]);
+/** Item rooms draw the item hot 1-5, all, new, crazy and reverse pools; 40 is 竞速随机. */
+const itemRandomTrackCodes = new Set([0, 3, 4, 5, 6, 7, 8, 20, 30]);
 const equipmentSlots = [
   1, 2, 3, 4, 8, 9, 10, 11, 12, 16, 17, 18, 20, 21, 52, 26, 27, 30, 31,
   32, 36, 43, 45, 44, 46, 58, 59, 61, 70, 68, 69, 71, 76, 77, 78,

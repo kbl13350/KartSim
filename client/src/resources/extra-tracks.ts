@@ -61,6 +61,7 @@ export function resourceTrackMetadata(track: ResourceTrack, source?: TrackMetada
   const imported = taiwanTrackMetadata(track.id);
   if (imported) return { ...imported, resourceCategory: extraTrackCategory(track) };
   source = manualTrackMetadata(track.id, source);
+  const crazy = track.variant === "_crz" ? source?.crazyVariant : undefined;
   const baseTitle = source?.cnTitle ?? trackDisplayTitle(track.folder, track.folder, "zh-CN");
   const suffix = track.variant && track.variant !== "_rvs" ? ` (${track.variant.replace(/^_/, "")})` : "";
   return {
@@ -69,10 +70,11 @@ export function resourceTrackMetadata(track: ResourceTrack, source?: TrackMetada
     folder: track.folder,
     // Match registerCityTrack: kartcity is a map ID, not a serializable theme.
     theme: track.folder === "kartcity" ? "village" : source?.theme ?? track.folder.split("_")[0],
-    cnTitle: `${PRACTICE_SCENE_IDS.has(track.folder) ? "[自由探索]" : ""}${track.reverse ? "[反]" : ""}${baseTitle}${suffix}`,
+    cnTitle: crazy ? trackDisplayTitle(track.id, baseTitle, "zh-CN") : `${PRACTICE_SCENE_IDS.has(track.folder) ? "[自由探索]" : ""}${track.reverse ? "[反]" : ""}${baseTitle}${suffix}`,
     gameType: source?.gameType === "item" ? "item" : "speed",
-    laps: PRACTICE_SCENE_IDS.has(track.folder) ? 99999 : source?.laps ?? 1,
-    difficulty: source?.difficulty ?? 0,
+    ...(crazy ? { crazy: true } : {}),
+    laps: PRACTICE_SCENE_IDS.has(track.folder) ? 99999 : crazy?.laps ?? source?.laps ?? 1,
+    difficulty: crazy?.difficulty ?? source?.difficulty ?? 0,
     blocked: false,
     choosable: true,
     speedPool: false,
@@ -93,7 +95,7 @@ export function extraTrackChoices(library: TrackLibrary, metadata: readonly Trac
     const source = byFolder.get(track.folder.toLowerCase());
     const normalized = resourceTrackMetadata(track, source);
     const base = trackDisplayTitle(track.folder, source?.cnTitle ?? track.folder);
-    const title = taiwanTrack(track.id)?.title ?? (PRACTICE_SCENE_IDS.has(track.folder) ? `[自由探索]${base}` : track.variant && track.variant !== "_rvs"
+    const title = normalized.crazy ? trackDisplayTitle(track.id, normalized.cnTitle) : taiwanTrack(track.id)?.title ?? (PRACTICE_SCENE_IDS.has(track.folder) ? `[自由探索]${base}` : track.variant && track.variant !== "_rvs"
       ? `${base} (${track.variant.replace(/^_/, "")})`
       : trackDisplayTitle(track.id, `${track.reverse ? "[反]" : ""}${base}`));
     return [{ id: track.id, path: track.model.virtualPath, title,

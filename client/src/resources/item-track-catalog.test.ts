@@ -152,7 +152,7 @@ test("手选赛道有独立名称、选图卡与小地图，剧情和训练图�
 test("p3553 道具赛支持手选有道具箱的剧情、训练和反向赛道", () => {
   assert.deepEqual(items.filter(track => taiwanTrack(track.id)).map(track => track.id).sort(),
     [...TAIWAN_ITEM_TRACK_IDS].sort());
-  assert.equal(items.filter(track => !track.reverse).length, 210);
+  assert.equal(items.filter(track => !track.reverse).length, 219);
   assert.equal(items.filter(track => track.reverse).length, 48);
   assert.equal(ids.size, items.length);
   assert.ok(items.every(track => track.gameType === "item"));
@@ -165,13 +165,20 @@ test("p3553 道具赛支持手选有道具箱的剧情、训练和反向赛道",
 test("p3553 道具赛随机组：人气 1-5、全部、新图、反向都只抽道具赛道", async () => {
   const groups = await itemRandomTrackGroups(library);
   assert.deepEqual(groups.map(group => group.id).sort(), [
-    "item:all:0", "item:hot1:1", "item:hot2:2", "item:hot3:3", "item:hot4:4", "item:hot5:5",
+    "item:all:0", "item:crazy:1", "item:hot1:1", "item:hot2:2", "item:hot3:3", "item:hot4:4", "item:hot5:5",
     "item:new:0", "item:reverse:0",
   ]);
   for (const group of groups) {
     assert.ok(group.trackIds.length > 0, group.id);
     assert.ok(group.trackIds.every(id => ids.has(id) && !MANUAL_ITEM_TRACKS.has(id)), group.id);
   }
+  const crazy = items.filter(track => track.id.endsWith("__crz"));
+  assert.equal(crazy.length, 9);
+  assert.ok(crazy.every(track => track.path.endsWith("track_crz.1s") &&
+    track.title.includes("疯狂") && track.difficulty === 2));
+  assert.deepEqual(groups.find(group => group.id === "item:crazy:1")!.trackIds,
+    ["forest_I03__crz", "village_I04__crz", "ice_I03__crz", "china_I02__crz",
+      "factory_I04__crz", "desert_I03__crz", "world_I03__crz", "gold_I03__crz"]);
   assert.equal(groups.find(group => group.id === "item:all:0")!.trackIds.length, 168);
   assert.ok(groups.find(group => group.id === "item:all:0")!.trackIds.includes("korea_I05"));
   assert.ok(groups.find(group => group.id === "item:reverse:0")!.trackIds.includes("korea_I01_rvs"));
