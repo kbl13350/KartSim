@@ -288,13 +288,7 @@ func reseat(r *room) {
 
 // freeSlot is availableSlot over the seats in taken.
 func freeSlot(r *room, team int, taken map[int]bool) int {
-	size, first := r.capacity, 0
-	if r.mode == "team" {
-		size = r.capacity / 2
-		if team == 2 {
-			first = 4
-		}
-	}
+	first, size := seatRange(r, team)
 	for slot := first; slot < first+size; slot++ {
 		if !taken[slot] && !slices.Contains(r.closedSlots, slot) {
 			return slot

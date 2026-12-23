@@ -4942,6 +4942,9 @@ const Pn = Symbol("speed-race-mode");
 
 function vI(n) {
   switch (n) {
+    case 68: return Object.freeze({ [Pn]: !0, modeId:n, kind:"ordinary", team:true });
+    case 7: case 8: case 50: case 51: case 67:
+      return Object.freeze({ [Pn]: !0, modeId:n, kind:"item", team:[7,51,67].includes(n) });
     case 1:
     case 3:
       return Object.freeze({

@@ -1,3 +1,5 @@
+import { FlagHud } from "./flag-hud";
+import { isDuo, specialMode, teamNumber, duoColors } from "./rotation-rules";
 import { trackDisplayTitle } from "../resources/track-names";
 import { beginRaceLoad } from "../resources/resource-manager";
 /** Resource and connection assembly for a live multiplayer race. */
@@ -140,8 +142,10 @@ export function createMultiplayerRaceLoader(
         const team = config.mode === "team"
           ? room.roster.find((player: any) => player.playerId === connection.playerId)?.team
           : undefined;
-        if (config.mode === "team" && team !== 1 && team !== 2)
-          throw new Error("组队赛卡片缺少本机红蓝队身份。");
+        const duo = isDuo(config.gameplay);
+        const special = specialMode(config.gameplay);
+        if (config.mode === "team" && !teamNumber(team, duo))
+          throw new Error("组队赛卡片缺少本机队伍身份。");
         const item = isItemRace(raceAssets.drivingMode);
         trackCard = await deps.loadTrackCard({
           library, root, trackId: room.trackId,
@@ -149,16 +153,16 @@ export function createMultiplayerRaceLoader(
           trackTitle: trackDisplayTitle(room.trackId, raceAssets.map.metadata.cnTitle ?? ""),
           difficulty: raceAssets.map.metadata.difficulty,
           game: {
-            modeKey: config.gameplay === "brave" ? "DeadRacingTeam"
+            modeKey: special ? special.key : config.gameplay === "brave" ? "DeadRacingTeam"
               : item ? itemTrackCardModeKey(config.mode === "team")
               : config.mode === "team" ? "SpeedTeam" : "SpeedIndi",
             speed: config.speed,
-            team: team === 1 || team === 2 ? team : undefined,
+            team: duo && team ? duoColors[team-1]?.teamColorId : team,
           },
         });
         checkCancellation();
         trackCard?.setVisible(false);
-        if (host.raceTimeGap?.() && !room.roadblock) {
+        if (host.raceTimeGap?.() && !room.roadblock && !room.flag) {
           await timeGap.loadTimeGap(library, root);
           checkCancellation();
         }
@@ -205,7 +209,7 @@ export function createMultiplayerRaceLoader(
         await presenter.prepareTrackEvents(library, audio);
         checkCancellation();
         // 逆向提示 is a bonus: race on without it. 卡丁城 is free roam, no wrong way.
-        if (!isCityRace({ trackId }) && raceAssets.drivingMode?.kind !== "deathmatch") {
+        if (!isCityRace({ trackId }) && !room.flag && raceAssets.drivingMode?.kind !== "deathmatch") {
           presenter.wrongWay = await WrongWayWarning.load(library, audio).catch((error: unknown) => {
             console.warn("逆向提示未能载入：", error);
             return undefined;
@@ -224,6 +228,11 @@ export function createMultiplayerRaceLoader(
         }
         if (raceAssets.drivingMode?.kind === "deathmatch")
           presenter.deathmatchHud = new DeathmatchHud(root, library, connection.playerId);
+        if (room.flag) {
+          presenter.flagHud = await FlagHud.load(root, library, room.flag, raceAssets.flagModels, connection.playerId, team);
+          raceAssets.flagModels.attach(driver.local.track.group);
+          checkCancellation();
+        }
         presenter.warm(host.renderer, deps.now());
         checkCancellation();
         chat = await deps.loadRaceChat(library, root, connection, host.status);

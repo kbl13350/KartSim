@@ -1,3 +1,4 @@
+import { isFlag, validFlagState } from "./rotation-rules";
 import { rolledSlots, seasonRP } from "./season-rp";
 import { BRAWL_SLOTS, brawlGridForward } from "./lobby-brawl-mode";
 import { isItemRace, isItemRaceRules } from "./lobby-item-mode";
@@ -46,6 +47,7 @@ export function initializeLocalRace(
   }
   const brave = assets.drivingMode?.kind === "brave";
   const deathmatch = assets.drivingMode?.kind === "deathmatch";
+  const flag = isFlag(room.gameplay);
   const braveMap = assets.map.data.brave;
   if (brave) {
     const expected = braveRouteSelection(room, localPlayerId);
@@ -102,6 +104,16 @@ export function initializeLocalRace(
     assets.map.data, assets.map.scene, assets.map.renderScene,
     assets.map.skydome, assets.lensFlare);
   owner.braveStartPoses = brave ? captureBraveStartPoses(braveMap, owner.physics) : undefined;
+  if (flag) {
+    if (!validFlagState(room.flag,room.gameplay,new Set<string>(roomPlayerIds)))
+      throw new Error("夺旗赛出生点和队员信息不完整。");
+    owner.flagStartPoses = room.flag.spawns.map((frame: any) => {
+      owner.physics.resetFromRouteFrame(frame);
+      const { position, right, forward, up } = owner.physics.body;
+      return structuredClone({ position, right, forward, up });
+    });
+    owner.flagStart = owner.flagStartPoses[room.startSlots[localPlayerId]];
+  }
   if (deathmatch) owner.deathmatchStartPoses = assets.map.data.deathmatch.starts.map((frame: any) => {
     owner.physics.resetFromRouteFrame(frame);
     const { position, right, forward, up } = owner.physics.body;
@@ -114,14 +126,14 @@ export function initializeLocalRace(
   }
   const deathmatchStart = deathmatch ? assets.map.data.deathmatch?.starts[room.startSlots[localPlayerId]] : undefined;
   if (deathmatch && !deathmatchStart) throw new Error("死斗原版出生点缺失。");
-  owner.physics.resetFromRouteFrame(deathmatchStart ?? owner.track.getStart());
+  owner.physics.resetFromRouteFrame(owner.flagStart ?? deathmatchStart ?? owner.track.getStart());
   owner.startPose = structuredClone({
     position: owner.physics.body.position,
     right: owner.physics.body.right,
     forward: owner.physics.body.forward,
     up: owner.physics.body.up,
   });
-  if (!deathmatch) owner.physics.body.position = ops.placeAtStart(
+  if (!deathmatch && !flag) owner.physics.body.position = ops.placeAtStart(
     owner.physics.body.position,
     owner.physics.body.right,
     brave ? bravePlayerStart(room, localPlayerId, owner.braveStartPoses).slot

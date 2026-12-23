@@ -881,6 +881,22 @@ func (l *Lobby) create(c *Client, in Request, check *ownershipCheck) (obj, error
 	}
 	var mode string
 	switch channel {
+	case competition.RotationChannel, competition.FlagTeam:
+		value, err := in.text("gameplay", 1, 20)
+		if err != nil {
+			return nil, err
+		}
+		special := competition.Special(value)
+		if special == nil || channel != special.Channel {
+			return nil, fail(http.StatusBadRequest, "INVALID_CHANNEL")
+		}
+		mode = "individual"
+		if special.Team {
+			mode = "team"
+		}
+		if !special.Open(l.wall().UnixMilli()) {
+			return nil, rotationClosed()
+		}
 	case "speedIndiCombine", "speedIndiInfinit", "itemIndiCombine", "bokbulbokSpeedIndi", "bokbulbokItemNewItemIndi":
 		mode = "individual"
 	case "speedTeamCombine", "speedTeamInfinit", "itemTeamCombine":
@@ -988,6 +1004,9 @@ func (l *Lobby) join(c *Client, in Request, check *ownershipCheck) (obj, error) 
 	if competition.IsTier(r.gameplay) {
 		return nil, fail(http.StatusForbidden, "TIER_MATCH_ONLY")
 	}
+	if p := competition.Special(r.gameplay); p != nil && !p.Open(l.wall().UnixMilli()) {
+		return nil, rotationClosed()
+	}
 	if r.away != nil {
 		// Its members race on a game node; it opens again when they are back.
 		return nil, errRoomRacing()
@@ -1021,10 +1040,7 @@ func (l *Lobby) join(c *Client, in Request, check *ownershipCheck) (obj, error) 
 	}
 	team := 0
 	if r.mode == "team" {
-		team = 2
-		if slot < 4 {
-			team = 1
-		}
+		team = preferred
 	}
 	equipment := appliedEquipment(c, in)
 	if err := l.owns(check, c, c.accountID, equipment); err != nil {
@@ -1095,7 +1111,16 @@ func (l *Lobby) racerLeft(r *room, playerID string) {
 	rc := r.race
 	rc.markOut(playerID)
 	switch {
-	case (r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && r.phase == "countdown":
+	case rc.flag != nil && r.phase == "racing":
+		if !flagTeamsRemain(r) {
+			l.finishFlag(r, "left", l.clock.Now())
+			l.closeAbandonedRace(r)
+			return
+		}
+		if rc.flag.Holder == playerID {
+			rc.flag.release(l.clock.Now(), false)
+		}
+	case (r.gameplay == "deathmatch" || competition.IsTier(r.gameplay) || competition.IsDuo(r.gameplay) || rc.flag != nil && !flagTeamsRemain(r)) && r.phase == "countdown":
 		cancelBraveRace(r, "MEMBER_LEFT")
 	case r.gameplay == "deathmatch" && r.phase == "racing":
 		rc.deathmatch.removePlayer(playerID)
@@ -1142,7 +1167,7 @@ func (l *Lobby) racerLeft(r *room, playerID string) {
 // brave race no longer has two equal teams of at least two racers.
 func (l *Lobby) continueLoading(r *room, reason string) {
 	rc := r.race
-	if len(racers(r)) == 0 || ((r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && len(racers(r)) != 8) || (r.gameplay == "brave" && !braveCanStart(r)) || (r.gameplay == "roadblock" &&
+	if (competition.IsDuo(r.gameplay) && !duoRosterPresent(r)) || (rc.flag != nil && !flagTeamsRemain(r)) || len(racers(r)) == 0 || ((r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && len(racers(r)) != 8) || (r.gameplay == "brave" && !braveCanStart(r)) || (r.gameplay == "roadblock" &&
 		(rc.isOut(rc.roadblockRunner) || loadableRacers(r) < 5)) {
 		r.phase = "open"
 		r.race.endCheat()
@@ -1219,6 +1244,9 @@ func (l *Lobby) mutate(c *Client, typ string, in Request, check *ownershipCheck)
 	if competition.IsTier(r.gameplay) {
 		return nil, fail(http.StatusForbidden, "TIER_MATCH_ONLY")
 	}
+	if p := competition.Special(r.gameplay); p != nil && !p.Open(l.wall().UnixMilli()) {
+		return nil, rotationClosed()
+	}
 	if r.phase != "open" || r.away != nil {
 		return nil, fail(http.StatusBadRequest, "ROOM_NOT_OPEN")
 	}
@@ -1262,7 +1290,7 @@ func (l *Lobby) applyMutation(r *room, m *member, c *Client, typ string, in Requ
 		if r.mode != "team" {
 			return fail(http.StatusBadRequest, "TEAM_REQUIRED")
 		}
-		team, err := in.integer("team", 1, 2)
+		team, err := in.integer("team", 1, teamCount(r))
 		if err != nil {
 			return err
 		}
@@ -1300,7 +1328,7 @@ func (l *Lobby) applyMutation(r *room, m *member, c *Client, typ string, in Requ
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(randomTrackCodes, code) && !(code == 20 && r.gameplay == "item") {
+		if !slices.Contains(randomTrackCodes, code) && !(code == 20 && circuitItem(r.gameplay)) {
 			return fail(http.StatusBadRequest, "INVALID_TRACK")
 		}
 		if err := l.validateRandomTrack(r, code); err != nil {
@@ -1327,7 +1355,7 @@ func (l *Lobby) applyMutation(r *room, m *member, c *Client, typ string, in Requ
 		if r.gameplay == "deathmatch" && closed {
 			return fail(http.StatusBadRequest, "DEATHMATCH_SLOTS_FIXED")
 		}
-		if (r.mode == "team" && slot%4 >= r.capacity/2) || (r.mode != "team" && slot >= r.capacity) {
+		if !validSeat(r, slot) {
 			return fail(http.StatusBadRequest, "INVALID_SLOT")
 		}
 		for _, other := range r.members {
@@ -1525,6 +1553,9 @@ func (l *Lobby) start(c *Client, in Request, check *ownershipCheck) (obj, error)
 	if competition.IsTier(r.gameplay) {
 		return nil, fail(http.StatusForbidden, "TIER_MATCH_ONLY")
 	}
+	if p := competition.Special(r.gameplay); p != nil && !p.Open(l.wall().UnixMilli()) {
+		return nil, rotationClosed()
+	}
 	if r.phase != "open" || r.away != nil {
 		return nil, fail(http.StatusBadRequest, "ROOM_NOT_OPEN")
 	}
@@ -1551,7 +1582,10 @@ func (l *Lobby) start(c *Client, in Request, check *ownershipCheck) (obj, error)
 	if err := validateDeathmatchStart(r); err != nil {
 		return nil, err
 	}
-	hasTeam := [3]bool{}
+	if !duoCanStart(r) {
+		return nil, fail(http.StatusBadRequest, "DUO_PAIRS_REQUIRED")
+	}
+	hasTeam := [5]bool{}
 	for _, m := range r.members {
 		if m.playerID != r.hostID && !m.ready {
 			return nil, fail(http.StatusBadRequest, "PLAYERS_NOT_READY")
@@ -1564,7 +1598,7 @@ func (l *Lobby) start(c *Client, in Request, check *ownershipCheck) (obj, error)
 		hasTeam[m.team] = true
 	}
 	// With 隊伍隨機分配 the deal below fills both teams.
-	if r.mode == "team" && !r.randomTeam && (!hasTeam[1] || !hasTeam[2]) {
+	if r.mode == "team" && !competition.IsDuo(r.gameplay) && !r.randomTeam && (!hasTeam[1] || !hasTeam[2]) {
 		return nil, fail(http.StatusBadRequest, "TEAM_REQUIRED")
 	}
 	// Not in Java: one seat per account (hello already refuses a second
@@ -1596,7 +1630,7 @@ func (l *Lobby) start(c *Client, in Request, check *ownershipCheck) (obj, error)
 // launchRace freezes the race of a room whose start passed every check and
 // starts loading it; c (nil for a handed-off room) sent the start.
 func (l *Lobby) launchRace(r *room, c *Client, check *ownershipCheck) {
-	if validateBraveStart(r) != nil || validateDeathmatchStart(r) != nil {
+	if !duoCanStart(r) || validateBraveStart(r) != nil || validateDeathmatchStart(r) != nil {
 		r.raceError = "HOST_CANCELLED"
 		r.revision++
 		l.broadcastRoom(r, c)
@@ -1616,6 +1650,9 @@ func (l *Lobby) launchRace(r *room, c *Client, check *ownershipCheck) {
 	case "roadblock", "giant", "rp", competition.SpeedRP, competition.ItemRP, competition.TierSpeed, competition.TierItem, "lte", "brave", "deathmatch":
 		loadingWindow = 90_000
 	case "item":
+		loadingWindow = itemLoadingWindowMs
+	}
+	if competition.Special(r.gameplay) != nil {
 		loadingWindow = itemLoadingWindowMs
 	}
 	rc := &race{
@@ -1791,6 +1828,9 @@ func (l *Lobby) startCountdownWhenLoaded(r *room) {
 	}
 	startAt := l.clock.Now() + countdownLeadMs
 	rc.startAt = &startAt
+	if rc.flag != nil {
+		l.startFlagClock(r)
+	}
 	if r.gameplay == "deathmatch" {
 		l.startDeathmatchCountdown(r)
 	}
@@ -1814,7 +1854,7 @@ func (l *Lobby) beginRace(roomID, raceID string) {
 	if r == nil || r.race == nil || r.race.id != raceID || r.phase != "countdown" {
 		return
 	}
-	if (r.gameplay == "brave" && !braveCanStart(r)) || ((r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && len(racers(r)) != 8) {
+	if (competition.IsDuo(r.gameplay) && !duoRosterPresent(r)) || (r.gameplay == "brave" && !braveCanStart(r)) || ((r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && len(racers(r)) != 8) {
 		cancelBraveRace(r, "MEMBER_LEFT")
 		r.revision++
 		l.broadcastRoom(r, nil)
@@ -1848,6 +1888,9 @@ func (l *Lobby) finish(c *Client, in Request) (obj, error) {
 	r, err := l.raceRoom(c, in)
 	if err != nil {
 		return nil, err
+	}
+	if r.race.flag != nil {
+		return nil, fail(http.StatusBadRequest, "FLAG_FINISH_DISABLED")
 	}
 	if r.gameplay == "deathmatch" {
 		return nil, fail(http.StatusBadRequest, "DEATHMATCH_FINISH_DISABLED")
@@ -2082,7 +2125,7 @@ func (l *Lobby) finalizeRace(roomID, raceID string) {
 	if r == nil || r.race == nil || r.race.id != raceID || r.phase != "racing" {
 		return
 	}
-	if r.gameplay == "deathmatch" {
+	if r.gameplay == "deathmatch" || r.race.flag != nil {
 		return // Only the authoritative arena state can settle this mode.
 	}
 	rc := r.race
@@ -2131,7 +2174,9 @@ func (l *Lobby) finalizeRace(roomID, raceID string) {
 		}
 		rc.results = append(rc.results, row)
 	}
-	if r.mode == "team" {
+	if competition.IsDuo(r.gameplay) {
+		scoreDuo(rc)
+	} else if r.mode == "team" {
 		var scores [2]int
 		// The frozen teams: a racer who finished and then left still scores.
 		for _, row := range rc.results {
@@ -2217,7 +2262,7 @@ func (l *Lobby) saveResults(r *room) {
 			waterUses, waterHits, rocketHits = rc.items.SeasonCounts(row.playerID)
 		}
 		results = append(results, contract.RaceResult{PlayerID: row.playerID,
-			Boosts: rc.boosts[row.playerID], WaterUses: waterUses, WaterHits: waterHits, RocketHits: rocketHits,
+			Left: rc.isOut(row.playerID) && row.elapsedMs == nil, Boosts: rc.boosts[row.playerID], WaterUses: waterUses, WaterHits: waterHits, RocketHits: rocketHits,
 			AccountID: accountID, Name: name, Rank: row.rank, ElapsedMs: elapsed, Points: row.points,
 			DistanceMeters: int(math.Round(rc.progress[row.playerID])), Titles: row.titles})
 	}
@@ -2560,6 +2605,9 @@ func requireHost(r *room, c *Client) error {
 }
 
 func preferredTeam(r *room) int {
+	if competition.IsDuo(r.gameplay) {
+		return preferredDuo(r)
+	}
 	first, second := 0, 0
 	for _, m := range r.members {
 		switch m.team {
@@ -2578,14 +2626,7 @@ func preferredTeam(r *room) int {
 // availableSlot returns the first open slot of team (0 for individual mode),
 // or -1.
 func availableSlot(r *room, team int) int {
-	size := r.capacity
-	if r.mode == "team" {
-		size = r.capacity / 2
-	}
-	first := 0
-	if team == 2 {
-		first = 4
-	}
+	first, size := seatRange(r, team)
 	for slot := first; slot < first+size; slot++ {
 		if slices.Contains(r.closedSlots, slot) {
 			continue

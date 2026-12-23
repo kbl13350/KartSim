@@ -75,6 +75,7 @@ type CreditedReward struct {
 
 // SettledResult is one ranked racer; AccountID is empty for guests.
 type SettledResult struct {
+	Left                                                    bool
 	Kart, Balloon, Boosts, WaterUses, WaterHits, RocketHits int
 	PlayerID                                                string
 	AccountID                                               string
@@ -82,7 +83,7 @@ type SettledResult struct {
 	Rank                                                    int
 	ElapsedMs                                               *int
 	Points                                                  int
-	Team                                                    int // 1 or 2 in a team race, else 0
+	Team                                                    int // 1–4 in a team race, else 0
 	// DistanceMeters is how far along the track the racer got; Camera says
 	// it raced with a replay camera (item category 12) equipped.
 	DistanceMeters int

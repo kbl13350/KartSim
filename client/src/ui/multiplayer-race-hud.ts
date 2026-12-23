@@ -1,5 +1,6 @@
 /** Owns the multiplayer race HUD, minimap, time gap, Giant Boost and item race layers. */
 
+import { isFlag, type FlagState } from "../multiplayer/rotation-rules";
 import {
   emptyItemHudState, itemHudSlots, itemSlotCapacity,
   type ItemHudOptions, type ItemHudState,
@@ -61,6 +62,7 @@ export interface MultiplayerHudDependencies {
 }
 
 export class MultiplayerRaceHud {
+  private flag?: FlagState;
   readonly gap: ReturnType<MultiplayerHudDependencies["createGap"]>;
   gapView?: any;
   giant?: any;
@@ -124,14 +126,14 @@ export class MultiplayerRaceHud {
     const map = race.map;
     const minimap = await dependencies.loadMinimap(library, map.path,
       map.metadata, map.minimap, map.environment, map.stageBinding,
-      race.participants.length - 1, Boolean(race.roadblockRunnerId));
+      race.participants.length - 1 + (isFlag(race.gameplay) ? 1 : 0), Boolean(race.roadblockRunnerId) || isFlag(race.gameplay));
     let ui: any;
     try {
       ui = dependencies.createHud(assets, minimap);
       if (local.vehicle.classicHud && !itemRace)
         await ui.loadClassicBoost(library, race.mode === "team");
       ui.enableUiSmoothing();
-      if (race.drivingMode?.kind === "roadblock") ui.setTimeInfoVisible(false);
+      if (race.drivingMode?.kind === "roadblock" || isFlag(race.gameplay)) ui.setTimeInfoVisible(false);
       const tints = new Map<unknown, number | undefined>(colors);
       ui.setLocalMarkerTint(tints.get(localPlayerId));
       minimap.setLocalRunnerFlag(race.roadblockRunnerId === localPlayerId);
@@ -165,6 +167,11 @@ export class MultiplayerRaceHud {
     }
   }
 
+  setFlagMarker(flag:FlagState, localId:string):void {
+    this.flag=flag;
+    this.ui.minimap.setLocalRunnerFlag(flag.holder===localId);
+  }
+
   update(race: any, time: number, ghosts: any[], rank?: unknown): void {
     if (this.disposed) return;
     this.giant?.update(time);
@@ -195,10 +202,12 @@ export class MultiplayerRaceHud {
       boostRatio: gauges.mainRatio,
       teamBoostRatio: gauges.teamRatio,
       teamBooster: gauges.teamBooster,
-      ghosts: ghosts.map(ghost => ({
+      ghosts: [...ghosts.map(ghost => ({
         ...ghost.pose, markerTint: this.tints.get(ghost.playerId),
         ...(this.runnerId ? { runnerFlag: ghost.playerId === this.runnerId } : {}),
-      })),
+        ...(this.flag ? {runnerFlag: ghost.playerId === this.flag.holder}:{}),
+      })), ...(this.flag && !this.flag.holder ? [{...physics.body,position:this.flag.position,
+        markerTint:0x00ff00,runnerFlag:true}] : [])],
     }, Math.trunc(time) >>> 0, this.dependencies.viewportWidth,
     this.dependencies.viewportHeight);
     this.giant?.updateBoost(time, this.ui.boostGaugeFullActive(), gauges.mainRatio);

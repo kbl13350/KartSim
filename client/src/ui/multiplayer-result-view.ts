@@ -4,6 +4,7 @@ import {
   formatRaceReward, formatRaceRewardLines, parseRaceRewards, type RaceReward,
 } from "../account/rewards";
 
+import { isDuo, isFlag, specialMode, duoColors, type FlagState } from "../multiplayer/rotation-rules";
 export interface ResultNode {
   name: string;
   text: string;
@@ -59,7 +60,7 @@ const TITLE_LIST_WIDTH = 90;
 const TITLE_FRAME_WIDTH = 70;
 
 function isItemResultRace(race: ResultRace): boolean {
-  return race.gameplay === "item" || race.gameplay === "rpItem" || race.gameplay === "tierItem" ||
+  return !!specialMode(race.gameplay)?.item || race.gameplay === "item" || race.gameplay === "rpItem" || race.gameplay === "tierItem" ||
     (typeof race.channelName === "string" && /^item/.test(race.channelName));
 }
 
@@ -155,6 +156,7 @@ export class MultiplayerResultView {
   pageWidth = 0;
   teamScores?: Record<number, number>;
   winningTeam?: number;
+  flag?: FlagState;
   /** 组队道具赛 results show no team points. */
   hidePoints = false;
   rewards = new Map<string, RaceReward>();
@@ -173,7 +175,8 @@ export class MultiplayerResultView {
     screen.newPageClock = deps.newPageClock;
     const teamMode = layout !== false;
     screen.hidePoints = layout === "item-team";
-    const teamStyles = teamMode ? await deps.loadTeams(library) : undefined;
+    const duo = isDuo(race.gameplay);
+    const teamStyles = duo ? duoColors : teamMode ? await deps.loadTeams(library) : undefined;
     const localTeam = race.roster.find(player => player.playerId === localPlayerId)?.team;
     const localDye = teamStyles && localTeam
       ? await deps.loadDye(library, teamStyles[localTeam - 1]!.dyeId)
@@ -238,13 +241,15 @@ export class MultiplayerResultView {
 
     const otherPanels: ResultNode[] = [];
     const winIcons: ResultNode[] = [];
-    if (teamStyles && !screen.hidePoints) {
+    if (teamStyles && (!screen.hidePoints || race.gameplay === "flagTeam")) {
       const scorePage = await deps.loadBml(library, folder, "speedTeam_RightPage1@zz");
       const background = named(scorePage, "background", deps);
       const scoreBox = named(scorePage, "scoreBox", deps);
       const scoreTemplate = scoreBox!.children[0]!;
-      const scoreWidth = Number(deps.attribute(scoreTemplate, "leftTopWH")!.split(" ")[2]);
-      const scorePanels = ["blue", "red"].map((alias, order) => {
+      const box = background!.children[0]!;
+      const scoreWidth = duo ? 166 : Number(deps.attribute(scoreTemplate, "leftTopWH")!.split(" ")[2]);
+      const aliases = duo ? teamStyles.filter((_, i) => race.roster.some(p => p.team === i+1)).map(t => t.alias) : ["blue","red"];
+      const scorePanels = aliases.map((alias, order) => {
         const teamNumber = teamStyles.findIndex(team => team.alias === alias) + 1;
         if (teamNumber < 1) throw Error("双队积分板缺少红蓝队映射。");
         const panel = prefixedCopy(scoreTemplate, `score${teamNumber}/`, deps);
@@ -258,8 +263,12 @@ export class MultiplayerResultView {
         windowSize: deps.attribute(scorePage, "windowSize")!
           .replace("fullheight", String(deps.stageHeight)),
       }, [
-        { ...background!, name: "Container" },
-        { ...scoreBox!, name: "Container", children: scorePanels },
+        { ...(duo ? deps.cloneNode(background!, {leftTopWH:`0 0 ${scoreWidth*aliases.length} 86`},
+          aliases.map((alias,i) => deps.cloneNode(box, {
+            name: `bg${alias}`, texture: `scoreBox_${alias}@zz`, leftTopWH: `${scoreWidth*i} 0 ${scoreWidth} 86`,
+          }))) : background!), name: "Container" },
+        { ...(duo ? deps.cloneNode(scoreBox!, {leftTopWH:`0 28 ${scoreWidth*aliases.length} 58`}) : scoreBox!),
+          name: "Container", children: scorePanels },
       ]));
     }
     if (teamStyles) {
@@ -268,10 +277,10 @@ export class MultiplayerResultView {
       if (!winIcon) throw Error("组队赛结果缺少 resultWinteam。");
       const iconHeight = Number(deps.attribute(winIcon, "windowSize")!.split(" ")[1]);
       if (!Number.isFinite(iconHeight)) throw Error("组队赛胜利图标高度无效。");
-      for (const teamNumber of [1, 2]) {
+      for (const teamNumber of teamStyles.map((_,i)=>i+1)) {
         winIcons.push(deps.cloneNode(winIcon, {
           name: `teamWin${teamNumber}`,
-          texture: teamNumber === 1 ? "redWin@cn" : "blueWin@cn",
+          texture: `${teamStyles[teamNumber-1]!.alias}Win@cn`,
           align: "right,top", adjust: `0 -${iconHeight}`,
         }));
       }
@@ -300,16 +309,16 @@ export class MultiplayerResultView {
     const row = /^row(\d+)\/(.*)$/.exec(name);
     if (name === "resultList") return { offsetX: this.pageOffset };
     if (name === "teamRight") return { offsetX: -this.pageOffset };
-    if (name === "teamWin1" || name === "teamWin2")
+    if (/^teamWin[1-4]$/.test(name))
       return { visible: this.winningTeam === Number(name.at(-1)) };
-    const score = /^score([12])\/board$/.exec(name);
+    const score = /^score([1-4])\/board$/.exec(name);
     if (score) return { text: String(this.teamScores?.[Number(score[1])] ?? 0) };
     if (!row) return name === "riderRankCon" ? { visible: false } : {};
     const result = this.results[Number(row[1])];
     const part = row[2];
     if (!result) return { visible: false };
     if (part === "timeCon1" || part === "bg") return { visible: true };
-    const teamPart = /^(bg|team)([12])$/.exec(part!);
+    const teamPart = /^(bg|team)([1-4])$/.exec(part!);
     if (teamPart) return {
       visible: race.roster.find(player => player.playerId === result.playerId)?.team ===
         Number(teamPart[2]),
@@ -334,7 +343,9 @@ export class MultiplayerResultView {
       return { text: race.roster.find(player => player.playerId === result.playerId)!.name };
     if (part === "time") {
       if (result.elapsedMs === null) return { text: tr("未完成") };
-      const time = deps.formatTime(result.elapsedMs);
+      const flag = this.flag?.players[String(result.playerId)];
+      if (flag && race.gameplay === "flagTeam") return { text: `${flag.captures}` };
+      const time = deps.formatTime(flag && isFlag(race.gameplay) ? flag.heldMs : result.elapsedMs);
       return { text: `${time.min}:${time.sec}:${time.mil}` };
     }
     return {};
@@ -367,8 +378,9 @@ export class MultiplayerResultView {
   }
 
   show(results: ResultEntry[], time = performance.now(),
-    outcome?: { teamScores?: Record<number, number>; winningTeam?: number;
+    outcome?: { teamScores?: Record<number, number>; winningTeam?: number; flag?: FlagState;
       rewards?: unknown }): void {
+    this.flag = outcome?.flag;
     this.teamScores = outcome?.teamScores;
     this.winningTeam = outcome?.winningTeam;
     this.rewards = parseRaceRewards(outcome?.rewards);

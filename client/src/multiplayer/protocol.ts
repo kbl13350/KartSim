@@ -1,3 +1,4 @@
+import { teamNumber, isDuo, type TeamNumber } from "./rotation-rules";
 import { roomSlotCount } from "./lobby-brawl-mode";
 
 /** 40 since motion frames name racers by room slot (motion.ts); the release is 39. */
@@ -13,7 +14,7 @@ export interface RoomMember {
   name: string;
   slot: number;
   ready: boolean;
-  team: 1 | 2 | null;
+  team: TeamNumber | null;
   equipment?: unknown;
   initial?: string;
   changing?: boolean;
@@ -218,7 +219,7 @@ function roomShape(value: unknown): value is RoomSnapshot {
   return value.members.every((member: unknown) => record(member) &&
     boundedString(member.playerId, 1, 64) && boundedString(member.name, 1, 18) &&
     safeInteger(member.slot, 0, roomSlotCount(value.gameplay) - 1) && typeof member.ready === "boolean" &&
-    (member.team === null || member.team === 1 || member.team === 2));
+    (member.team === null || teamNumber(member.team, isDuo(value.gameplay))));
 }
 
 /**

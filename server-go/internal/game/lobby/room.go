@@ -280,7 +280,9 @@ type race struct {
 	startAt         *int64
 	finishDeadline  *int64
 	raceOverAt      *int64
-	winningTeam     int     // 0 is Java null
+	winningTeam     int // 0 is Java null
+	flag            *flagRace
+	duoScores       *[4]int
 	teamScores      *[2]int // teams 1 and 2; nil is Java null
 	rp              obj
 	seasonDraws     *competition.RPDraws
@@ -412,7 +414,7 @@ func (r *race) snapshot() obj {
 		value = append(value, field{"startAt", *r.startAt})
 	}
 	if r.finishDeadline != nil {
-		if r.gameplay != "roadblock" && r.gameplay != "deathmatch" {
+		if r.flag == nil && r.gameplay != "roadblock" && r.gameplay != "deathmatch" {
 			value = append(value, field{"finishWindowMs", 10_000})
 		}
 		value = append(value, field{"finishDeadline", *r.finishDeadline})
@@ -445,6 +447,9 @@ func (r *race) snapshot() obj {
 	if r.winningTeam != 0 {
 		value = append(value, field{"winningTeam", r.winningTeam})
 	}
+	if s := r.duoScores; s != nil {
+		value = append(value, field{"teamScores", obj{{"1", s[0]}, {"2", s[1]}, {"3", s[2]}, {"4", s[3]}}})
+	}
 	if r.teamScores != nil {
 		value = append(value, field{"teamScores", obj{
 			{"1", r.teamScores[0]}, {"2", r.teamScores[1]}}})
@@ -465,6 +470,9 @@ func (r *race) snapshot() obj {
 	}
 	if r.brave != nil {
 		value = append(value, field{"brave", r.brave})
+	}
+	if r.flag != nil {
+		value = append(value, field{"flag", r.flag})
 	}
 	if r.deathmatch != nil {
 		value = append(value, field{"deathmatch", r.deathmatch.snapshot(r)})

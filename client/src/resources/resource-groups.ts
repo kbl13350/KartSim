@@ -119,7 +119,7 @@ const RULES: Rule[] = [
   },
   {
     id: "multiplayer", title: "多人游戏", description: "多人大厅、房间、结算与聊天界面",
-    names: ["stage_mqReady", "stage_globalChatSystem", "stage_messengerSystem", "dialog2_createRoom",
+    names: ["stage_mqReady", "stage_flagIndiGame", "stage_flagTeamGame", "dialog", "stage_globalChatSystem", "stage_messengerSystem", "dialog2_createRoom",
       "dialog2_createRoomEx", "dialog2_changeTeam", "dialog2_quickMatchDialog", "dialog2_confirmReadyStageOut",
       "dialog2_messenger", "dialog2_userInfo", "dialog2_questInfo2", "dialog2_noticer", "stage_rewardBox"],
     patterns: [/^stage_mq/, /^dialog2_tierMatching/],

@@ -35,8 +35,12 @@
     {"idx":11,"name":"angel","states":{"Affect":4000,"Defend":1000,"Use":500}},
     {"idx":12,"name":"emp","states":{"Affect":1500,"Use":500}},
     {"idx":13,"name":"timeBomb","states":{"Affect":2000,"AfterBoost":0,"EscapeAffect":2000,"Set":1000,"SpecialShield":2000,"Use":3000}},
+    {"idx":14,"name":"teamBooster","states":{}},
+    {"folder":"rocket","idx":15,"name":"rocket5","states":{"Affect":1500,"AffectSmall":1000,"AfterBoost":0,"Aim":0,"Alert":0,"Evade":0,"Shield":1000,"SpecialShield":2000,"Use":1500,"Waiting":0}},
+    {"idx":16,"name":"ghost","states":{"Affect":9000,"Use":500}},
     {"idx":17,"name":"mine","states":{"Affect":1500,"AfterBoost":3000,"Disappear":3000,"Eat":3000,"EatBonus":3000,"Set":30000,"Shield":3000,"Use":500}},
     {"base":1,"folder":"shield","idx":18,"name":"superShield","states":{"Disappear":500,"Shield":1000,"Use":3000}},
+    {"idx":19,"name":"rollingBomb","states":{"Affect":2000,"AfterBoost":0,"EscapeAffect":2000,"Set":1000,"SpecialShield":2000,"Use":2000}},
     {"idx":20,"name":"cokeBomb","states":{"Affect":2500,"AfterBoost":0,"EscapeAffect":2000,"Set":1000,"SpecialShield":2000,"Use":1000}},
     {"idx":21,"name":"timeCokeBomb","states":{"Affect":2500,"AfterBoost":0,"EscapeAffect":2000,"Set":1000,"SpecialShield":2000,"Use":3000}},
     {"folder":"drmad","idx":23,"name":"drrMine","states":{"Affect":5000,"Escape":2000,"Preaffect":1000,"SpecialShield":2000,"Use":500}},
@@ -647,7 +651,7 @@
     {"cubes":26,"id":"village_R10","level":2,"title":"城镇 破碎手指"},
     {"cubes":91,"id":"world_I04","level":3,"title":"[奔跑车手]环游世界 希腊假日"}
   ],
-  "version": "25293d13621d68255e0f86ed69698fe3c1e2dc419fd6300b448ccb91bc15da16",
+  "version": "900545f0006d4ee9c5569f5daa5fea9830f2e0336da2c5f500d079821a26d3bf",
   "xunKarts": [
     1513,
     1522,

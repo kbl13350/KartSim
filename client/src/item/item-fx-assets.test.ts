@@ -190,6 +190,11 @@ test("every item model assembles with the real scene assembler and renders at it
         presenter.used({ useId: 42, itemId: ItemIdx.waterMine, userId: "C", targets: [], startMs: 7300, etaMs: 0,
           point: { x: 120, y: 10, z: 194 } });
       }],
+      [7500, () => {
+        presenter.used({ useId: 43, itemId: ItemIdx.ghost, userId: "A", targets: ["A"], startMs: 7500, etaMs: 0 });
+        presenter.used({ useId: 44, itemId: ItemIdx.rollingBomb, userId: "B", targets: [], startMs: 7500, etaMs: 0,
+          point: { x: 120, y: 10, z: 201 } });
+      }],
       [7800, () => {
         presenter.hit({ useId: 40, itemId: ItemIdx.ufo, victimId: "B", result: "hit", variant: "headband", atMs: 7800 });
         presenter.kartEffect("B", "slow", 7800, 1500);

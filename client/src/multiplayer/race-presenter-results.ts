@@ -33,6 +33,7 @@ export function revealRaceLevelUps(award: { showLevelUps?(playerIds: readonly st
 
 interface ResultRow { playerId: unknown; [key: string]: unknown }
 interface RaceSnapshot {
+  flag?: { gameType:number };
   deathmatch?: { outcome?: { winningTeam: number } };
   raceId?: unknown;
   roadblock?: { runnerId: unknown };
@@ -72,6 +73,7 @@ interface ResultScene {
 }
 
 export interface RacePresenterResultsHost {
+  flagHud?: { hide(): void };
   deathmatchResultAt?: number;
   playerId: unknown;
   cameraShake: { leave(force: boolean): void };
@@ -133,6 +135,7 @@ function resetResultParticipant(participant: ResultParticipant, nowMs: number,
 
 export function showRacePresenterResults(host: RacePresenterResultsHost,
   nowMs: number, dependencies: RacePresenterResultsDependencies): void {
+  host.flagHud?.hide();
   host.clearGiant();
   host.roadblockFlag?.dispose();
   host.roadblockFlag = undefined;
@@ -187,6 +190,15 @@ export function showRacePresenterResults(host: RacePresenterResultsHost,
     return;
   }
 
+  if (snapshot.flag?.gameType === 7 && !snapshot.winningTeam) {
+    // The overtime limit can expire tied. The winner podium has a permanent
+    // victory sign, so keep the arena behind the normal team result sheet.
+    host.resultView.show(results, nowMs, snapshot);
+    host.resultVisible = true;
+    host.assets.draftAudio.reset();
+    refreshAccountAfterRace();
+    return;
+  }
   if (!host.award) throw new Error(tr("本局颁奖资源未就绪。"));
   const winners = dependencies.winningPlayers(host.assets.mode ?? "individual",
     snapshot.roster, results, snapshot.winningTeam);

@@ -488,7 +488,7 @@ func settlementFromRequest(request contract.RaceSettlement, now int64) (store.Se
 			return store.Settlement{}, false
 		}
 		settlement.Results = append(settlement.Results, store.SettledResult{
-			Kart: teams[result.PlayerID].kart, Balloon: teams[result.PlayerID].balloon,
+			Left: result.Left, Kart: teams[result.PlayerID].kart, Balloon: teams[result.PlayerID].balloon,
 			WaterUses: min(250, max(0, result.WaterUses)), WaterHits: min(1000, max(0, result.WaterHits)), RocketHits: min(250, max(0, result.RocketHits)), Boosts: min(500, max(0, result.Boosts)),
 			PlayerID:  result.PlayerID,
 			AccountID: result.AccountID,
@@ -529,7 +529,7 @@ const maxRaceDistanceMeters = 200_000
 // rosterCareer is what the careers need of one roster member.
 type rosterCareer struct {
 	kart, balloon int
-	team          int  // 1 or 2 in a team race, else 0
+	team          int  // 1–4 in a team race, else 0
 	camera        bool // a replay camera (item category 12) is equipped
 }
 
@@ -561,20 +561,21 @@ func raceClass(settlement *store.Settlement, request contract.RaceSettlement) ma
 		settlement.TierSeason = s.ID
 		settlement.TierAt = snapshot.Race.TierAt
 	}
-	settlement.Rotation = strings.HasPrefix(snapshot.Race.ChannelName, "rotation") || request.Gameplay == "flag"
+	settlement.Rotation = snapshot.Race.ChannelName == competition.RotationChannel && competition.IsRotation(request.Gameplay)
 	settlement.Team = request.Mode == "team"
 	settlement.Infinite = strings.HasSuffix(snapshot.Race.ChannelName, "Infinit")
 	// Item races (道具个人赛 / 组队道具赛): the gameplay item, in the
 	// itemIndiCombine / itemTeamCombine channels.
-	settlement.Item = request.Gameplay == "item" || request.Gameplay == competition.ItemRP || request.Gameplay == competition.TierItem || strings.HasPrefix(snapshot.Race.ChannelName, "item")
-	if snapshot.Race.WinningTeam == 1 || snapshot.Race.WinningTeam == 2 {
+	settlement.Item = competition.IsSpecialItem(request.Gameplay) || request.Gameplay == "item" || request.Gameplay == competition.ItemRP || request.Gameplay == competition.TierItem || strings.HasPrefix(snapshot.Race.ChannelName, "item")
+	maxTeam := competition.Teams(request.Gameplay)
+	if snapshot.Race.WinningTeam >= 1 && snapshot.Race.WinningTeam <= maxTeam {
 		settlement.WinningTeam = snapshot.Race.WinningTeam
 	}
 	members := make(map[string]rosterCareer, len(snapshot.Race.Roster))
 	for _, member := range snapshot.Race.Roster {
 		snapshot.Race.RP.Apply(member.PlayerID, member.Equipment.ItemIDs)
 		entry := rosterCareer{kart: member.Equipment.ItemIDs["3"], balloon: member.Equipment.ItemIDs["9"], camera: member.Equipment.ItemIDs["12"] > 0}
-		if member.Team != nil && (*member.Team == 1 || *member.Team == 2) {
+		if member.Team != nil && *member.Team >= 1 && *member.Team <= maxTeam {
 			entry.team = *member.Team
 		}
 		members[member.PlayerID] = entry

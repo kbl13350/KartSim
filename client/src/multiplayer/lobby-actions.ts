@@ -1,9 +1,10 @@
+import { type SpecialGameplay, isDuo, specialMode } from "./rotation-rules";
 import { tr } from "../i18n/locale";
 import { formatMultiplayerError } from "./errors";
 import { isPlayableGameplay } from "./gameplay-admission";
 import type { ActiveRoom } from "./room-state";
 
-export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
+export type Gameplay = SpecialGameplay | "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
   "item" | "brawl" | "brave" | "deathmatch";
 
 export interface RoomSummary {
@@ -54,7 +55,7 @@ export interface LobbyControllerHost {
   };
   client: { request(message: Record<string, unknown>): Promise<unknown>; dispose(): void };
   state: { room?: LobbyRoom; allowJoin(roomId: string): void };
-  lobby?: { listFilters?(channel: string, gameplay: Gameplay): Record<string, string>; setRooms(channel: string, page: number, total: number,
+  lobby?: { canQuickJoin?():boolean; openRotation?(): void; listFilters?(channel: string, gameplay: Gameplay): Record<string, string>; setRooms(channel: string, page: number, total: number,
     rooms: RoomSummary[], gameplay: Gameplay): void };
   connected: boolean;
   disposed: boolean;
@@ -84,13 +85,13 @@ export interface LobbyControllerHost {
   dialogOptions(): unknown;
 }
 
-const gameplayNames: Record<Gameplay, string> = {
+const gameplayNames: Partial<Record<Gameplay, string>> = {
   ordinary: "普通竞速", grip: "抓地模式", shadow: "幽灵模式",
   roadblock: "挡人模式", lte: "LTE Web试玩", giant: "巨人模式", rp: "RP竞速", tierSpeed: "个人竞速等级赛", tierItem: "个人道具等级赛", rpSpeed: "个人 RP 竞速", rpItem: "个人 RP 道具", brawl: "50人乱斗",
   item: "道具赛", brave: "勇者组队竞速赛", deathmatch: "死斗模式",
 };
 const startRuleErrors = new Set([
-  "NOT_ENOUGH_PLAYERS", "ROADBLOCK_NEEDS_FIVE", "BRAVE_TEAMS_UNBALANCED", "TRACK_REQUIRED",
+  "DUO_PAIRS_REQUIRED", "ROTATION_CLOSED", "NOT_ENOUGH_PLAYERS", "ROADBLOCK_NEEDS_FIVE", "BRAVE_TEAMS_UNBALANCED", "TRACK_REQUIRED",
   "EQUIPMENT_REQUIRED", "PLAYERS_NOT_READY", "TEAM_REQUIRED", "CLIENT_RACE_UNAVAILABLE", "DEATHMATCH_TEAMS_UNBALANCED",
 ]);
 
@@ -137,7 +138,7 @@ export async function listLobbyRooms(host: LobbyControllerHost, channel: string,
       ? tr("LTE Web试玩：三张专用地图全部随机，Z/X左右躲闪；自动补氮气与香蕉事件尚未实现。")
       : list.total
         ? tr("找到 {value} 个房间，点击房间即可加入。", { value: String(list.total) })
-        : tr("{value}大厅暂无房间，可以创建房间邀请其他玩家加入。", { value: String(tr(gameplayNames[gameplay])) }));
+        : tr("{value}大厅暂无房间，可以创建房间邀请其他玩家加入。", { value: String(tr(specialMode(gameplay)?.name ?? gameplayNames[gameplay] ?? gameplay)) }));
   } catch (error) {
     if (!host.disposed && selection === host.selection && !quiet) {
       host.options.status(formatMultiplayerError(error), true);
@@ -312,6 +313,7 @@ export function currentEquipmentField(options: { currentEquipment?(): unknown })
  * filters apply); with none, it opens room creation instead.
  */
 export async function quickJoinLobbyRoom(host: LobbyControllerHost): Promise<void> {
+  if (host.lobby?.canQuickJoin?.() === false) return;
   const shown = (host.lobby as { visibleRoomIndexes?(): number[] } | undefined)
     ?.visibleRoomIndexes?.();
   const candidates = shown
@@ -323,15 +325,35 @@ export async function quickJoinLobbyRoom(host: LobbyControllerHost): Promise<voi
   else host.options.status(tr("本页没有可快速加入的公开房间，请翻页或创建房间。"));
 }
 
-export async function switchLobbyTeam(host: LobbyControllerHost): Promise<void> {
+export async function switchLobbyTeam(host: LobbyControllerHost,
+  dialog?: (options: unknown, current: number, submit: (team: number) => void,
+    choices: boolean[]) => unknown): Promise<void> {
   const room = host.state.room;
   const member = room?.members.find(candidate => candidate.playerId === host.playerId);
   const team = member?.team;
   if (!room || !team || room.mode !== "team" || room.phase !== "open" ||
       (room.hostId !== host.playerId && member?.ready) || host.busy || host.leaving ||
       host.hasModal) return;
-  await host.mutate({ type: "team", roomId: room.roomId,
-    revision: room.revision, team: team === 1 ? 2 : 1 });
+  let next = team === 1 ? 2 : 1;
+  if (isDuo(room.gameplay)) {
+    const count = Number(room.capacity) / 2;
+    const closed = Array.isArray(room.closedSlots) ? room.closedSlots : [];
+    const free = (slot: number) => !closed.includes(slot) && !room.members.some(m => m.slot === slot);
+    if (dialog) {
+      const choices = Array.from({length: count}, (_,i) => free(i*2) || free(i*2+1));
+      await host.openDialog(() => dialog(host.dialogOptions(),team, target => {
+        if (host.state.room?.roomId !== room.roomId || host.state.room.phase !== "open" || !choices[target - 1]) return;
+        host.cancelDialog();
+        void host.mutate({ type: "team", roomId: room.roomId, revision: host.state.room.revision, team: target });
+      }, choices));
+      return;
+    }
+    const open = Array.from({ length: count - 1 }, (_, i) => (team + i) % count + 1)
+      .find(candidate => free(candidate * 2 - 2) || free(candidate * 2 - 1));
+    if (!open) return;
+    next = open;
+  }
+  await host.mutate({ type: "team", roomId: room.roomId, revision: room.revision, team: next });
 }
 
 export async function submitLobbyRoomSettings(host: LobbyControllerHost,

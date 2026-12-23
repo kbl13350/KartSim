@@ -18,6 +18,7 @@ export interface RoomViewCallbacks {
   settings(): void;
   captureClock(): unknown;
   team(): void;
+  rotationInfo?(): void;
   track(): void;
   garage?: () => void;
   chat(text: string): Promise<boolean>;
@@ -55,6 +56,7 @@ export interface RoomViewHost {
   cancelCountdownModals(): void;
   changeRoomInfo(): Promise<void>;
   team(): Promise<void>;
+  rotationInfo?(): Promise<void>;
   chooseTrack(): Promise<void>;
   chooseGarage(): Promise<void>;
   sendChat(text: string): Promise<boolean>;
@@ -95,6 +97,7 @@ export async function showLobbyRoom(host: RoomViewHost, load: LoadRoomView): Pro
         settings: () => { void host.changeRoomInfo(); },
         captureClock: () => host.client.captureClock(),
         team: () => { void host.team(); },
+        rotationInfo: () => { void host.rotationInfo?.(); },
         track: () => { void host.chooseTrack(); },
         garage: host.options.garage ? () => { void host.chooseGarage(); } : undefined,
         chat: text => host.sendChat(text),

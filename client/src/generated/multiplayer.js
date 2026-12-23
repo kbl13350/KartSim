@@ -122,7 +122,7 @@ const readySettingsDependencies = {
 const lobbyRoomTimingDependencies = { nowMs: () => performance.now(), requestFrame: callback => requestAnimationFrame(callback), cancelFrame: frameId => cancelAnimationFrame(frameId), toLocalStartAt: Y3 };
 const lobbyRoomLifecycleDependencies = { previewMembers: (room, teams) => DT(room, teams), parseChat: (chat, emotions) => Ng(chat, emotions), get chatBubbleDurationMs() { return Il0; }, nowMs: () => performance.now(), cancelFrame: frameId => cancelAnimationFrame(frameId), get keyboard() { return window; } };
 const lobbyRoomTrackDependencies = { randomTrack: code => X6(code), mode: room => G2(room), uiResource: (library, roots, token) => U1(library, roots, token), decodePng: bytes => p2(bytes), canvas: image => { const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height; canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(image.pixels), image.width, image.height), 0, 0); return canvas; }, roadblockTracks: library => Cw(library), theme: metadata => wa(metadata) };
-const lobbyRoomConstructionDependencies = { mode: room => G2(room), loadRoleTeams: library => fa(library), loadEmotions: library => cP(library), loadCountdown: library => dy.load(library), loadDefinition: (library, roadblock, brawl) => Ll0(library, roadblock, brawl), withEmotions: (definition, emotions) => addLobbyRandomTeamToggle(Fl0(definition, emotions), roomTemplateDependencies), loadView: options => te.load(options), drawBackdrop: (context, area) => drawLobbyRoomBackdrop(context, area), attachTopBar: (element, mount) => attachLobbyRoomTopBar(element, mount), loadTrackChangeNotice: (...args) => fy.load(...args), createPreviews: (library, render, onError, emotions, audioContext) => new Tl0(library, render, onError, emotions, audioContext) };
+const lobbyRoomConstructionDependencies = { mode: room => G2(room), loadRoleTeams: library => fa(library), loadEmotions: library => cP(library), loadCountdown: library => dy.load(library), loadDefinition: (library, roadblock, brawl, duo, rotation) => Ll0(library, roadblock, brawl, duo, rotation), withEmotions: (definition, emotions) => addLobbyRandomTeamToggle(Fl0(definition, emotions), roomTemplateDependencies), loadView: options => te.load(options), drawBackdrop: (context, area) => drawLobbyRoomBackdrop(context, area), attachTopBar: (element, mount) => attachLobbyRoomTopBar(element, mount), loadTrackChangeNotice: (...args) => fy.load(...args), createPreviews: (library, render, onError, emotions, audioContext) => new Tl0(library, render, onError, emotions, audioContext) };
 const lobbyRoomStateDependencies = { nodeName: node => T(node, 'name'), slots: (room, playerId) => FT(room, playerId), roadblockRunner: room => TF(room), gameplayMode: room => G2(room), decodeChat: (text, emotions) => Ng(text, emotions), wrapBubble: text => kl0(text), drawBubbleLine: (canvas, line, rect, options) => m9(canvas, line, rect, options), nowMs: () => performance.now(), get roadblockDefaults() { return tt; }, get rpChannelNames() { return lw; }, get colors() { return { redTeam: Rl0, blueTeam: Bl0, ownChat: _l0, otherChat: Gl0 }; } };
 const lobbyRoomControllerServices = { construction: lobbyRoomConstructionDependencies, lifecycle: lobbyRoomLifecycleDependencies, timing: lobbyRoomTimingDependencies, track: lobbyRoomTrackDependencies, state: lobbyRoomStateDependencies, documentBody: () => document.body };
 const raceLoadingScreenAssets = { imageBytes: (library, roots, name) => U1(library, roots, name).bytes(), decodeImage: bytes => p2(bytes) };
@@ -215,6 +215,7 @@ const multiplayerLobbyServices = {
   createRoom: (options, gameplay, channel, nickname, submit) =>
     gameplay === "ordinary" ? b1.createOrdinary(options, channel, nickname, submit)
       : b1.createGameplay(options, gameplay, channel, nickname, submit),
+  duoTeam: (options, current, submit, choices) => b1.team(options, current, submit, choices),
   passwordDialog: (host, submit) => host.openDialog(() => b1.password(host.dialogOptions(), submit)),
   kickVote: (options, status, vote) => showKickVoteWindow(options, status, vote),
   confirmAction: (options, heading, body, accept) => b1.confirm(options, heading, body, accept),
@@ -347,7 +348,7 @@ function TF(room) { return roadblockRunnerId(room, G2); }
 
 function DT(room, colors) { return decorateIndividualRiders(decorateRoadblockRiders(room, colors, TF(room))); }
 
-async function Ll0(library, roadblock = false, brawl = false) { return loadLobbyRoomTemplate(library, roadblock, roomTemplateDependencies, brawl); }
+async function Ll0(library, roadblock = false, brawl = false, duo = false, rotation = false) { return loadLobbyRoomTemplate(library, roadblock, roomTemplateDependencies, brawl, duo, rotation); }
 
 
 
@@ -424,7 +425,7 @@ class b1 {
     static async createForm(options, mode, nickname, submit, channel, gameplay = 'ordinary') { return showLobbyRoomCreationForm(() => new b1(), options, mode, nickname, submit, channel, gameplay, lobbyRoomFormDependencies); }
     static async password(options, submit) { return showLobbyPasswordDialog(() => new b1(), options, submit, lobbyDialogViewDependencies); }
     static async roomSettings(options, mode, settings, submit) { return showLobbyRoomSettings(() => new b1(), options, mode, settings, submit, lobbyDialogViewDependencies); }
-    static async team(options, currentTeam, chooseTeam) { return showLobbyTeamDialog(() => new b1(), options, currentTeam, chooseTeam, lobbyDialogViewDependencies); }
+    static async team(options, currentTeam, chooseTeam, choices) { return showLobbyTeamDialog(() => new b1(), options, currentTeam, chooseTeam, lobbyDialogViewDependencies, choices); }
     setBusy(value) { return setLobbyDialogBusy(this, value); }
     dispose() { return disposeLobbyDialog(this); }
 }

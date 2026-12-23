@@ -50,6 +50,7 @@ export interface MultiplayerLobbyServices {
   roomSettings: Parameters<typeof changeLobbyRoomInfo>[1];
   channels: Parameters<typeof createLobbyRoom>[1];
   createRoom: Parameters<typeof createLobbyRoom>[2];
+  duoTeam?: Parameters<typeof switchLobbyTeam>[1];
   passwordDialog: Parameters<typeof joinLobbyRoom>[2];
   confirmAction: Parameters<typeof confirmLobbyAction>[4];
 }
@@ -81,6 +82,8 @@ export class MultiplayerLobbyController {
           void host.list(next.channel, 0, true, next.gameplay);
           return;
         }
+        if (next && "special" in next && next.special==="RotationMode" && host.lobby?.openRotation)
+          return host.lobby.openRotation();
         if (next) {
           const options = host.options as typeof host.options & {
             tierPractice?(track: string, mode: TierMode): void;
@@ -246,7 +249,16 @@ export class MultiplayerLobbyController {
     own<LobbyControllerHost>(this), room, services(this).passwordDialog); }
   async quickJoin() { return quickJoinLobbyRoom(
     own<LobbyControllerHost>(this)); }
-  async team() { return switchLobbyTeam(own<LobbyControllerHost>(this)); }
+  async rotationInfo() {
+    const host = own<LobbyDialogHost>(this);
+    const gameplay = host.state.room?.gameplay;
+    if (!gameplay) return;
+    await this.openDialog(async () => {
+      const { showRoomModeInfo } = await import("./rotation-window");
+      return showRoomModeInfo(host.dialogOptions(), gameplay);
+    });
+  }
+  async team() { return switchLobbyTeam(own<LobbyControllerHost>(this), services(this).duoTeam); }
   async confirm(title: string, message: string, action: () => void) {
     return confirmLobbyAction(own<LobbySettingsHost>(this), title, message,
       action, services(this).confirmAction);

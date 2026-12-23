@@ -95,7 +95,7 @@ export function parseServerEvent(value: unknown,
         ? event : undefined;
     case "team-gauge":
       return text(event.roomId, 1, 64) && text(event.raceId, 1, 64) &&
-        (event.team === 1 || event.team === 2) &&
+        (event.team === 1 || event.team === 2 || event.team === 3 || event.team === 4) &&
         integer(event.sequence, 1, Number.MAX_SAFE_INTEGER) &&
         typeof event.target === "number" && Number.isFinite(event.target) &&
         event.target >= 0 && event.target <= 1 ? event : undefined;

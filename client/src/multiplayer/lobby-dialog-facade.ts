@@ -1,3 +1,4 @@
+import { specialMode } from "./rotation-rules";
 /** Thin room-dialog entry points and gameplay category validation. */
 
 interface NewRoomSettings { name: string; capacity: number; password: string }
@@ -54,7 +55,8 @@ export async function createGameplayRoomDialog<T>(createForm: CreateRoomForm<T>,
   if (!dependencies.channelNames(gameplay)[channel]) {
     throw new Error("该玩法未开放此建房类别");
   }
-  return createForm(options, dependencies.mode(channel), nickname,
+  const special = specialMode(gameplay);
+  return createForm(options, special ? special.team ? "team" : "individual" : dependencies.mode(channel), nickname,
     (settings, selected) => {
       if (!selected) throw new Error("创建房间缺少类别");
       submit({ ...settings, channelName: selected, gameplay });

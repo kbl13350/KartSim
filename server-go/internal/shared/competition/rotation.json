@@ -1,0 +1,38 @@
+{
+  "drop": 1500,
+  "duoColors": [
+    {"alias":"red","dyeId":1,"teamColorId":1},
+    {"alias":"yellow","dyeId":2,"teamColorId":3},
+    {"alias":"green","dyeId":4,"teamColorId":4},
+    {"alias":"blue","dyeId":6,"teamColorId":2}
+  ],
+  "duoPoints": [
+    0,
+    10,
+    8,
+    7,
+    5,
+    4,
+    3,
+    2,
+    1
+  ],
+  "modes": [
+    {"button":"깃발뺏기개인전","channel":"RotationMode","days":[5,0],"desc":"flagIndi","from":1748469600000,"gameType":8,"gameplay":"flagIndi","guide":"깃발개인전","id":1,"item":true,"key":"flagIndi","name":"个人夺旗赛","subtype":0,"tasks":[{"item":{"category":67,"count":5,"days":0,"itemId":3,"name":"迅 部件碎片"},"limit":3,"lucci":0,"rank":0,"rp":0,"stock":29074,"type":4},{"item":{"category":67,"count":10,"days":0,"itemId":3,"name":"迅 部件碎片"},"limit":1,"lucci":0,"rank":3,"rp":0,"stock":29079,"type":5}],"team":false,"until":0},
+    {"button":"듀오모드스피드전","channel":"RotationMode","days":[4,0],"desc":"speedDuo","from":1748469600000,"gameType":68,"gameplay":"speedDuo","guide":"듀오모드스피드전","id":3,"item":false,"key":"speedDuo","name":"双人模式 竞速赛","subtype":0,"tasks":[{"limit":3,"lucci":0,"rank":0,"rp":5000,"stock":0,"type":1},{"limit":2,"lucci":0,"rank":0,"rp":5000,"stock":0,"type":2}],"team":true,"until":0},
+    {"button":"듀오모드아이템전","channel":"RotationMode","days":[2,6],"desc":"itemDuo","from":1748469600000,"gameType":67,"gameplay":"itemDuo","guide":"듀오모드아이템전","id":4,"item":true,"key":"itemDuo","name":"双人模式 道具赛","subtype":0,"tasks":[{"item":{"category":79,"count":1,"days":0,"itemId":1,"name":"葱头的芯片"},"limit":3,"lucci":0,"rank":0,"rp":0,"stock":28985,"type":1},{"item":{"category":79,"count":1,"days":0,"itemId":1,"name":"葱头的芯片"},"limit":2,"lucci":0,"rank":0,"rp":0,"stock":28985,"type":2}],"team":true,"until":0},
+    {"button":"아이템미니_바닥팀전","channel":"RotationMode","days":[3,0],"desc":"itemMini_bottom_team","from":1748469600000,"gameType":51,"gameplay":"miniGround","guide":"item_바닥팀@cn","id":7,"item":true,"key":"ItemMiniTeam_Bottom","name":"组队地板赛","subtype":6,"tasks":[{"item":{"category":79,"count":1,"days":0,"itemId":5,"name":"葱头的螺栓"},"limit":3,"lucci":0,"rank":0,"rp":0,"stock":28977,"type":1},{"item":{"category":79,"count":3,"days":0,"itemId":5,"name":"葱头的螺栓"},"limit":1,"lucci":0,"rank":0,"rp":0,"stock":29096,"type":3}],"team":true,"until":0},
+    {"button":"아이템미니_가속개인전","channel":"RotationMode","days":[1,6],"desc":"itemMini_boost_indi","from":1748469600000,"gameType":50,"gameplay":"miniBoost","guide":"item_가속개인@cn","id":12,"item":true,"key":"ItemMiniIndi_Boost","name":"个人加速赛","subtype":7,"tasks":[{"limit":3,"lucci":5000,"rank":0,"rp":0,"stock":0,"type":1},{"limit":2,"lucci":5000,"rank":0,"rp":0,"stock":0,"type":2}],"team":false,"until":0},
+    {"button":"깃발뺏기팀전","channel":"flagTeam","days":[],"desc":"flagTeam","from":1700690400000,"gameType":7,"gameplay":"flagTeam","guide":"깃발팀전","id":2,"item":true,"key":"flagTeam","name":"组队夺旗赛","subtype":0,"tasks":[],"team":true,"until":0}
+  ],
+  "reset": 2000,
+  "tracks": [
+    "forest_F01",
+    "ice_F01",
+    "sword_F01",
+    "tomb_F01",
+    "desert_F01",
+    "village_F01"
+  ],
+  "version": "f5644a6e04779b295dbf5d321ea134508e0f76933f6b19ad82685ed73e60de69"
+}

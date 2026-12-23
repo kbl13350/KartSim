@@ -80,7 +80,7 @@ export function checkLocalRaceAutomaticReset(
     race.requestReset(false);
     return;
   }
-  if (race.warpNext.blocksDriving() || !race.physics.lowSpeedAutomaticResetActive(stepSeconds)) {
+  if (race.flagStart || race.warpNext.blocksDriving() || !race.physics.lowSpeedAutomaticResetActive(stepSeconds)) {
     race.lowSpeedResetStartedAtMs = 0;
     return;
   }
@@ -102,6 +102,12 @@ export function advanceLocalRaceReset(
   race.resetState = transition.state;
   for (const action of transition.actions) {
     if (action === "complete-checkpoint-pose") {
+      if (race.flagStart) {
+        race.physics.completeCheckpointPose(race.flagStart, true);
+        race.track.resetRouteState(race.physics, race.physics.body.position);
+        race.coordinator.synchronizePositionAnchor();
+        continue;
+      }
       const checkpoint = race.track.prepareCurrentSectionReset(race.physics);
       if (checkpoint.surface &&
           !race.physics.canHandleRouteSurfaceTag(`${checkpoint.surface}:in:next`))
@@ -234,7 +240,7 @@ export function localRaceProgress(race: LocalRaceHost): {
   lap: number;
   finishElapsedMs?: number;
 } {
-  if (race.deathmatch) return { distance: 0, lap: 0 };
+  if (race.flagStart || race.deathmatch) return { distance: 0, lap: 0 };
   const route = race.track.getRouteState(race.physics);
   return {
     distance: route.distance,
@@ -293,7 +299,7 @@ export function updateLocalRace(
     ...race.pendingActions.splice(0),
     ...race.lifecycle.update({
       nowMs: relativeNow,
-      routeProgress: race.deathmatch || (race.roadblock && !race.isRoadBlockRunner)
+      routeProgress: race.flagStart || race.deathmatch || (race.roadblock && !race.isRoadBlockRunner)
         ? 0 : race.track.getRouteState(race.physics).lap,
       routeTotal: race.track.data.lapTarget,
       resultRosterReady: race.resultsReady,

@@ -69,7 +69,12 @@ func (l *Lobby) RelayMotion(c *Client, frame []byte) {
 		return
 	}
 	if r.phase == "racing" {
-		if r.race.deathmatch == nil {
+		if r.race.flag != nil {
+			l.observeFlag(r, c.playerID, frame)
+			if r.phase != "racing" {
+				return
+			}
+		} else if r.race.deathmatch == nil {
 			r.race.recordProgress(c.playerID, frame, l.clock.Now(), r.race.progressCap)
 		}
 		r.race.recordBravePosition(c.playerID, kind, payload, l.clock.Now())

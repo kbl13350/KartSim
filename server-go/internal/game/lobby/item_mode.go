@@ -43,7 +43,7 @@ const itemLoadingWindowMs = 90_000
 const maxPointComponent = 1e6
 
 func itemGameplay(g string) bool {
-	return g == "item" || g == competition.ItemRP || g == competition.TierItem
+	return competition.IsSpecialItem(g) || g == "item" || g == competition.ItemRP || g == competition.TierItem
 }
 
 func isItemChannel(channel string) bool {
@@ -60,7 +60,7 @@ func newItemRandom() itemmode.Random {
 
 // initializeItemTrack gives a new item room the default item track.
 func (l *Lobby) initializeItemTrack(r *room) {
-	if r.gameplay == "item" && l.items != nil {
+	if circuitItem(r.gameplay) && l.items != nil {
 		r.trackID = l.items.DefaultTrack
 	}
 }
@@ -76,7 +76,7 @@ func (l *Lobby) validateTrack(r *room, trackID string) error {
 	if err := validateTrack(r, trackID); err != nil {
 		return err
 	}
-	if !itemGameplay(r.gameplay) {
+	if competition.IsFlag(r.gameplay) || !itemGameplay(r.gameplay) {
 		return nil
 	}
 	if l.items == nil {
@@ -94,7 +94,7 @@ func (l *Lobby) validateTrack(r *room, trackID string) error {
 // validateRandomTrack checks a random-track code: item rooms accept the
 // codes of the item pools (3-7 hot1-hot5, 0 all, 8 new, 20 crazy, 30 reverse).
 func (l *Lobby) validateRandomTrack(r *room, code int) error {
-	if !itemGameplay(r.gameplay) || r.gameplay == competition.ItemRP {
+	if !circuitItem(r.gameplay) {
 		return validateRandomTrack(r, code)
 	}
 	if l.items == nil || l.items.Pool(code) == nil {
@@ -110,7 +110,7 @@ func (l *Lobby) chooseTrack(r *room) string {
 		return r.trackID
 	}
 	pool := randomTrackPool(r)
-	if r.gameplay == "item" && r.randomTrackCode != nil && l.items != nil {
+	if circuitItem(r.gameplay) && r.randomTrackCode != nil && l.items != nil {
 		pool = l.items.Pool(*r.randomTrackCode)
 		if len(pool) == 0 {
 			pool = []string{l.items.DefaultTrack}
@@ -159,7 +159,7 @@ func (l *Lobby) startItemRace(r *room, rc *race, check *ownershipCheck) {
 		}
 	}
 	items, err := itemmode.NewRace(l.items, table, members, l.itemRandom(),
-		itemmode.Options{RaceID: rc.id, TrackID: rc.trackID})
+		itemmode.Options{RaceID: rc.id, TrackID: rc.trackID, Gameplay: r.gameplay})
 	if err != nil {
 		l.log.Error("item race not started", "error", err)
 		return
@@ -565,6 +565,9 @@ func (l *Lobby) itemHit(r *room, c *Client, in Request, sequence int, now int64)
 	}
 	if err != nil {
 		return nil, itemFailure(err)
+	}
+	if fresh && r.race.flag != nil {
+		l.flagHit(r, hit, now)
 	}
 	event := itemEvent(r, "hit", field{"playerId", hit.VictimID}, field{"useId", hit.UseID},
 		field{"itemId", hit.ItemID})

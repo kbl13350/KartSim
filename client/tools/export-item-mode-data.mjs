@@ -127,7 +127,13 @@ for (const [name, idx] of [...idxByName].sort((a, b) => a[1] - b[1])) {
 tables.indiChanger = probabilityTable(await parseBmlAt(SOURCES.indiChanger), SOURCES.indiChanger, problem);
 tables.teamChanger = probabilityTable(await parseBmlAt(SOURCES.teamChanger), SOURCES.teamChanger, problem);
 const descriptions = descriptionKeys(await parseXmlAt(SOURCES.descriptions));
-for (const special of SPECIAL_ITEMS) {
+const rotationItems = [
+  { name: "teamBooster", idx: 14 },
+  { name: "rocket5", idx: 15, folder: "rocket", base: 0 },
+  { name: "ghost", idx: 16, folder: "ghost", base: 0 },
+  { name: "rollingBomb", idx: 19, folder: "rollingBomb", base: 0 },
+];
+for (const special of [...SPECIAL_ITEMS, ...rotationItems]) {
   if (idxByName.has(special.name) || items.some(item => item.idx === special.idx)) {
     problem(`special item ${special.name} (${special.idx}) is a table item`);
     continue;

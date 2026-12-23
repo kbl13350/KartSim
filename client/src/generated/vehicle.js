@@ -1,3 +1,6 @@
+import { FlagModels } from "../multiplayer/flag-models.ts";
+import { specialMode, isDuo, isFlag, duoColors, teamNumber, validDuoRace, validFlagState } from "../multiplayer/rotation-rules.ts";
+import { timeAttackTrackCatalogAll as allArenaChoices } from "../resources/track-catalog.ts";
 import { assertTierRace } from "../multiplayer/tier-rules.ts";
 import { validateDeathmatchRace } from "../multiplayer/deathmatch-validation.ts";
 import { deathmatchTrackCatalog } from "../resources/track-catalog.ts";
@@ -5811,7 +5814,7 @@ function d40(n, e) {
     throw new Error("该频道的赛事规则尚未准入普通多人比赛。");
   return Object.freeze({
     name: e.channelName,
-    gameType: o.gameType,
+    gameType: specialMode(e.gameplay)?.gameType ?? o.gameType,
     grandprixId: 0,
     tierSeasonId: e.tierSeason ?? 0,
     progressInvalidation: !1,
@@ -5866,6 +5869,8 @@ function m40(n, e) {
 
 function w40(n, e) {
   assertTierRace(n,e);
+  const special = specialMode(n.gameplay);
+  if(special && (special.team !== (n.mode === "team") || (isDuo(n.gameplay) && !validDuoRace(e)) || (isFlag(n.gameplay) && !validFlagState(e.flag,n.gameplay,new Set(e.roster.map(x=>x.playerId))))))throw Error("本局队伍或夺旗规则无效。");
   if (G2(n) === "brave" ? !isBraveRaceRules(e.brave) || !sameBraveRaceRules(e.brave, n.race?.brave) || !isBraveRoster(e.roster) || e.trackId !== "village_R07" : e.brave !== void 0)
     throw new Error("勇者模式冻结参数无效。");
   validateDeathmatchRace(n, e); // deathmatch(frozen-race)
@@ -5925,7 +5930,7 @@ function w40(n, e) {
   )
     throw new Error("挡人比赛冻结参数无效。");
   if (
-    (n.mode === "team" &&
+    (n.mode === "team" && !isDuo(n.gameplay) &&
       ![1, 2].every((r) => e.roster.some((s) => s.team === r))) ||
     n.resourceVersion !== "p3553" ||
     !W6(n.channelName, n.mode, n.speed) ||
@@ -5947,7 +5952,7 @@ function w40(n, e) {
       !r.equipment ||
       (n.mode === "individual"
         ? r.team !== null
-        : r.team !== 1 && r.team !== 2) ||
+        : !teamNumber(r.team,isDuo(n.gameplay))) ||
       t.has(r.playerId) ||
       i.has(r.slot) ||
       !Number.isInteger(r.slot) ||
@@ -6050,6 +6055,7 @@ async function A40(n, e, t, i, r, s) {
         ? Cw(g)
         : G2(e) === "lte"
           ? r20(g)
+          : isFlag(e.gameplay) ? allArenaChoices(g)
           : isItemRaceRoom(e) // item-mode(lobby)
             ? itemTrackCatalog(g)
             : G2(e) === "deathmatch" // deathmatch(arenas)
@@ -6093,6 +6099,8 @@ async function A40(n, e, t, i, r, s) {
       ? await jw.load(g, C.lteCoinSource, C.environment, C.stageBinding, i)
       : void 0;
     (D && S.push(() => D.dispose()), w());
+    const flagModels = t.flag ? await FlagModels.load(g,C,i,itemPresenterOps,t.flag.gameType===7) : undefined;
+    if(flagModels)S.push(()=>flagModels.dispose());
     const itemRaceFields = await loadItemRaceFields(g, C, i, itemWorldFieldOps);
     (itemRaceFields && S.push(() => itemRaceFields.dispose()), w());
     const itemPresenter = itemRaceFields // item-mode(fx)
@@ -6120,7 +6128,7 @@ async function A40(n, e, t, i, r, s) {
     (q && S.push(() => q.dispose()), w());
     const e0 = await wv.load(g, i);
     (S.push(() => e0.dispose()), w());
-    const Q = e.mode === "team" || t.roadblock ? await fa(g) : void 0,
+    const Q = isDuo(e.gameplay) ? duoColors : e.mode === "team" || t.roadblock ? await fa(g) : void 0,
       U = await MZ(g, e.speed);
     const loadRosterEntry = async (F, entry) => { // city: also adds 卡丁城 members later
       const P2 = [];
@@ -6265,6 +6273,7 @@ async function A40(n, e, t, i, r, s) {
       rp: t.rp ? mI(t.rp) : void 0,
       lteCoins: D,
       itemCatalog: itemRaceFields?.catalog,
+      flagModels,
       itemCubes: itemRaceFields?.cubes,
       itemHazards: itemRaceFields?.hazards,
       itemPresenter: itemPresenter ?? hazardTraps?.presenter, // item-mode(fx); speed hazard traps
@@ -6276,6 +6285,7 @@ async function A40(n, e, t, i, r, s) {
       xmasHud: xmasHudOption && C.data.xmas === !0,
       competition: u.competition,
       mode: e.mode,
+      gameplay: G2(e),
       drivingMode: vI(SX(e)),
       speed: e.speed,
       roomId: e.roomId,

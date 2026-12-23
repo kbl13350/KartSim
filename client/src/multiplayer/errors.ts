@@ -39,6 +39,8 @@ const errorMessages: Record<string, string> = {
   DEATHMATCH_CONTACT_COOLDOWN: "撞击仍在冷却中。",
   INVALID_DEATHMATCH_SEQUENCE: "复活状态已变化，正在重新同步。",
   DEATHMATCH_NOT_FALLEN: "车辆尚未坠落。",
+  DUO_PAIRS_REQUIRED: "双人模式需要至少两支完整队伍，每队两人。",
+  ROTATION_CLOSED: "当前时间未开放该模式。",
   TEAM_REQUIRED: "红蓝两队都需要有玩家。",
   CLIENT_RACE_UNAVAILABLE: "有玩家尚未接入多人驾驶功能。",
   STALE_RACE: "该局比赛已经结束或取消。",

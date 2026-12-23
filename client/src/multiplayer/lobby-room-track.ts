@@ -1,8 +1,9 @@
+import { isFlag, specialMode } from "./rotation-rules";
 import { findTrackChoice } from "../resources/track-duplicates";
 import { tr } from "../i18n/locale";
 /** Resolves and paints the current room's selected or random track card. */
 
-import { deathmatchTrackCatalog, itemTrackCatalog, type TrackLibrary } from "../resources/track-catalog";
+import { timeAttackTrackCatalogAll, deathmatchTrackCatalog, itemTrackCatalog, type TrackLibrary } from "../resources/track-catalog";
 import { DEATHMATCH_RANDOM_LABEL } from "./lobby-deathmatch-mode";
 import { isCustomTrackId } from "../mapeditor/design";
 import { ensurePublishedMap } from "../mapeditor/custom-map-loader";
@@ -98,7 +99,8 @@ export async function loadLobbyRoomTrack(host: LobbyRoomTrackHost,
     const tracks = await (gameplay === "roadblock"
       ? dependencies.roadblockTracks(host.library)
       : gameplay === "deathmatch" ? deathmatchTrackCatalog(host.library as unknown as TrackLibrary)
-      : gameplay === "item" || gameplay === "rpItem" || gameplay === "tierItem"
+      : isFlag(gameplay) ? timeAttackTrackCatalogAll(host.library as unknown as TrackLibrary)
+      : specialMode(gameplay)?.item || gameplay === "item" || gameplay === "rpItem" || gameplay === "tierItem"
         ? (dependencies.itemTracks ?? (library =>
           itemTrackCatalog(library as unknown as TrackLibrary)))(host.library)
         : host.library.timeAttackTrackCatalog());

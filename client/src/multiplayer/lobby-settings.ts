@@ -1,3 +1,4 @@
+import { specialMode } from "./rotation-rules";
 import { BRAVE_CHANNEL, BRAVE_TRACK_ID } from "./lobby-brave-mode";
 import { DEATHMATCH_CHANNEL } from "./lobby-deathmatch-mode";
 import { tr } from "../i18n/locale";
@@ -121,11 +122,13 @@ export async function createLobbyRoom(host: LobbySettingsHost,
   }
   await host.openDialog(() => loadDialog(host.dialogOptions(), gameplay,
     channel, host.accountNickname ?? host.options.nickname, form => {
-      const { mode, speed } = channels[form.channelName]!;
+      const special = specialMode(gameplay);
+      const { mode, speed } = special ? { mode: special.team ? "team" : "individual", speed: 7 } : channels[form.channelName]!;
       host.channelName = form.channelName;
       void host.mutate({ type: "create", ...form,
         ...(gameplay === "ordinary" ? { gameplay: "ordinary" } : {}),
         mode, speed, speedVersion: "国服",
+        ...(special ? { gameplay, channelName: special.channel, resourceVersion: "p3553", randomTrackCode: 0 } : {}),
         ...(gameplay === "brave" ? { gameplay, channelName: BRAVE_CHANNEL, mode: "team",
           speed: 7, resourceVersion: "p3553", trackId: BRAVE_TRACK_ID } : {}),
         ...(gameplay === "deathmatch" ? { gameplay, channelName: DEATHMATCH_CHANNEL, mode: "team",

@@ -12,6 +12,7 @@ import (
 	"kartsim/internal/data/lottery"
 	"kartsim/internal/data/quest"
 	"kartsim/internal/data/season"
+	"kartsim/internal/shared/competition"
 )
 
 // Compact, sparse state keyed by the release season. Receipts and the
@@ -237,11 +238,16 @@ func (t *seasonTx) advance(e season.Signal, active []season.Task, attendance boo
 }
 
 func recordSeasonRace(ctx context.Context, tx *sql.Tx, in Settlement, r SettledResult, qr quest.Race) error {
-	if !in.SeasonVerified {
+	if !in.SeasonVerified || r.Left {
 		return nil
 	}
+	if in.Rotation {
+		if err := rotationAwards(ctx, tx, in, r, qr); err != nil {
+			return err
+		}
+	}
 	e := season.Signal{Kind: "race", Track: in.TrackID, Team: in.Team, Item: in.Item, Infinite: in.Infinite, RP: in.Gameplay == "rpSpeed" || in.Gameplay == "rpItem",
-		Tier: in.Tier, Rotation: in.Rotation, Flag: in.Gameplay == "flag", Crazy: in.Item && strings.HasSuffix(in.TrackID, "__crz"), Rank: r.Rank, Finished: qr.Finished, Won: qr.Won,
+		Tier: in.Tier, Rotation: in.Rotation, Flag: competition.IsFlag(in.Gameplay), Crazy: in.Item && strings.HasSuffix(in.TrackID, "__crz"), Rank: r.Rank, Finished: qr.Finished, Won: qr.Won,
 		Kart: r.Kart, Balloon: r.Balloon, Meters: qr.Meters, Club: qr.ClubMates, Boosts: int64(r.Boosts),
 		WaterUses: int64(r.WaterUses), RocketHits: int64(r.RocketHits), WaterHits: int64(r.WaterHits)}
 	return seasonProgress(ctx, tx, r.AccountID, in.CreatedAt, e)

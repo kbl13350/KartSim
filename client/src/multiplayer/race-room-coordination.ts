@@ -21,6 +21,7 @@ export interface ActiveRaceRoom {
     item?: unknown;
     brave?: unknown;
     deathmatch?: DeathmatchState;
+    flag?: import("./rotation-rules").FlagState;
     finishDeadline?: number;
     roadblockOutcome?: { endAt?: number };
     raceOverAt?: number;
@@ -45,6 +46,7 @@ export interface RaceRoomRuntimeHost {
   disposed: boolean;
   assets: {
     channel: { name: string };
+    gameplay?: string;
     drivingMode?: { kind: string };
     roomId: string;
     raceId: string;
@@ -153,7 +155,7 @@ export function updateActiveRaceRoom(
   if (host.disposed) return;
 
   if (room.channelName !== host.assets.channel.name ||
-    dependencies.modeOf(room) !== (host.assets.drivingMode?.kind ?? "ordinary") ||
+    dependencies.modeOf(room) !== (host.assets.gameplay ?? host.assets.drivingMode?.kind ?? "ordinary") ||
     (room.race && (
       room.race.channelName !== host.assets.channel.name ||
       dependencies.modeOf(room.race) !== dependencies.modeOf(room) ||
@@ -196,6 +198,9 @@ export function updateActiveRaceRoom(
   if (host.mapping) {
     host.finishDeadline = room.race?.finishDeadline === undefined ? undefined
       : dependencies.toLocalTick(room.race.finishDeadline, host.mapping);
+    // A tied flag game can extend its clock. Do not commit the initial
+    // deadline to the one-shot finish lifecycle before the server decides.
+    if (room.race?.flag && !room.race.flag.outcome) return;
     const roadblockEndAt = room.race?.deathmatch?.outcome?.endedAt ?? room.race?.roadblockOutcome?.endAt;
     host.local.acceptEndTiming(
       roadblockEndAt === undefined ? host.finishDeadline

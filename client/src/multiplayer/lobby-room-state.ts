@@ -1,3 +1,4 @@
+import { isDuo, specialMode } from "./rotation-rules";
 import { isTier, tierName } from "./tier-rules";
 import { seasonRP, rpModeLabel } from "./season-rp";
 import { translatedRoomChat } from "./chat-translation";
@@ -31,6 +32,7 @@ interface RoomChatLine {
 }
 
 interface RoomSnapshot {
+  gameplay?: string;
   name: string;
   speed: number;
   mode: string;
@@ -88,6 +90,7 @@ export interface LobbyRoomStateHost {
     start?: () => unknown;
     canStart?: () => boolean;
     team(): unknown;
+    rotationInfo?(): void;
     garage?: () => unknown;
     track?: () => unknown;
     /** 隊伍隨機分配 switch (host of a team room). */
@@ -199,7 +202,7 @@ function memberSlotState(host: LobbyRoomStateHost, name: string,
   if (part.startsWith("roadBlockCover/")) return {
     visible: !!roadblockTeam && part.endsWith(roadblockTeam),
   };
-  const teamBackground = /^teamBackground([12])(Hover)?$/.exec(part);
+  const teamBackground = /^teamBackground([1-4])(Hover)?$/.exec(part);
   if (teamBackground) return {
     visible: !!team && Number(teamBackground[1]) === team &&
       !!teamBackground[2] === hovered,
@@ -244,7 +247,7 @@ function memberSlotState(host: LobbyRoomStateHost, name: string,
       visible: !slot?.open && (part === "closedHover" ? hovered : !hovered),
       silentHover: true,
       disabled: disabled || !isHost || !!member ||
-        !(room.mode === "team"
+        !(room.mode === "team" && !isDuo(room.gameplay)
           ? (slot?.slot ?? NaN) % 4 < room.capacity / 2
           : (slot?.slot ?? NaN) < room.capacity),
       label: tr("开启席位 {value}", { value: String((slot?.slot ?? 0) + 1) }),
@@ -279,7 +282,7 @@ function roomDetailsState(host: LobbyRoomStateHost, name: string,
   switch (name) {
     case "roomName": return { text: room.name };
     case "gameSpeed": return { text: room.speed === 4 ? tr("无限加速") : tr("标准速度") };
-    case "gameType": return { text: isTier(mode) ? tierName(mode) : seasonRP(mode) ? rpModeLabel(mode) : mode === "rp"
+    case "gameType": return { text: specialMode(mode)?.name ?? (isTier(mode) ? tierName(mode) : seasonRP(mode) ? rpModeLabel(mode) : mode === "rp"
       ? tr(dependencies.rpChannelNames[room.channelName ?? ""] ?? "")
       : mode === "roadblock" ? tr("挡人模式")
         : mode === "brave" ? tr("勇者组队竞速赛")
@@ -287,7 +290,7 @@ function roomDetailsState(host: LobbyRoomStateHost, name: string,
         : mode === "brawl" ? tr(BRAWL_LABEL)
         : mode === "ordinary" ? room.mode === "team" ? tr("组队竞速赛") : tr("个人竞速赛")
           : mode === "item" ? tr(itemModeLabel(room.mode === "team"))
-          : tr("{team}{mode}{speed}", { team: room.mode === "team" ? tr("组队") : tr("个人"), mode: mode === "grip" ? tr("抓地") : tr("幽灵"), speed: room.speed === 4 ? tr("无限加速") : tr("赛") }) };
+          : tr("{team}{mode}{speed}", { team: room.mode === "team" ? tr("组队") : tr("个人"), mode: mode === "grip" ? tr("抓地") : tr("幽灵"), speed: room.speed === 4 ? tr("无限加速") : tr("赛") })) };
     case "changeRoomInfoNotPassword": return { visible: room.locked === false };
     case "changeRoomInfoPassword": return { visible: room.locked === true };
     // Web addition: the release says 等待中 whatever the phase, so a player who
@@ -383,6 +386,9 @@ function roomCommandState(host: LobbyRoomStateHost, name: string,
     case "autoCount": return { visible: host.countdownState().active,
       paint: (canvas: PaintContext, rect: RoomRect) =>
         host.countdown?.paint(canvas, rect, host.countdownState().elapsed) };
+    case "요일모드": return {
+      visible: specialMode(dependencies.gameplayMode(room))?.channel === "RotationMode",
+      disabled: disabled || !host.actions.rotationInfo, label: tr("模式信息"), action: host.actions.rotationInfo };
     case "teamChange": return { disabled: disabled || (!isHost && !!member?.ready),
       label: tr("选择队伍"), action: host.actions.team };
     case "카트": return { disabled: disabled ||

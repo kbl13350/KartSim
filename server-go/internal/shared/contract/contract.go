@@ -311,6 +311,7 @@ const (
 
 // RaceResult is one ranked racer of a finished race.
 type RaceResult struct {
+	Left       bool   `json:"left,omitempty"`
 	Boosts     int    `json:"boosts,omitempty"`
 	WaterUses  int    `json:"waterUses,omitempty"`
 	WaterHits  int    `json:"waterHits,omitempty"`

@@ -1,3 +1,4 @@
+import { specialMode, type SpecialGameplay } from "../multiplayer/rotation-rules";
 import { tierFromChannel } from "../multiplayer/tier-rules";
 import { tr } from "../i18n/locale";
 /**
@@ -10,7 +11,7 @@ import { tr } from "../i18n/locale";
 import { rpModeForChannel, seasonRP } from "../multiplayer/season-rp";
 import { isItemChannel } from "../multiplayer/lobby-item-mode";
 
-export type LobbyGameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
+export type LobbyGameplay = SpecialGameplay | "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
   "item" | "brawl" | "brave" | "deathmatch" | "city";
 
 /** Room summary fields the list shows; the server sends these per room. */
@@ -244,6 +245,8 @@ const GAMEPLAY_NAMES: Record<string, string> = {
 
 /** 模式 column: 个人赛, 团体赛, 无限个人, 无限团体, or the special mode name. */
 export function lobbyRoomModeLabel(room: LobbyListRoom): string {
+  const original=specialMode(room.gameplay);
+  if(original)return original.name;
   const team = room.mode === "team";
   const infinit = room.speed === 4;
   const special = room.gameplay && room.gameplay !== "ordinary"

@@ -1,3 +1,4 @@
+import { specialMode, specialModes } from "../multiplayer/rotation-rules.ts";
 import { rpModeForChannel, rpModeLabel, seasonRP } from "../multiplayer/season-rp.ts";
 import { isTier, tierFromChannel, tierName } from "../multiplayer/tier-rules.ts";
 import { tr } from "../i18n/locale.ts";
@@ -4663,6 +4664,8 @@ function gM(n, e, t) {
 }
 
 const He = {
+  flagTeam: { mode:"team", speed:7, gameType:7 },
+  RotationMode: { mode:"individual", speed:7, gameType:71 },
   tierMatching_speedIndi:{ mode:"individual", speed:7, gameType:1 },
   tierMatching_itemNewItemIndi:{ mode:"individual", speed:7, gameType:2 },
   bokbulbokSpeedIndi: { mode:"individual", speed:7, gameType:29 },
@@ -4681,10 +4684,11 @@ function $6(n) {
 }
 
 function W6(n, e, t) {
-  return $6(n) && He[n].mode === e && He[n].speed === t;
+  return $6(n) && (He[n].mode === e || n === "RotationMode" && e === "team") && He[n].speed === t;
 }
 
 const xX = {
+  ...Object.fromEntries(specialModes.map(m=>[m.gameplay,m.name])),
   ordinary: "普通竞速",
   grip: "抓地模式",
   shadow: "幽灵模式",
@@ -4701,6 +4705,7 @@ const xX = {
 };
 
 function cw(n) {
+  if(specialMode(n))return true;
   if(isTier(n)||seasonRP(n))return true;
   return (
     n === "ordinary" ||
@@ -4724,6 +4729,7 @@ function G2(n) {
 }
 
 function To(n, e, t) {
+  if(specialMode(n))return specialMode(n).channel===e && (t===undefined||t==='p3553');
   if(isTier(n)||tierFromChannel(e))return isTier(n)&&tierFromChannel(e)===n&&(t===undefined||t==='p3553');
   if(seasonRP(n)||rpModeForChannel(e))return seasonRP(n)&&rpModeForChannel(e)===n&&(t===undefined||t==='p3553');
   if (n === "brave") return e === "speedTeamCombine" && (t === void 0 || t === "p3553"); // brave(lobby)
@@ -4745,6 +4751,7 @@ function To(n, e, t) {
 
 function SX(n) {
   if (!To(n.gameplay, n.channelName)) throw new Error("房间玩法与类别不匹配");
+  if(specialMode(n.gameplay))return specialMode(n.gameplay).gameType;
   const e = He[n.channelName].mode === "team";
   switch (G2(n)) {
     case "tierItem": return 2;
@@ -4792,6 +4799,7 @@ function iR(n) {
 }
 
 function roomModeLabelSource(n) {
+  if(specialMode(n.gameplay))return specialMode(n.gameplay).name;
   if(isTier(n.gameplay))return tierName(n.gameplay);
   if(seasonRP(n.gameplay))return rpModeLabel(n.gameplay);
   const e = G2(n);

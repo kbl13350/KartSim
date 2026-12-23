@@ -25,6 +25,7 @@ const special: Record<string, string> = {
 };
 export function originalCategory(key: string) {
   const channel = aliases[key] ?? key;
+  if(key === "flagTeam")return {channel,title:"组队夺旗赛", gameplay:"flagTeam" as const};
   const item = LOBBY_TABS.flatMap((t) => t.categories).find(
     (c) => c.channel === channel || (channel === "speedTeamInfinit" && c.id === "speedInfinit"),
   );

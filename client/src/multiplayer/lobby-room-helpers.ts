@@ -1,3 +1,4 @@
+import { isDuo } from "./rotation-rules";
 /** Small room state projections shared by the lobby view. */
 
 import { isBrawl, roomSlotCount } from "./lobby-brawl-mode";
@@ -33,7 +34,7 @@ export function lobbyRiderSlots(room: LobbyRoomSnapshot,
   const slots = Array.from({ length: roomSlotCount(room.gameplay) }, (_, slot) => ({
     slot,
     member: room.members.find(member => member.slot === slot),
-    open: (room.mode === "individual" ? slot < room.capacity
+    open: (room.mode === "individual" || isDuo(room.gameplay) ? slot < room.capacity
       : slot % 4 < room.capacity / 2) &&
       !room.closedSlots?.includes(slot),
   }));

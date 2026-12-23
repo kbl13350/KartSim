@@ -202,6 +202,7 @@ export function warningOf(itemId: number, behaviour?: ItemBehaviour): "rocket" |
     }
   }
   switch (itemId) {
+    case ItemIdx.rocket5:
     case ItemIdx.rocket:
     case ItemIdx.guideRocket:
     case ItemIdx.randomRocket:
@@ -368,7 +369,7 @@ export function projectToStage(camera: ProjectionCamera, point: Vec3): { x: numb
 }
 
 /** Log row background: the attacker's team, or solo in individual races. */
-export function teamColor(team: 1 | 2 | null | undefined, teamRace: boolean): "solo" | "red" | "blue" {
+export function teamColor(team: 1 | 2 | 3 | 4 | null | undefined, teamRace: boolean): "solo" | "red" | "blue" {
   if (!teamRace) return "solo";
   return team === 1 ? "red" : team === 2 ? "blue" : "solo";
 }

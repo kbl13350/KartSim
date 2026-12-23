@@ -1,3 +1,4 @@
+import { specialMode, isDuo } from "./rotation-rules";
 import { tr } from "../i18n/locale";
 /** Room creation form state and template adaptation for all gameplay modes. */
 
@@ -54,8 +55,9 @@ export async function showLobbyRoomCreationForm<T extends LobbyDialogSession>(
   // 50人乱斗 rooms seat up to 50 (server-go/BRAWL.md), in steps of ten.
   const brawlCapacities = ["10", "20", "30", "40", "50"];
   let capacity = gameplay === "brawl" ? "50" : "8";
-  let mode = gameplay === "brave" || gameplay === "deathmatch" ? "team" as const : initialMode;
-  let channel = gameplay === "deathmatch" ? DEATHMATCH_CHANNEL : gameplay === "brave" ? BRAVE_CHANNEL : initialChannel;
+  const special = specialMode(gameplay);
+  let mode = special?.team || gameplay === "brave" || gameplay === "deathmatch" ? "team" as const : initialMode;
+  let channel = special ? special.channel : gameplay === "deathmatch" ? DEATHMATCH_CHANNEL : gameplay === "brave" ? BRAVE_CHANNEL : initialChannel;
   const folder = "dialog2_/createRoom";
   const raw = await dependencies.loadDefinition(options.library,
     folder, "mq_dialog@zz");
@@ -140,7 +142,7 @@ export async function showLobbyRoomCreationForm<T extends LobbyDialogSession>(
             change: (value: string) => {
               if (dialog.busy) return;
               channel = dependencies.channelKey(value, channels);
-              mode = dependencies.channelMode(channel);
+              mode = special ? special.team ? "team" : "individual" : dependencies.channelMode(channel);
               if (mode === "team" && Number(capacity) % 2 !== 0) {
                 capacity = String(Number(capacity) + 1);
               }
@@ -191,7 +193,7 @@ export async function showLobbyRoomCreationForm<T extends LobbyDialogSession>(
           visible: name === (mode === "team" ? "joinTeamGame" : "joinNum"),
           disabled: dialog.busy, label: tr("房间人数"),
           select: { value: capacity,
-            values: gameplay === "deathmatch" ? ["8"] : gameplay === "brave" ? BRAVE_CAPACITIES.map(String)
+            values: isDuo(gameplay) ? ["4", "6", "8"] : gameplay === "deathmatch" ? ["8"] : gameplay === "brave" ? BRAVE_CAPACITIES.map(String)
               : gameplay === "brawl" ? brawlCapacities
               : gameplay === "roadblock" ? ["5", "6", "7", "8"]
               : mode === "team" ? ["2", "4", "6", "8"]

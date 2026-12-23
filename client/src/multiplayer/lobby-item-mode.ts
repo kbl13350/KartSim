@@ -1,3 +1,4 @@
+import { specialMode } from "./rotation-rules";
 import { isTier, tierFromChannel } from "./tier-rules";
 import { rpModeForChannel, seasonRP } from "./season-rp";
 /**
@@ -31,6 +32,8 @@ export function itemChannelForMode(mode: RoomMode): ItemChannelName {
  * only item gameplay; `undefined` gameplay means ordinary.
  */
 export function itemChannelMismatch(gameplay: unknown, channel: unknown): boolean {
+  const special = specialMode(gameplay);
+  if (special || channel === "RotationMode" || channel === "flagTeam") return !special || special.channel !== channel;
   const tier = tierFromChannel(channel);
   if (tier || isTier(gameplay)) return !tier || tier !== gameplay;
   const rp = rpModeForChannel(channel);

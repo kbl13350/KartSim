@@ -1,3 +1,4 @@
+import { specialMode, type SpecialGameplay } from "./rotation-rules";
 import { tr } from "../i18n/locale";
 /** Edit an existing lobby room's name and optional password. */
 
@@ -6,9 +7,11 @@ import type { LobbyDialogNode, LobbyDialogOptions, LobbyDialogSession,
 import { itemModeLabel } from "./lobby-item-mode";
 
 /** The room's game as the settings dialog names it; item rooms are 道具赛. */
-export type RoomSettingsMode = "team" | "individual" | "itemTeam" | "itemIndi" | "brave" | "deathmatch";
+export type RoomSettingsMode = SpecialGameplay | "team" | "individual" | "itemTeam" | "itemIndi" | "brave" | "deathmatch";
 
 export function roomSettingsMode(room: { mode: string; gameplay?: string }): RoomSettingsMode {
+  const original = specialMode(room.gameplay);
+  if (original) return original.gameplay;
   const team = room.mode === "team";
   if (room.gameplay === "brave") return "brave";
   if (room.gameplay === "deathmatch") return "deathmatch";
@@ -57,9 +60,9 @@ export async function showLobbyRoomSettings<T extends LobbyDialogSession>(
     state: (node: LobbyDialogNode) => {
       switch (dependencies.nodeName(node)) {
         case "gameType": return {
-          text: mode === "deathmatch" ? tr("死斗模式") : mode === "brave" ? tr("勇者组队竞速赛") : mode === "itemTeam" || mode === "itemIndi"
+          text: specialMode(mode)?.name ?? (mode === "deathmatch" ? tr("死斗模式") : mode === "brave" ? tr("勇者组队竞速赛") : mode === "itemTeam" || mode === "itemIndi"
             ? tr(itemModeLabel(mode === "itemTeam"))
-            : mode === "team" ? tr("组队竞速") : tr("个人竞速"),
+            : mode === "team" ? tr("组队竞速") : tr("个人竞速")),
         };
         case "roomName": return {
           disabled: dialog.busy, label: tr("房间名称"),

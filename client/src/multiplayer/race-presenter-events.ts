@@ -22,6 +22,7 @@ export interface RacePresenterEventsHost {
   };
   race: {
     roadblock?: boolean;
+    flag?: unknown;
   };
   roadblockHud?: {
     setRemaining(remaining: number): void;
@@ -138,7 +139,7 @@ export function advanceRacePresenterEvents(host: RacePresenterEventsHost,
     if (action.kind === "start-effect") host.action2d.scheduleStart(action.atMs);
     if (action.kind === "lap") host.action2d.showLap(action.value, nowMs);
     if (action.kind === "final-lap") host.action2d.showFinalLap(nowMs);
-    if (action.kind === "forced-finish" && !host.race.roadblock) {
+    if (action.kind === "forced-finish" && !host.race.roadblock && !host.race.flag) {
       host.localRetirePending = true;
       host.action2d.showRetire(nowMs);
       host.finishBlackBar.start(nowMs);

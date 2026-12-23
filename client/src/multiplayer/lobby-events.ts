@@ -1,7 +1,8 @@
+import { isPlayableGameplay } from "./gameplay-admission";
 import { isTier } from "./tier-rules";
 import { tr } from "../i18n/locale";
 import { formatMultiplayerError } from "./errors";
-import type { Gameplay, LobbyControllerHost, LobbyRoom } from "./lobby-actions";
+import type { LobbyControllerHost, LobbyRoom } from "./lobby-actions";
 
 export interface LobbyEvent {
   type: string;
@@ -48,10 +49,6 @@ export interface RoomSpeed {
   version: string;
 }
 
-const gameplaySet = new Set<Gameplay>([
-  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "tierSpeed", "tierItem", "item", "brawl", "brave", "deathmatch",
-]);
-
 /** Called after a validated server event reaches the lobby controller. */
 export function receiveLobbyEvent(host: LobbyEventHost, event: LobbyEvent,
   roomSpeed: (room: LobbyRoom) => RoomSpeed): void {
@@ -90,7 +87,7 @@ export function receiveLobbyEvent(host: LobbyEventHost, event: LobbyEvent,
   }
 
   const gameplay = current.gameplay ?? "ordinary";
-  if (!gameplaySet.has(gameplay)) throw new Error(tr("未知的房间玩法"));
+  if (!isPlayableGameplay(gameplay)) throw new Error(tr("未知的房间玩法"));
   host.gameplay = gameplay;
   if (host.autoReadyRoom !== current.roomId) {
     host.autoReadyRoom = current.roomId;

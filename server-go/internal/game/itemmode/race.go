@@ -112,6 +112,7 @@ type Member struct {
 
 // Options are the race facts the rules read.
 type Options struct {
+	Gameplay string
 	// RaceID seeds the shared rolls.
 	RaceID string
 	// TrackID selects the track transforms (its level and reverse flag)
@@ -267,6 +268,7 @@ func (p *racer) invincibleAt(at int64) bool {
 // Race is the item state of one race. It is not safe for concurrent use
 // (the lobby runs it under its lock).
 type Race struct {
+	kind    string
 	data    *Data
 	table   *Table
 	changer *Table
@@ -295,6 +297,8 @@ func NewRace(data *Data, kind string, members []Member, random Random, opts Opti
 		raceID: opts.RaceID, trackID: opts.TrackID, track: track, members: slices.Clone(members),
 		teams: map[string]int{}, racers: map[string]*racer{}, uses: map[int]*Use{},
 		scans: map[string]int64{}, hazards: map[hazardKey]Hit{}}
+	r.kind = kind
+	r.useRotation(opts.Gameplay)
 	for _, m := range members {
 		r.teams[m.ID] = m.Team
 		r.racers[m.ID] = &racer{slots: NewSlots(data.ItemSlots(m.Equipment.Kart)), obtained: map[int]int{}, equipment: m.Equipment,
@@ -312,10 +316,7 @@ func cards(n int) int {
 
 // TableKind returns the kind of table the race draws from.
 func (r *Race) TableKind() string {
-	if r.table == r.data.Table(TableTeam) {
-		return TableTeam
-	}
-	return TableIndividual
+	return r.kind
 }
 
 // teammates reports whether a and b are the same racer or on one team.

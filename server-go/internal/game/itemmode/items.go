@@ -17,6 +17,10 @@ const (
 	Angel            = 11  // 天使
 	EMP              = 12  // 电磁波
 	TimeBomb         = 13  // 定时水炸弹
+	TeamBoost        = 14  // 组队加速器 / 个人加速赛
+	Rocket5          = 15  // 火箭炮
+	Ghost            = 16  // 幽灵
+	RollingBomb      = 19  // 水柱炸弹
 	Mine             = 17  // 地雷 (also track-placed)
 	SuperShield      = 18  // 超级盾牌 (shield base 1)
 	CokeBomb         = 20  // 可口可乐水炸弹
@@ -275,7 +279,7 @@ func init() {
 
 	for idx, r := range map[int]rule{
 		// Appendix B.
-		Booster:      self,
+		Booster: self, TeamBoost: self, Ghost: self, RollingBomb: thrown(nil), Rocket5: missile(0, shieldAndAngel),
 		Banana:       dropped(),
 		WaterBomb:    thrown(nil),
 		WaterFly:     fly(hitTargets, true),
@@ -367,7 +371,7 @@ func IsHazardItem(idx int) bool {
 var (
 	// rocketFamily: the kart / pet rocket defence (rocket, cokeRocket,
 	// goldRocket and its reskins).
-	rocketFamily = []int{Rocket, CokeRocket, GoldRocket, CandyRocket, DinoEggRocket, FoxTailRocket}
+	rocketFamily = []int{Rocket, Rocket5, CokeRocket, GoldRocket, CandyRocket, DinoEggRocket, FoxTailRocket}
 	// goldRocketFamily: useTwoGoldRocket fires two of these.
 	goldRocketFamily = []int{GoldRocket, CandyRocket, DinoEggRocket, FoxTailRocket}
 	// balloonRockets: what a balloon may soften; never the gold rocket kind

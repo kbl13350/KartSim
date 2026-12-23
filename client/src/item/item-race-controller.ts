@@ -133,7 +133,7 @@ export interface ItemRaceRemotes {
 export interface ItemRaceRosterEntry {
   playerId: string;
   name: string;
-  team: 1 | 2 | null;
+  team: 1 | 2 | 3 | 4 | null;
   /** The frozen race equipment `itemIds` (room snapshot `race.roster[i].equipment.itemIds`). */
   itemIds?: unknown;
 }

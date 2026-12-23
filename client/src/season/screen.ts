@@ -196,7 +196,7 @@ export function mountSeason(
           break;
         }
         case 12:
-          void controller.openMultiplayer();
+          void controller.openMultiplayer("flagTeam","flagTeam");
           break;
       }
     },

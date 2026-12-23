@@ -1,3 +1,4 @@
+import { isFlag } from "./rotation-rules";
 import { serverError } from "./errors";
 import { MultiplayerHttpClient } from "./http";
 import { decodeMotionFrame, encodeMotionFrame, isNewerSequence, MOTION_MASK_OFFSET,
@@ -319,13 +320,13 @@ export class MultiplayerTransport {
       previous.players = players;
       previous.recipientMask = recipientMask;
       previous.enabled = enabled;
-      previous.observeOnServer = room.gameplay === "deathmatch";
+      previous.observeOnServer = room.gameplay === "deathmatch" || isFlag(room.gameplay);
     } else {
       this.scope = {
         roomId: room.roomId, raceId: room.race.raceId, raceTag: motionRaceTag(room.race.raceId),
         members: new Set(members.map((member) => member.playerId)), slot, players,
         recipientMask, enabled, sequence: 0, received: new Map(),
-        observeOnServer: room.gameplay === "deathmatch",
+        observeOnServer: room.gameplay === "deathmatch" || isFlag(room.gameplay),
       };
     }
   }

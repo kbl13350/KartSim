@@ -37,6 +37,7 @@ export interface RacePresenterLifecycleHost {
   trackDummyAudio?: Disposable;
   wrongWay?: Disposable;
   braveHud?: Disposable;
+  flagHud?: Disposable;
   deathmatchHud?: Disposable;
   autopilot?: Disposable;
   roadblockFlag?: Disposable;
@@ -118,6 +119,8 @@ export function disposeRacePresenter(host: RacePresenterLifecycleHost,
   host.wrongWay = undefined;
   host.braveHud?.dispose();
   host.braveHud = undefined;
+  host.flagHud?.dispose();
+  host.flagHud = undefined;
   host.deathmatchHud?.dispose();
   host.deathmatchHud = undefined;
   host.autopilot?.dispose();

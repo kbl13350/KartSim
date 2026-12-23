@@ -165,7 +165,12 @@ func (s *Store) ClaimRewardBox(ctx context.Context, data *lottery.Data, accountI
 		grant := newLotteryTx(l, data)
 		for _, entry := range entries {
 			ref := fmt.Sprintf("box:%d", entry.ID)
-			if entry.Currency != "" {
+			if entry.Currency == "rp" {
+				if _, _, err := l.addExp(int64(entry.Count), ReasonRewardBox, ref, ""); err != nil {
+					return err
+				}
+				claim.Items = append(claim.Items, DrawnItem{Name: entry.Name, Count: entry.Count, Currency: entry.Currency})
+			} else if entry.Currency != "" {
 				currency := economy.Currency(entry.Currency)
 				if !currency.Valid() {
 					return fmt.Errorf("reward box %d: currency %q", entry.ID, entry.Currency)

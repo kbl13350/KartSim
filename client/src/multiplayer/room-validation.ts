@@ -1,3 +1,4 @@
+import { duoSeatTeam, flagTracks, isFlag, isDuo, specialModes, specialMode, validDuoRace, validFlagClock, validFlagState, type FlagState, type SpecialGameplay, type TeamNumber, type RotationChannel } from "./rotation-rules";
 import { validTierRoom } from "./tier-rules";
 import { validDraws, seasonRP, rpPool, type Draws } from "./season-rp";
 /** Validation of the full `room` server event payload (release function `bP`). */
@@ -11,10 +12,10 @@ import { validateDeathmatchRace } from "./deathmatch-validation";
 
 export type ResourceVersion = "p3528" | "p3543" | "p3553";
 export type RoomMode = "individual" | "team";
-export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
+export type Gameplay = SpecialGameplay | "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
   "item" | "brawl" | "brave" | "deathmatch";
 export type RoomPhase = "open" | "loading" | "countdown" | "racing" | "finished";
-export type ChannelName = "speedIndiCombine" | "speedTeamCombine" |
+export type ChannelName = RotationChannel | "speedIndiCombine" | "speedTeamCombine" |
   "speedIndiInfinit" | "speedTeamInfinit" | "itemIndiCombine" | "itemTeamCombine" | "bokbulbokSpeedIndi" | "bokbulbokItemNewItemIndi" |
   "tierMatching_speedIndi" | "tierMatching_itemNewItemIndi";
 
@@ -33,7 +34,7 @@ export interface RoomMember {
   name: string;
   slot: number;
   ready: boolean;
-  team: 1 | 2 | null;
+  team: TeamNumber | null;
   changing?: boolean;
   initial?: string;
   equipment?: RoomEquipment;
@@ -103,8 +104,9 @@ export interface RaceSnapshot {
   finishes?: RaceFinish[];
   results?: RaceResult[];
   chat?: ChatMessage[];
-  winningTeam?: 1 | 2;
-  teamScores?: { 1: number; 2: number };
+  flag?: FlagState;
+  winningTeam?: TeamNumber;
+  teamScores?: { 1: number; 2: number; 3?: number; 4?: number };
   rp?: Draws;
   lte?: { ruleset: "web-lte-v1"; featureSet: "dodge-trial" };
   giant?: { ruleset: "p948-giant-p3553-web-v1" };
@@ -158,6 +160,8 @@ export interface RoomSnapshot {
 type Data = Record<string, unknown>;
 
 const channelRules: Record<ChannelName, { mode: RoomMode; speed: 4 | 7 }> = {
+  flagTeam: {mode:"team", speed:7},
+  RotationMode: {mode:"individual", speed:7},
   tierMatching_speedIndi: { mode: "individual", speed: 7 },
   tierMatching_itemNewItemIndi: { mode: "individual", speed: 7 },
   bokbulbokSpeedIndi: { mode:"individual",speed:7 },
@@ -170,6 +174,7 @@ const channelRules: Record<ChannelName, { mode: RoomMode; speed: 4 | 7 }> = {
   itemTeamCombine: { mode: ITEM_CHANNELS.itemTeamCombine.mode, speed: 7 },
 };
 const gameplayNames = new Set<Gameplay>([
+  ...specialModes.map(m => m.gameplay),
   "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "tierSpeed", "tierItem", "item", "brawl", "brave", "deathmatch",
 ]);
 const randomTrackCodes = new Set([0, 3, 4, 5, 6, 7, 8, 30, 40]);
@@ -227,6 +232,7 @@ function gameplayForChannel(gameplay: unknown, channelName: unknown,
   version: unknown): boolean {
   if ((gameplay !== undefined && !validGameplay(gameplay)) || !channel(channelName) ||
       itemChannelMismatch(gameplay, channelName)) return false;
+  if (specialMode(gameplay)) return version === "p3553";
   if (gameplay === "brave") return channelName === BRAVE_CHANNEL && version === "p3553";
   if (gameplay === "deathmatch") return channelName === "speedTeamCombine" && version === "p3553";
   if (gameplay === "item") return version === undefined || version === "p3553";
@@ -267,7 +273,7 @@ function validEquipment(value: unknown): value is RoomEquipment {
 }
 
 function validMembers(value: unknown, capacity: number, hostId: string, slotCount = 8,
-  aiAllowed = false): { ids: Set<string>; slots: Set<number> } | undefined {
+  aiAllowed = false, duo = false): { ids: Set<string>; slots: Set<number> } | undefined {
   if (!Array.isArray(value) || value.length < 1 || value.length > capacity) return undefined;
   const ids = new Set<string>();
   const slots = new Set<number>();
@@ -276,7 +282,8 @@ function validMembers(value: unknown, capacity: number, hostId: string, slotCoun
         !text(member.name, 1, 18) || !integer(member.slot, 0, slotCount - 1) ||
         (member.ai !== undefined && (member.ai !== true || !aiAllowed)) ||
         typeof member.ready !== "boolean" ||
-        (member.team !== null && member.team !== 1 && member.team !== 2) ||
+        (duo ? member.slot >= capacity || member.team !== duoSeatTeam(member.slot) :
+          member.team !== null && member.team !== 1 && member.team !== 2) ||
         ids.has(member.playerId) || slots.has(member.slot) ||
         (member.gm !== undefined && typeof member.gm !== "boolean") ||
         (member.changing !== undefined && typeof member.changing !== "boolean") ||
@@ -317,8 +324,11 @@ function validModeData(race: Data, gameplay: Gameplay, rosterIds: Set<string>): 
   if (gameplay === "giant" ?
       !(record(race.giant) && race.giant.ruleset === "p948-giant-p3553-web-v1" &&
         giantTracks.has(String(race.trackId))) : race.giant !== undefined) return false;
-  if (gameplay === "item" || gameplay === "rpItem" || gameplay === "tierItem" ?
-      !isItemRaceRules(race.item, race.channelName === "itemTeamCombine") :
+  const special = specialMode(gameplay);
+  if (isFlag(gameplay) ? !flagTracks.includes(String(race.trackId)) ||
+      !validFlagState(race.flag, gameplay, rosterIds) : race.flag !== undefined) return false;
+  if (gameplay === "item" || gameplay === "rpItem" || gameplay === "tierItem" || special?.item ?
+      !isItemRaceRules(race.item, race.channelName === "itemTeamCombine" || !!special?.team) :
       race.item !== undefined) return false;
   if (isBrawl(gameplay) ?
       !(isBrawlRaceRules(race.brawl, race.roster as unknown[]) && isBrawlTrack(race.trackId)) :
@@ -407,21 +417,25 @@ function validOrdinaryRace(room: Data, race: Data, rosterIds: Set<string>): bool
   for (const deadline of [race.finishDeadline, race.raceOverAt]) {
     if (deadline !== undefined && !finiteNonnegative(deadline)) return false;
   }
-  if (race.finishDeadline !== undefined &&
+  const flag = isFlag(room.gameplay);
+  const duo = isDuo(room.gameplay);
+  const item = isItemChannel(room.channelName) || specialMode(room.gameplay)?.item;
+  if (flag && !validFlagClock(room, race) || duo && !validDuoRace(race)) return false;
+  if (!flag && race.finishDeadline !== undefined &&
       (!(race.finishes as unknown[] | undefined)?.length || race.finishWindowMs !== 10000)) return false;
   if (room.phase === "finished") {
     if (race.finishDeadline === undefined ||
         race.raceOverAt !== Number(race.finishDeadline) + 6000 ||
         !Array.isArray(race.results) ||
         race.results.length !== (race.loadedIds as unknown[]).length) return false;
-    if (room.mode === "team") {
+    if (room.mode === "team" && !flag && !duo) {
       if (race.winningTeam !== 1 && race.winningTeam !== 2) return false;
       if (!record(race.teamScores) || !integer(race.teamScores[1], 0, 39) ||
           !integer(race.teamScores[2], 0, 39)) return false;
       // 组队道具赛: the first finisher's team wins; points do not decide it.
-      if (isItemChannel(room.channelName) &&
+      if (item &&
           !firstFinisherTeamWon(race, race.winningTeam)) return false;
-    } else if (race.winningTeam !== undefined || race.teamScores !== undefined) return false;
+    } else if (room.mode !== "team" && (race.winningTeam !== undefined || race.teamScores !== undefined)) return false;
     const seen = new Set<string>();
     for (const [index, result] of race.results.entries()) {
       if (!record(result) || !(race.loadedIds as unknown[]).includes(String(result.playerId)) ||
@@ -429,7 +443,7 @@ function validOrdinaryRace(room: Data, race: Data, rosterIds: Set<string>): bool
           !(result.elapsedMs === null || integer(result.elapsedMs, 0, 4294967294)) ||
           typeof result.points !== "number" || !integer(result.points + 5, 0, 15) ||
           (result.titles !== undefined &&
-            (!isItemChannel(room.channelName) || !validTitles(result.titles)))) return false;
+            (!item || !validTitles(result.titles)))) return false;
       seen.add(String(result.playerId));
     }
   } else if (race.raceOverAt !== undefined || race.results !== undefined ||
@@ -456,7 +470,9 @@ export function isValidRoomSnapshot(value: unknown): value is RoomSnapshot {
       !integer(value.revision, 1, Number.MAX_SAFE_INTEGER) || !text(value.name, 1, 18) ||
       (value.mode !== "individual" && value.mode !== "team") ||
       !integer(value.capacity, 2, roomSlotCount(value.gameplay)) || value.speedVersion !== "国服" ||
-      !channel(value.channelName) || channelRules[value.channelName].mode !== value.mode ||
+      !channel(value.channelName) ||
+      (value.channelName === "RotationMode" ? (specialMode(value.gameplay)?.team ? "team" : "individual") :
+        channelRules[value.channelName].mode) !== value.mode ||
       channelRules[value.channelName].speed !== value.speed ||
       !gameplayForChannel(value.gameplay, value.channelName, value.resourceVersion) ||
       !["p3528", "p3543", "p3553"].includes(String(value.resourceVersion)) ||
@@ -465,7 +481,7 @@ export function isValidRoomSnapshot(value: unknown): value is RoomSnapshot {
       (value.trackId !== undefined && !trackId(value.trackId)) ||
       (value.randomTrackCode !== undefined &&
         (typeof value.randomTrackCode !== "number" ||
-          !(value.gameplay === "item" ? itemRandomTrackCodes : randomTrackCodes)
+          !(value.gameplay === "item" || specialMode(value.gameplay)?.item ? itemRandomTrackCodes : randomTrackCodes)
             .has(value.randomTrackCode) || value.resourceVersion !== "p3553" ||
           value.trackId !== undefined)) ||
       (value.trackId === undefined && value.randomTrackCode === undefined) ||
@@ -478,7 +494,7 @@ export function isValidRoomSnapshot(value: unknown): value is RoomSnapshot {
   // A race roster (validated as members below) carries a 50人乱斗 race's AI racers.
   const members = validMembers(value.members, value.capacity, value.hostId,
     roomSlotCount(value.gameplay),
-    isBrawl(value.gameplay) && (value as Record<symbol, unknown>)[rosterCheck] === true);
+    isBrawl(value.gameplay) && (value as Record<symbol, unknown>)[rosterCheck] === true, isDuo(value.gameplay));
   if (!members || (value.locked !== undefined && typeof value.locked !== "boolean") ||
       (value.chat !== undefined && !validChatList(value.chat))) return false;
   if (value.kickVote !== undefined &&
@@ -489,6 +505,9 @@ export function isValidRoomSnapshot(value: unknown): value is RoomSnapshot {
   const capacity = value.capacity as number;
   const gameplay: Gameplay = value.gameplay === undefined ? "ordinary" : value.gameplay as Gameplay;
   if (!validTierRoom(value)) return false;
+  if (isDuo(gameplay) && (capacity < 4 || capacity % 2 !== 0)) return false;
+  if (isFlag(gameplay) && (value.randomTrackCode !== undefined ? value.randomTrackCode !== 0 :
+      !flagTracks.includes(String(value.trackId)))) return false;
   if ((seasonRP(gameplay) && (value.randomTrackCode !== undefined ? value.randomTrackCode !== 0 :
         !rpPool(gameplay)!.tracks.includes(String(value.trackId)))) ||
       (gameplay === "brave" &&
@@ -508,7 +527,7 @@ export function isValidRoomSnapshot(value: unknown): value is RoomSnapshot {
           !isBrawlTrack(value.trackId))) ||
       (Array.isArray(value.closedSlots) && value.closedSlots.some(slot =>
         members.slots.has(slot) ||
-        (value.mode === "team" ? slot % 4 >= capacity / 2 : slot >= capacity))) ||
+        (value.mode === "team" && !isDuo(gameplay) ? slot % 4 >= capacity / 2 : slot >= capacity))) ||
       (value.raceError !== undefined &&
         !["LOAD_TIMEOUT", "LOAD_FAILED", "MEMBER_LEFT", "HOST_CANCELLED", "NO_ENABLED_TRACKS"]
           .includes(String(value.raceError)))) return false;

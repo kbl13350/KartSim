@@ -33,6 +33,9 @@ export const ItemIdx = {
   emp: 12,
   timeBomb: 13,
   teamBooster: 14,
+  rocket5: 15,
+  ghost: 16,
+  rollingBomb: 19,
   mine: 17,
   superShield: 18,
   cokeBomb: 20,
@@ -124,6 +127,9 @@ export const CLASSIC_ITEM_REGISTRY: readonly ItemRegistryEntry[] = [
   entry(ItemIdx.emp, "emp", "emp"),
   entry(ItemIdx.timeBomb, "timeBomb", "timeBomb"),
   entry(ItemIdx.teamBooster, "teamBooster", "booster", 0, false),
+  entry(ItemIdx.rocket5, "rocket5", "rocket"),
+  entry(ItemIdx.ghost, "ghost", "ghost"),
+  entry(ItemIdx.rollingBomb, "rollingBomb", "rollingBomb"),
   entry(ItemIdx.mine, "mine", "mine"),
   entry(ItemIdx.guideRocket, "guideRocket", "rocket"),
   entry(ItemIdx.waterMine, "waterMine", "waterMine"),
@@ -583,8 +589,10 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
     ...(overlay ? { overlay } : {}),
   });
   switch (name) {
-    case "booster":
     case "teamBooster":
+      return own({ family: "booster", use: "instant", target: "self", effect: "boost",
+        effectMs: ITEM_RULES.superBoosterTimeMs, boosterKind: "super" });
+    case "booster":
       return own({ family: "booster", use: "instant", target: "self", effect: "boost",
         effectMs: itemBoosterTimeMs, boosterKind: "item" });
     case "animalBooster":
@@ -613,6 +621,7 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
       return dropped("forceZone", { effect: "knockback", effectMs: life("Affect") });
     case "oil":
       return dropped("oil", { effect: "overlay", effectMs: life("Affect"), overlay: "oil" });
+    case "rollingBomb":
     case "waterBomb":
     case "snowBomb":
     case "cokeBomb":
@@ -644,6 +653,7 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
       return attack({ family: "honeyBee", use: "instant", target: "ahead", delayMs: 0,
         maxEtaMs: life("Use"), speed: ITEM_RULES.flyerSpeed, effect: "slow",
         effectMs: life("Affect"), factors: ufoFactors, overlay: "honey" });
+    case "rocket5":
     case "rocket":
     case "goldRocket":
     case "candyRocket":
@@ -729,6 +739,7 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
         effectMs: life("Use") + life("Siren"), boosterKind: "item", shieldMs: life("Use") + life("Siren"),
         touch: { delayMs: life("Use"), lifetimeMs: life("Siren"), radius: ITEM_RULES.sirenTouchRadiusM,
           effect: "spin", effectMs: life("Affect") } });
+    case "ghost":
     case "tigerGhost":
       return own({ family: "ghost", use: "instant", target: "self", delayMs: life("Use"),
         effect: "invisible", effectMs: life("Affect") });

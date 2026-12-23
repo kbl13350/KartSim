@@ -47,11 +47,24 @@ var (
 )
 
 func validateCreation(gameplay, channel, version string, capacity int) error {
-	if !slices.Contains(gameplays, gameplay) {
+	special := competition.Special(gameplay)
+	if !slices.Contains(gameplays, gameplay) && special == nil {
 		return fail(http.StatusBadRequest, "INVALID_GAMEPLAY")
 	}
 	if gameplay != "ordinary" && version != "p3553" {
 		return fail(http.StatusBadRequest, "RESOURCE_VERSION_UNSUPPORTED")
+	}
+	if special != nil {
+		if channel != special.Channel {
+			return fail(http.StatusBadRequest, "INVALID_CHANNEL")
+		}
+		if capacity > maxRoomCapacity || competition.IsDuo(gameplay) && (capacity < 4 || capacity%2 != 0) {
+			return fail(http.StatusBadRequest, "INVALID_CAPACITY")
+		}
+		return nil
+	}
+	if channel == competition.RotationChannel || channel == competition.FlagTeam {
+		return fail(http.StatusBadRequest, "INVALID_CHANNEL")
 	}
 	if gameplay == "deathmatch" {
 		if channel != "speedTeamCombine" {
@@ -97,6 +110,9 @@ func validateCreation(gameplay, channel, version string, capacity int) error {
 }
 
 func initializeTrack(r *room) {
+	if competition.IsFlag(r.gameplay) {
+		r.trackID = competition.RotationSchedule.Tracks[0]
+	}
 	if r.gameplay == "deathmatch" {
 		r.trackID = deathmatchTrackIDs[0]
 	}
@@ -111,6 +127,9 @@ func initializeTrack(r *room) {
 }
 
 func validateTrack(r *room, trackID string) error {
+	if competition.IsFlag(r.gameplay) != slices.Contains(competition.RotationSchedule.Tracks, trackID) && competition.Special(r.gameplay) != nil {
+		return fail(http.StatusBadRequest, "INVALID_TRACK")
+	}
 	if p := competition.RP(r.gameplay); p != nil && !p.HasTrack(trackID) {
 		return fail(http.StatusBadRequest, "INVALID_TRACK")
 	}
@@ -141,7 +160,7 @@ func validateRandomTrack(r *room, code int) error {
 	if r.gameplay == "brave" {
 		return fail(http.StatusBadRequest, "INVALID_TRACK")
 	}
-	if (competition.RP(r.gameplay) != nil || r.gameplay == "roadblock" || r.gameplay == "lte" || r.gameplay == "giant" || r.gameplay == "brawl" || r.gameplay == "deathmatch") &&
+	if (competition.IsFlag(r.gameplay) || competition.RP(r.gameplay) != nil || r.gameplay == "roadblock" || r.gameplay == "lte" || r.gameplay == "giant" || r.gameplay == "brawl" || r.gameplay == "deathmatch") &&
 		code != 0 {
 		return fail(http.StatusBadRequest, "INVALID_TRACK")
 	}
@@ -157,6 +176,9 @@ func chooseTrack(r *room) string {
 }
 
 func randomTrackPool(r *room) []string {
+	if competition.IsFlag(r.gameplay) {
+		return competition.RotationSchedule.Tracks
+	}
 	if p := competition.RP(r.gameplay); p != nil {
 		return p.Tracks
 	}
@@ -180,6 +202,8 @@ func randomTrackPool(r *room) []string {
 
 func addRaceData(r *room, rc *race) {
 	switch r.gameplay {
+	case competition.FlagTeam, competition.FlagIndividual:
+		freezeFlag(rc)
 	case "deathmatch":
 		freezeDeathmatchRace(rc)
 	case "brave":
@@ -232,7 +256,9 @@ func dealRandomTeams(r *room) {
 	rand.Shuffle(len(dealt), func(i, j int) { dealt[i], dealt[j] = dealt[j], dealt[i] })
 	first := (len(dealt) + 1) / 2
 	for i, m := range dealt {
-		if i < first {
+		if competition.IsDuo(r.gameplay) {
+			m.team, m.slot = i/2+1, i
+		} else if i < first {
 			m.team, m.slot = 1, i
 		} else {
 			m.team, m.slot = 2, 4+i-first

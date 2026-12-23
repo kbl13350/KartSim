@@ -1,6 +1,9 @@
+import { activeBrowserSession } from "../account/account-runtime";
 import { tr } from "../i18n/locale";
 import { Cw, X6 } from "../generated/library.js";
 import { lobbyFolders, tierWindows } from "../multiplayer/tier-windows";
+import { RotationWindow, rotationWindows, rotationFolders } from "../multiplayer/rotation-window";
+import { specialMode } from "../multiplayer/rotation-rules";
 import { isTier } from "../multiplayer/tier-rules";
 import type { Gameplay, RoomSummary } from "../multiplayer/lobby-actions";
 import { timeAttackTrackCatalogAll, itemTrackCatalog, type TrackLibrary } from "../resources/track-catalog";
@@ -48,7 +51,7 @@ interface Options {
 }
 type Privacy = "open" | "locked" | "";
 const choices = ["", "open", "locked"] as const;
-const channels = new Set<Gameplay>(["ordinary", "item", "rpSpeed", "rpItem"]);
+const channels = new Set<Gameplay>(["ordinary", "item", "rpSpeed", "rpItem", "flagTeam"]);
 const extras = LOBBY_TABS.find((t) => t.id === "etc")!.categories;
 
 export function listFilters(channel: string, gameplay: Gameplay, privacy: Privacy): Record<string, string> {
@@ -74,6 +77,24 @@ export class ClientRoomList {
   private icons?: LobbyThemeIcons;
   private enabled = false;
   private requested = false;
+  private readonly rotation = new RotationWindow((m) => this.opts.onMode(m.channel, 0, m.gameplay));
+  private get rotating() {
+    return this.selection === "RotationMode";
+  }
+  canQuickJoin() {
+    return (
+      !this.rotating ||
+      (!this.rotation.info && this.rotation.open && this.rotation.current.gameplay === this.gameplay)
+    );
+  }
+  openRotation() {
+    this.selection = "RotationMode";
+    this.tab = "기타카테고리";
+    this.combo = undefined;
+    this.rotation.list = false;
+    void this.rotation.refresh(this.u, true);
+    this.u.render();
+  }
   private selection = "";
   private tab: Category = "스피드카테고리";
   private channel = "";
@@ -92,11 +113,12 @@ export class ClientRoomList {
     const h = new ClientRoomList(opts);
     h.u = await Original.load({
       library: opts.library,
+      session: activeBrowserSession(),
       root: opts.root,
       embedded: true,
       title: tr("多人游戏大厅"),
-      windows: { main: tierWindows.main, close: tierWindows.close },
-      folders: lobbyFolders,
+      windows: { main: tierWindows.main, close: tierWindows.close, ...rotationWindows },
+      folders: [...lobbyFolders, ...rotationFolders],
       cancel: () => h.cancel(),
       play: opts.onActivate,
       paint: (u) => h.paint(u),
@@ -128,6 +150,7 @@ export class ClientRoomList {
     this.u.queue();
   }
   show() {
+    if (this.element.hidden && this.rotating) void this.rotation.refresh(this.u);
     this.element.hidden = false;
     this.u.render();
   }
@@ -136,6 +159,7 @@ export class ClientRoomList {
     this.combo = undefined;
   }
   dispose() {
+    this.rotation.leave();
     this.element.removeEventListener("keydown", this.key);
     this.u.dispose();
   }
@@ -158,7 +182,15 @@ export class ClientRoomList {
   setRooms(channel: string, page: number, total: number, rooms: Room[], gameplay: Gameplay = "ordinary") {
     if (this.u.c.isDisposed) return;
     if (channel !== this.channel || gameplay !== this.gameplay) {
-      if (
+      if (channel === "RotationMode") {
+        if (!this.rotating) {
+          this.selection = channel;
+          this.tab = "기타카테고리";
+          this.rotation.current = specialMode(gameplay) ?? this.rotation.current;
+          this.rotation.list = true;
+          void this.rotation.refresh(this.u);
+        }
+      } else if (
         originalCategory(this.selection).channel !== channel ||
         originalCategory(this.selection).gameplay !== gameplay
       ) {
@@ -182,6 +214,8 @@ export class ClientRoomList {
   }
   private choose(key: string) {
     if (!this.enabled) return;
+    if (key === "RotationMode") return this.openRotation();
+    this.rotation.leave();
     const custom = extras.find((c) => c.id === key),
       { channel, gameplay } = custom ?? originalCategory(key);
     this.combo = undefined;
@@ -198,6 +232,12 @@ export class ClientRoomList {
     this.u.render();
   }
   private cancel() {
+    if (this.rotation.info) return this.rotation.closeInfo(this.u);
+    if (this.rotating && this.rotation.list) {
+      this.rotation.list = false;
+      this.u.render();
+      return;
+    }
     if (this.combo) {
       this.combo = undefined;
       this.u.render();
@@ -215,6 +255,7 @@ export class ClientRoomList {
     e.preventDefault();
   };
   private turn(step: number) {
+    if (this.rotating && (this.rotation.info || !this.rotation.list)) return;
     const page = this.page + step;
     if (this.enabled && page >= 0 && page * 10 < this.total)
       this.opts.onMode(this.channel, page, this.gameplay);
@@ -233,9 +274,12 @@ export class ClientRoomList {
     if (bg) u.ctx.drawImage(bg, 0, 0, 1600, 834);
     const o = this.opts,
       locked = !this.enabled;
-    const title = channels.has(this.gameplay)
-      ? originalCategory(this.selection).title
-      : categoryForChannel(this.channel, this.gameplay)?.title;
+    const rotation = this.rotating ? this.rotation : undefined;
+    const title = rotation
+      ? rotation.current.name
+      : channels.has(this.gameplay)
+        ? originalCategory(this.selection).title
+        : categoryForChannel(this.channel, this.gameplay)?.title;
     const right = drawCategories(
       u,
       this.tab,
@@ -251,6 +295,7 @@ export class ClientRoomList {
       locked,
     );
     const menu = named(u.root("main"), "rightMenu");
+    if (rotation && !rotation.list) rotation.paint(u, right, locked);
     const visible = this.visibleRoomIndexes();
     let room: Room | undefined;
     u.draw(
@@ -258,6 +303,14 @@ export class ClientRoomList {
       {
         visible: (n, k) => {
           if (k === "rightMenu") return true;
+          if (menu.children.includes(n) && rotation) {
+            if (k.endsWith("_rotationMode")) {
+              if (k === "roomList_rotationMode") return !rotation.list;
+              if (k === "modeInfo_rotationMode") return rotation.list;
+              return true;
+            }
+            return rotation.list && (!k || ["listTopGeneral", "rooms"].includes(k));
+          }
           if (menu.children.includes(n))
             return !k || ["listTopGeneral", "rooms", "quickJoin", "myItem", "createRoom"].includes(k);
           if (n.name === "ImageBoardButton") {
@@ -270,6 +323,30 @@ export class ClientRoomList {
           if (k === "roomLeft" || k === "roomRight") return this.total > 10;
         },
         button: (n, k) => {
+          if (rotation && k.endsWith("_rotationMode")) {
+            const blocked = locked || !rotation.open || rotation.current.gameplay !== this.gameplay;
+            if (k === "roomList_rotationMode")
+              return btn(
+                "房间列表",
+                () => {
+                  rotation.list = true;
+                  u.render();
+                },
+                blocked,
+              );
+            if (k === "modeInfo_rotationMode")
+              return btn(
+                "模式信息",
+                () => {
+                  rotation.list = false;
+                  u.render();
+                },
+                locked,
+              );
+            if (k === "quickJoin_rotationMode") return btn("快速开始", () => o.onQuickJoin(), blocked);
+            if (k === "myItem_rotationMode") return btn("我的道具", () => o.onGarage(), locked);
+            if (k === "createRoom_rotationMode") return btn("创建房间", () => o.onCreate(), blocked);
+          }
           if (k === "quickJoin") return btn("快速开始", () => o.onQuickJoin(), locked);
           if (k === "myItem") return btn("我的道具", () => o.onGarage(), locked);
           if (k === "createRoom") return btn("创建房间", () => o.onCreate(), locked);
@@ -321,7 +398,8 @@ export class ClientRoomList {
       STAGE,
       menu,
     );
-    this.filters(u, right, named(menu, "roomListType"));
+    if (rotation) rotation.popup(u);
+    else this.filters(u, right, named(menu, "roomListType"));
   }
   private filters(u: Original, right: Rect, template: Node) {
     const entries = template.children[0]!.children;

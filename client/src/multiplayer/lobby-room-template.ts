@@ -1,3 +1,4 @@
+import { duoColors } from "./rotation-rules";
 import { tr } from "../i18n/locale";
 /** Prepare the released lobby room scene for rider slots and mode controls. */
 
@@ -23,7 +24,7 @@ export interface RoomTemplateLoaderDependencies extends RoomTemplateDependencies
 }
 
 export async function loadLobbyRoomTemplate(library: unknown,
-  roadblock: boolean, dependencies: RoomTemplateLoaderDependencies, brawl = false):
+  roadblock: boolean, dependencies: RoomTemplateLoaderDependencies, brawl = false, duo = false, rotation = false):
   Promise<RoomTemplateNode | undefined> {
   const [root, riderCard, teams, difficulty, talkBalloon] = await Promise.all([
     dependencies.loadDefinition(library, "stage_/mqReady", "stage_window@zz"),
@@ -32,8 +33,10 @@ export async function loadLobbyRoomTemplate(library: unknown,
     dependencies.loadDefinition(library, "gui_/windowTemplate", "trackDifficulty"),
     dependencies.loadDefinition(library, "stage_/mqReady", "talkBalloon@zz"),
   ]);
-  return buildLobbyRoomTemplate(root, riderCard, teams, difficulty,
-    talkBalloon, roadblock, dependencies, brawl);
+  // Only the _roadBlock set has all four original colours and cover layers.
+  const cards = duo ? duoColors.map(team => ({cardTexture: `ridercard_${team.alias}_roadBlock_1`})) : teams;
+  return buildLobbyRoomTemplate(root, riderCard, cards, difficulty,
+    talkBalloon, roadblock, dependencies, brawl, rotation);
 }
 
 /** A separate footer ribbon leaves the host/ready ribbon visible. */
@@ -58,7 +61,7 @@ export function buildLobbyRoomTemplate(
   root: RoomTemplateNode, riderCard: RoomTemplateNode,
   teams: TeamCardTemplate[] = [], difficulty?: RoomTemplateNode,
   talkBalloon?: RoomTemplateNode, roadblock = false,
-  dependencies?: RoomTemplateDependencies, brawl = false,
+  dependencies?: RoomTemplateDependencies, brawl = false, rotation = false,
 ): RoomTemplateNode | undefined {
   if (!dependencies) throw new Error("Lobby room template dependencies are required");
   const { attribute, clone } = dependencies;
@@ -90,8 +93,10 @@ export function buildLobbyRoomTemplate(
     const showHidden = alwaysVisibleNames.has(name) ||
       (roadblock && name === "roadBlockTime");
     if ((attribute(node, "visible") === "false" && !showHidden) ||
-      name === "요일모드" || name === "recording") return undefined;
+      (!rotation && name === "요일모드") || name === "recording") return undefined;
 
+    if (name === "teamChange" && teams.length === 4)
+      return clone(node, { autoLoadImage: "btn_teamChange_duo_@zz" });
     if (name === "gameType") return clone(node, { leftTopWH: "454 0 150 50" });
     if (name === "roadBlockTime") return clone(node, { visible: "true" });
     if (name === "trackTheme") return {

@@ -106,6 +106,9 @@ export interface RacePresenterInitializationInputs {
       startPose: { position: Vec3; right: unknown;
         [key: string]: unknown };
       braveStartPoses?: BraveStartPoses;
+      flagStartPoses?: ReadonlyArray<{
+        position: Vec3; right: Vec3; forward: Vec3; up: Vec3;
+      }>;
       deathmatchStartPoses?: ReadonlyArray<{
         position: Vec3; right: Vec3; forward: Vec3; up: Vec3;
       }>;
@@ -276,8 +279,9 @@ export function initializeRacePresenter(host: RacePresenterInitializationHost,
         ? runtime.local.deathmatchStartPoses?.[startSlot] : undefined;
       if (assets.drivingMode?.kind === "deathmatch" && !deathmatchStart)
         throw new Error("死斗展示缺少原版出生姿态。");
-      const startPose = deathmatchStart ?? braveStart?.pose ?? runtime.local.startPose;
-      const position = deathmatchStart?.position ?? dependencies.startPosition(startPose.position,
+      const arenaStart = deathmatchStart ?? (typeof startSlot === "number" ? runtime.local.flagStartPoses?.[startSlot] : undefined);
+      const startPose = arenaStart ?? braveStart?.pose ?? runtime.local.startPose;
+      const position = arenaStart?.position ?? dependencies.startPosition(startPose.position,
         startPose.right, braveStart?.slot ?? race.startSlots[participant.playerId],
         (from, to) => track.rayQuery(from, to, false)?.point,
         assets.drivingMode?.kind === "brawl" ? brawlGridForward(startPose.forward as Vec3) : undefined);

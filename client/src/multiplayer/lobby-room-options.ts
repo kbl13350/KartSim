@@ -1,3 +1,4 @@
+import { specialMode } from "./rotation-rules";
 import { rpModeLabel, rpPool, seasonRP } from "./season-rp";
 import { tr } from "../i18n/locale";
 /** Gameplay channel names and the original room creation dropdown template. */
@@ -22,6 +23,8 @@ export interface RoomDropdownDependencies {
 export function roomChannelNames(mode: string,
   ordinary: Record<string, string>, rp: Record<string, string>):
     Record<string, string> {
+  const special = specialMode(mode);
+  if (special) return { [special.channel]: special.name };
   if (seasonRP(mode)) return { [rpPool(mode)!.channel]: rpModeLabel(mode) };
   if (mode === "brave") return { [BRAVE_CHANNEL]: tr(BRAVE_LABEL) };
   if (mode === "deathmatch") return { [DEATHMATCH_CHANNEL]: tr(DEATHMATCH_LABEL) };

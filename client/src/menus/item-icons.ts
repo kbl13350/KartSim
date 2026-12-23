@@ -75,6 +75,7 @@ export class ItemIcons {
 
   icon(item: RewardLike): Texture | undefined {
     if (item.emblem) return this.images.path(`etc_/emblem/${item.emblem}_51.png`);
+    if (item.currency === "rp") return this.images.path("stage_/common/RP.png");
     if (item.currency) {
       const name = CURRENCY_ICONS[item.currency];
       return name ? this.images.named(["stage_/mqShop"], name) : undefined;

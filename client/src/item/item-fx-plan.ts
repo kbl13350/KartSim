@@ -132,7 +132,7 @@ export type ItemFxFamily =
 export const ITEM_FX_FAMILY: ReadonlyMap<number, ItemFxFamily> = new Map<number, ItemFxFamily>([
   // Missiles and their reskins: 7 rocket, 33 guide, 127 random; 32/102/107/126 gold
   // family, 30 coke (C.4 导弹换皮).
-  ...[7, 33, 127, 32, 102, 107, 126, 30].map(idx => [idx, "rocket"] as const),
+  ...[7, 15, 33, 127, 32, 102, 107, 126, 30].map(idx => [idx, "rocket"] as const),
   // Slow-and-blind missiles and the lion mask missile 134: no
   // explosion (their Affect has no model), the HUD covers the screen.
   ...[99, 136, 131, 108, 134, 139].map(idx => [idx, "blindRocket"] as const),
@@ -145,7 +145,7 @@ export const ITEM_FX_FAMILY: ReadonlyMap<number, ItemFxFamily> = new Map<number,
   // Dropped behind the kart (banana, giant banana, mines, water mine, force zone, oil).
   ...[8, 85, 17, 45, 82, 83, 129, 130, 37, 25, 46].map(idx => [idx, "drop"] as const),
   // Thrown ahead (water bomb and its variants).
-  ...[9, 34, 20, 47, 27, 44].map(idx => [idx, "throw"] as const),
+  ...[9, 19, 34, 20, 47, 27, 44].map(idx => [idx, "throw"] as const),
   ...[13, 21, 35, 28].map(idx => [idx, "timeBomb"] as const),
   [113, "barricade"], [135, "barricade"],
   [114, "cloud"], [1, "cloud"], [115, "cloud"],
@@ -154,7 +154,7 @@ export const ITEM_FX_FAMILY: ReadonlyMap<number, ItemFxFamily> = new Map<number,
   [10, "shield"], [18, "shield"],
   [11, "angel"], [12, "emp"], [109, "scan"],
   [36, "invincible"], [81, "invincible"],
-  [101, "invisible"],
+  [16, "invisible"], [101, "invisible"],
   [24, "siren"], [106, "siren"],
   [112, "beam"], [137, "beam"],
   [6, "booster"], [14, "booster"], [31, "booster"],
@@ -537,7 +537,10 @@ class PlanBuilder {
   stem(def: Pick<ItemDefinition, "folder">, stem: string, optional = false): FxSound | undefined {
     const path = this.catalog.resolveSound(def as ItemDefinition, stem);
     if (!path) {
-      if (!optional) this.missing.push(`sound_/fx/item/${def.folder}/${stem}`);
+      // Escape and SpecialShield for the devils name an absent trapped clip.
+      // The curse loop includes the release. Blocked hits use the shield fallback.
+      const silent = stem === "trapped" && ["devil", "drmad", "newDevil"].includes(def.folder);
+      if (!optional && !silent) this.missing.push(`sound_/fx/item/${def.folder}/${stem}`);
       return undefined;
     }
     this.sounds.add(path);

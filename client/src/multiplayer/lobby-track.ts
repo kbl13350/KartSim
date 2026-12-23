@@ -1,7 +1,8 @@
+import { specialMode, flagTracks, isFlag } from "./rotation-rules";
 import { rpPool, seasonRP } from "./season-rp";
 import { visibleTrackId } from "../resources/track-duplicates";
 import { tr } from "../i18n/locale";
-import { deathmatchTrackCatalog, itemRandomTrackGroups, itemTrackCatalog, type TrackLibrary } from "../resources/track-catalog";
+import { timeAttackTrackCatalogAll, deathmatchTrackCatalog, itemRandomTrackGroups, itemTrackCatalog, type TrackLibrary } from "../resources/track-catalog";
 import { DEATHMATCH_RANDOM_GROUP, DEATHMATCH_RANDOM_LABEL, isDeathmatchTrack } from "./lobby-deathmatch-mode";
 import { formatMultiplayerError } from "./errors";
 import { isBrawlTrack } from "./lobby-brawl-mode";
@@ -106,11 +107,12 @@ export async function loadItemTrackChoices(library: unknown):
  */
 export function lobbyRandomTrackRules<Rule extends RandomTrackRule>(
   gameplay: Gameplay | undefined, rules: readonly Rule[]): Rule[] {
+  if (isFlag(gameplay)) return rules.filter(rule => rule.code === 0).map(rule => ({ ...rule, groupId: "flag:all" }));
   if (seasonRP(gameplay)) return rules.filter(rule => rule.code === 0);
   if (gameplay === "brawl") return rules.filter(rule => rule.code === 0);
   if (gameplay === "deathmatch") return rules.filter(rule => rule.code === 0)
     .map(rule => ({ ...rule, groupId: DEATHMATCH_RANDOM_GROUP }));
-  if (gameplay !== "item") return rules as Rule[];
+  if (gameplay !== "item" && !specialMode(gameplay)?.item) return rules as Rule[];
   return rules.flatMap(rule => {
     if (rule.groupId === "item:crazy:1") return [rule];
     const [gameType, type, level] = rule.groupId.split(":");
@@ -139,14 +141,16 @@ export async function chooseLobbyTrack(host: LobbyTrackHost,
     if (!(await host.mutate({ type: "changing", roomId: room.roomId, changing: true })) ||
         ((modal.entered = true), !host.isChangingModalCurrent(modal))) return;
     // 道具赛 rooms pick from the item catalog and the item random cards only.
-    const pool=rpPool(deps.gameplay(room));
-    const item = deps.gameplay(room) === "item" || deps.gameplay(room) === "rpItem";
+    const flag = isFlag(deps.gameplay(room));
+    const pool = flag ? { tracks: flagTracks } : rpPool(deps.gameplay(room));
+    const item = !!specialMode(deps.gameplay(room))?.item || deps.gameplay(room) === "item" || deps.gameplay(room) === "rpItem";
     const deathmatch = deps.gameplay(room) === "deathmatch";
     // 地图工坊：多人房间只列已发布的地图（本机草稿别人下载不到）；道具房只列带道具箱的。
     if (!deathmatch && !pool) await refreshPublishedMaps(host.options.library);
-    const itemChoices = item
+    const itemChoices = item && !flag
       ? await (deps.itemTracks ?? loadItemTrackChoices)(host.options.library) : undefined;
-    const catalog = deathmatch
+    const catalog = flag ? (await timeAttackTrackCatalogAll(host.options.library as unknown as TrackLibrary))
+      .filter(t => flagTracks.includes(t.id)).map(t => ({...t, gameType: "item" as const})) : deathmatch
       ? (await (deps.deathmatchTracks ?? (library => deathmatchTrackCatalog(library as unknown as TrackLibrary)
         .then(tracks => tracks.map(track => ({ ...track })))))(host.options.library)).filter(track => isDeathmatchTrack(track.id))
       : itemChoices?.tracks ??
@@ -166,7 +170,7 @@ export async function chooseLobbyTrack(host: LobbyTrackHost,
         .filter(group => rules.some(rule => rule.groupId === group.id &&
           (deps.gameplay(room) !== "giant" || rule.code === 0)))
       : [];
-    const names = pool ? new Map([[groups[0]!.id, tr("RP 随机 · {count} 张", { count: pool.tracks.length })]]) : deathmatch ? new Map([[DEATHMATCH_RANDOM_GROUP, tr(DEATHMATCH_RANDOM_LABEL)]]) : groups.length
+    const names = pool ? new Map([[groups[0]!.id, flag ? tr("全部随机") : tr("RP 随机 · {count} 张", { count: pool.tracks.length })]]) : deathmatch ? new Map([[DEATHMATCH_RANDOM_GROUP, tr(DEATHMATCH_RANDOM_LABEL)]]) : groups.length
       ? await host.options.library.timeAttackRandomTrackNames() : new Map<string, string>();
     if (!host.isChangingModalCurrent(modal)) return;
     const favorites = host.options.trackFavorites;

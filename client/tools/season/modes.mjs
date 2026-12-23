@@ -67,5 +67,32 @@ export function applySeasonModes(file, text) {
     patch('G2(n) === "item"\n      ? !isItemRaceRules', "isItemRaceRoom(n)\n      ? !isItemRaceRules");
     patch('G2(e) === "item" // item-mode(lobby)', "isItemRaceRoom(e) // item-mode(lobby)");
   }
+  if (file === "formats.js") {
+    text = 'import { specialMode, specialModes } from "../multiplayer/rotation-rules.ts";\n' + text;
+    patch("const He = {", 'const He = {\n  flagTeam: { mode:"team", speed:7, gameType:7 },\n  RotationMode: { mode:"individual", speed:7, gameType:71 },');
+    patch('He[n].mode === e && He[n].speed === t', '(He[n].mode === e || n === "RotationMode" && e === "team") && He[n].speed === t');
+    patch("const xX = {", "const xX = {\n  ...Object.fromEntries(specialModes.map(m=>[m.gameplay,m.name])),");
+    patch("function cw(n) {", "function cw(n) {\n  if(specialMode(n))return true;");
+    patch("function To(n, e, t) {", "function To(n, e, t) {\n  if(specialMode(n))return specialMode(n).channel===e && (t===undefined||t==='p3553');");
+    patch('  const e = He[n.channelName].mode === "team";', '  if(specialMode(n.gameplay))return specialMode(n.gameplay).gameType;\n  const e = He[n.channelName].mode === "team";');
+    patch("function roomModeLabelSource(n) {", "function roomModeLabelSource(n) {\n  if(specialMode(n.gameplay))return specialMode(n.gameplay).name;");
+  }
+  if (file === "library.js") {
+    patch("function vI(n) {\n  switch (n) {", 'function vI(n) {\n  switch (n) {\n    case 68: return Object.freeze({ [Pn]: !0, modeId:n, kind:"ordinary", team:true });\n    case 7: case 8: case 50: case 51: case 67:\n      return Object.freeze({ [Pn]: !0, modeId:n, kind:"item", team:[7,51,67].includes(n) });');
+  }
+  if (file === "vehicle.js") {
+    text = 'import { specialMode, isDuo, isFlag, duoColors, teamNumber, validDuoRace, validFlagState } from "../multiplayer/rotation-rules.ts";\nimport { timeAttackTrackCatalogAll as allArenaChoices } from "../resources/track-catalog.ts";\n' + text;
+    text = 'import { FlagModels } from "../multiplayer/flag-models.ts";\n' + text;
+    patch("    const itemRaceFields = await loadItemRaceFields(g, C, i, itemWorldFieldOps);",
+      '    const flagModels = t.flag ? await FlagModels.load(g,C,i,itemPresenterOps,t.flag.gameType===7) : undefined;\n    if(flagModels)S.push(()=>flagModels.dispose());\n    const itemRaceFields = await loadItemRaceFields(g, C, i, itemWorldFieldOps);');
+    patch("      itemCubes: itemRaceFields?.cubes,", "      flagModels,\n      itemCubes: itemRaceFields?.cubes,");
+    patch("      drivingMode: vI(SX(e)),", "      gameplay: G2(e),\n      drivingMode: vI(SX(e)),");
+    patch("    gameType: o.gameType,", "    gameType: specialMode(e.gameplay)?.gameType ?? o.gameType,");
+    patch("  assertTierRace(n,e);", '  assertTierRace(n,e);\n  const special = specialMode(n.gameplay);\n  if(special && (special.team !== (n.mode === "team") || (isDuo(n.gameplay) && !validDuoRace(e)) || (isFlag(n.gameplay) && !validFlagState(e.flag,n.gameplay,new Set(e.roster.map(x=>x.playerId))))))throw Error("本局队伍或夺旗规则无效。");');
+    patch('n.mode === "team" &&\n      ![1, 2].every', 'n.mode === "team" && !isDuo(n.gameplay) &&\n      ![1, 2].every');
+    patch(': r.team !== 1 && r.team !== 2)', ': !teamNumber(r.team,isDuo(n.gameplay)))');
+    patch(': isItemRaceRoom(e) // item-mode(lobby)', ': isFlag(e.gameplay) ? allArenaChoices(g)\n          : isItemRaceRoom(e) // item-mode(lobby)');
+    patch('const Q = e.mode === "team" || t.roadblock', 'const Q = isDuo(e.gameplay) ? duoColors : e.mode === "team" || t.roadblock');
+  }
   return text;
 }

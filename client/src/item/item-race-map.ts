@@ -1,3 +1,4 @@
+import { specialMode } from "../multiplayer/rotation-rules";
 import { loadItemCatalog, type ItemCatalog, type ItemCatalogLibrary } from "./item-catalog";
 import {
   createItemCubeSource, decodeTrackLocale, type ItemCubeSource, type ItemTrackModel,
@@ -15,7 +16,7 @@ import { createItemHazardField, createItemHazardSource, type ItemHazardField, ty
 
 /** Item rooms: gameplay "item", or an original item channel (itemIndiCombine/itemTeamCombine). */
 export function isItemRaceRoom(room: { gameplay?: unknown; channelName?: unknown }): boolean {
-  return room.gameplay === "item" || room.gameplay === "rpItem" || room.gameplay === "tierItem" ||
+  return !!specialMode(room.gameplay)?.item || room.gameplay === "item" || room.gameplay === "rpItem" || room.gameplay === "tierItem" ||
     (typeof room.channelName === "string" && /^item/.test(room.channelName));
 }
 

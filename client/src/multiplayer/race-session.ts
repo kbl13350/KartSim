@@ -1,3 +1,4 @@
+import { isFlag } from "./rotation-rules";
 import { brawlAiIds, isBrawl } from "./lobby-brawl-mode";
 import { raceMotionMembers, raceMotionSlot, type RaceMotionSlots } from "./race-motion-slots";
 import type { DecodedGameMotion } from "./payload";
@@ -128,7 +129,7 @@ export function bindRaceScope(host: RaceSessionHost, room?: SessionRoom): void {
     current.slot = slot;
     current.players = players;
     current.recipientMask = recipientMask;
-    current.observeOnServer = room.gameplay === "deathmatch";
+    current.observeOnServer = room.gameplay === "deathmatch" || isFlag(room.gameplay);
     return;
   }
 
@@ -137,7 +138,7 @@ export function bindRaceScope(host: RaceSessionHost, room?: SessionRoom): void {
     roomId: room.roomId, raceId: race.raceId,
     members: new Set(memberIds),
     slot, players, sequence: 0, received: new Map(), enabled, recipientMask,
-    observeOnServer: room.gameplay === "deathmatch",
+    observeOnServer: room.gameplay === "deathmatch" || isFlag(room.gameplay),
   };
 }
 

@@ -151,8 +151,8 @@ func TestPhase3Data(t *testing.T) {
 		}
 		count++
 	}
-	if count != 19+50 {
-		t.Errorf("%d items, want the 19 table items and 50 special items", count)
+	if count != 19+50+4 {
+		t.Errorf("%d items, want the 19 table items, 50 special items and 4 rotation items", count)
 	}
 	// Variant lifetimes (C.4).
 	for _, c := range []struct {

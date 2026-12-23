@@ -43,7 +43,7 @@ export interface ActiveItemRaceHost {
 export interface ItemRaceRoster {
   raceId?: unknown;
   trackId?: unknown;
-  roster: ReadonlyArray<{ playerId: string; name?: string; team?: 1 | 2 | null; equipment?: unknown }>;
+  roster: ReadonlyArray<{ playerId: string; name?: string; team?: 1 | 2 | 3 | 4 | null; equipment?: unknown }>;
 }
 
 /** `equipment.itemIds` of a roster entry, if it has one. */
@@ -76,7 +76,7 @@ export function createActiveItemRace(host: ActiveItemRaceHost, race: ItemRaceRos
     roster: race.roster.map(entry => {
       const itemIds = rosterItemIds(entry.equipment);
       return { playerId: entry.playerId, name: entry.name ?? "",
-        team: entry.team === 1 || entry.team === 2 ? entry.team : null,
+        team: entry.team ?? null,
         ...(itemIds !== undefined ? { itemIds } : {}) };
     }),
     teamRace: assets.drivingMode?.team === true,
