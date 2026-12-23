@@ -116,7 +116,7 @@ export interface ReadyMultiplayerDependencies {
 }
 
 /** Commands whose equipment is replaced by the repaired gear before sending them again. */
-const GEAR_COMMANDS = new Set(["create", "join"]);
+const GEAR_COMMANDS = new Set(["create", "join", "tier-join"]);
 
 /** Create the lobby, bind its UI callbacks, then open its login/connection flow. */
 export async function openReadyMultiplayer(controller: ReadyMultiplayerController,

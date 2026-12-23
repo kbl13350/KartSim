@@ -12,6 +12,14 @@ export function serverError(frame: { code?: unknown }): Error {
 
 /** Messages shown by the multiplayer UI for server and client failures. */
 const errorMessages: Record<string, string> = {
+  TIER_CLOSED: "等级赛当前未开放，请查看赛季时间。",
+  TIER_LOGIN_REQUIRED: "请先登录账号再参加等级赛。",
+  TIER_LOBBY_REQUIRED: "请使用 P3553 资源并从多人大厅参加等级赛。",
+  TIER_MATCH_ONLY: "等级赛由系统自动开赛，不允许修改房间。",
+  TIER_WAITING: "请先取消等级赛匹配。",
+  TIER_KART: "这辆车不能参加等级赛，请到车库换车。",
+  TIER_TIMEOUT: "本轮匹配已满 3 分钟，请重新匹配。",
+  TIER_COOLDOWN: "取消次数过多，请稍后再进行匹配。",
   RP_CLOSED: "本期个人 RP 赛开放时间为 12 月 24 日 06:00 至 1 月 7 日 05:59（北京时间）",
   GUEST_NAME_TAKEN: "昵称已被使用，请换一个昵称。",
   INVALID_GUEST_NAME: "昵称格式不正确，请重新输入。",

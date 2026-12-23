@@ -3,7 +3,7 @@ import { formatMultiplayerError } from "./errors";
 import { isPlayableGameplay } from "./gameplay-admission";
 import type { ActiveRoom } from "./room-state";
 
-export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" |
+export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
   "item" | "brawl" | "brave" | "deathmatch";
 
 export interface RoomSummary {
@@ -86,7 +86,7 @@ export interface LobbyControllerHost {
 
 const gameplayNames: Record<Gameplay, string> = {
   ordinary: "普通竞速", grip: "抓地模式", shadow: "幽灵模式",
-  roadblock: "挡人模式", lte: "LTE Web试玩", giant: "巨人模式", rp: "RP竞速", rpSpeed: "个人 RP 竞速", rpItem: "个人 RP 道具", brawl: "50人乱斗",
+  roadblock: "挡人模式", lte: "LTE Web试玩", giant: "巨人模式", rp: "RP竞速", tierSpeed: "个人竞速等级赛", tierItem: "个人道具等级赛", rpSpeed: "个人 RP 竞速", rpItem: "个人 RP 道具", brawl: "50人乱斗",
   item: "道具赛", brave: "勇者组队竞速赛", deathmatch: "死斗模式",
 };
 const startRuleErrors = new Set([
@@ -175,7 +175,7 @@ export async function leaveLobbyRoom(host: LobbyControllerHost, reason: string):
 }
 
 /** Commands that carry the player's equipment; game nodes verify it against the inventory. */
-const EQUIPMENT_COMMANDS = new Set(["create", "join", "equipment"]);
+const EQUIPMENT_COMMANDS = new Set(["create", "join", "tier-join", "equipment"]);
 
 /**
  * ITEM_NOT_OWNED on commands without equipment: a member's confirmed gear ran
@@ -197,7 +197,7 @@ function commandErrorMessage(command: Record<string, unknown>, error: unknown): 
  * equipment (an item expired since it was equipped), repair the profile and
  * send the command once more with owned items.
  */
-async function requestWithOwnedEquipment(host: LobbyControllerHost,
+export async function requestWithOwnedEquipment(host: LobbyControllerHost,
   command: Record<string, unknown>): Promise<unknown> {
   try {
     return await host.client.request(command);

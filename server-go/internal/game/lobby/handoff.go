@@ -95,7 +95,7 @@ var playerIDPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 // exportRoom is r without its race, for the other side.
 func exportRoom(r *room) contract.RoomState {
 	state := contract.RoomState{
-		RoomID: r.id, Name: r.name, Password: r.password, Mode: r.mode, ChannelName: r.channelName,
+		TierSeason: r.tierSeason, TierAt: r.tierAt, RoomID: r.id, Name: r.name, Password: r.password, Mode: r.mode, ChannelName: r.channelName,
 		Gameplay: r.gameplay, ResourceVersion: r.resourceVersion, Capacity: r.capacity, Speed: r.speed,
 		HostID: r.hostID, TrackID: r.trackID, RandomTrackCode: r.randomTrackCode, Revision: r.revision,
 		RaceError: r.raceError, RandomTeam: r.randomTeam, ChatSequence: r.chatSequence,
@@ -119,6 +119,7 @@ func importRoom(state contract.RoomState) (*room, error) {
 	}
 	r := newRoom(state.RoomID, state.Name, state.Password, state.Mode, state.ChannelName, state.Gameplay,
 		state.ResourceVersion, state.Capacity, state.Speed, state.HostID)
+	r.tierSeason, r.tierAt = state.TierSeason, state.TierAt
 	r.trackID, r.randomTrackCode, r.revision = state.TrackID, state.RandomTrackCode, state.Revision
 	r.raceError, r.randomTeam, r.chatSequence = state.RaceError, state.RandomTeam, state.ChatSequence
 	r.closedSlots = append([]int(nil), state.ClosedSlots...)
@@ -422,6 +423,9 @@ func (l *Lobby) importHandoff(handoff contract.RoomHandoff) error {
 	}
 	r, err := importRoom(handoff.Room)
 	if err != nil {
+		return fail(http.StatusBadGateway, "INVALID_HANDOFF")
+	}
+	if !validTierRoom(r) {
 		return fail(http.StatusBadGateway, "INVALID_HANDOFF")
 	}
 	if err := validateBraveStart(r); err != nil {

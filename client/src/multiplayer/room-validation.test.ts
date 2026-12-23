@@ -471,3 +471,47 @@ test("seasonal RP snapshots require the complete matching draw for every player"
     }
   }
 });
+
+test("tier identity binds a season, eight racers, a matching map and a channel", async () => {
+  const { tiers, tierChannel, tierOpen, tierLabel, tierMapLevel, tierGrade, isTier } = await import("./tier-rules");
+  const { SX } = await import("../generated/formats.js");
+  assert.equal(tierLabel(tierGrade(4000)), "王者");
+  assert.equal(tierLabel(tierGrade(1499)), "黄铜 5");
+  assert.equal(tierLabel(tierGrade(1999)), "黄铜 1");
+  assert.equal(tierLabel(tierGrade(2000)), "白银 5");
+  assert.equal(tierMapLevel(4000), 5);
+  assert.equal(tierMapLevel(1499), 1);
+  for (const season of tiers.seasons) {
+    assert.ok(tierOpen(season, season.from));
+    assert.equal(tierOpen(season, season.from - 1), false);
+    assert.equal(tierOpen(season, season.until), false);
+    assert.equal(tierOpen(season, season.from + 14 * 3600_000), false);
+    const gameplay = season.mode;
+    assert.ok(isTier(gameplay));
+    const frame = { type: "tier-queue", season: season.id, count: 1, mp: 1499, waiting: true, elapsedMs: 0 };
+    assert.deepEqual(zo0(frame), frame);
+    assert.equal(zo0({ ...frame, count: 9 }), undefined);
+    for (const phase of ["open", "loading", "racing", "finished"]) {
+      const v = room({ gameplay, trackId: tiers.games[gameplay].levels[0]![0], phase, players: 8 });
+      v.channelName = tierChannel(gameplay);
+      v.tierSeason = season.id;
+      v.tierAt = season.from;
+      if (v.race) {
+        v.race.channelName = v.channelName;
+        v.race.tierSeason = v.tierSeason;
+        v.race.tierAt = v.tierAt;
+        if (gameplay === "tierItem") v.race.item = { ruleset: "web-item-v1", table: "indi" };
+      }
+      const message = { type: "room", room: v };
+      assert.deepEqual(zo0(message), message);
+      assert.equal(SX(v), gameplay === "tierItem" ? 2 : 1);
+      assert.equal(To("ordinary", v.channelName, "p3553"), false);
+      for (const change of [{ tierAt: 1 }, { tierSeason: 999 }, { trackId: "typo_R01" }, { mode: "team" }]) {
+        assert.equal(zo0({ type: "room", room: { ...v, ...change } }), undefined);
+      }
+      if (v.race) v.race.roster.pop();
+      else v.members.pop();
+      assert.equal(zo0(message), undefined);
+    }
+  }
+});

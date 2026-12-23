@@ -81,6 +81,7 @@ test("道具赛标签保留个人和组队并隔离个人 RP 道具赛", () => {
   assert.deepEqual(item.categories.map(category => [category.id, category.title,
     category.gameplay, category.channel, category.channels, category.filter]), [
     ["itemIndi", "个人道具赛", "item", "itemIndiCombine", ["itemIndiCombine"], ["indi"]],
+    ["tierItem", "个人道具等级赛", "tierItem", "tierMatching_itemNewItemIndi", ["tierMatching_itemNewItemIndi"], undefined],
     ["rpItem", "个人 RP 道具", "rpItem", "bokbulbokItemNewItemIndi", ["bokbulbokItemNewItemIndi"], ["indi"]],
     ["itemTeam", "组队道具赛", "item", "itemTeamCombine", ["itemTeamCombine"], ["team"]],
   ]);

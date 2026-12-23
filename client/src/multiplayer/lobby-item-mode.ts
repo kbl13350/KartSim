@@ -1,3 +1,4 @@
+import { isTier, tierFromChannel } from "./tier-rules";
 import { rpModeForChannel, seasonRP } from "./season-rp";
 /**
  * 道具赛 (item race) identity shared by the lobby, the room validator, the
@@ -15,10 +16,10 @@ export const ITEM_CHANNELS = Object.freeze({
   itemIndiCombine: Object.freeze({ mode: "individual" as const, speed: 7 as const, gameType: 2 as const }),
   itemTeamCombine: Object.freeze({ mode: "team" as const, speed: 7 as const, gameType: 4 as const }),
 });
-export type ItemChannelName = keyof typeof ITEM_CHANNELS | "bokbulbokItemNewItemIndi";
+export type ItemChannelName = keyof typeof ITEM_CHANNELS | "bokbulbokItemNewItemIndi" | "tierMatching_itemNewItemIndi";
 
 export function isItemChannel(value: unknown): value is ItemChannelName {
-  return typeof value === "string" && (Object.hasOwn(ITEM_CHANNELS, value) || value === "bokbulbokItemNewItemIndi");
+  return typeof value === "string" && (Object.hasOwn(ITEM_CHANNELS, value) || value === "bokbulbokItemNewItemIndi" || value === "tierMatching_itemNewItemIndi");
 }
 
 export function itemChannelForMode(mode: RoomMode): ItemChannelName {
@@ -30,6 +31,8 @@ export function itemChannelForMode(mode: RoomMode): ItemChannelName {
  * only item gameplay; `undefined` gameplay means ordinary.
  */
 export function itemChannelMismatch(gameplay: unknown, channel: unknown): boolean {
+  const tier = tierFromChannel(channel);
+  if (tier || isTier(gameplay)) return !tier || tier !== gameplay;
   const rp = rpModeForChannel(channel);
   if (rp || seasonRP(gameplay)) return !rp || rp !== gameplay;
   return isItemChannel(channel) !== (gameplay === ITEM_GAMEPLAY);

@@ -7,21 +7,28 @@ export function applySeasonModes(file, text) {
     text = text.replace(before, () => after);
   };
   if (file === "formats.js") {
+    text = 'import { isTier, tierFromChannel, tierName } from "../multiplayer/tier-rules.ts";\n' + text;
     text = 'import { rpModeForChannel, rpModeLabel, seasonRP } from "../multiplayer/season-rp.ts";\n' + text;
     patch(
       "const He = {",
-      'const He = {\n  bokbulbokSpeedIndi: { mode:"individual", speed:7, gameType:29 },\n  bokbulbokItemNewItemIndi: { mode:"individual", speed:7, gameType:27 },',
+      'const He = {\n  tierMatching_speedIndi:{ mode:"individual", speed:7, gameType:1 },\n  tierMatching_itemNewItemIndi:{ mode:"individual", speed:7, gameType:2 },\n  bokbulbokSpeedIndi: { mode:"individual", speed:7, gameType:29 },\n  bokbulbokItemNewItemIndi: { mode:"individual", speed:7, gameType:27 },',
     );
-    patch('  rp: "RP竞速",', '  rp: "RP竞速",\n  rpSpeed:"个人 RP 竞速", rpItem:"个人 RP 道具",');
-    patch("function cw(n) {", "function cw(n) {\n  if(seasonRP(n))return true;");
+    patch(
+      '  rp: "RP竞速",',
+      '  rp: "RP竞速",\n  tierSpeed:"个人竞速等级赛", tierItem:"个人道具等级赛",\n  rpSpeed:"个人 RP 竞速", rpItem:"个人 RP 道具",',
+    );
+    patch("function cw(n) {", "function cw(n) {\n  if(isTier(n)||seasonRP(n))return true;");
     patch(
       "function To(n, e, t) {",
-      "function To(n, e, t) {\n  if(seasonRP(n)||rpModeForChannel(e))return seasonRP(n)&&rpModeForChannel(e)===n&&(t===undefined||t==='p3553');",
+      "function To(n, e, t) {\n  if(isTier(n)||tierFromChannel(e))return isTier(n)&&tierFromChannel(e)===n&&(t===undefined||t==='p3553');\n  if(seasonRP(n)||rpModeForChannel(e))return seasonRP(n)&&rpModeForChannel(e)===n&&(t===undefined||t==='p3553');",
     );
-    patch('    case "rp":', '    case "rpItem": return 27;\n    case "rpSpeed": return 29;\n    case "rp":');
+    patch(
+      '    case "rp":',
+      '    case "tierItem": return 2;\n    case "tierSpeed": return 1;\n    case "rpItem": return 27;\n    case "rpSpeed": return 29;\n    case "rp":',
+    );
     patch(
       "function roomModeLabelSource(n) {",
-      "function roomModeLabelSource(n) {\n  if(seasonRP(n.gameplay))return rpModeLabel(n.gameplay);",
+      "function roomModeLabelSource(n) {\n  if(isTier(n.gameplay))return tierName(n.gameplay);\n  if(seasonRP(n.gameplay))return rpModeLabel(n.gameplay);",
     );
   }
   if (file === "library.js") {
@@ -42,6 +49,9 @@ export function applySeasonModes(file, text) {
     patch("    case 2: // item-mode(lobby)", "    case 27:\n    case 2: // item-mode(lobby)");
   }
   if (file === "vehicle.js") {
+    text = 'import { assertTierRace } from "../multiplayer/tier-rules.ts";\n' + text;
+    patch("    tierSeasonId: 0,", "    tierSeasonId: e.tierSeason ?? 0,");
+    patch("function w40(n, e) {", "function w40(n, e) {\n  assertTierRace(n,e);");
     // The 光棍节 balloon references @zz but ships only @cn and @tw.
     // Prefer the exact reference, then use the CN variant if present.
     patch(

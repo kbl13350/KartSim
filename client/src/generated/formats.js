@@ -1,4 +1,5 @@
 import { rpModeForChannel, rpModeLabel, seasonRP } from "../multiplayer/season-rp.ts";
+import { isTier, tierFromChannel, tierName } from "../multiplayer/tier-rules.ts";
 import { tr } from "../i18n/locale.ts";
 import { rhoAdler32 } from "../codecs/common.ts";
 // Generated from the verified KartSim v39.11 release bundle.
@@ -4662,6 +4663,8 @@ function gM(n, e, t) {
 }
 
 const He = {
+  tierMatching_speedIndi:{ mode:"individual", speed:7, gameType:1 },
+  tierMatching_itemNewItemIndi:{ mode:"individual", speed:7, gameType:2 },
   bokbulbokSpeedIndi: { mode:"individual", speed:7, gameType:29 },
   bokbulbokItemNewItemIndi: { mode:"individual", speed:7, gameType:27 },
   speedIndiCombine: { mode: "individual", speed: 7, gameType: 1 },
@@ -4689,6 +4692,7 @@ const xX = {
   lte: "LTE Web试玩",
   giant: "巨人模式",
   rp: "RP竞速",
+  tierSpeed:"个人竞速等级赛", tierItem:"个人道具等级赛",
   rpSpeed:"个人 RP 竞速", rpItem:"个人 RP 道具",
   item: "道具赛", // item-mode(lobby)
   deathmatch: "死斗模式", // deathmatch(lobby)
@@ -4697,7 +4701,7 @@ const xX = {
 };
 
 function cw(n) {
-  if(seasonRP(n))return true;
+  if(isTier(n)||seasonRP(n))return true;
   return (
     n === "ordinary" ||
     n === "grip" ||
@@ -4720,6 +4724,7 @@ function G2(n) {
 }
 
 function To(n, e, t) {
+  if(isTier(n)||tierFromChannel(e))return isTier(n)&&tierFromChannel(e)===n&&(t===undefined||t==='p3553');
   if(seasonRP(n)||rpModeForChannel(e))return seasonRP(n)&&rpModeForChannel(e)===n&&(t===undefined||t==='p3553');
   if (n === "brave") return e === "speedTeamCombine" && (t === void 0 || t === "p3553"); // brave(lobby)
   if (n === "deathmatch") return e === "speedTeamCombine" && (t === void 0 || t === "p3553"); // deathmatch(lobby)
@@ -4742,6 +4747,8 @@ function SX(n) {
   if (!To(n.gameplay, n.channelName)) throw new Error("房间玩法与类别不匹配");
   const e = He[n.channelName].mode === "team";
   switch (G2(n)) {
+    case "tierItem": return 2;
+    case "tierSpeed": return 1;
     case "rpItem": return 27;
     case "rpSpeed": return 29;
     case "rp":
@@ -4785,6 +4792,7 @@ function iR(n) {
 }
 
 function roomModeLabelSource(n) {
+  if(isTier(n.gameplay))return tierName(n.gameplay);
   if(seasonRP(n.gameplay))return rpModeLabel(n.gameplay);
   const e = G2(n);
   if (e === "item") return itemRoomLabel(n.channelName); // item-mode(lobby)

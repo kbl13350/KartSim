@@ -72,9 +72,11 @@ func newLobbyHome(a *API, compression bool) *lobbyHome {
 	h.lobby = lobby.New(lobby.Options{
 		NodeID:      contract.LobbyNodeID,
 		Presence:    lobbyPresence{a},
-		Tickets:     admission.New([]byte(nodekey.TicketKey(a.secret, contract.LobbyNodeID)), contract.LobbyNodeID, a.dataNode),
+		Tickets:     admission.New([]byte(nodekey.TicketKey(a.secret, contract.LobbyNodeID)), contract.LobbyNodeID, a.dataNode).WithClock(a.now),
+		WallClock:   a.now,
 		Recorder:    lobbyRecorder{a},
 		Ownership:   lobbyOwnership{a},
+		TierRating:  a.store.TierRating,
 		AllowGuests: a.allowGuests,
 		MaxPlayers:  lobbyMaxPlayers,
 		MaxRooms:    lobbyMaxPlayers / 2,

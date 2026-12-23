@@ -177,6 +177,8 @@ const (
 // RoomState is a waiting room as it moves between the global lobby and a
 // game node: the room's settings and members without the race.
 type RoomState struct {
+	TierSeason      int             `json:"tierSeason,omitempty"`
+	TierAt          int64           `json:"tierAt,omitempty"`
 	RoomID          string          `json:"roomId"`
 	Name            string          `json:"name"`
 	Password        string          `json:"password,omitempty"`

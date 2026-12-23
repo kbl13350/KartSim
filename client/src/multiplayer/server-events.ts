@@ -1,3 +1,4 @@
+import { validTierQueue } from "./tier-rules";
 import { CITY_EVENT_TYPES, CITY_REPLY_TYPES, parseCityEvent, parseCitySnapshot } from "../city/city-protocol";
 import { roomSlotCount } from "./lobby-brawl-mode";
 import {
@@ -120,6 +121,7 @@ export function parseServerEvent(value: unknown,
         ? event : undefined;
     case "latency-ack":
       return event;
+    case "tier-queue": return validTierQueue(event) ? event : undefined;
     case "room":
       return dependencies.validRoom(event.room) ? event : undefined;
     case "room-settings":

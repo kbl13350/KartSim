@@ -13,6 +13,8 @@ import (
 // room is the authoritative in-memory room (Room.java). Only rules and race
 // settlements leave the node, through the Recorder.
 type room struct {
+	tierSeason      int
+	tierAt          int64
 	id              string
 	name            string
 	password        string
@@ -139,6 +141,9 @@ func (r *room) snapshot() obj {
 		members[i] = m.snapshot()
 	}
 	value = append(value, field{"members", members})
+	if r.tierSeason > 0 {
+		value = append(value, field{"tierSeason", r.tierSeason}, field{"tierAt", r.tierAt})
+	}
 	if len(r.chat) > 0 {
 		value = append(value, field{"chat", append([]any(nil), r.chat...)})
 	}
@@ -249,6 +254,8 @@ type giantState struct {
 
 // race is the race of one room, frozen at start.
 type race struct {
+	tierSeason      int
+	tierAt          int64
 	boosts          map[string]int
 	id              string
 	channelName     string
@@ -394,6 +401,9 @@ func (r *race) snapshot() obj {
 		{"roster", r.roster},
 		{"startSlots", r.startSlotsObj()},
 		{"loadedIds", append([]string{}, r.loadedIDs...)},
+	}
+	if r.tierSeason > 0 {
+		value = append(value, field{"tierSeason", r.tierSeason}, field{"tierAt", r.tierAt})
 	}
 	if r.randomTeam {
 		value = append(value, field{"randomTeam", true})

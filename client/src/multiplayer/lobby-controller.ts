@@ -1,5 +1,6 @@
 /** Multiplayer lobby owner over the readable room, modal and network services. */
 
+import { isTier, type TierMode } from "./tier-rules";
 import { joinLobbyRoom, leaveLobbyRoom, listLobbyRooms, mutateLobbyRoom,
   quickJoinLobbyRoom, sendLobbyChat, submitLobbyRoomSettings,
   switchLobbyTeam, type LobbyControllerHost } from "./lobby-actions";
@@ -61,6 +62,29 @@ const services = (lobby: MultiplayerLobbyController) => {
 };
 
 export class MultiplayerLobbyController {
+  #tierPanel?: { dispose(): void };
+  #openingTier = false;
+  async openTier(mode: TierMode, result?: string) {
+    const host = own<LobbyControllerHost>(this);
+    if (this.#openingTier || this.#tierPanel || host.state.room || host.disposed || !host.connected || host.busy) return;
+    this.#openingTier = true;
+    try {
+      const { mountTier } = await import("./tier-screen");
+      if (host.disposed || host.state.room || !host.connected || host.busy || this.#tierPanel) return;
+      const root = own<LobbyOpenHost>(this).options.root as HTMLElement;
+      this.#tierPanel = mountTier(root, host, mode, () => {
+        this.#tierPanel = undefined;
+        if (host.disposed || host.state.room || !host.connected) return;
+        host.gameplay = mode === "tierSpeed" ? "ordinary" : "item";
+        void host.list(mode === "tierSpeed" ? "speedIndiCombine" : "itemIndiCombine", 0, true, host.gameplay);
+      }, result);
+    } catch (err) {
+      if (!host.disposed) host.options.status(err instanceof Error ? err.message : "等级赛加载失败", true);
+    } finally {
+      this.#openingTier = false;
+    }
+  }
+
   declare gameplay: NonNullable<Parameters<typeof listLobbyRooms>[4]>;
 
   constructor(options: LobbyRaceHost["options"],
@@ -85,20 +109,33 @@ export class MultiplayerLobbyController {
   async open() { return openMultiplayerLobby(own<LobbyOpenHost>(this),
     services(this).open); }
   bindClient() { return bindLobbyClient(own<LobbyLifecycleHost>(this)); }
-  dispose() { return disposeLobby(own<LobbyLifecycleHost>(this)); }
+  dispose() {
+    disposeLobby(own<LobbyLifecycleHost>(this));
+    this.#tierPanel?.dispose();
+  }
   render() { return renderLobby(own<LobbyLifecycleHost>(this)); }
   syncLoadingView() { return syncRaceLoadingView(own<LobbyLoadingHost>(this),
     services(this).loadingView); }
   maybeAutoReady() { return maybeAutoReadyInRoom(
     own<LobbyLifecycleHost>(this)); }
   receive(event: Parameters<typeof receiveLobbyEvent>[1]) {
-    return receiveLobbyEvent(own<LobbyEventHost>(this), event,
-      services(this).receive);
+    const host = own<LobbyEventHost>(this);
+    const before = host.state.room?.gameplay;
+    receiveLobbyEvent(host, event, services(this).receive);
+    if (host.state.room) this.#tierPanel?.dispose();
+    if (!host.state.room && isTier(before) && event.type === "left") {
+      const reason = typeof event.code === "string" ? event.code : "";
+      void this.openTier(before, reason);
+    }
   }
   async showRoom() { return showLobbyRoom(own<RoomViewHost>(this),
     services(this).loadRoom); }
   async list(channel: string, page: number, quiet = false,
     gameplay = this.gameplay) {
+    if (isTier(gameplay)) {
+      if (!quiet) await this.openTier(gameplay);
+      return;
+    }
     return listLobbyRooms(own<LobbyControllerHost>(this), channel, page,
       quiet, gameplay);
   }

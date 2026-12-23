@@ -13,6 +13,7 @@ func TestSeasonRPRaces(t *testing.T) {
 			h := newHarness(t)
 			pool := competition.RP(gameplay)
 			h.wall = time.UnixMilli(pool.From - 1)
+			h.tickets.WithClock(h.now)
 			players := h.connectN(8)
 			a := players[0]
 			request := createRequest(map[string]any{"channelName": pool.Channel, "gameplay": gameplay})

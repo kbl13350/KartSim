@@ -15,7 +15,7 @@ import { createItemHazardField, createItemHazardSource, type ItemHazardField, ty
 
 /** Item rooms: gameplay "item", or an original item channel (itemIndiCombine/itemTeamCombine). */
 export function isItemRaceRoom(room: { gameplay?: unknown; channelName?: unknown }): boolean {
-  return room.gameplay === "item" || room.gameplay === "rpItem" ||
+  return room.gameplay === "item" || room.gameplay === "rpItem" || room.gameplay === "tierItem" ||
     (typeof room.channelName === "string" && /^item/.test(room.channelName));
 }
 

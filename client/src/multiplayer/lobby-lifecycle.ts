@@ -72,6 +72,7 @@ export function bindLobbyClient(host: LobbyLifecycleHost): void {
       if (current()) void enterRaceHost(nodes, event as NodeAssignment);
       return;
     }
+    if (typed?.type === "left" && current()) roomCameHome(nodes, (event as { roomId?: string }).roomId);
     host.receive(event);
     if (typed?.type === "room" && current()) roomCameHome(nodes, typed.room?.roomId);
     if (current() && !nodes.raceClient) measureForRoom(nodes, host.state.room?.roomId);

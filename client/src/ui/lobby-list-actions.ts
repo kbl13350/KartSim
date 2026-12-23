@@ -65,6 +65,10 @@ export function activateLobbyListEntry(
   if (name.startsWith("cat:")) {
     const found = lobbyCategory(name.slice(4));
     if (!found) return;
+    if (found.category.gameplay === "tierSpeed" || found.category.gameplay === "tierItem") {
+      host.options.onMode(found.category.channel, 0, found.category.gameplay);
+      return;
+    }
     if (found.category.gameplay === "city") { host.options.onCity?.(); return; }
     state.tab = found.tab.id;
     state.category = found.category.id;

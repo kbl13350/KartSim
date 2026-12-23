@@ -83,11 +83,12 @@ type Recorder interface {
 
 // Options configure a Lobby.
 type Options struct {
-	NodeID   string
-	Clock    Clock
-	Presence Presence
-	Tickets  Tickets
-	Recorder Recorder
+	TierRating TierRating
+	NodeID     string
+	Clock      Clock
+	Presence   Presence
+	Tickets    Tickets
+	Recorder   Recorder
 	// Ownership verifies that account players own the equipment they bring
 	// and race with (nil: not checked).
 	Ownership Ownership
@@ -153,6 +154,8 @@ type Options struct {
 
 // Client is one WebSocket connection. Its fields are guarded by Lobby.mu.
 type Client struct {
+	tier            *tierEntry
+	tierError       string
 	sink            Sink
 	playerID        string
 	name            string
@@ -194,6 +197,10 @@ func (c *Client) emitSnapshot(roomID string, payload []byte) {
 
 // Lobby owns every room on this node.
 type Lobby struct {
+	tierRating   TierRating
+	tierWaiting  []*tierEntry
+	tierTicking  bool
+	tierDrops    map[string][]int64
 	nodeID       string
 	clock        Clock
 	wall         func() time.Time
@@ -253,6 +260,7 @@ var (
 func New(opts Options) *Lobby {
 	l := &Lobby{
 		nodeID:       opts.NodeID,
+		tierRating:   opts.TierRating,
 		clock:        opts.Clock,
 		wall:         opts.WallClock,
 		presence:     opts.Presence,
@@ -411,6 +419,13 @@ func (l *Lobby) Handle(ctx context.Context, c *Client, in Request) (Reply, error
 		}
 		return l.hello(ctx, c, in)
 	}
+	if typ == "tier-join" {
+		return l.joinTier(ctx, c, in)
+	}
+	if c.tier != nil && (typ == "create" || typ == "join" || typ == "city-host") {
+		l.mu.Unlock()
+		return Reply{}, fail(http.StatusConflict, "TIER_WAITING")
+	}
 	if typ == "city-host" && l.home != nil {
 		l.mu.Unlock()
 		return l.cityHost(ctx, c)
@@ -427,6 +442,10 @@ func (l *Lobby) Handle(ctx context.Context, c *Client, in Request) (Reply, error
 
 func (l *Lobby) dispatch(c *Client, typ string, in Request, check *ownershipCheck) (obj, error) {
 	switch typ {
+	case "tier-cancel":
+		return l.tierCancel(c), nil
+	case "tier-status":
+		return l.tierStatus(c), nil
 	case "clock":
 		return l.clockCommand(in)
 	case "list-ordinary", "list-gameplay":
@@ -488,6 +507,7 @@ func (l *Lobby) Disconnect(c *Client) {
 	if c.playerID == "" {
 		return
 	}
+	l.removeTier(c, "")
 	delete(l.clients, c.playerID)
 	if c.roomID != "" {
 		l.leaveInternal(c, nil)
@@ -820,7 +840,7 @@ func (l *Lobby) list(typ string, in Request) (obj, error) {
 	}
 	matching := []obj{}
 	for _, r := range l.order {
-		if r.gameplay == gameplay {
+		if r.gameplay == gameplay && !competition.IsTier(gameplay) {
 			matching = append(matching, r.summary())
 		}
 	}
@@ -947,6 +967,9 @@ func (l *Lobby) join(c *Client, in Request, check *ownershipCheck) (obj, error) 
 	if err != nil {
 		return nil, err
 	}
+	if competition.IsTier(r.gameplay) {
+		return nil, fail(http.StatusForbidden, "TIER_MATCH_ONLY")
+	}
 	if r.away != nil {
 		// Its members race on a game node; it opens again when they are back.
 		return nil, errRoomRacing()
@@ -1054,7 +1077,7 @@ func (l *Lobby) racerLeft(r *room, playerID string) {
 	rc := r.race
 	rc.markOut(playerID)
 	switch {
-	case r.gameplay == "deathmatch" && r.phase == "countdown":
+	case (r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && r.phase == "countdown":
 		cancelBraveRace(r, "MEMBER_LEFT")
 	case r.gameplay == "deathmatch" && r.phase == "racing":
 		rc.deathmatch.removePlayer(playerID)
@@ -1101,7 +1124,7 @@ func (l *Lobby) racerLeft(r *room, playerID string) {
 // brave race no longer has two equal teams of at least two racers.
 func (l *Lobby) continueLoading(r *room, reason string) {
 	rc := r.race
-	if len(racers(r)) == 0 || (r.gameplay == "deathmatch" && len(racers(r)) != 8) || (r.gameplay == "brave" && !braveCanStart(r)) || (r.gameplay == "roadblock" &&
+	if len(racers(r)) == 0 || ((r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && len(racers(r)) != 8) || (r.gameplay == "brave" && !braveCanStart(r)) || (r.gameplay == "roadblock" &&
 		(rc.isOut(rc.roadblockRunner) || loadableRacers(r) < 5)) {
 		r.phase = "open"
 		r.race.endCheat()
@@ -1174,6 +1197,9 @@ func (l *Lobby) mutate(c *Client, typ string, in Request, check *ownershipCheck)
 	r, err := l.memberRoom(c, in)
 	if err != nil {
 		return nil, err
+	}
+	if competition.IsTier(r.gameplay) {
+		return nil, fail(http.StatusForbidden, "TIER_MATCH_ONLY")
 	}
 	if r.phase != "open" || r.away != nil {
 		return nil, fail(http.StatusBadRequest, "ROOM_NOT_OPEN")
@@ -1478,6 +1504,9 @@ func (l *Lobby) start(c *Client, in Request, check *ownershipCheck) (obj, error)
 	if err := requireHost(r, c); err != nil {
 		return nil, err
 	}
+	if competition.IsTier(r.gameplay) {
+		return nil, fail(http.StatusForbidden, "TIER_MATCH_ONLY")
+	}
 	if r.phase != "open" || r.away != nil {
 		return nil, fail(http.StatusBadRequest, "ROOM_NOT_OPEN")
 	}
@@ -1566,13 +1595,14 @@ func (l *Lobby) launchRace(r *room, c *Client, check *ownershipCheck) {
 		return
 	}
 	switch r.gameplay {
-	case "roadblock", "giant", "rp", competition.SpeedRP, competition.ItemRP, "lte", "brave", "deathmatch":
+	case "roadblock", "giant", "rp", competition.SpeedRP, competition.ItemRP, competition.TierSpeed, competition.TierItem, "lte", "brave", "deathmatch":
 		loadingWindow = 90_000
 	case "item":
 		loadingWindow = itemLoadingWindowMs
 	}
 	rc := &race{
-		id:                  newUUID(),
+		id:         newUUID(),
+		tierSeason: r.tierSeason, tierAt: r.tierAt,
 		channelName:         r.channelName,
 		gameplay:            r.gameplay,
 		trackID:             trackID,
@@ -1669,7 +1699,9 @@ func (l *Lobby) membersOwnEquipment(r *room, check *ownershipCheck) error {
 	}
 	if changed {
 		r.revision++
-		l.broadcastRoom(r, nil)
+		if !competition.IsTier(r.gameplay) {
+			l.broadcastRoom(r, nil)
+		}
 	}
 	return errNotOwned()
 }
@@ -1728,7 +1760,7 @@ const countdownLeadMs = 7_000
 // racer still in the room has loaded.
 func (l *Lobby) startCountdownWhenLoaded(r *room) {
 	rc := r.race
-	if r.gameplay == "deathmatch" && len(racers(r)) != 8 {
+	if (r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && len(racers(r)) != 8 {
 		cancelBraveRace(r, "MEMBER_LEFT")
 		return
 	}
@@ -1764,7 +1796,7 @@ func (l *Lobby) beginRace(roomID, raceID string) {
 	if r == nil || r.race == nil || r.race.id != raceID || r.phase != "countdown" {
 		return
 	}
-	if (r.gameplay == "brave" && !braveCanStart(r)) || (r.gameplay == "deathmatch" && len(racers(r)) != 8) {
+	if (r.gameplay == "brave" && !braveCanStart(r)) || ((r.gameplay == "deathmatch" || competition.IsTier(r.gameplay)) && len(racers(r)) != 8) {
 		cancelBraveRace(r, "MEMBER_LEFT")
 		r.revision++
 		l.broadcastRoom(r, nil)
@@ -2116,6 +2148,12 @@ func (l *Lobby) returnRoom(c *Client, in Request) (obj, error) {
 	}
 	if r.phase != "finished" {
 		return nil, fail(http.StatusBadRequest, "RACE_NOT_FINISHED")
+	}
+	// Ranked rooms are single-use. Release the driver after results even
+	// when other drivers have not dismissed their podium yet.
+	if competition.IsTier(r.gameplay) {
+		l.leaveInternal(c, r)
+		return obj{{"type", "left"}, {"roomId", r.id}, {"tierSeason", r.tierSeason}}, nil
 	}
 	if !slices.Contains(r.race.returnedIDs, c.playerID) {
 		r.race.returnedIDs = append(r.race.returnedIDs, c.playerID)
@@ -2556,6 +2594,10 @@ func (l *Lobby) broadcastRoom(r *room, except *Client) {
 	if r.handoffID != "" && r.phase == "open" && r.race == nil && l.rooms[r.id] == r {
 		// The race of a handed-off room is over: the room goes home.
 		l.sendHome(r, false)
+		return
+	}
+	if competition.IsTier(r.gameplay) && r.phase == "open" && r.race == nil && r.handoffID == "" && r.away == nil && r.revision > 1 {
+		l.releaseTier(r)
 		return
 	}
 	starting := r.race != nil && r.race.itemStartPending

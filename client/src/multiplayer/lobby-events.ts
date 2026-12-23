@@ -1,3 +1,4 @@
+import { isTier } from "./tier-rules";
 import { tr } from "../i18n/locale";
 import { formatMultiplayerError } from "./errors";
 import type { Gameplay, LobbyControllerHost, LobbyRoom } from "./lobby-actions";
@@ -48,7 +49,7 @@ export interface RoomSpeed {
 }
 
 const gameplaySet = new Set<Gameplay>([
-  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "item", "brawl", "brave", "deathmatch",
+  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "tierSpeed", "tierItem", "item", "brawl", "brave", "deathmatch",
 ]);
 
 /** Called after a validated server event reaches the lobby controller. */
@@ -77,6 +78,11 @@ export function receiveLobbyEvent(host: LobbyEventHost, event: LobbyEvent,
     host.lobby?.show();
     host.render();
     host.options.onPageAudio?.("lobby");
+    if (isTier(previous?.gameplay)) {
+      host.options.status(event.code ? formatMultiplayerError(new Error(String(event.code))) : "已返回等级赛。", !!event.code);
+      host.gameplay = previous.gameplay === "tierItem" ? "item" : "ordinary";
+      return;
+    }
     host.options.status(event.type === "left" && !event.requestId
       ? tr("你已被移出房间。") : tr("已返回多人大厅。"));
     if (host.channelName) void host.list(host.channelName, host.page);
@@ -152,6 +158,10 @@ export function receiveLobbyEvent(host: LobbyEventHost, event: LobbyEvent,
   host.render();
   host.cancelCountdownModals();
   host.maybeAutoReady();
+  if (isTier(gameplay)) {
+    if (current.phase === "open") host.options.status("已匹配 8 人，正在分配比赛服务器…");
+    return;
+  }
   if (!host.roomView && !host.roomLoading) void host.showRoom();
   host.syncKickVoteDialog();
 }

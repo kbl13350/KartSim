@@ -1,3 +1,4 @@
+import { assertTierRace } from "../multiplayer/tier-rules.ts";
 import { validateDeathmatchRace } from "../multiplayer/deathmatch-validation.ts";
 import { deathmatchTrackCatalog } from "../resources/track-catalog.ts";
 import { braveRouteSelection } from "../multiplayer/brave-route.ts";
@@ -5812,7 +5813,7 @@ function d40(n, e) {
     name: e.channelName,
     gameType: o.gameType,
     grandprixId: 0,
-    tierSeasonId: 0,
+    tierSeasonId: e.tierSeason ?? 0,
     progressInvalidation: !1,
     adjustCollision: a !== "false",
   });
@@ -5864,6 +5865,7 @@ function m40(n, e) {
 }
 
 function w40(n, e) {
+  assertTierRace(n,e);
   if (G2(n) === "brave" ? !isBraveRaceRules(e.brave) || !sameBraveRaceRules(e.brave, n.race?.brave) || !isBraveRoster(e.roster) || e.trackId !== "village_R07" : e.brave !== void 0)
     throw new Error("勇者模式冻结参数无效。");
   validateDeathmatchRace(n, e); // deathmatch(frozen-race)

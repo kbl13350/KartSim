@@ -1,3 +1,4 @@
+import { tierFromChannel } from "../multiplayer/tier-rules";
 import { tr } from "../i18n/locale";
 /**
  * Categories, filters and view state of the multiplayer room list page: three
@@ -9,7 +10,7 @@ import { tr } from "../i18n/locale";
 import { rpModeForChannel, seasonRP } from "../multiplayer/season-rp";
 import { isItemChannel } from "../multiplayer/lobby-item-mode";
 
-export type LobbyGameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" |
+export type LobbyGameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
   "item" | "brawl" | "brave" | "deathmatch" | "city";
 
 /** Room summary fields the list shows; the server sends these per room. */
@@ -69,6 +70,8 @@ export const LOBBY_TABS: readonly LobbyTab[] = [
       channel: "speedTeamCombine", channels: ["speedTeamCombine"], filter: ["team"] },
     { id: "speedCustom", title: "竞速自订", subtitle: "一般/无限", gameplay: "ordinary",
       channel: "speedIndiCombine", channels: ORDINARY, custom: true },
+    { id: "tierSpeed", title: "个人竞速等级赛", subtitle: "8 人匹配 · 赛季排名", gameplay: "tierSpeed",
+      channel: "tierMatching_speedIndi", channels: ["tierMatching_speedIndi"] },
     { id: "rpSpeed", title: "个人 RP 竞速", subtitle: "随机赛车和飞宠 · 13 张图", gameplay: "rpSpeed",
       channel: "bokbulbokSpeedIndi", channels:["bokbulbokSpeedIndi"],filter:["indi"] },
     { id: "speedInfinit", title: "无限加速赛", subtitle: "个人赛/团体赛", gameplay: "ordinary",
@@ -80,6 +83,8 @@ export const LOBBY_TABS: readonly LobbyTab[] = [
     categories: [
       { id: "itemIndi", title: "个人道具赛", subtitle: "个人", gameplay: "item",
         channel: "itemIndiCombine", channels: ["itemIndiCombine"], filter: ["indi"] },
+      { id: "tierItem", title: "个人道具等级赛", subtitle: "8 人匹配 · 赛季排名", gameplay: "tierItem",
+        channel: "tierMatching_itemNewItemIndi", channels: ["tierMatching_itemNewItemIndi"] },
       { id: "rpItem", title: "个人 RP 道具", subtitle: "随机赛车和装备 · 10 张图", gameplay:"rpItem",
         channel:"bokbulbokItemNewItemIndi",channels:["bokbulbokItemNewItemIndi"],filter:["indi"] },
       { id: "itemTeam", title: "组队道具赛", subtitle: "团体", gameplay: "item",
@@ -178,7 +183,7 @@ export function lobbyTabAvailable(tab: LobbyTab, version: string | undefined): b
 export function categoryForChannel(channel: string | undefined,
   gameplay: string = "ordinary"): LobbyCategory | undefined {
   // An item channel carries only item gameplay.
-  const rp = rpModeForChannel(channel);
+  const rp = rpModeForChannel(channel) ?? tierFromChannel(channel);
   if (rp) gameplay=rp;
   else if (isItemChannel(channel)) gameplay = "item";
   const all = LOBBY_TABS.flatMap(tab => tab.categories)
@@ -233,7 +238,7 @@ export function visibleLobbyRooms(state: LobbyListUiState,
 }
 
 const GAMEPLAY_NAMES: Record<string, string> = {
-  grip: "抓地", shadow: "幽灵", roadblock: "挡人", giant: "巨人", rp: "RP", rpSpeed: "RP竞速", rpItem: "RP道具", lte: "LTE",
+  grip: "抓地", shadow: "幽灵", roadblock: "挡人", giant: "巨人", rp: "RP", tierSpeed: "个人竞速等级赛", tierItem: "个人道具等级赛", rpSpeed: "RP竞速", rpItem: "RP道具", lte: "LTE",
   item: "道具", brawl: "乱斗", brave: "勇者", deathmatch: "死斗",
 };
 

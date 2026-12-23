@@ -541,6 +541,8 @@ type rosterCareer struct {
 func raceClass(settlement *store.Settlement, request contract.RaceSettlement) map[string]rosterCareer {
 	var snapshot struct {
 		Race struct {
+			TierSeason  int
+			TierAt      int64
 			RP          *competition.RPDraws `json:"rp"`
 			ChannelName string               `json:"channelName"`
 			WinningTeam int                  `json:"winningTeam"`
@@ -554,13 +556,17 @@ func raceClass(settlement *store.Settlement, request contract.RaceSettlement) ma
 		} `json:"race"`
 	}
 	_ = json.Unmarshal(request.Snapshot, &snapshot)
-	settlement.Tier = strings.HasPrefix(snapshot.Race.ChannelName, "tierMatching_")
+	if s := competition.TierByID(snapshot.Race.TierSeason); s != nil && s.Mode == request.Gameplay && s.Game().Channel == snapshot.Race.ChannelName && request.Mode == "individual" {
+		settlement.Tier = true
+		settlement.TierSeason = s.ID
+		settlement.TierAt = snapshot.Race.TierAt
+	}
 	settlement.Rotation = strings.HasPrefix(snapshot.Race.ChannelName, "rotation") || request.Gameplay == "flag"
 	settlement.Team = request.Mode == "team"
 	settlement.Infinite = strings.HasSuffix(snapshot.Race.ChannelName, "Infinit")
 	// Item races (道具个人赛 / 组队道具赛): the gameplay item, in the
 	// itemIndiCombine / itemTeamCombine channels.
-	settlement.Item = request.Gameplay == "item" || request.Gameplay == competition.ItemRP || strings.HasPrefix(snapshot.Race.ChannelName, "item")
+	settlement.Item = request.Gameplay == "item" || request.Gameplay == competition.ItemRP || request.Gameplay == competition.TierItem || strings.HasPrefix(snapshot.Race.ChannelName, "item")
 	if snapshot.Race.WinningTeam == 1 || snapshot.Race.WinningTeam == 2 {
 		settlement.WinningTeam = snapshot.Race.WinningTeam
 	}
@@ -594,6 +600,7 @@ func (a *API) saveRace(w http.ResponseWriter, r *http.Request) error {
 	// The daily caps count against the data service's own Beijing day, never
 	// the node-supplied finish time: a backdated settlement would otherwise
 	// find a fresh cap on every past day.
+	settlement.ReceivedAt = now.UnixMilli()
 	settlement.RewardDay = rewards.BeijingDay(now)
 	if age := time.Duration(now.UnixMilli()-settlement.CreatedAt) * time.Millisecond; age > staleSettlement {
 		if len(request.Rewards) > 0 {

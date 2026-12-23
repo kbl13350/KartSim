@@ -42,10 +42,12 @@ const itemLoadingWindowMs = 90_000
 // maxPointComponent bounds the coordinates of a reported point.
 const maxPointComponent = 1e6
 
-func itemGameplay(g string) bool { return g == "item" || g == competition.ItemRP }
+func itemGameplay(g string) bool {
+	return g == "item" || g == competition.ItemRP || g == competition.TierItem
+}
 
 func isItemChannel(channel string) bool {
-	return channel == "bokbulbokItemNewItemIndi" || channel == "itemIndiCombine" || channel == "itemTeamCombine"
+	return channel == "tierMatching_itemNewItemIndi" || channel == "bokbulbokItemNewItemIndi" || channel == "itemIndiCombine" || channel == "itemTeamCombine"
 }
 
 // newItemRandom is the default random source of an item race: a PCG seeded

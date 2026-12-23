@@ -74,6 +74,8 @@ export const QUICK_ENTRIES: readonly QuickEntry[] = [
     gameplay: "roadblock" },
   { id: "giant", title: "巨人模式", kind: "multiplayer", channel: "speedIndiCombine",
     gameplay: "giant" },
+  { id: "tierSpeed", title: "个人竞速等级赛", kind: "multiplayer", channel: "tierMatching_speedIndi", gameplay: "tierSpeed" },
+  { id: "tierItem", title: "个人道具等级赛", kind: "multiplayer", channel: "tierMatching_itemNewItemIndi", gameplay: "tierItem" },
   { id: "rpSpeed", title: "个人 RP 竞速", kind: "multiplayer", channel: "bokbulbokSpeedIndi", gameplay: "rpSpeed" },
   { id: "rpItem", title: "个人 RP 道具", kind: "multiplayer", channel: "bokbulbokItemNewItemIndi", gameplay: "rpItem" },
   { id: "rp", title: "RP竞速", kind: "multiplayer", channel: "speedIndiCombine",

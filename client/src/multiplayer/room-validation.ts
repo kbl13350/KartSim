@@ -1,3 +1,4 @@
+import { validTierRoom } from "./tier-rules";
 import { validDraws, seasonRP, rpPool, type Draws } from "./season-rp";
 /** Validation of the full `room` server event payload (release function `bP`). */
 
@@ -10,11 +11,12 @@ import { validateDeathmatchRace } from "./deathmatch-validation";
 
 export type ResourceVersion = "p3528" | "p3543" | "p3553";
 export type RoomMode = "individual" | "team";
-export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" |
+export type Gameplay = "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
   "item" | "brawl" | "brave" | "deathmatch";
 export type RoomPhase = "open" | "loading" | "countdown" | "racing" | "finished";
 export type ChannelName = "speedIndiCombine" | "speedTeamCombine" |
-  "speedIndiInfinit" | "speedTeamInfinit" | "itemIndiCombine" | "itemTeamCombine" | "bokbulbokSpeedIndi" | "bokbulbokItemNewItemIndi";
+  "speedIndiInfinit" | "speedTeamInfinit" | "itemIndiCombine" | "itemTeamCombine" | "bokbulbokSpeedIndi" | "bokbulbokItemNewItemIndi" |
+  "tierMatching_speedIndi" | "tierMatching_itemNewItemIndi";
 
 export interface RoomEquipment {
   itemIds: Record<number, number>;
@@ -84,6 +86,8 @@ function validTitles(value: unknown): value is ItemRaceTitle[] {
 }
 
 export interface RaceSnapshot {
+  tierSeason?: number;
+  tierAt?: number;
   raceId: string;
   channelName: ChannelName;
   gameplay?: Gameplay;
@@ -123,6 +127,8 @@ export interface RaceSnapshot {
 }
 
 export interface RoomSnapshot {
+  tierSeason?: number;
+  tierAt?: number;
   roomId: string;
   revision: number;
   name: string;
@@ -152,6 +158,8 @@ export interface RoomSnapshot {
 type Data = Record<string, unknown>;
 
 const channelRules: Record<ChannelName, { mode: RoomMode; speed: 4 | 7 }> = {
+  tierMatching_speedIndi: { mode: "individual", speed: 7 },
+  tierMatching_itemNewItemIndi: { mode: "individual", speed: 7 },
   bokbulbokSpeedIndi: { mode:"individual",speed:7 },
   bokbulbokItemNewItemIndi: { mode:"individual",speed:7 },
   speedIndiCombine: { mode: "individual", speed: 7 },
@@ -162,7 +170,7 @@ const channelRules: Record<ChannelName, { mode: RoomMode; speed: 4 | 7 }> = {
   itemTeamCombine: { mode: ITEM_CHANNELS.itemTeamCombine.mode, speed: 7 },
 };
 const gameplayNames = new Set<Gameplay>([
-  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "item", "brawl", "brave", "deathmatch",
+  "ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", "rpSpeed", "rpItem", "tierSpeed", "tierItem", "item", "brawl", "brave", "deathmatch",
 ]);
 const randomTrackCodes = new Set([0, 3, 4, 5, 6, 7, 8, 30, 40]);
 /** Item rooms draw the item hot 1-5, all, new and reverse pools; 40 is 竞速随机. */
@@ -309,7 +317,7 @@ function validModeData(race: Data, gameplay: Gameplay, rosterIds: Set<string>): 
   if (gameplay === "giant" ?
       !(record(race.giant) && race.giant.ruleset === "p948-giant-p3553-web-v1" &&
         giantTracks.has(String(race.trackId))) : race.giant !== undefined) return false;
-  if (gameplay === "item" || gameplay === "rpItem" ?
+  if (gameplay === "item" || gameplay === "rpItem" || gameplay === "tierItem" ?
       !isItemRaceRules(race.item, race.channelName === "itemTeamCombine") :
       race.item !== undefined) return false;
   if (isBrawl(gameplay) ?
@@ -480,6 +488,7 @@ export function isValidRoomSnapshot(value: unknown): value is RoomSnapshot {
       (typeof value.randomTeam !== "boolean" || value.mode !== "team")) return false;
   const capacity = value.capacity as number;
   const gameplay: Gameplay = value.gameplay === undefined ? "ordinary" : value.gameplay as Gameplay;
+  if (!validTierRoom(value)) return false;
   if ((seasonRP(gameplay) && (value.randomTrackCode !== undefined ? value.randomTrackCode !== 0 :
         !rpPool(gameplay)!.tracks.includes(String(value.trackId)))) ||
       (gameplay === "brave" &&
@@ -506,6 +515,7 @@ export function isValidRoomSnapshot(value: unknown): value is RoomSnapshot {
   if (value.phase === "open") return value.race === undefined;
   const race = value.race;
   if (!record(race) || race.channelName !== value.channelName ||
+      race.tierSeason !== value.tierSeason || race.tierAt !== value.tierAt ||
       !gameplayForChannel(race.gameplay, race.channelName, value.resourceVersion) ||
       (race.gameplay === undefined ? "ordinary" : race.gameplay) !== gameplay ||
       !text(race.raceId, 1, 64) || !trackId(race.trackId) ||

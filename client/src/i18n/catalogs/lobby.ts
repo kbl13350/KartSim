@@ -106,6 +106,9 @@ export const lobbyTranslations: Record<string, readonly [string, string]> = {
     "복불복 개인전은 12월 24일 06:00부터 1월 7일 05:59까지 열립니다 (UTC+8)."
   ],
   "RP 随机 · {count} 张": ["RP Random · {count} tracks", "복불복 랜덤 · 트랙 {count}개"],
+  "个人竞速等级赛": ["Solo Speed League", "스피드 개인 등급전"],
+  "个人道具等级赛": ["Solo Item League", "아이템 개인 등급전"],
+  "8 人匹配 · 赛季排名": ["8-rider matchmaking · Seasonal ranks", "8인 매칭 · 시즌 순위"],
   "RP竞速": [
     "RP Racing",
     "RP 레이싱"

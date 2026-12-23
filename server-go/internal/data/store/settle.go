@@ -16,6 +16,8 @@ import (
 // Settlement is one finished race reported by a game node.
 type Settlement struct {
 	SeasonVerified, Tier, Rotation bool
+	TierSeason                     int
+	TierAt, ReceivedAt             int64
 	RaceID                         string
 	RoomID                         string
 	Gameplay                       string
@@ -99,6 +101,9 @@ type SettledResult struct {
 // from their stacks in the same transaction, never below 0; a duplicate
 // race takes nothing again.
 func (s *Store) SaveSettlement(ctx context.Context, in Settlement) (duplicate bool, credited []CreditedReward, err error) {
+	if in.Tier && len(in.Results) != 8 {
+		in.Tier = false
+	}
 	in.Results = bestResultPerAccount(in.Results)
 	err = inEconomyTx(ctx, s.db, nil, func(tx *sql.Tx) error {
 		duplicate, credited = false, nil
@@ -115,6 +120,13 @@ func (s *Store) SaveSettlement(ctx context.Context, in Settlement) (duplicate bo
 		if inserted == 0 {
 			duplicate = true
 			return nil
+		}
+		if in.Tier {
+			var err error
+			in.Tier, err = settleTier(ctx, tx, in)
+			if err != nil {
+				return err
+			}
 		}
 		clubs, err := racerClubs(ctx, tx, in.Results)
 		if err != nil {

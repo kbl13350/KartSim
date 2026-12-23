@@ -1052,6 +1052,19 @@ var migrations = []migration{
        CONSTRAINT fk_story_progress FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
     ) ` + tableTail,
 	}},
+	{version: 33, statements: []string{
+		`CREATE TABLE IF NOT EXISTS tier_scores(
+  season_id INT NOT NULL,
+  account_id CHAR(36) ` + idColumn + ` NOT NULL,
+  games INT NOT NULL DEFAULT 0, finishes INT NOT NULL DEFAULT 0,
+  wins INT NOT NULL DEFAULT 0, streak INT NOT NULL DEFAULT 0,
+  mp INT NOT NULL, peak INT NOT NULL DEFAULT 0, last_delta INT NOT NULL DEFAULT 0,
+  updated_at BIGINT NOT NULL, claim_json TEXT,
+  PRIMARY KEY(season_id,account_id),
+  KEY idx_tier_board(season_id,mp DESC,wins DESC,updated_at,account_id),
+  CONSTRAINT fk_tier_scores FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+ ) ` + tableTail,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

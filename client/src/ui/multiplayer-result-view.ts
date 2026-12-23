@@ -59,7 +59,7 @@ const TITLE_LIST_WIDTH = 90;
 const TITLE_FRAME_WIDTH = 70;
 
 function isItemResultRace(race: ResultRace): boolean {
-  return race.gameplay === "item" || race.gameplay === "rpItem" ||
+  return race.gameplay === "item" || race.gameplay === "rpItem" || race.gameplay === "tierItem" ||
     (typeof race.channelName === "string" && /^item/.test(race.channelName));
 }
 

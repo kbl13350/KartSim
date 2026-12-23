@@ -718,6 +718,7 @@ function requestInitialList(host: LobbyListRenderHost, state: LobbyListUiState):
   if (state.requested || host.channelName || !host.enabled || !host.options.onMode) return;
   state.requested = true;
   const gameplay = host.options.lobbyGameplay ?? "ordinary";
+  if (gameplay === "tierSpeed" || gameplay === "tierItem") return;
   const category = categoryForChannel(host.options.lobbyChannel, gameplay);
   if (!category) return;
   const found = lobbyCategory(category.id)!;

@@ -98,7 +98,7 @@ export async function loadLobbyRoomTrack(host: LobbyRoomTrackHost,
     const tracks = await (gameplay === "roadblock"
       ? dependencies.roadblockTracks(host.library)
       : gameplay === "deathmatch" ? deathmatchTrackCatalog(host.library as unknown as TrackLibrary)
-      : gameplay === "item" || gameplay === "rpItem"
+      : gameplay === "item" || gameplay === "rpItem" || gameplay === "tierItem"
         ? (dependencies.itemTracks ?? (library =>
           itemTrackCatalog(library as unknown as TrackLibrary)))(host.library)
         : host.library.timeAttackTrackCatalog());
