@@ -1910,8 +1910,8 @@
     },
     {
       "file": "multiplayer.js",
-      "bytes": 37727,
-      "sha256": "ce9df9dcbd23348c5bb446abac87d0a1681b5e0ec111bf9696c6ced2e19f5d3f",
+      "bytes": 37847,
+      "sha256": "1d4f4e5679c44353f4e79017375b60aaa046c3c3bcde7636503f032d7172077c",
       "imports": 98,
       "exports": 19
     },

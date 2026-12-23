@@ -54,7 +54,7 @@ export interface LobbyControllerHost {
   };
   client: { request(message: Record<string, unknown>): Promise<unknown>; dispose(): void };
   state: { room?: LobbyRoom; allowJoin(roomId: string): void };
-  lobby?: { setRooms(channel: string, page: number, total: number,
+  lobby?: { listFilters?(channel: string, gameplay: Gameplay): Record<string, string>; setRooms(channel: string, page: number, total: number,
     rooms: RoomSummary[], gameplay: Gameplay): void };
   connected: boolean;
   disposed: boolean;
@@ -121,9 +121,10 @@ export async function listLobbyRooms(host: LobbyControllerHost, channel: string,
   const selection = ++host.selection;
 
   try {
+    const filters = host.lobby?.listFilters?.(channel, gameplay);
     const response = await host.client.request(gameplay === "ordinary"
-      ? { type: "list-ordinary", page }
-      : { type: "list-gameplay", gameplay, page });
+      ? { type: "list-ordinary", page, ...filters }
+      : { type: "list-gameplay", gameplay, page, ...filters });
     const list = response as { type: string; rooms: RoomSummary[]; total: number };
     if (host.disposed || selection !== host.selection || host.state.room || list.type !== "rooms") return;
     if (page > 0 && list.rooms.length === 0) {

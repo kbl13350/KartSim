@@ -63,6 +63,6 @@ export function drawCategories(
     menu,
   );
   const window = u.c.layout(menu, STAGE);
-  u.draw("close", { button: () => btn("关闭", close, disabled) }, offset(window, -14, 40));
+  u.draw("close", { button: () => btn("关闭", close, disabled) }, offset(window, 0, 0, 536, 48));
   return u.c.layout(named(u.root("main"), "rightMenu"), STAGE);
 }

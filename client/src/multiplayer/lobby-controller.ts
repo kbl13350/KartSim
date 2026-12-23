@@ -190,6 +190,30 @@ export class MultiplayerLobbyController {
   async releaseChanging(roomId: string) { return releaseChanging(
     own<LobbyChangingHost>(this), roomId); }
 
+  /** The list garage changes owned gear locally. Create/join sends the current loadout. */
+  async openListGarage() {
+    const h = own<LobbyGarageHost>(this);
+    const garage = h.options.garage;
+    if (!garage || h.state.room) return;
+    await this.openDialog(async () => {
+      const config = await garage.options();
+      if (h.disposed || h.state.room) return { dispose() {}, setBusy() {} };
+      const view = await services(this).garageView({
+        ...config,
+        onCancel: () => this.cancelDialog(),
+        onConfirm: choice => {
+          if (h.disposed || h.state.room) return;
+          garage.apply({ ...choice, equipment: services(this).normalizeEquipment(config.profile, choice) });
+          this.cancelDialog();
+        },
+      });
+      if (!h.disposed && !h.state.room) view.show();
+      return {
+        dispose: () => view.dispose(),
+        setBusy: (busy: boolean) => { if (busy) view.freeze(); else view.unfreeze(); },
+      };
+    });
+  }
   async chooseGarage() { return chooseLobbyGarage(own<LobbyGarageHost>(this),
     services(this).garageView, services(this).normalizeEquipment); }
   async confirmGarage(choice: Parameters<typeof confirmLobbyGarage>[1],

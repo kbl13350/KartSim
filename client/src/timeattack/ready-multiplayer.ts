@@ -170,6 +170,11 @@ export async function openReadyMultiplayer(controller: ReadyMultiplayerControlle
           await startTierPractice(controller as unknown as ReadyHomeController, id, mode);
         } catch (error) { controller.showGarageError(error); }
       },
+      onLobbyExit: () => {
+        if (controller.multiplayer === lobby && !controller.disposed)
+          void goReadyHome(controller as unknown as ReadyHomeController,
+            () => controller.returnMultiplayerToSinglePlayer());
+      },
       tierSpecial: async (key: string) => {
         try {
           if (key === "battle") {

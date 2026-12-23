@@ -875,7 +875,9 @@ const lobbyActionMethodOverrides = new Map([
     showAccountProgress: vl0,
     loadAccount: yl0,
     chooseNickname: PT,
-    loadLobby: options => Ew.load(options),
+    loadLobby: options => options.version === "p3553"
+      ? import("../ui/multiplay-list.ts").then(m => m.ClientRoomList.load(options))
+      : Ew.load(options),
     notice: (options, title, message) => b1.notice(options, title, message),
     sessionToken: url => multiplayerSessionToken(ay(url), xF),
     rememberNickname: EF,
@@ -5586,7 +5588,9 @@ function awardPodiumLoadDependencies() { return {
     get protocolVersion() { return PROTOCOL_VERSION; }, pageUrl: () => window.location.href,
     endpoint: Ko, fetchHealth: (url, signal) => fetch(url, { cache: "no-store", signal }),
     showAccountProgress: vl0, loadAccount: () => multiplayerAccountFromSession(currentAccountSession()),
-    loadLobby: options => Ew.load(options),
+    loadLobby: options => options.version === "p3553"
+      ? import("../ui/multiplay-list.ts").then(m => m.ClientRoomList.load(options))
+      : Ew.load(options),
     notice: (options, title, message) => b1.notice(options, title, message),
     chooseGameServer: (root, signal, failed) =>
       chooseGameServer(gameServerDependencies, root, signal, failed),

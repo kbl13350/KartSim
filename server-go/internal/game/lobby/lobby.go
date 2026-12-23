@@ -838,16 +838,34 @@ func (l *Lobby) list(typ string, in Request) (obj, error) {
 			return nil, err
 		}
 	}
-	matching := []obj{}
-	for _, r := range l.order {
-		if r.gameplay == gameplay && !competition.IsTier(gameplay) {
-			matching = append(matching, r.summary())
-		}
+	// The room list filters apply to the full catalogue, before paging.
+	// Older clients omit both fields and still see every room in their mode.
+	channel, err := in.optionalText("channelName", 40)
+	if err != nil {
+		return nil, err
 	}
-	from := min(len(matching), page*10)
-	to := min(len(matching), from+10)
-	return obj{{"type", "rooms"}, {"page", page}, {"total", len(matching)},
-		{"rooms", matching[from:to]}}, nil
+	privacy, err := in.optionalText("privacy", 7)
+	if err != nil {
+		return nil, err
+	}
+	if privacy != nil && *privacy != "open" && *privacy != "locked" {
+		return nil, invalid("privacy")
+	}
+	total := 0
+	rooms := make([]obj, 0, 10)
+	for _, r := range l.order {
+		if r.gameplay != gameplay || competition.IsTier(gameplay) || (channel != nil && *channel != r.channelName) {
+			continue
+		}
+		if privacy != nil && (*privacy == "locked") != (r.password != "") {
+			continue
+		}
+		if total >= page*10 && len(rooms) < 10 {
+			rooms = append(rooms, r.summary())
+		}
+		total++
+	}
+	return obj{{"type", "rooms"}, {"page", page}, {"total", total}, {"rooms", rooms}}, nil
 }
 
 func (l *Lobby) create(c *Client, in Request, check *ownershipCheck) (obj, error) {

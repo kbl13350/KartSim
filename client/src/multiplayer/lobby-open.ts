@@ -174,6 +174,9 @@ export async function openMultiplayerLobby(host: LobbyOpenHost,
     onUnavailable: (title: string, message: string) => {
       void host.openDialog(() => deps.notice(host.dialogOptions(), title, message));
     },
+    onGarage: () => {
+      void (host as unknown as { openListGarage(): Promise<void> }).openListGarage();
+    },
     onCreate: () => { void host.create(); },
     onJoin: (room: RoomSummary) => { void host.join(room); },
     onQuickJoin: () => { void host.quickJoin(); },
