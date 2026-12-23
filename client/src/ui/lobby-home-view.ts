@@ -1,3 +1,4 @@
+import type { ClientHome } from "./lobby-client";
 import { gameLocale, tr } from "../i18n/locale";
 import { setLobbyHomeBackdrop, setLobbyShopBackdrop } from "./lobby-home-backdrop";
 import { LobbyTopBar, type LobbyAccountInfo, type LobbyExperience,
@@ -29,7 +30,7 @@ export type { LobbyBanner, LobbyBoard, LobbyPromos } from "./lobby-promos";
 
 export interface LobbyImage { image: CanvasImageSource; width: number; height: number }
 
-export type QuickEntryKind = "multiplayer" | "timeAttack" | "editor" | "aiRanking" | "aiTraining" | "unavailable";
+export type QuickEntryKind = "multiplayer" | "timeAttack" | "editor" | "aiRanking" | "aiTraining" | "duel" | "unavailable";
 
 export interface QuickEntry {
   id: string;
@@ -54,7 +55,7 @@ export const QUICK_ENTRIES: readonly QuickEntry[] = [
   { id: "timeAttack", title: "计时挑战赛", kind: "timeAttack" },
   // 地图工坊 (client/editor.html): build a track from the official tracks' pieces.
   { id: "mapEditor", title: "地图工坊", kind: "editor" },
-  { id: "trackDuel", title: "赛道对决", kind: "unavailable" },
+  { id: "trackDuel", title: "赛道对决", kind: "duel" },
   { id: "speedTeam", title: "竞速组队赛", kind: "multiplayer", channel: "speedTeamCombine" },
   { id: "speedTeamInfinit", title: "无限加速组队赛", kind: "multiplayer",
     channel: "speedTeamInfinit" },
@@ -202,6 +203,8 @@ export interface LobbyHomeOptions {
   /** The 活动 buttons (main-menu-view LOBBY_EVENTS) under the promotion boards. */
   events?: ReadonlyArray<LobbyEvent>;
   onEvent?(id: string): void;
+  onCompetitive?(): void;
+  client?: {library: import("./bml-kit").BmlLibrary; session?: import("../account/browser-session").BrowserAccountSession};
   onEntry(entry: QuickEntry): void;
   onHover?(): void;
   onActivate?(): void;
@@ -226,7 +229,7 @@ const STYLES = `
 .ks-lobby{position:absolute;inset:0 0 7.333333%;z-index:2;overflow:hidden;container-type:size;
   user-select:none;color:#fff;font-family:var(--ks-lobby-font,"PingFang SC"),"PingFang SC","Microsoft YaHei",sans-serif;
   background:#0b1426}
-.ks-lobby[hidden]{display:none}
+.ks-lobby[hidden],.ks-lobby .ks-lobby-top[hidden],.ks-lobby-shop .ks-lobby-release{display:none}
 :where(.ks-lobby button){font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
 :where(.ks-lobby button):focus-visible{outline:.3cqh solid #ffe66b;outline-offset:.2cqh}
 .ks-lobby-scene,.ks-lobby-scene>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -334,6 +337,10 @@ export class LobbyHomeView {
   private readonly observer?: ResizeObserver;
   /** The status bar across the top. */
   readonly topBar: LobbyTopBar;
+  private clientHome?: ClientHome;
+  private accountInfo?: LobbyAccountInfo;
+  private art?: LobbyTopBarArt;
+  private ads?: LobbyPromos;
   private scene?: MyRoomSceneView;
   /** The shop is open over the lobby (enterShop): the rider and kart step aside. */
   private shopVisits = 0;
@@ -375,23 +382,56 @@ export class LobbyHomeView {
     });
     if (options.topBarExtra)
       (this.topBar.element.querySelector(".ks-lobby-wallet") ?? this.topBar.element).append(options.topBarExtra);
-    node.append(this.sceneRoot, element("div", "ks-lobby-shade"), this.topBar.element,
-      this.buildQuickEntries(), this.buildPromo());
+    node.append(this.sceneRoot);
+    if (options.client) {
+      const stage = element("div");
+      Object.assign(stage.style, { position:"absolute", inset:"0 0 -7.913669%", clipPath:"inset(0 0 7.333333% 0)" });
+      stage.className="ks-lobby-release";
+      this.topBar.element.hidden=true;
+      node.append(stage,this.topBar.element);
+      if(options.topBarExtra){
+        Object.assign(options.topBarExtra.style,{position:"absolute",right:"34%",top:"1.55%",zIndex:"4"});
+        node.append(options.topBarExtra);
+      }
+      void this.mountClient(stage, options.client);
+    } else {
+      node.append(element("div", "ks-lobby-shade"), this.topBar.element,
+        this.buildQuickEntries(), this.buildPromo());
+    }
     node.addEventListener("keydown", this.onKeyDown);
     root.append(node);
     if (typeof ResizeObserver !== "undefined") {
       this.observer = new ResizeObserver(() => this.paint());
       this.observer.observe(node);
     }
-    this.restartCarousel();
+    if(!this.options.client)this.restartCarousel();
     this.paint();
+  }
+
+  private async mountClient(root:HTMLElement, client:NonNullable<LobbyHomeOptions["client"]>) {
+    try {
+      const { ClientHome }=await import("./lobby-client");
+      if(this.disposed)return;
+      this.clientHome=new ClientHome({...this.options,...client,root,
+        quick:offeredQuickEntries(),
+        onEntry:entry=>this.activate(entry)});
+      if(this.accountInfo)this.clientHome.setAccount(this.accountInfo);
+      if(this.art)this.clientHome.setGlove(this.art.level?.image);
+      if(this.ads)this.clientHome.setPromos(this.ads);
+      await this.clientHome.load();
+    } catch(error) {
+      if(!this.disposed){
+        console.warn("原版大厅读取失败",error);
+        this.showNotice(String(error));
+      }
+    }
   }
 
   get hidden(): boolean { return this.element.hidden === true; }
 
   set hidden(value: boolean) {
     this.element.hidden = value;
-    if (value) this.closeSettings(false);
+    if (value) { this.closeSettings(false); this.clientHome?.dismiss(); }
     else this.paint();
   }
 
@@ -422,11 +462,13 @@ export class LobbyHomeView {
 
   /** Swap the drawn status bar icons for the release level glove, currency and "+" art. */
   setTopBarArt(art: LobbyTopBarArt): void {
+    this.art=art;this.clientHome?.setGlove(art.level?.image);
     if (!this.disposed) this.topBar.setTopBarArt(art);
   }
 
   /** Update the rider name, level, glove, experience bar and wallet in place. */
   setAccount(account: LobbyAccountInfo): void {
+    this.accountInfo=account;this.clientHome?.setAccount(account);
     if (!this.disposed) this.topBar.setAccount(account);
   }
 
@@ -439,6 +481,7 @@ export class LobbyHomeView {
   enterShop(): () => void {
     if (this.disposed) return () => {};
     this.shopVisits++;
+    if(this.options.client)this.topBar.element.hidden=false;
     this.element.classList.add("ks-lobby-shop");
     this.closeSettings(false);
     this.setSubjectVisible(false);
@@ -448,6 +491,7 @@ export class LobbyHomeView {
       restored = true;
       this.shopVisits = Math.max(0, this.shopVisits - 1);
       if (this.disposed || this.shopVisits) return;
+      if(this.options.client)this.topBar.element.hidden=true;
       this.element.classList.remove("ks-lobby-shop");
       this.setSubjectVisible(true);
     };
@@ -501,6 +545,7 @@ export class LobbyHomeView {
    */
   setPromos(promos: LobbyPromos): void {
     if (this.disposed) return;
+    if(this.options.client){this.ads=promos;this.clientHome?.setPromos(promos);return}
     if (promos.banners.length) {
       this.banners = promos.banners;
       this.bannerInterval = promos.intervalMs;
@@ -524,6 +569,7 @@ export class LobbyHomeView {
     cancelAnimationFrame(this.readyFrame);
     this.observer?.disconnect();
     this.element.removeEventListener("keydown", this.onKeyDown);
+    this.clientHome?.dispose();this.closeSettings(false);
     this.scene?.dispose();
     this.scene = undefined;
     this.element.remove();
@@ -606,10 +652,15 @@ export class LobbyHomeView {
     this.options.onEntry(entry);
   }
 
-  /**
-   * 快速进入设置 in the game's look (CaptionDialog, a check box a mode in two
-   * columns, 完成 / 恢复默认); Escape closes it unchanged.
-   */
+  /** The saved web shortcuts appear beside the release StartButton menu. */
+  shortcuts(): import("./all-menu").Shortcuts {
+    return {
+      entries:this.entries.flatMap(id=>quickEntry(id)??[]),
+      activate:entry=>this.activate(entry),
+      customize:()=>this.openSettings(),
+    };
+  }
+
   private openSettings(): void {
     const library = gameWindowLibrary();
     if (!library || this.disposed) return;
@@ -827,6 +878,7 @@ export class LobbyHomeView {
   private paint(): void {
     if (this.disposed || this.element.hidden) return;
     this.paintFallback();
+    if(this.options.client)return;
     this.paintCarousel();
     for (const board of this.boards) this.paintBoard(board);
   }

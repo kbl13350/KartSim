@@ -22,7 +22,7 @@ function trackOnlineTime(session?: BrowserAccountSession): void {
       if (session !== activeBrowserSession()) return;
       if (ready > lastReady) {
         const { showGameToast } = await import("../ui/game-popups");
-        if (session === activeBrowserSession()) showGameToast("在线奖励已就绪，请前往活动中心领取");
+        if (session === activeBrowserSession()) showGameToast("在线奖励已就绪，请点击“在线有礼”领取");
       }
       lastReady = ready;
     } catch { /* A missed heartbeat is never backfilled by the client. */ }

@@ -150,7 +150,8 @@ export type Windows = Record<string, string | [string, string]>;
 type OriginalOptions = {
   root: HTMLElement;
   library: BmlLibrary;
-  session: BrowserAccountSession;
+  session?: BrowserAccountSession;
+  embedded?: boolean;
   title: string;
   windows: Windows;
   folders?: string[];
@@ -166,7 +167,7 @@ export class Original {
   readonly c: BmlCanvas;
   private readonly panels: PlayPanels;
   readonly icons: ItemIcons;
-  private readonly layer: PopupLayer;
+  private readonly layer?: PopupLayer;
   private readonly unlock: () => void;
   private base: Map<string, string>;
   private tip?: string;
@@ -179,9 +180,9 @@ export class Original {
     const { root, library, session } = options;
     this.panels = new PlayPanels(library, () => this.queue());
     this.base = shared.strings;
-    this.layer = popupLayer(root, { zIndex: 9900 });
+    if (!options.embedded) this.layer = popupLayer(root, { zIndex: 9900 });
     this.c = new BmlCanvas({
-      root: this.layer.element,
+      root: this.layer?.element ?? root,
       shared,
       label: options.title,
       folders: [...(options.folders ?? []), common],
@@ -199,8 +200,15 @@ export class Original {
       this.queue();
     });
     this.icons = new ItemIcons(library, session, () => this.queue());
-    this.unlock = trapPopupKeys(this.c.element, { cancel: options.cancel, key: options.key });
-    this.c.focus();
+    if (options.embedded) {
+      this.c.element.dataset.uiLayer = "stage";
+      this.c.element.setAttribute("role", "region");
+      this.c.element.removeAttribute("aria-modal");
+      this.unlock = () => {};
+    } else {
+      this.unlock = trapPopupKeys(this.c.element, { cancel: options.cancel, key: options.key });
+      this.c.focus();
+    }
   }
   static async load(options: OriginalOptions) {
     const data: Record<string, WindowData> = {};
@@ -242,7 +250,7 @@ export class Original {
     this.panels.dispose();
     this.icons.dispose();
     this.c.dispose();
-    this.layer.dispose();
+    this.layer?.dispose();
     releaseBmlShared(this.c.shared);
   }
   toast(message: string) {

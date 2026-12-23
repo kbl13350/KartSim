@@ -290,6 +290,28 @@ export async function enterTimeAttackReady(
       },
       onClub: () => { void openReadyClub(controller as unknown as ReadyClubController); },
       onRewardBox: () => { void openReadyRewardBox(controller as ReadyMenusController); },
+      shortcuts: () => {
+        const view = (controller as ReadyHomeController).activeHome;
+        if (view?.page === "home") return view.lobby.shortcuts();
+      },
+      onRiderGuide: () => {
+        const home = controller as ReadyHomeController;
+        void goReadyHome(home, () => {
+          if (controller.multiplayer) return controller.returnMultiplayerToSinglePlayer();
+          if (controller.activeGarage) controller.returnGarageToReady();
+        }, "single").then(() => home.activeHome?.selectCategory("cat_trainingCenter"));
+      },
+      onQuit: async () => {
+        if (controller.multiplayer) return tellPlayer(host.hud, "请先离开多人游戏");
+        const { confirmGame } = await import("../ui/game-popups");
+        if (await confirmGame("结束", "退出游戏并返回登录界面？", "确定", "取消", {root:host.root}) && !controller.disposed)
+          await (await import("../app/account-startup")).logoutAccount(host.root);
+      },
+      onKartPass: () => {
+        void import("../season/screen").then(({ openSeason }) =>
+          openSeason(controller as import("./ready-lottery").ReadyLotteryController, "pass"))
+          .catch(error => tellPlayer(host.hud, String(error)));
+      },
       onQuest: () => { void openReadyQuests(controller as ReadyMenusController); },
       onNoticer: () => toggleReadyNoticer(controller as ReadyMenusController),
       onChat: () => toggleReadyChat(controller as ReadyMenusController),

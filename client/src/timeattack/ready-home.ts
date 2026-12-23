@@ -23,7 +23,7 @@ import { chooseReplayFile, exportReplayEntry, deleteLocalReplay, loadFeaturedMen
 import { claimProEmblem, leaveLicense, openLicenseStep, refreshLicenseMenu, startLicenseQualify,
   takeLicenseLevel, type ReadyLicenseController } from "./ready-license";
 import type { ReadyShopController } from "./ready-shop";
-import { openReadyLottery, type LotteryScreen, type ReadyLotteryController } from "./ready-lottery";
+import { openReadyLottery, type ReadyLotteryController } from "./ready-lottery";
 import { openShopUnlessRacing } from "./ready-shop-guard";
 import { tellPlayer } from "../ui/game-popups";
 import type { TrainingWindowHandle } from "../training/training-window";
@@ -89,9 +89,6 @@ function openHomeAccountPanel(controller: ReadyHomeController): void {
     onActivate: () => host.getInterfaceAudio()?.playClick(),
   });
 }
-/** Mode card art beside the two promotion boards. */
-const BOARD_ART = ["/ui/multiplayer/ordinary-race.png", "/ui/multiplayer/giant-mode.png"] as const;
-
 /** Longest wait for a destination page before home steps aside anyway. */
 const COVER_TIMEOUT_MS = 15_000;
 /** A click that started nothing within this time leaves home in place. */
@@ -219,6 +216,7 @@ export async function openReadyHome(controller: ReadyHomeController,
         controller.activeHome?.single.showNotice(tr("极速方程：{error}", { error: error instanceof Error ? error.message : String(error) }))); },
       // 排位计时赛 (TIMEATTACK.md): the ranking window over this page.
       onRanking: () => { void openRankingWindow(controller as ReadyRankingController); },
+      onDuel: () => showDuel(controller),
       onAIRanking: () => { void import("./ready-ai-ranking").then(module => module.openReadyAIRanking(controller))
         .catch(error => controller.activeHome?.single.showNotice(`AI 榜：${error instanceof Error ? error.message : String(error)}`)); },
       onChannel: channel => {
@@ -308,17 +306,23 @@ export async function openReadyHome(controller: ReadyHomeController,
         } : {}),
         banners: assets.banners,
         backdrop: assets.backdrop,
-        boardArt: BOARD_ART,
+        client: { library, session: account },
+        onCompetitive: () => view.single.options.onCompetitive?.(),
         fontFamily: MAIN_MENU_FONT_FAMILY,
-        ...(account && assets.events?.length ? {
-          // 活动: the 寻宝 board and the 精品道具场.
+        ...(assets.events?.length ? {
+          // The same event handlers are used by the release menu and taskbar.
           events: assets.events,
           onEvent: (id: string) => {
             const host = controller as unknown as ReadyLotteryController;
-            if (id === "season" || id === "exchange" || id === "pixel") {
-              void import("../season/screen").then(({ openSeason }) => openSeason(host, id))
-                .catch(() => host.activeHome?.showNotice("活动中心载入失败，请重试"));
-            } else void openReadyLottery(host, id as LotteryScreen);
+            if (!account) return view.showNotice("登录后可参加活动");
+            if (id === "duel") return showDuel(controller);
+            if (id === "treasureHunt" || id === "gacha" || id === "bingo") {
+              void openReadyLottery(host, id);
+              return;
+            }
+            void import("../season/screen").then(({ openSeason, isEvent }) => {
+              if (isEvent(id)) return openSeason(host, id);
+            }).catch(() => host.activeHome?.showNotice("活动窗口载入失败，请重试"));
           },
         } : {}),
         onEntry: entry => openQuickEntry(controller, entry),
@@ -374,6 +378,8 @@ export async function openReadyHome(controller: ReadyHomeController,
           // The taskbar menus (奖励箱, 迷你提示窗, 任务, 聊天, 查找车手) too.
           case "goRewardBox":
           case "noticer":
+          case "startButton":
+          case "goKartPass":
           case "questDialog":
           case "toggle_gchat":
           case "findRiderButton": return;
@@ -395,7 +401,17 @@ export async function openReadyHome(controller: ReadyHomeController,
 }
 
 /** 快速进入: a multiplayer room list, the time attack page under home, the AI 榜, or 地图工坊 / AI 训练室 in a tab of its own. */
+function showDuel(controller:ReadyHomeController) {
+  void import("../ui/ready-missions").then(({activateReadyMissionButton})=>{
+    const view=controller.activeTimeAttackReady as unknown as import("../ui/ready-missions").MissionReadyView|undefined;
+    if(!view?.missions?.templates){controller.activeHome?.showNotice("请先登录并等待赛道对决资源载入");return}
+    closeReadyHome(controller);
+    activateReadyMissionButton(view,"duelBtn");
+  });
+}
+
 function openQuickEntry(controller: ReadyHomeController, entry: QuickEntry): void {
+  if(entry.kind==="duel")return showDuel(controller);
   if (entry.kind === "aiTraining") {
     // AI 训练室: the training panel of kart-train/ on this computer (the entry exists in a local deployment only).
     window.open(AI_TRAINING_ROOM_URL, "kartsim-ai-training");

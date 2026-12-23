@@ -94,20 +94,21 @@ export interface ReplayBrowseHeader {
   settings: string;
 }
 
-export type LobbyEventId = "treasureHunt" | "gacha" | "bingo" | "season" | "exchange" | "pixel";
+export type LobbyEventId = "treasureHunt" | "gacha" | "bingo" | "exchange" | "pixel" |
+  "online" | "jackpot" | "attendance" | "mix" | "duel";
 
-/**
- * The lobby 活动 buttons the rewrite runs (zeta_/cn/content/eventMenu.xml
- * TreasureHuntBtn event_thg_0 and LimitedGachaBtn limitedGacha_0; the latter
- * opens the 精品道具场).
- */
+// zeta_/cn/content/eventMenu.xml, ordered as in the local client.
 const LOBBY_EVENTS: ReadonlyArray<{ id: LobbyEventId; label: string; image: string }> = [
-  { id: "treasureHunt", label: tr("寻宝活动"), image: "event_thg_0" },
-  { id: "gacha", label: tr("精品道具"), image: "limitedGacha_0" },
-  { id: "bingo", label: "BINGO2", image: "bingoGacha_0" },
-  { id: "season", label: "活动中心", image: "event_missioncheck_0" },
+  { id: "online", label: "在线有礼", image: "event_time_0" },
+  { id: "jackpot", label: "天降财神", image: "event_lucky_0" },
+  { id: "bingo", label: "BINGO", image: "bingoGacha_0" },
+  { id: "gacha", label: "精品道具", image: "limitedGacha_0" },
+  { id: "mix", label: "合成", image: "합성유도_@zz" },
+  { id: "pixel", label: "像素娃娃机", image: "main_blockcatch_0" },
+  { id: "duel", label: "赛道对决", image: "event_trackVS_" },
+  { id: "treasureHunt", label: "寻宝活动", image: "event_thg_0" },
   { id: "exchange", label: "繁荣兑换所", image: "event_exchange_0" },
-  { id: "pixel", label: "娃娃机", image: "main_blockcatch_0" },
+  { id: "attendance", label: "签到任务", image: "event_missioncheck_0" },
 ];
 
 export type MainMenuPage = "home" | "single";
@@ -197,6 +198,8 @@ export interface MainMenuOptions {
   onPractice?(): void;
   /** 排位计时赛 on the single-play page: the ranking window (TIMEATTACK.md). */
   onRanking?(): void;
+  onCompetitive?(): void;
+  onDuel?(): void;
   onAIRanking?(): void;
   /** 回放 on the single-play page: a 我的回放 card plays its record. */
   onReplay?(entry: ReplayMenuEntry): void;
@@ -421,7 +424,7 @@ export async function loadMainMenuAssets(library: MainMenuLibrary): Promise<Main
     const textButton = await loadTextButtonArt(texture, frames).catch(() => undefined);
     const events = (await Promise.all(LOBBY_EVENTS.map(async entry => ({
       id: entry.id, label: entry.label,
-      states: await Promise.all([1, 2, 3, 4].map(index => texture(ROOTS, `${entry.image}${index}`))),
+      states: await Promise.all([1, 2, 3, 4].map(index => texture(ROOTS, entry.image.replace(/(@zz)?$/, `${index}$1`)))),
     })))).filter((entry): entry is { id: LobbyEventId; label: string; states: Texture[] } =>
       entry.states.every(Boolean));
     return { root, textures, strings, channels, banners, backdrop, font, story, events, riderSchool, training, replay,
@@ -874,7 +877,9 @@ export class MainMenuView {
   }
 
   private action(name: string): (() => void) | undefined {
-    if (name === "timeAttackCompetitiveBtn") return () => this.options.onTimeAttack();
+    if (name === "timeAttackCompetitiveBtn" || name === "timeAttack_competitive")
+      return this.options.onCompetitive ?? this.options.onRanking ?? this.options.onTimeAttack;
+    if (name === "timeAttack_train_vs") return this.options.onDuel;
     if (this.currentPage !== "single") return undefined;
     if ((SINGLE_CATEGORIES as readonly string[]).includes(name))
       return () => this.selectCategory(name as SingleCategory);
@@ -888,8 +893,7 @@ export class MainMenuView {
       if (name === "prev") return page > 0 ? () => this.turnReplayPage(-1) : undefined;
       if (name === "next") return page < this.maxReplayPage(this.replayTab) ? () => this.turnReplayPage(1) : undefined;
     }
-    // 竞争排位赛 (seasonal ranked, dialog2_timeAttackCompetitive) is not built yet.
-    if (name === "timeAttack_competitive") return () => this.showNotice(tr("竞争排位赛暂未开放"));
+
     const license = /^riderSchool_Level([1-6])$/.exec(name);
     if (license) return () => this.selectLicense(Number(license[1]));
     const training = /^trainingCenter_Level([1-3])$/.exec(name);
@@ -1391,7 +1395,7 @@ export class MainMenuView {
   }
 
   private label(node: MainMenuNode, name: string): string {
-    if (name === "timeAttackCompetitiveBtn") return tr("计时赛");
+    if (name === "timeAttackCompetitiveBtn" || name === "timeAttack_competitive") return tr("竞争排位赛");
     if (name === "prev") return tr("上一页");
     if (name === "next") return tr("下一页");
     return tr(SINGLE_LABELS[name] ?? this.text(node) ?? name);

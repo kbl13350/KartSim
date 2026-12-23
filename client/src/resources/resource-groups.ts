@@ -78,7 +78,7 @@ const RULES: Rule[] = [
   {
     id: "race", title: "比赛通用",
     description: "所有比赛都会用到：道具、特效、引擎与路面音效、赛道广告牌、仪表盘与比赛界面",
-    names: ["season_style", "effect", "item", "boss", "sound_fx_item", "sound_fx_kart", "sound_fx_road", "sound_fx_surround",
+    names: ["season_style", "stage_timeAttackCompetitiveReady", "stage_battleReady", "effect", "item", "boss", "sound_fx_item", "sound_fx_kart", "sound_fx_road", "sound_fx_surround",
       "sound_fx_battle", "sound_fx_boss", "sound_fx_charger", "stage_speedIndiGame", "stage_speedTeamGame",
       "stage_itemIndiGame", "stage_itemTeamGame", "stage_gameFinalIndi", "stage_gameFinalTeam", "stage_timeAttack",
       "stage_gameReady", "stage_replay", "stage_replayReady", "dialog2_selectTrackEx", "dialog2_selectTrackSmall",
@@ -122,7 +122,7 @@ const RULES: Rule[] = [
     names: ["stage_mqReady", "stage_globalChatSystem", "stage_messengerSystem", "dialog2_createRoom",
       "dialog2_createRoomEx", "dialog2_changeTeam", "dialog2_quickMatchDialog", "dialog2_confirmReadyStageOut",
       "dialog2_messenger", "dialog2_userInfo", "dialog2_questInfo2", "dialog2_noticer", "stage_rewardBox"],
-    patterns: [/^stage_mq/],
+    patterns: [/^stage_mq/, /^dialog2_tierMatching/],
   },
   {
     id: "story", title: "剧情与驾照", description: "剧情模式的场景与对白、驾照考试界面",
@@ -139,7 +139,7 @@ const RULES: Rule[] = [
       "stage_exchangeSystem", "stage_periodExchangeSystem", "stage_boomhillExchange", "stage_magicHat",
       "stage_hitPangPang", "stage_blockCatch", "sound_fx_treasureHunt", "sound_fx_countdownBox",
       "sound_fx_hitPangPang", "sound_fx_blockCatch", "sound_bgm_treasureHunt", "sound_bgm_burningSlot",
-      "sound_bgm_fishing", "sound_bgm_hitPangPang", "dialog2_eventMenu", "dialog2_eventMenuGachaMultiDialog"],
+      "sound_bgm_fishing", "sound_bgm_hitPangPang", "dialog2_eventMenu", "dialog2_eventMenuGachaMultiDialog", "dialog2_boomhillExchangeItem", "dialog"],
   },
   {
     id: "club", title: "俱乐部", description: "俱乐部各页面",

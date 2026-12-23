@@ -74,13 +74,32 @@ for(const key of ["quest/QuestAutomation","quest/kartPassQuestAutomation","quest
   "TierMatching/TierMatching","TierMatching/TierMatchingRewardList"]) {
   add(catalog,"zeta_/cn/"+key+".bml",load("zeta/cn/"+key+".xml"));
 }
-// Only these five window/string definitions differ from the previous CN build.
-// The remaining original BML and PNGs are already mounted byte-for-byte (or
-// with the same decoded tree). Keep the new definitions in the priority overlay.
+// Keep updated windows and time-stamped lobby artwork in the priority overlay.
+// The base mirror contains previous seasons under the very same virtual paths.
 for(const key of [
+  "stage/mqShop/stage_window@cn","stage/mqShop/stage_stringBag",
   "stage/mainMenu/mq_window@cn","dialog2/buyItem/mqBuyItem@cn","dialog2/buyItem/buyItem_stringBag",
   "dialog2/giveGift/giveGift@zz","dialog2/giveGift/giveGift_stringBag",
 ]) add(catalog,key.replace("/", "_/")+".bml", load(key+".xml"));
+// These four templates live in dialog.rho, which would otherwise block
+// startup on all dialogs in the game. Read them from the home overlay.
+for (const name of ["favoriteChannelOption@zz","favoriteChannelSlot@zz","favoriteChannelButtonTemplate@zz","favoriteChannel_stringBag"]) {
+  const key = "dialog/favoriteChannel/"+name;
+  add(catalog,key+".bml",load(key+".xml"));
+}
+for(const name of ["img_currencyBG","common_icon_battery"]){
+  add(catalog,"stage_/mqShop/"+name+".png",load("stage/mqShop/"+name+".png"));
+}
+for(const state of [1,2,3,4]){
+  const charge = "mqShop/btn_chargeKoin_"+state+".png";
+  add(catalog,"stage_/"+charge,load("stage/"+charge));
+  for(const type of ["Kart", "Event"]){
+    const key=`zeta_/cn/content/kartPass/kartPass_lobby_passBtn${type}_${state}.png`;
+    add(catalog,key,load(key));
+  }
+  const key=`zeta/cn/stage/mainMenu/btn_bbbSpeedTeamInfinite_0${state}.png`;
+  add(catalog,key.replace("zeta/", "zeta_/"),load(key));
+}
 for(const name of ["myRoom","myRoomLocale@cn"]) add(rooms,"myRoom/common/"+name+".bml",load("myRoom/common/"+name+".xml"));
 add(pets,"flyingPet_/flyingwave/param@cn.bml",load("flyingPet/flyingwave/param@cn.xml"));
 add(costumes,"character_/costumeSet.bml",load("character/costumeSet.xml"));

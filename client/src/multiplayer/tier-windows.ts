@@ -511,7 +511,7 @@ export function drawResult(u: Original, v: TierView, s: TierSeason, close: () =>
     guideText: words("guideText")
       .replace(
         "%s",
-        u.options.session.summary()?.account.nickname || v.board.rows.find((r) => r.me)?.name || "",
+        u.options.session?.summary()?.account.nickname || v.board.rows.find((r) => r.me)?.name || "",
       )
       .replace("%s", speed ? "竞速" : "道具"),
     gradeDetail: detail(grade),

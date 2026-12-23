@@ -15,13 +15,13 @@ function memoryStorage(initial?: string) {
   };
 }
 
-test("大厅快速进入默认六项（AI 大赛在卡丁城上面，地图工坊替换暂未开放的赛道对决），且每项都有去处", () => {
+test("大厅快速进入默认六项（AI 大赛在卡丁城上面，地图工坊保留默认位置），且每项都有去处", () => {
   assert.deepEqual(DEFAULT_QUICK_ENTRIES.map(id => quickEntry(id)?.title),
     ["AI 大赛", "卡丁城", "竞速个人赛", "无限加速个人赛", "计时挑战赛", "地图工坊"]);
   assert.equal(DEFAULT_QUICK_ENTRIES.length + 1, MAX_QUICK_ENTRIES, "room for the entry a local deployment adds");
   assert.equal(quickEntry("aiRanking")?.kind, "aiRanking");
   assert.deepEqual(offeredQuickEntries(false).slice(0, 2).map(entry => entry.id), ["aiRanking", "city"]);
-  assert.equal(quickEntry("trackDuel")?.kind, "unavailable");
+  assert.equal(quickEntry("trackDuel")?.kind, "duel");
   for (const entry of QUICK_ENTRIES) {
     if (entry.kind === "multiplayer") assert.ok(entry.channel, entry.id);
   }

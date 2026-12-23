@@ -37,7 +37,7 @@ export async function openSeason(host: ReadyLotteryController, initial: Section)
   if (host.disposed || host.activeLottery || host.lotteryOpening) return;
   const session = activeBrowserSession();
   if (!session) {
-    host.activeHome?.showNotice("登录后可参加活动");
+    showGameToast("登录后可参加活动", 2600, {root:host.host.root});
     return;
   }
   const library = host.host.getLibrary() as BmlLibrary | undefined;
@@ -45,7 +45,7 @@ export async function openSeason(host: ReadyLotteryController, initial: Section)
   host.lotteryOpening = true;
   const home = host.activeHome;
   try {
-    await ensureFeatureResources(host.host.root, "season");
+    await ensureFeatureResources(host.host.root, initial === "battle" ? "battle" : "season");
     if (host.disposed || host.activeHome !== home || session !== activeBrowserSession()) return;
     host.activeLottery = mountSeason(
       host.host.root,
@@ -59,7 +59,7 @@ export async function openSeason(host: ReadyLotteryController, initial: Section)
       host as unknown as ReadyHomeController,
     );
   } catch (error) {
-    host.activeHome?.showNotice(error instanceof Error ? error.message : "活动资源载入失败");
+    showGameToast(error instanceof Error ? error.message : "活动资源载入失败",2600,{root:host.host.root});
   } finally {
     host.lotteryOpening = false;
   }

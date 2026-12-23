@@ -26,6 +26,7 @@ export interface TaskbarAssets {
 
 export interface TaskbarOptions {
   root: HTMLElement;
+  library?: TaskbarAssetLibrary;
   onSettings?: () => void;
   onGarage?: () => void;
   onHouse?: () => void;
@@ -47,6 +48,11 @@ export interface TaskbarOptions {
   onNoticer?: () => void;
   /** questDialog: 任务. */
   onQuest?: () => void;
+  onKartPass?: () => void;
+  onGiftBox?: () => void;
+  onRiderGuide?(): void;
+  onQuit?(): void;
+  shortcuts?(): import("./all-menu").Shortcuts | undefined;
   /** toggle_gchat: 聊天系统 (全部聊天 / 俱乐部聊天). */
   onChat?: () => void;
   /** findRiderButton: 查找车手. */
@@ -120,6 +126,44 @@ export class Taskbar {
   revision = 0;
   releaseAlert?: () => void;
 
+  private flyout?: {dispose(): void};
+  private opening?: symbol;
+  private closeMenu() {
+    this.opening = undefined;
+    this.flyout?.dispose();
+    this.flyout = undefined;
+  }
+
+  private async openMenu() {
+    const o = this.options;
+    if (this.flyout || this.opening || !o.library) return;
+    const request = this.opening = Symbol();
+    try {
+      const { allMenu } = await import("./all-menu");
+      if (this.opening !== request) return;
+      const u = await allMenu({
+        root:o.root, library:o.library as unknown as import("./bml-kit").BmlLibrary,
+        shortcuts:o.shortcuts?.(), close:()=>this.closeMenu(),
+        action:name => {
+          if(name==="riderGuide")return o.onRiderGuide;
+          if(name==="선물함")return o.onGiftBox;
+          if(name==="endUpButton")return o.onQuit;
+          const button = Array.from(this.element.querySelectorAll<HTMLButtonElement>("button"))
+            .find(e=>e.dataset.taskbarButton===name);
+          if(button&&!button.disabled)return ()=>button.click();
+        },
+      });
+      if (this.opening !== request) return u.dispose();
+      this.flyout = u;
+      u.render();
+    } catch (e) {
+      if (this.opening === request) {
+        this.closeMenu();
+        console.warn("菜单载入失败",e);
+      }
+    }
+  }
+
   static async load(options: TaskbarOptions & { library: TaskbarAssetLibrary }): Promise<Taskbar> {
     return new Taskbar(options, await loadTaskbarAssets(options.library));
   }
@@ -174,6 +218,7 @@ export class Taskbar {
   }
 
   setVisible(visible: boolean): void {
+    if (!visible) this.closeMenu();
     this.element.hidden = !visible;
     this.hovered = undefined;
     this.pressed = undefined;
@@ -182,6 +227,7 @@ export class Taskbar {
   }
 
   dispose(): void {
+    this.closeMenu();
     this.releaseAlert?.();
     this.compositeOwner = undefined;
     this.compositeChanged = undefined;
@@ -274,6 +320,7 @@ export class Taskbar {
   }
 
   actionFor(name: string): (() => void) | undefined {
+    if (name === "startButton" && this.options.library) return () => { void this.openMenu(); };
     if (name === "설정") return this.options.onSettings;
     if (name === "파츠") return this.options.onGarage;
     if (name === "마이룸") return this.options.onHouse;
@@ -285,6 +332,7 @@ export class Taskbar {
     if (name === "club") return this.options.onClub;
     if (name === "goRewardBox") return this.options.onRewardBox;
     if (name === "noticer") return this.options.onNoticer;
+    if (name === "goKartPass") return this.options.onKartPass;
     if (name === "questDialog") return this.options.onQuest;
     if (name === "toggle_gchat") return this.options.onChat;
     if (name === "findRiderButton") return this.options.onFindRider;

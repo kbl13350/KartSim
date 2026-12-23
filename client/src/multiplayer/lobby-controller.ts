@@ -1,5 +1,6 @@
 /** Multiplayer lobby owner over the readable room, modal and network services. */
 
+import { ensureFeatureResources } from "../ui/resource-panel";
 import { isTier, type TierMode } from "./tier-rules";
 import { joinLobbyRoom, leaveLobbyRoom, listLobbyRooms, mutateLobbyRoom,
   quickJoinLobbyRoom, sendLobbyChat, submitLobbyRoomSettings,
@@ -69,9 +70,9 @@ export class MultiplayerLobbyController {
     if (this.#openingTier || this.#tierPanel || host.state.room || host.disposed || !host.connected || host.busy) return;
     this.#openingTier = true;
     try {
-      const { mountTier } = await import("./tier-screen");
-      if (host.disposed || host.state.room || !host.connected || host.busy || this.#tierPanel) return;
       const root = own<LobbyOpenHost>(this).options.root as HTMLElement;
+      const [{ mountTier }] = await Promise.all([import("./tier-screen"), ensureFeatureResources(root, "tier")]);
+      if (host.disposed || host.state.room || !host.connected || host.busy || this.#tierPanel) return;
       this.#tierPanel = mountTier(root, host, mode, next => {
         this.#tierPanel = undefined;
         if (host.disposed || host.state.room || !host.connected) return;
