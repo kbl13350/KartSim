@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"kartsim/internal/data/season"
 	"net/http"
 	"strconv"
 	"strings"
@@ -345,8 +346,10 @@ func (s *Store) StartExpedition(ctx context.Context, data *expedition.Data, acco
 			character, _ := equippedCharacterKart(profile.String)
 			departure.FriendSpecific = expedition.Specific(1, character)
 		}
-		_, err := data.Start(state, departure, now)
-		return err
+		if _, err := data.Start(state, departure, now); err != nil {
+			return err
+		}
+		return seasonProgress(ctx, tx, accountID, now, season.Signal{Kind: "expedition"})
 	})
 }
 

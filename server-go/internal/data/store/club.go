@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"kartsim/internal/data/season"
 	"net/http"
 	"strings"
 
@@ -401,6 +402,9 @@ func (s *Store) CreateClub(ctx context.Context, in ClubCreate) (ClubInfo, error)
 			VALUES(?, ?, ?, ?, ?)`, in.AccountID, id, club.GradeMaster, in.Now, club.Week(in.Now)); err != nil {
 			return err
 		}
+		if err := seasonProgress(ctx, tx, in.AccountID, in.Now, season.Signal{Kind: "createClub"}); err != nil {
+			return err
+		}
 		info, err = clubByID(ctx, tx, id, in.Now, false)
 		return err
 	})
@@ -420,7 +424,10 @@ func joinClub(ctx context.Context, tx *sql.Tx, info ClubInfo, accountID string, 
 	if _, duplicate := duplicateKey(err); duplicate {
 		return errAlreadyInClub
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return seasonProgress(ctx, tx, accountID, now, season.Signal{Kind: "joinClub"})
 }
 
 // ApplyClub applies to a club, replacing an earlier application; a club
@@ -814,7 +821,10 @@ func (s *Store) DonateClub(ctx context.Context, accountID string, amount int64, 
 		}
 		_, err = tx.ExecContext(ctx, "INSERT INTO club_donations(club_id, account_id, amount, created_at) VALUES(?, ?, ?, ?)",
 			info.ID, accountID, amount, now)
-		return err
+		if err != nil {
+			return err
+		}
+		return seasonProgress(ctx, tx, accountID, now, season.Signal{Kind: "donation", Amount: amount})
 	})
 }
 

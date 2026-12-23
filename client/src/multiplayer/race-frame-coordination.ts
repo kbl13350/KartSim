@@ -46,13 +46,14 @@ export interface RaceFrameHost {
   connection: {
     playerId: string;
     resetMotionRtt?(): void;
-    reportFinish?(elapsedMs: number, extra?: { perfectStart?: boolean }): Promise<unknown>;
+    reportFinish?(elapsedMs: number, extra?: { perfectStart?: boolean; boosterCount?: number }): Promise<unknown>;
     sendTeamCharge(value: number, sequence: number): Promise<unknown>;
     sendGiantState?(packet: unknown, sequence: number): Promise<unknown>;
   };
   local: {
     lifecycle: { state: number; raceoverShown?: boolean; finishedElapsedMs?: number };
     physics: {
+      runtime?: {resultBoosterCount?: number};
       body: { position: RacePoint; forward: RacePoint; linearVelocity: RacePoint };
       setMultiplayerDrivingScales(scales: {
         catchupDrag: number; catchupSteering: number; draftAcceleration: number;
@@ -237,8 +238,10 @@ export function updateActiveRaceFrame(host: RaceFrameHost, nowMs: number,
       const perfectStart = host.itemRace ? {
         perfectStart: host.local.startBoosted === true || host.itemRace.perfectStart === true,
       } : undefined;
+      const count = host.local.physics.runtime?.resultBoosterCount;
+      const extra = count && count > 0 ? { ...perfectStart, boosterCount: count } : perfectStart;
       const report = () => host.disposed ? Promise.resolve()
-        : perfectStart ? host.connection.reportFinish!(elapsedMs, perfectStart)
+        : extra ? host.connection.reportFinish!(elapsedMs, extra)
           : host.connection.reportFinish!(elapsedMs);
       (host.local.giant ? host.giantSend.then(report) : report()).catch(error => {
         if (!host.disposed && host.room?.phase !== "finished") host.onError(error);

@@ -304,6 +304,9 @@ func (s *Store) CheckNotBanned(ctx context.Context, accountID string, now int64)
 // holds the account row lock (lockLoginAccount).
 func loginSession(ctx context.Context, tx *sql.Tx, tokenHash, accountID string, expiresAt int64,
 	record LoginRecord) error {
+	if err := seasonSignIn(ctx, tx, accountID, record.At); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, "INSERT INTO sessions(token_hash, account_id, expires_at) VALUES(?, ?, ?)",
 		tokenHash, accountID, expiresAt); err != nil {
 		return err
@@ -333,6 +336,9 @@ func (s *Store) SeenActivity(ctx context.Context, accountID string, record Login
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		} else if err != nil || record.At < seen {
+			return err
+		}
+		if err := seasonLogin(ctx, tx, accountID, seen, record.At); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE accounts SET last_seen_at = ?, last_seen_ip = ? WHERE id = ?",

@@ -15,13 +15,14 @@ import (
 
 // Settlement is one finished race reported by a game node.
 type Settlement struct {
-	RaceID    string
-	RoomID    string
-	Gameplay  string
-	TrackID   string
-	Snapshot  string
-	CreatedAt int64
-	Results   []SettledResult
+	SeasonVerified, Tier, Rotation bool
+	RaceID                         string
+	RoomID                         string
+	Gameplay                       string
+	TrackID                        string
+	Snapshot                       string
+	CreatedAt                      int64
+	Results                        []SettledResult
 	// Rewards are credited to registered accounts when the race is new.
 	// Amounts already include the configured rates; the daily caps of
 	// RewardDay (a Beijing day) apply here.
@@ -71,13 +72,14 @@ type CreditedReward struct {
 
 // SettledResult is one ranked racer; AccountID is empty for guests.
 type SettledResult struct {
-	PlayerID  string
-	AccountID string
-	Name      string
-	Rank      int
-	ElapsedMs *int
-	Points    int
-	Team      int // 1 or 2 in a team race, else 0
+	Kart, Balloon, Boosts, WaterUses, WaterHits, RocketHits int
+	PlayerID                                                string
+	AccountID                                               string
+	Name                                                    string
+	Rank                                                    int
+	ElapsedMs                                               *int
+	Points                                                  int
+	Team                                                    int // 1 or 2 in a team race, else 0
 	// DistanceMeters is how far along the track the racer got; Camera says
 	// it raced with a replay camera (item category 12) equipped.
 	DistanceMeters int
@@ -151,6 +153,9 @@ func (s *Store) SaveSettlement(ctx context.Context, in Settlement) (duplicate bo
 				// And to the rider's quests (MENUS.md 2); a clubmate in the race counts on the club quest.
 				race := raceQuestResult(in, racer)
 				race.ClubMates = clubMates(clubs, racer.AccountID)
+				if err := recordSeasonRace(ctx, tx, in, racer, race); err != nil {
+					return err
+				}
 				if err := addQuestProgress(ctx, tx, racer.AccountID, race, in.CreatedAt); err != nil {
 					return err
 				}

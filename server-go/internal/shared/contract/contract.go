@@ -309,12 +309,16 @@ const (
 
 // RaceResult is one ranked racer of a finished race.
 type RaceResult struct {
-	PlayerID  string `json:"playerId"`
-	AccountID string `json:"accountId,omitempty"`
-	Name      string `json:"name"`
-	Rank      int    `json:"rank"`
-	ElapsedMs *int   `json:"elapsedMs"`
-	Points    int    `json:"points"`
+	Boosts     int    `json:"boosts,omitempty"`
+	WaterUses  int    `json:"waterUses,omitempty"`
+	WaterHits  int    `json:"waterHits,omitempty"`
+	RocketHits int    `json:"rocketHits,omitempty"`
+	PlayerID   string `json:"playerId"`
+	AccountID  string `json:"accountId,omitempty"`
+	Name       string `json:"name"`
+	Rank       int    `json:"rank"`
+	ElapsedMs  *int   `json:"elapsedMs"`
+	Points     int    `json:"points"`
 	// DistanceMeters is how far along the track the racer got: the
 	// furthest route progress its motion frames reported while racing,
 	// bounded by the time since the start (the distance careers).

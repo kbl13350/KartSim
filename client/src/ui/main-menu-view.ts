@@ -94,7 +94,7 @@ export interface ReplayBrowseHeader {
   settings: string;
 }
 
-export type LobbyEventId = "treasureHunt" | "gacha" | "bingo";
+export type LobbyEventId = "treasureHunt" | "gacha" | "bingo" | "season" | "exchange" | "pixel";
 
 /**
  * The lobby 活动 buttons the rewrite runs (zeta_/cn/content/eventMenu.xml
@@ -105,6 +105,9 @@ const LOBBY_EVENTS: ReadonlyArray<{ id: LobbyEventId; label: string; image: stri
   { id: "treasureHunt", label: tr("寻宝活动"), image: "event_thg_0" },
   { id: "gacha", label: tr("精品道具"), image: "limitedGacha_0" },
   { id: "bingo", label: "BINGO2", image: "bingoGacha_0" },
+  { id: "season", label: "活动中心", image: "event_missioncheck_0" },
+  { id: "exchange", label: "繁荣兑换所", image: "event_exchange_0" },
+  { id: "pixel", label: "娃娃机", image: "main_blockcatch_0" },
 ];
 
 export type MainMenuPage = "home" | "single";

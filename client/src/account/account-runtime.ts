@@ -7,6 +7,31 @@ import { AccountProfileSync, type AccountProfileLoad } from "./account-profile";
 import { currentAccountSession, setCurrentAccountSession } from "./account-session";
 import { BrowserAccountSession } from "./browser-session";
 
+let seasonPulse: ReturnType<typeof setInterval> | undefined;
+
+/** The server measures the interval between pulses and deduplicates tabs. */
+function trackOnlineTime(session?: BrowserAccountSession): void {
+  clearInterval(seasonPulse);
+  if (!session || typeof window === "undefined") return;
+  let running = false, lastReady = 0;
+  const send = async () => {
+    if (running || session !== activeBrowserSession() || !session.summary()?.onboarded) return;
+    running = true;
+    try {
+      const { ready } = await session.requestJson("/api/season/pulse", { method: "POST" }) as { ready: number };
+      if (session !== activeBrowserSession()) return;
+      if (ready > lastReady) {
+        const { showGameToast } = await import("../ui/game-popups");
+        if (session === activeBrowserSession()) showGameToast("在线奖励已就绪，请前往活动中心领取");
+      }
+      lastReady = ready;
+    } catch { /* A missed heartbeat is never backfilled by the client. */ }
+    finally { running = false; }
+  };
+  seasonPulse = backgroundTimer(setInterval(() => void send(), 30_000));
+  void send();
+}
+
 let profileSync: AccountProfileSync | undefined;
 let repairHandler: ((profile: unknown) => void | Promise<void>) | undefined;
 let lastLoad: Omit<AccountProfileLoad<unknown>, "profile"> | undefined;
@@ -45,6 +70,7 @@ export function multiplayerSessionToken(origin: string,
 /** Make `session` the current account (setCurrentAccountSession) and start its profile writes. */
 export function installAccountSession(session: BrowserAccountSession): void {
   setCurrentAccountSession(session);
+  trackOnlineTime(session);
   lastLoad = undefined;
   profileSync = new AccountProfileSync(session, {
     canWrite: () => !session.isClosed && !session.expired &&
@@ -60,6 +86,7 @@ export function installAccountSession(session: BrowserAccountSession): void {
 /** Forget the session (logout or expiry). */
 export function clearAccountSession(): void {
   setCurrentAccountSession(undefined);
+  trackOnlineTime();
   profileSync = undefined;
   lastLoad = undefined;
 }

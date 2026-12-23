@@ -487,6 +487,8 @@ func settlementFromRequest(request contract.RaceSettlement, now int64) (store.Se
 			return store.Settlement{}, false
 		}
 		settlement.Results = append(settlement.Results, store.SettledResult{
+			Kart: teams[result.PlayerID].kart, Balloon: teams[result.PlayerID].balloon,
+			WaterUses: min(250, max(0, result.WaterUses)), WaterHits: min(1000, max(0, result.WaterHits)), RocketHits: min(250, max(0, result.RocketHits)), Boosts: min(500, max(0, result.Boosts)),
 			PlayerID:  result.PlayerID,
 			AccountID: result.AccountID,
 			Name:      name,
@@ -525,8 +527,9 @@ const maxRaceDistanceMeters = 200_000
 
 // rosterCareer is what the careers need of one roster member.
 type rosterCareer struct {
-	team   int  // 1 or 2 in a team race, else 0
-	camera bool // a replay camera (item category 12) is equipped
+	kart, balloon int
+	team          int  // 1 or 2 in a team race, else 0
+	camera        bool // a replay camera (item category 12) is equipped
 }
 
 // raceClass sets what the careers need to classify a race (a team race, an
@@ -549,6 +552,8 @@ func raceClass(settlement *store.Settlement, request contract.RaceSettlement) ma
 		} `json:"race"`
 	}
 	_ = json.Unmarshal(request.Snapshot, &snapshot)
+	settlement.Tier = strings.HasPrefix(snapshot.Race.ChannelName, "tierMatching_")
+	settlement.Rotation = strings.HasPrefix(snapshot.Race.ChannelName, "rotation") || request.Gameplay == "flag"
 	settlement.Team = request.Mode == "team"
 	settlement.Infinite = strings.HasSuffix(snapshot.Race.ChannelName, "Infinit")
 	// Item races (道具个人赛 / 组队道具赛): the gameplay item, in the
@@ -559,7 +564,7 @@ func raceClass(settlement *store.Settlement, request contract.RaceSettlement) ma
 	}
 	members := make(map[string]rosterCareer, len(snapshot.Race.Roster))
 	for _, member := range snapshot.Race.Roster {
-		entry := rosterCareer{camera: member.Equipment.ItemIDs["12"] > 0}
+		entry := rosterCareer{kart: member.Equipment.ItemIDs["3"], balloon: member.Equipment.ItemIDs["9"], camera: member.Equipment.ItemIDs["12"] > 0}
 		if member.Team != nil && (*member.Team == 1 || *member.Team == 2) {
 			entry.team = *member.Team
 		}
@@ -594,6 +599,7 @@ func (a *API) saveRace(w http.ResponseWriter, r *http.Request) error {
 				"rewards", len(request.Rewards))
 		}
 	} else {
+		settlement.SeasonVerified = true
 		settlement.Rewards = a.raceRewards(request)
 	}
 	duplicate, credited, err := a.store.SaveSettlement(r.Context(), settlement)

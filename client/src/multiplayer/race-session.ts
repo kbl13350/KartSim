@@ -330,8 +330,9 @@ export function createRaceConnection(host: RaceSessionHost, roomId: string,
      * The local finish. Item races may add `perfectStart` (the start boost
      * succeeded, for the 完美起步 title); other races never send it.
      */
-    reportFinish: (elapsedMs: number, extra?: { perfectStart?: boolean }) =>
+    reportFinish: (elapsedMs: number, extra?: { perfectStart?: boolean; boosterCount?: number }) =>
       requestWhenActive({ type: "finish", elapsedMs,
+        ...(extra?.boosterCount ? { boosterCount: extra.boosterCount } : {}),
         ...(typeof extra?.perfectStart === "boolean" ? { perfectStart: extra.perfectStart } : {}) }),
     sendMotion: (payload: unknown, mask?: number) => active() && host.sendMotion(payload, mask),
     subscribeMotion: (listener: (motion: DecodedGameMotion) => void) => {

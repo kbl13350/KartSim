@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"kartsim/internal/data/season"
 	"net/http"
 	"slices"
 	"time"
@@ -250,7 +251,13 @@ func befriend(ctx context.Context, tx *sql.Tx, a, b string, now int64) error {
 	_, err := tx.ExecContext(ctx, `UPDATE friend_requests SET state = 'accepted', resolved_at = ?, expires_at = ?
 		WHERE ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)) AND state = 'pending'`,
 		now, now+resultLifetime, a, b, b, a)
-	return err
+	if err != nil {
+		return err
+	}
+	if err = seasonProgress(ctx, tx, a, now, season.Signal{Kind: "friend", Key: b}); err != nil {
+		return err
+	}
+	return seasonProgress(ctx, tx, b, now, season.Signal{Kind: "friend", Key: a})
 }
 
 // SendFriendRequest asks the account named nickname to be fromID's friend.

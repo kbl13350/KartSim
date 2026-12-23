@@ -1010,6 +1010,39 @@ var migrations = []migration{
 			PRIMARY KEY (lottery_id, window_start, stock_id)
 		) ` + tableTail,
 	}},
+	{version: 31, statements: []string{
+		`CREATE TABLE IF NOT EXISTS season_accounts (
+			account_id CHAR(36) ` + idColumn + ` NOT NULL,
+			season_id INT NOT NULL,
+			state_json MEDIUMTEXT NOT NULL,
+			updated_at BIGINT NOT NULL,
+			PRIMARY KEY (account_id, season_id),
+			CONSTRAINT fk_season_accounts FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+		) ` + tableTail,
+		`CREATE TABLE IF NOT EXISTS season_receipts (
+			account_id CHAR(36) ` + idColumn + ` NOT NULL,
+			request_id CHAR(36) ` + idColumn + ` NOT NULL,
+			command VARCHAR(200) NOT NULL,
+			result_json MEDIUMTEXT NOT NULL,
+			created_at BIGINT NOT NULL,
+			PRIMARY KEY (account_id, request_id),
+			CONSTRAINT fk_season_receipts FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+		) ` + tableTail,
+		`CREATE TABLE IF NOT EXISTS season_jackpot (
+			event_id INT NOT NULL,
+			draw_at BIGINT NOT NULL,
+			account_id CHAR(36) ` + idColumn + ` NOT NULL,
+			ticket BIGINT UNSIGNED NOT NULL,
+			place INT NOT NULL DEFAULT 0,
+			PRIMARY KEY (event_id, draw_at, account_id),
+			KEY idx_pending_draw (place,draw_at,ticket),
+			CONSTRAINT fk_season_jackpot FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+		) ` + tableTail,
+		`CREATE TABLE IF NOT EXISTS season_draws (
+			event_id INT NOT NULL, draw_at BIGINT NOT NULL,
+			PRIMARY KEY(event_id,draw_at)
+		) ` + tableTail,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

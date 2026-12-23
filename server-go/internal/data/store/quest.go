@@ -119,6 +119,9 @@ func rewardQuest(ctx context.Context, tx *sql.Tx, accountID string, q *quest.Que
 	entries := []RewardBoxEntry{}
 	for _, reward := range q.Rewards {
 		if reward.PassPoints > 0 {
+			if err := seasonPassProgress(ctx, tx, accountID, q.ID, now); err != nil {
+				return err
+			}
 			if err := addPassPoints(ctx, tx, accountID, reward.PassPoints, now); err != nil {
 				return err
 			}

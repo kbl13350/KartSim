@@ -225,12 +225,13 @@ type hazardKey struct {
 
 // racer is one racer's item state.
 type racer struct {
-	slots      Slots
-	obtained   map[int]int
-	lastCube   int
-	lastCubeAt int64
-	locks      []window
-	equipment  Equipment
+	waterHits, rocketHits int
+	slots                 Slots
+	obtained              map[int]int
+	lastCube              int
+	lastCubeAt            int64
+	locks                 []window
+	equipment             Equipment
 	// Changer cards left (Infinite: voucher), those used, and whether the
 	// item changer may act on slot 0.
 	slotCards, itemCards       int
@@ -1023,6 +1024,12 @@ func (r *Race) landed(hit *Hit, victim *racer, use *Use, lucci string) {
 		if user := r.racers[use.PlayerID]; user != nil {
 			if hit.Result == ResultHit {
 				user.landed++
+				switch use.ItemID {
+				case WaterBomb:
+					user.waterHits++
+				case Rocket:
+					user.rocketHits++
+				}
 			} else {
 				user.failed++
 			}
@@ -1192,4 +1199,13 @@ func (r *Race) Locked(playerID string, now int64) bool {
 func (r *Race) Lookup(useID int, now int64) (*Use, bool) {
 	use := r.liveUse(useID, now)
 	return use, use != nil
+}
+
+// SeasonCounts includes successful uses and unblocked hits after the
+// authoritative item checks, excluding repeated hit reports and self hits.
+func (r *Race) SeasonCounts(player string) (waterUses, waterHits, rocketHits int) {
+	if p := r.racers[player]; p != nil {
+		return p.uses[WaterBomb], p.waterHits, p.rocketHits
+	}
+	return 0, 0, 0
 }

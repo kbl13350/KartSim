@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"kartsim/internal/data/season"
 	"maps"
 	"net/http"
 	"slices"
@@ -500,6 +501,9 @@ func (s *Store) TakeLicense(ctx context.Context, data *license.Data, accountID s
 				level, now, accountID)
 		}
 		if err != nil {
+			return err
+		}
+		if err := seasonProgress(ctx, tx, accountID, now, season.Signal{Kind: "license", Grade: level}); err != nil {
 			return err
 		}
 		if err := raiseCounter(ctx, tx, accountID, CounterLicenseLevel, int64(level), now); err != nil {

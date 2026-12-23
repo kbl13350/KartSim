@@ -85,7 +85,7 @@ export function popupLayer(root: HTMLElement, options: { dim?: boolean; modal?: 
   } };
 }
 
-interface PopupKeys { element: HTMLElement; cancel?(): void; confirm?(): void }
+interface PopupKeys { element: HTMLElement; cancel?(): void; confirm?(): void; key?(event: KeyboardEvent): void }
 
 /** Open modal popups, newest last: the newest one owns the keyboard. */
 const keyStack: PopupKeys[] = [];
@@ -103,6 +103,8 @@ function guardKeys(event: KeyboardEvent): void {
   if (!top) return;
   event.stopImmediatePropagation();
   if (event.type !== "keydown" || event.isComposing || event.keyCode === 229) return;
+  top.key?.(event);
+  if (event.defaultPrevented) return;
   if (event.key === "Escape") {
     event.preventDefault();
     top.cancel?.();
@@ -126,7 +128,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
  * Give a modal popup the keyboard until the returned release is called
  * (see guardKeys). `cancel` runs on Escape, `confirm` on Enter.
  */
-export function trapPopupKeys(element: HTMLElement, handlers: { cancel?(): void; confirm?(): void } = {}): () => void {
+export function trapPopupKeys(element: HTMLElement, handlers: Omit<PopupKeys, "element"> = {}): () => void {
   const entry: PopupKeys = { element, ...handlers };
   keyStack.push(entry);
   return () => {

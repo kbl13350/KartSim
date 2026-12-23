@@ -156,6 +156,20 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger, service 
 	var background sync.WaitGroup
 	background.Go(func() { caches.Run(runCtx) })
 	background.Go(func() { sweep(runCtx, st, logger) })
+	background.Go(func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			if err := st.FinishJackpots(runCtx, time.Now().UnixMilli()); err != nil && !errors.Is(err, context.Canceled) {
+				logger.Warn("season draw failed", "error", err)
+			}
+			select {
+			case <-runCtx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	})
 	background.Go(func() { service.RunMessenger(runCtx) })
 	background.Go(func() { service.RunLobby(runCtx) })
 

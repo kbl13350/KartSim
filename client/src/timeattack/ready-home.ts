@@ -314,7 +314,11 @@ export async function openReadyHome(controller: ReadyHomeController,
           // 活动: the 寻宝 board and the 精品道具场.
           events: assets.events,
           onEvent: (id: string) => {
-            void openReadyLottery(controller as unknown as ReadyLotteryController, id as LotteryScreen);
+            const host = controller as unknown as ReadyLotteryController;
+            if (id === "season" || id === "exchange" || id === "pixel") {
+              void import("../season/screen").then(({ openSeason }) => openSeason(host, id))
+                .catch(() => host.activeHome?.showNotice("活动中心载入失败，请重试"));
+            } else void openReadyLottery(host, id as LotteryScreen);
           },
         } : {}),
         onEntry: entry => openQuickEntry(controller, entry),

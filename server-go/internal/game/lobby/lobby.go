@@ -1822,6 +1822,16 @@ func (l *Lobby) finish(c *Client, in Request) (obj, error) {
 	if rc.hasFinished(c.playerID) {
 		return nil, fail(http.StatusBadRequest, "ALREADY_FINISHED")
 	}
+	if in.hasNonNull("boosterCount") {
+		n, err := in.integer("boosterCount", 0, 10000)
+		if err != nil {
+			return nil, err
+		}
+		if rc.boosts == nil {
+			rc.boosts = map[string]int{}
+		}
+		rc.boosts[c.playerID] = min(n, elapsed/500)
+	}
 	perfectStart := false
 	if r.gameplay == "item" && in.hasNonNull("perfectStart") {
 		// Not in Java: an item race finish says whether the start boost
@@ -2139,7 +2149,12 @@ func (l *Lobby) saveResults(r *room) {
 			value := *row.elapsedMs
 			elapsed = &value
 		}
+		waterUses, waterHits, rocketHits := 0, 0, 0
+		if rc.items != nil {
+			waterUses, waterHits, rocketHits = rc.items.SeasonCounts(row.playerID)
+		}
 		results = append(results, contract.RaceResult{PlayerID: row.playerID,
+			Boosts: rc.boosts[row.playerID], WaterUses: waterUses, WaterHits: waterHits, RocketHits: rocketHits,
 			AccountID: accountID, Name: name, Rank: row.rank, ElapsedMs: elapsed, Points: row.points,
 			DistanceMeters: int(math.Round(rc.progress[row.playerID])), Titles: row.titles})
 	}

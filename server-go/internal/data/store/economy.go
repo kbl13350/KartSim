@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"kartsim/internal/data/season"
 	"net/http"
 	"strings"
 
@@ -731,6 +732,11 @@ func (s *Store) SettleTimeAttack(ctx context.Context, run TimeAttackRun) (TimeAt
 			return err
 		}
 		// And a 练习计时赛 quest run (MENUS.md 2).
+		if run.Mode == timeattack.ModeRanked || run.Mode == timeattack.ModePractice && len(run.Goals) == 0 {
+			if err := seasonProgress(ctx, tx, run.AccountID, run.Now, season.Signal{Kind: run.Mode, Track: run.TrackID}); err != nil {
+				return err
+			}
+		}
 		if err := addQuestProgress(ctx, tx, run.AccountID, quest.Race{Channel: quest.ChannelTimeAttack, Finished: true,
 			Rank: 1}, run.Now); err != nil {
 			return err

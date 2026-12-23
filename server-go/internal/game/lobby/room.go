@@ -248,6 +248,7 @@ type giantState struct {
 
 // race is the race of one room, frozen at start.
 type race struct {
+	boosts          map[string]int
 	id              string
 	channelName     string
 	gameplay        string

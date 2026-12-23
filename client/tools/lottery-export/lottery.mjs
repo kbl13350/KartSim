@@ -140,7 +140,7 @@ export function lotteryRows(root, { items, stocks, problem, warn, limitedRoot })
     const item = items.get(`${LOTTERY_CATEGORY}:${itemId}`);
     if (!item) { warn(`${label} is not a category-${LOTTERY_CATEGORY} item; skipped`); continue; }
     const row = { itemId, name: item.name || (attr(node, "dialogCaption") ?? "").trim(), sets: refs };
-    if (windows.length > 1 || windows[0].limited || [1061,1062,1201,1226,1230,1253,1254,1255,1256,1258].includes(itemId)) row.windows=windows;
+    if (windows.length > 1 || windows[0].limited || [690,691,692,693,1061,1062,1201,1226,1230,1253,1254,1255,1256,1258].includes(itemId)) row.windows=windows;
     if (!row.name) problem(`${label}: no name`);
     const caption = (attr(node, "dialogCaption") ?? "").trim();
     if (caption && caption !== row.name) row.caption = caption;

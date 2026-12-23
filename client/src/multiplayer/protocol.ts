@@ -146,7 +146,7 @@ export function validHitOutcome(result: unknown, by: unknown, variant: unknown, 
  * The finish report. In item races it may say the racer's start boost
  * succeeded (完美起步 title, ITEM_MODE.md C.9).
  */
-export interface FinishRequest { type: "finish"; elapsedMs: number; perfectStart?: boolean }
+export interface FinishRequest { type: "finish"; elapsedMs: number; perfectStart?: boolean; boosterCount?: number }
 
 /** Server error codes of rejected item requests; none of them fails the race. */
 export const ITEM_ERROR_CODES = [
