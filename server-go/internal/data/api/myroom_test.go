@@ -51,7 +51,7 @@ func TestCareersAndEmblemsAPI(t *testing.T) {
 
 	var careers careerBody
 	h.get("/api/careers", auth).expect(t, http.StatusOK, "").json(t, &careers)
-	if careers.Nickname != nickname || !careers.Owner || careers.Points != 0 || len(careers.Careers) != 1198 {
+	if careers.Nickname != nickname || !careers.Owner || careers.Points != 0 || len(careers.Careers) != 1220 {
 		t.Fatalf("careers %s %v %d %d", careers.Nickname, careers.Owner, careers.Points, len(careers.Careers))
 	}
 	states := map[int]string{}

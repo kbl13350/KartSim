@@ -98,9 +98,20 @@ func (s *Store) OpenBox(ctx context.Context, data *lottery.Data, accountID strin
 		if result.Left, err = consumeItem(ctx, tx, accountID, lottery.Category, boxID, 1, now); err != nil {
 			return err
 		}
-		reward, ok := lottery.Draw(rewards, roll)
+		limited, err := bingoTx.limited(box, intRand(roll))
+		if err != nil {
+			return err
+		}
+		var reward lottery.Reward
+		ok := false
+		if limited != nil {
+			reward.StockID = limited.StockID
+			ok = true
+		} else {
+			reward, ok = lottery.Draw(rewards, roll)
+		}
 		// retryCount: draw again while the prize is one item already owned for good.
-		for retry := 0; ok && retry < box.Retry; retry++ {
+		for retry := 0; ok && limited == nil && retry < box.Retry; retry++ {
 			if owned, err := s.ownsForGood(ctx, tx, accountID, data.Stock(reward.StockID), now); err != nil {
 				return err
 			} else if !owned {
@@ -132,6 +143,13 @@ func (s *Store) OpenBox(ctx context.Context, data *lottery.Data, accountID strin
 				return err
 			}
 			result.Bingo = bingo
+		}
+		if mileage, event, ok := data.MileageOf(boxID); ok && !event {
+			prizes, err := bingoTx.advanceMileage(mileage, requestID+":box")
+			if err != nil {
+				return err
+			}
+			result.Prizes = append(result.Prizes, prizes...)
 		}
 		encoded, err := json.Marshal(result)
 		if err != nil {

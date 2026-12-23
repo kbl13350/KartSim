@@ -84,6 +84,8 @@ export function careerRows(root, emblems, problem, duplicates = []) {
       : integer(attr(node, name), `${where} ${name}`, problem, { min: 1 });
     optional("emblem", number("rewardEmblemId"));
     optional("theme", number("themeId"));
+    optional("chapter", number("chapterId"));
+    optional("stock", number("rewardStockId"));
     optional("gameType", number("careerGameType"));
     optional("pre", number("preClearCareerId"));
     optional("itemCat", number("countItemCatId"));

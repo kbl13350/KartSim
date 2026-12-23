@@ -526,6 +526,10 @@ func (s *Store) Gacha(ctx context.Context, in GachaDraw) (DrawResult, error) {
 		if replayed, err := replayDraw(ctx, tx, in.AccountID, in.RequestID, DrawGacha, in.Lottery.ItemID, in.Count, &result); replayed || err != nil {
 			return err
 		}
+		sets := in.Lottery.SetsAt(in.Now)
+		if len(sets) == 0 {
+			return errBoxNotInPeriod
+		}
 		t := newLotteryTx(l, in.Data)
 		var bingo *BingoProgress
 		if in.Data.IsBingoItem(in.Lottery.ItemID) {
@@ -555,12 +559,21 @@ func (s *Store) Gacha(ctx context.Context, in GachaDraw) (DrawResult, error) {
 			}
 			var stocks []*lottery.Stock
 			notice := false
-			for _, id := range in.Lottery.Sets {
-				set, _ := in.Data.Set(id)
-				if reward := set.Draw(in.Rand); reward != nil {
-					stock, _ := in.Data.StockByID(reward.StockID)
-					stocks = append(stocks, stock)
-					notice = notice || reward.Notice
+			limited, err := t.limited(in.Lottery, in.Rand)
+			if err != nil {
+				return err
+			}
+			if limited != nil {
+				stocks = append(stocks, limited)
+				notice = true
+			} else {
+				for _, id := range sets {
+					set, _ := in.Data.Set(id)
+					if reward := set.Draw(in.Rand); reward != nil {
+						stock, _ := in.Data.StockByID(reward.StockID)
+						stocks = append(stocks, stock)
+						notice = notice || reward.Notice
+					}
 				}
 			}
 			if len(stocks) == 0 {
@@ -608,30 +621,11 @@ func (s *Store) Gacha(ctx context.Context, in GachaDraw) (DrawResult, error) {
 			}
 			result.Draws = append(result.Draws, draw)
 			if hasMileage && !eventVariant {
-				name := MileageCounter(mileage.ItemID)
-				points, err := t.counter(name)
+				prizes, err := t.advanceMileage(mileage, in.RequestID+":"+strconv.Itoa(use))
 				if err != nil {
 					return err
 				}
-				points++
-				for index, prize := range mileage.Prizes {
-					if int64(prize.Points) != points {
-						continue
-					}
-					stock, _ := in.Data.StockByID(prize.StockID)
-					items, err := t.grant(stock, SourceLottery, ReasonLottery,
-						in.RequestID+":"+strconv.Itoa(use)+":prize"+strconv.Itoa(index))
-					if err != nil {
-						return err
-					}
-					result.Prizes = append(result.Prizes, Draw{Stocks: []int{prize.StockID}, Items: items})
-				}
-				if points >= int64(mileage.Prizes[len(mileage.Prizes)-1].Points) {
-					points = 0
-				}
-				if err := t.setCounter(name, points); err != nil {
-					return err
-				}
+				result.Prizes = append(result.Prizes, prizes...)
 			}
 		}
 		holdingKeys := keys

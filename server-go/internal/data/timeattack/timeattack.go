@@ -132,7 +132,9 @@ type Duel struct {
 func (d *Duel) Key() string { return d.TrackID + "@" + d.From }
 
 // Active reports whether now lies in the event's period.
-func (d *Duel) Active(now time.Time) bool { return !now.Before(d.from) && !now.After(d.to) }
+func (d *Duel) Active(now time.Time) bool {
+	return !now.Before(d.from) && now.Before(d.to.Add(time.Second))
+}
 
 // Period is the event's period in Unix milliseconds.
 func (d *Duel) Period() (from, to int64) { return d.from.UnixMilli(), d.to.UnixMilli() }

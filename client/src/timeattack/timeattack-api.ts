@@ -129,6 +129,7 @@ export interface TimeAttackMissions {
   trackId: string;
   goals: GoalSet[];
   duel?: DuelEvent;
+  duels?: DuelEvent[];
   recordGoalMs: number;
 }
 
@@ -278,6 +279,8 @@ export function parseGoals(value: unknown): GoalSet[] {
 export function parseTimeAttackMissions(value: unknown): TimeAttackMissions {
   const body = record(value, "练习目标");
   return { trackId: text(body.trackId), goals: parseGoals(body.goals), duel: parseDuel(body.duel),
+    ...(Array.isArray(body.duels) ? { duels: body.duels.map(parseDuel).filter((d): d is DuelEvent =>
+      Boolean(d?.trackId && d.key && d.stages.length && d.stages.length === d.standing.length)) } : {}),
     recordGoalMs: integer(body.recordGoalMs) };
 }
 

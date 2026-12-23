@@ -77,7 +77,7 @@ func (h *harness) messengerUser() (id, nickname, token string) {
 	h.t.Helper()
 	u := datatest.Unique()
 	id, nickname, token = newUUID(), "Mu"+u, randomCode(32)
-	now := time.Now().UnixMilli()
+	now := h.api.nowMillis()
 	datatest.Exec(h.t, h.db, `INSERT INTO accounts(id, username, nickname, password_hash, admin, created_at)
 		VALUES(?, ?, ?, 'x', 0, ?)`, id, "mu_"+u, nickname, now)
 	h.cleanupAccount(id)

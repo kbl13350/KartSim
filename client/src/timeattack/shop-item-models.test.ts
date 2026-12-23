@@ -49,9 +49,9 @@ test("every CN aura, slot background, card and named uniform has an item-panel m
   const byKind = new Map<string, CatalogItem[]>();
   for (const item of catalog) byKind.set(item.kind, [...byKind.get(item.kind) ?? [], item]);
   const resolved = (kind: string) => byKind.get(kind)!.map(item => [item, shopItemModel(library, item)] as const);
-  // Auras: the 상점 build (all 146), not the worn _1/_2 slots.
+  // Auras: the 상점 build (all 149), not the worn _1/_2 slots.
   const auras = resolved("aura");
-  assert.equal(auras.length, 146);
+  assert.equal(auras.length, 149);
   for (const [item, model] of auras) assert.match(model?.key ?? "", /^stuff\/aura\/.+상점\.1s$/, item.name);
   assert.equal(shopItemModel(library, { category: 26, internalId: "마하의날개" })?.key, "stuff/aura/마하의날개상점.1s");
   for (const [item, model] of resolved("slotBg"))
@@ -62,13 +62,13 @@ test("every CN aura, slot background, card and named uniform has an item-panel m
     "stuff/card/택시타코미터카드@cn.1s");
   // Uniforms: every one the CN shop names; the unnamed ones ("uru (15)") have none and keep the icon.
   const uniforms = resolved("uniform");
-  assert.equal(uniforms.filter(([, model]) => model).length, 99);
+  assert.equal(uniforms.filter(([, model]) => model).length, 104);
   for (const [item, model] of uniforms) {
     if (/[一-鿿]/.test(item.name)) assert.match(model?.key ?? "", /^stuff\/uniform\//, item.name);
     else if (!model) assert.doesNotMatch(item.name, /[一-鿿]/);
   }
   const pets = byKind.get("pet")!;
-  assert.equal(pets.length, 203);
+  assert.equal(pets.length, 206);
   for (const item of pets) assert.equal(shopPetModel(library, item)?.pet, item.internalId, item.name);
   assert.equal(shopItemModel(library, { category: 9, internalId: "x" }), undefined, "balloons are garage cards");
 });

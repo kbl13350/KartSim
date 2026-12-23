@@ -61,16 +61,17 @@ func CurrencyOf(key ItemKey) (economy.Currency, bool) {
 // reward from each of Sets. Key, when set, is a second category-24 item
 // consumed with every use (变形齿轮, 幸运车胎).
 type Lottery struct {
-	ItemID  int    `json:"itemId"`
-	Name    string `json:"name"`
-	Caption string `json:"caption,omitempty"` // dialogCaption when it differs from Name
-	Desc    string `json:"desc,omitempty"`    // dialogDesc ("|" breaks lines)
-	Effect  string `json:"effect,omitempty"`  // item.kml itemEffect
-	Dialog  string `json:"dialog,omitempty"`  // openDialog: new_gacha (精品道具场), levelupBox
-	Start   string `json:"start,omitempty"`   // the original reward-list period (informational)
-	End     string `json:"end,omitempty"`
-	Key     int    `json:"key,omitempty"`
-	Sets    []int  `json:"sets"`
+	Windows []Window `json:"windows,omitempty"`
+	ItemID  int      `json:"itemId"`
+	Name    string   `json:"name"`
+	Caption string   `json:"caption,omitempty"` // dialogCaption when it differs from Name
+	Desc    string   `json:"desc,omitempty"`    // dialogDesc ("|" breaks lines)
+	Effect  string   `json:"effect,omitempty"`  // item.kml itemEffect
+	Dialog  string   `json:"dialog,omitempty"`  // openDialog: new_gacha (精品道具场), levelupBox
+	Start   string   `json:"start,omitempty"`   // the original reward-list period (informational)
+	End     string   `json:"end,omitempty"`
+	Key     int      `json:"key,omitempty"`
+	Sets    []int    `json:"sets"`
 	// Retry (retryCount) and RpLimit are rules of the 我的物品 box opening
 	// (Rewards / Draw, store OpenBox): redraws of a prize owned permanently
 	// and the exp an account needs.
@@ -317,6 +318,9 @@ func (d *Data) index() error {
 			return fmt.Errorf("lottery %d: %w", lottery.ItemID, err)
 		}
 		lottery.from, lottery.until = periodMillis(lottery.Start, lottery.End)
+		if err := d.indexWindows(lottery); err != nil {
+			return err
+		}
 		d.lotteries[lottery.ItemID] = lottery
 	}
 	d.mileage = make(map[int]*Mileage, len(d.Mileage))
@@ -532,7 +536,7 @@ func (d *Data) Rewards(l *Lottery, now int64) []Reward {
 		return nil
 	}
 	var rewards []Reward
-	for _, id := range l.Sets {
+	for _, id := range l.SetsAt(now) {
 		rewards = append(rewards, d.sets[id].Rewards...)
 	}
 	return rewards

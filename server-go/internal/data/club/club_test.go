@@ -23,7 +23,7 @@ func TestMarksAndFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Marks) != 493 || len(d.Frames) != 14 {
+	if len(d.Marks) != 513 || len(d.Frames) != 14 {
 		t.Fatalf("marks %d frames %d", len(d.Marks), len(d.Frames))
 	}
 	basic := 0

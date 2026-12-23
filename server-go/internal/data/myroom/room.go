@@ -21,8 +21,8 @@ import (
 const MaxMembers = 8
 
 // DefaultEnvironment is the room environment of a profile without one
-// (myRoom.bml ID 16 tomb_M01, client local-profile.ts).
-const DefaultEnvironment = 16
+// (myRoom.bml ID 65 panda_M02, client local-profile.ts).
+const DefaultEnvironment = 65
 
 // Settings are the room settings of an owner's profile (client
 // local-profile.ts MyRoomProfile, edited in the roomAdmin dialog).

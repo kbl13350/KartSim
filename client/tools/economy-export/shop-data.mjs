@@ -144,7 +144,9 @@ export function parseTcCashEvents(root) {
       steps: node.children.filter(child => child.name === "reward").map(child => ({
         step: integer(attr(child, "step"), `${label} step`, { min: 1 }),
         value: integer(attr(child, "value"), `${label} value`, { min: 1 }),
-        stockId: integer(attr(child, "stockId"), `${label} stockId`, { min: 1 }),
+        ...(attr(child, "tcCash") === undefined
+          ? { stockId: integer(attr(child, "stockId"), `${label} stockId`, { min: 1 }) }
+          : { tcCash: integer(attr(child, "tcCash"), `${label} tcCash`, { min: 1 }) }),
       })),
     };
   });
@@ -162,6 +164,7 @@ export function parseShopItems(root) {
     const entry = {
       name: (attr(node, "itemName") ?? "").trim(),
       desc: (attr(node, "itemDesc") ?? "").trim(),
+      effect: (attr(node, "itemEffect") ?? "").trim(),
       isAdditional: flag(attr(node, "isAdditional")),
     };
     const previous = items.get(key);

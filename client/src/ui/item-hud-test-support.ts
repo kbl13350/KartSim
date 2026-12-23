@@ -1,3 +1,4 @@
+import { standaloneMount } from "../codecs/client-update";
 /**
  * Test-only access to original p3553 resources for the item HUD tests: a
  * small library over chosen mirror archives with the canonical paths and
@@ -58,6 +59,7 @@ function source(name: string): ArchiveSource {
 
 /** `stage_speedIndiGame.rho` → `stage_/speedIndiGame/`, `item.rho` → `item/`. */
 export function canonicalFolder(container: string): string {
+  if (!standaloneMount(container)) return "";
   const stem = container.replace(/\.rho$/i, "");
   const split = stem.indexOf("_");
   return split < 0 ? `${stem}/` : `${stem.slice(0, split + 1)}/${stem.slice(split + 1)}/`;

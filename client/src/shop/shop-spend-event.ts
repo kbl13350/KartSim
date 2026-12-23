@@ -144,7 +144,7 @@ function parseEvent(value: unknown): SpendEvent {
       stockId: integer(step.stockId, `${path}.stockId`, 0),
       reward: {
         name: text(reward.name, `${path}.reward.name`),
-        category: integer(reward.category, `${path}.reward.category`, 1),
+        category: integer(reward.category, `${path}.reward.category`, reward.iconHint === "coupon" && step.stockId === 0 ? 0 : 1),
         itemId: integer(reward.itemId, `${path}.reward.itemId`, 0),
         count: integer(reward.count, `${path}.reward.count`, 1),
         days: integer(reward.days, `${path}.reward.days`, 0),

@@ -246,11 +246,7 @@ export async function installReadyMissions(view: MissionReadyView, deps: ReadyMi
   }
   try {
     state.data = await fetchTimeAttackMissions(session, view.options.trackId);
-    state.rows.revision = -1;
-    const standing = state.data.duel?.standing ?? [];
-    state.stage = Math.max(1, standing.findIndex(entry => entry.open && !entry.won) + 1 ||
-      (standing.length && standing.every(entry => entry.won) ? standing.length : 1));
-    state.difficulty = 0;
+    resetDuelStage(state);
     // The window opens on the duel when the event runs on this track.
     if (state.data.duel && state.data.duel.trackId === view.options.trackId) selectTab(view, "duel", deps);
   } catch (error) {
@@ -273,6 +269,26 @@ function selectTab(view: MissionReadyView, tab: MissionTab, deps: ReadyMissionDe
   state.tab = tab;
   view.refreshRecord();
   if (tab === "duel") ensureNpcPreview(view, deps);
+}
+
+function resetDuelStage(state: ReadyMissionState): void {
+  state.rows.revision = -1;
+  const standing = state.data?.duel?.standing ?? [];
+  const next = standing.find(entry => entry.open && !entry.won);
+  state.stage = next?.stage ?? (standing.length && standing.every(entry => entry.won) ? standing.length : 1);
+  state.difficulty = 0;
+  state.npc?.preview?.dispose();
+  state.npc = undefined;
+}
+
+export function cycleDuel(state: ReadyMissionState): boolean {
+  const data = state.data;
+  const list = data?.duels;
+  if (!data || !list || list.length < 2 || state.busy || state.disposed) return false;
+  const index = list.findIndex(item => item.key === data.duel?.key);
+  data.duel = list[(index + 1) % list.length];
+  resetDuelStage(state);
+  return true;
 }
 
 function currentDuel(state: ReadyMissionState): { event: DuelEvent; stage: DuelStage; standing: DuelStanding } | undefined {
@@ -325,6 +341,9 @@ function ensureNpcPreview(view: MissionReadyView, deps: ReadyMissionDependencies
 /** The NPC's scene emotion picture (stage_scene <character>_<emotion>), when the mirror has it. */
 async function loadPortrait(view: MissionReadyView, deps: ReadyMissionDependencies,
   stage: DuelStage): Promise<Texture | undefined> {
+  try {
+    return await deps.loadTexture(resource(view.options.library, [READY_ROOT + "/npc"], `${stage.npc.characterId}_0`));
+  } catch { /* Old characters have scene portraits only. */ }
   const names = PORTRAITS[stage.npc.characterId];
   if (!names) return undefined;
   try {
@@ -398,6 +417,19 @@ export function drawReadyMissionChildren(view: MissionReadyView, node: Node, rec
   for (const child of node.children) {
     if (view.options.randomGroup && attr(child, "name") === "trackInfoPanel") continue;
     view.drawNode(child, rect, node);
+  }
+  if (name === "duelInfoPanel" && state?.tab === "duel" && state.data?.duel) {
+    const { duel, duels } = state.data;
+    const canCycle = (duels?.length ?? 0) > 1;
+    const box = { x: rect.x + 16, y: rect.y + 48, width: 278, height: 32 };
+    const ctx = view.context;
+    ctx.save();
+    ctx.fillStyle = view.hoveredButton === "cycle-duel" ? "#086893" : "#102c48e8";
+    ctx.fillRect(box.x, box.y, box.width, box.height);
+    const position = canCycle ? `   ${duels!.findIndex(item => item.key === duel.key) + 1}/${duels!.length}   ▶` : "";
+    deps.paintText(ctx, duel.track + position, box, { render: "bold16", align: "center", color: "#fff" });
+    ctx.restore();
+    if (canCycle) view.buttonHits.push({ id: "cycle-duel", name: "duelCycle", rect: box });
   }
   if (name === "trackCardPanel" && !view.options.randomGroup) view.drawNode(view.assets.trackDifficulty, rect);
 }
@@ -676,6 +708,15 @@ export function activateReadyMissionButton(view: MissionReadyView, name: string)
       if (deps) ensureNpcPreview(view, deps);
     }
     view.render();
+    return;
+  }
+  if (name === "duelCycle") {
+    if (cycleDuel(state)) {
+      view.options.onActivate?.();
+      view.refreshRecord();
+      if (deps) ensureNpcPreview(view, deps);
+      view.render();
+    }
     return;
   }
   if (name === "difficultyCycle") {

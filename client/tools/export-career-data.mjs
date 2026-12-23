@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { parseStocks } from "./economy-export/shop-data.mjs";
 import { formatDocument } from "./economy-export/canonical.mjs";
 import { loadResourceLibrary, parseNormalizedXml, uniqueBytes } from "./economy-export/resource-library.mjs";
 import { timeAttackTrackCatalogAll } from "../src/resources/track-catalog.ts";
@@ -52,6 +53,12 @@ const careers = careerRows(await parseXmlAt(SOURCES.careers), new Set(emblems), 
 // Count races on settlement aliases even when the picker groups their names.
 const themes = trackThemes(await timeAttackTrackCatalogAll(library), problem);
 
+const stocks = parseStocks(await parseXmlAt("zeta_/cn/shop/data/stock.kml"));
+for (const row of careers) if (row.stock) {
+  const stock = stocks.get(row.stock);
+  if (!stock || !stock.items.length) problem("Missing career stock " + row.stock);
+  else row.reward = { name: stock.name, items: stock.items };
+}
 const document = formatDocument({
   generatedFrom: `client/tools/export-career-data.mjs over mirror/${manifest.version} ` +
     `revision ${manifest.revision}: ${SOURCES.careers} (judging and reward fields only), ` +

@@ -39,7 +39,7 @@ func TestDictionaryAPI(t *testing.T) {
 
 	var body dictionaryBody
 	h.get("/api/dictionary", auth).expect(t, http.StatusOK, "").json(t, &body)
-	if body.Nickname != nickname || !body.Owner || len(body.Categories) != 10 || body.Total != 3698 ||
+	if body.Nickname != nickname || !body.Owner || len(body.Categories) != 10 || body.Total != 3747 ||
 		body.Collected != 0 || body.Claimable != 0 || body.KartGrades["1647"] != 13 {
 		t.Fatalf("empty dictionary %s %v %d %d %d %d", body.Nickname, body.Owner, len(body.Categories), body.Total,
 			body.Collected, body.Claimable)

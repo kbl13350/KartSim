@@ -14,7 +14,7 @@ const missions = JSON.parse(readFileSync(new URL("../../../server-go/internal/da
   import.meta.url), "utf8")) as { duels: Array<{ trackId: string; stages: Array<DuelStage & { npcTimeMs: number }> }> };
 const library = {
   exactCanonicalCandidates: (path: string) => path.startsWith("zeta_/cn/content/timeAttack/ksv/")
-    ? [{ bytes: () => mirrorArchives().read("DataPack4", path) }] : [],
+    ? [{ bytes: () => mirrorArchives().read(path.includes("/panda_") ? "season_catalog.rho" : "DataPack4", path) }] : [],
 };
 const catalog = { karts: [{ itemId: 1531, path: "kart" }], characters: [{ itemId: 8, path: "rider" }] };
 

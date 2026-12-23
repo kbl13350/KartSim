@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { timeAttackTrackCatalogAll } from "../src/resources/track-catalog.ts";
 import { ksvCompression } from "../src/codecs/ksv-compression.ts";
 import { decodeKsvFile } from "../src/game/ghost/ksv-codec.ts";
 import { formatDocument } from "./economy-export/canonical.mjs";
@@ -148,8 +149,16 @@ for (const node of (trainingList?.children ?? []).filter(child => child.name ===
   if (training[row.trackId]) problem(`training ${row.trackId}: listed twice`);
   training[row.trackId] = row.sets;
 }
+// Career 1362 needs three distinct Panda tracks, but the CN package supplies
+// only two goal sets. The web picker also ships the one-lap trap course. Give
+// it the same five finish stages as the other Panda item course.
+if (!training.panda_S01 && training.panda_I01) {
+  training.panda_S01 = structuredClone(training.panda_I01.filter(s => s.type === "finish"));
+}
 const tracks = new Set(library.mapAssets().map(file =>
   path.posix.basename(path.posix.dirname(file.virtualPath)).replace(/^track_/, "").toLowerCase()));
+// Some tracks ship under a reviewed alternate folder (e.g. village_R07).
+for (const track of await timeAttackTrackCatalogAll(library)) tracks.add(track.id.toLowerCase());
 // Reverse tracks (_rvs) run the forward track's model.
 const shipped = trackId => tracks.has(trackId.toLowerCase().replace(/_rvs$/, ""));
 for (const duel of duels) if (!shipped(duel.trackId)) problem(`duel track ${duel.trackId} has no model in the mirror`);

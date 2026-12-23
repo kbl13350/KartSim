@@ -126,7 +126,7 @@ test("favorite tracks accept the panda theme and reject unknown themes", () => {
 test("local profile adds and validates the local My Room draft", () => {
   const room = rewritten.defaultMyRoomProfile();
   assert.deepEqual(room, {
-    environmentId: 16, displayName: "我的小屋", message: "",
+    environmentId: 65, displayName: "我的小屋", message: "",
   });
   const profile = rewritten.defaultLocalProfile();
   assert.deepEqual(profile.myRoom, room);

@@ -22,10 +22,14 @@ export interface MyRoomResourceLibrary {
   files: readonly RoomResourceEntry[];
 }
 
+export function isRoomContainer(name: string): boolean {
+  return /^(myroom|season_room)\.rho$/i.test(name);
+}
+
 function resource(library: MyRoomResourceLibrary, name: string): RoomResourceEntry {
   const suffix = `/common/${name}`.toLowerCase();
   const matches = library.files.filter(entry =>
-    entry.sourceName.toLowerCase() === "myroom.rho" &&
+    isRoomContainer(entry.sourceName) &&
     entry.virtualPath.toLowerCase().endsWith(suffix));
   if (matches.length !== 1) {
     throw new Error(`小屋原版资源 ${name} 缺失或不唯一。`);
@@ -89,7 +93,7 @@ export async function loadMyRoomCatalog(library: MyRoomResourceLibrary): Promise
   ]);
   const configured = parseMyRoomCatalog(decodeBinaryXml(rooms), decodeBinaryXml(locale));
   const models = new Set(library.files
-    .filter(entry => entry.sourceName.toLowerCase() === "myroom.rho" &&
+    .filter(entry => isRoomContainer(entry.sourceName) &&
       entry.virtualPath.toLowerCase().endsWith("/track.1s"))
     .map(entry => entry.virtualPath.toLowerCase()));
   const available = configured.filter(room => [...models].some(path =>

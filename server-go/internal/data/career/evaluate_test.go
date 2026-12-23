@@ -31,7 +31,7 @@ func emptyFacts() Facts {
 
 func TestEmbeddedTable(t *testing.T) {
 	data := defaultData(t)
-	if len(data.Careers) != 1198 || len(data.EmblemIDs) != 487 {
+	if len(data.Careers) != 1220 || len(data.EmblemIDs) != 495 {
 		t.Fatalf("careers %d emblems %d", len(data.Careers), len(data.EmblemIDs))
 	}
 	// 1293 is repeated in newCareer@cn.xml; the kept row has its item list.
@@ -170,12 +170,12 @@ func TestRaceCounters(t *testing.T) {
 func TestCollectionsEmblemsAndMulti(t *testing.T) {
 	data := defaultData(t)
 	f := emptyFacts()
-	// Kart 99999 and category 4 are not in the dictionary; kart 1638 is
-	// embargoed until 2026-09-17 06:00 Beijing.
-	f.Collected[3] = map[int]bool{1: true, 2: true, 99999: true, 1638: true}
+	// Kart 99999 and category 4 are not in the dictionary; kart 1644 is
+	// embargoed until 2026-12-17 06:00 Beijing.
+	f.Collected[3] = map[int]bool{1: true, 2: true, 99999: true, 1644: true}
 	f.Collected[1] = map[int]bool{5: true}
 	f.Collected[4] = map[int]bool{1: true}
-	f.Now = 1789596000000 - 1
+	f.Now = 1797458400000 - 1
 	if value, _ := data.Value(&Career{Type: 13}, f); value != 2 {
 		t.Fatalf("karts collected %d", value)
 	}
@@ -186,7 +186,7 @@ func TestCollectionsEmblemsAndMulti(t *testing.T) {
 	if value, _ := data.Value(&Career{Type: 13}, f); value != 3 {
 		t.Fatalf("karts collected after the embargo %d", value)
 	}
-	delete(f.Collected[3], 1638)
+	delete(f.Collected[3], 1644)
 	c1293 := mustCareer(t, data, 1293)
 	f.Owned[52] = map[int]bool{102: true, 103: true, 999: true}
 	if value, _ := data.Value(c1293, f); value != 2 {
@@ -291,5 +291,25 @@ func TestLicenseCareers(t *testing.T) {
 	f.Counters[CounterLicensePro] = 3
 	if !data.Reached(pro, f) {
 		t.Fatal("three PRO licenses not reached")
+	}
+}
+
+func TestPandaCareersAndRewards(t *testing.T) {
+	data := defaultData(t)
+	f := emptyFacts()
+	f.PracticedTracks = []string{"panda_I01", "panda_R02", "village_R07"}
+	f.Counters[ChapterCounter(60)] = 1
+	practice, story := mustCareer(t, data, 1362), mustCareer(t, data, 1363)
+	if data.Reached(practice, f) || data.Reached(story, f) {
+		t.Fatal("unrelated track/chapter counted")
+	}
+	f.PracticedTracks = append(f.PracticedTracks, "panda_S01")
+	f.Counters[ChapterCounter(61)] = 1
+	if !data.Reached(practice, f) || !data.Reached(story, f) || practice.Emblem != 8882 {
+		t.Fatal("panda completion missing")
+	}
+	c := mustCareer(t, data, 1348)
+	if c.Stock != 19398 || len(c.Reward.Items) != 1 || c.Reward.Items[0].Days != 7 {
+		t.Fatalf("reward %+v", c)
 	}
 }

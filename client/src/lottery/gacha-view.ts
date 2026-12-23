@@ -88,6 +88,7 @@ export class GachaView {
   readonly shell: LotteryShell;
   readonly layoutWindow: ShopNode;
   private tree: BmlTree;
+  private windowTimer?: number;
   private readonly pictures: LotteryPictures;
   private readonly cleanups = new Map<HTMLElement, () => void>();
   private readonly background = element("div", "ks-gacha-bg");
@@ -280,7 +281,23 @@ export class GachaView {
     const name = this.el("itemName");
     if (name) setText(name, translateItemName(lottery.caption || lottery.name));
     const period = this.el("itemUsePeriod");
-    if (period) setText(period, detail.activity.open ? periodLine(detail.activity) : tr("活动未开放"));
+    window.clearTimeout(this.windowTimer);
+    const now = detail.serverTime ?? 0;
+    const windows = detail.windows ?? [];
+    const next = windows.flatMap(w=>[w.from,w.until]).filter(t=>t>now).sort((a,b)=>a-b)[0];
+    if (next) {
+      const reload = () => {
+        if (this.shell.disposed || this.current !== lottery.itemId) return;
+        if (this.busy) this.windowTimer = window.setTimeout(reload, 500);
+        else void this.show(lottery.itemId);
+      };
+      this.windowTimer=window.setTimeout(reload, Math.min(2_000_000_000,next-now+200));
+    }
+    const special = windows.find(w => w.limited && w.until > now);
+    const date = (time:number) => new Date(time+8*3600_000).toISOString().slice(5,16).replace("T"," ");
+    const schedule = special ? tr("限量 {0}–{1}", {"0":date(special.from),"1":date(special.until-1000).slice(-5)})
+      : periodLine({ start:windows[0]?.from || detail.activity.start, end:windows.at(-1)?.until || detail.activity.end });
+    if (period) setText(period, detail.activity.open ? schedule : [tr("活动未开放"),schedule].filter(Boolean).join(" "));
     const useful = this.el("itemUseful");
     const effectLines = lottery.effect.split("|").map(line => line.trim()).filter(Boolean);
     const sourceEffect = gameLocale() === "zh-CN" ? effectLines.find(line => line.includes("获得")) : undefined;
@@ -290,7 +307,15 @@ export class GachaView {
     this.preview.classList.remove("ks-gacha-pop");
     this.got.hidden = true;
 
-    this.summary.replaceChildren(...detail.summary.map(row => {
+    const limited = (detail.limited ?? []).map(row => {
+      const line = element("div",undefined,tr("限量 {0}/{1} · {2}", {
+        "0":row.left,"1":row.count,"2":itemsLine(row.items),
+      }));
+      line.title=line.textContent+" · "+(row.weight / 100)+"%";
+      if (row.left) line.dataset.notice="true";
+      return line;
+    });
+    this.summary.replaceChildren(...limited, ...detail.summary.map(row => {
       const line = element("div", undefined, itemsLine(row.items));
       if (row.notice) line.dataset.notice = "true";
       return line;
@@ -504,6 +529,7 @@ export class GachaView {
   }
 
   dispose(): void {
+    window.clearTimeout(this.windowTimer);
     for (const cleanup of this.cleanups.values()) cleanup();
     this.cleanups.clear();
     this.shell.dispose();

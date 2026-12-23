@@ -619,6 +619,13 @@ func (a *API) saveRace(w http.ResponseWriter, r *http.Request) error {
 // race (a refused settlement would lose its results too). The rates are the
 // ones the node reports it showed (settlementRate), else the configured ones.
 func (a *API) raceRewards(request contract.RaceSettlement) []store.SettledReward {
+	var snapshot struct{ Race json.RawMessage }
+	_ = json.Unmarshal(request.Snapshot, &snapshot)
+	finishers := map[string]bool{}
+	for _, r := range request.Rewards {
+		finishers[r.PlayerID] = r.Finished
+	}
+	extra := rewards.RaceBonuses(request.RaceID, request.Mode == "team", snapshot.Race, finishers)
 	var credits []store.SettledReward
 	var expRate, lucciRate float64
 	ratesChosen := false
@@ -645,11 +652,12 @@ func (a *API) raceRewards(request contract.RaceSettlement) []store.SettledReward
 			lucciRate = a.settlementRate(request, "lucci", request.LucciRate, a.rates.Lucci)
 			ratesChosen = true
 		}
+		base := extra[reward.PlayerID].Apply(rewards.Reward{Exp: int64(reward.Exp), Lucci: int64(reward.Lucci)})
 		credits = append(credits, store.SettledReward{
 			AccountID: reward.AccountID,
-			Exp:       rewards.ApplyRate(int64(reward.Exp), expRate),
+			Exp:       rewards.ApplyRate(base.Exp, expRate),
 			// The bonus is credited as earned, without the rate.
-			Lucci:    rewards.ApplyRate(int64(reward.Lucci), lucciRate) + int64(bonus),
+			Lucci:    rewards.ApplyRate(base.Lucci, lucciRate) + int64(bonus),
 			Finished: reward.Finished,
 		})
 	}

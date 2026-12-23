@@ -493,6 +493,7 @@ type EventReward struct {
 
 // EventStep is one reward threshold of a spend event.
 type EventStep struct {
+	TCCash  int         `json:"tcCash,omitempty"`
 	Step    int         `json:"step"`
 	Value   int64       `json:"value"`   // coupons spent in EventPeriod to reach the step
 	StockID int         `json:"stockId"` // the original reward stock (stock.kml)
@@ -581,7 +582,10 @@ func (e *SpendEvent) validate() error {
 			return fmt.Errorf("step %d at position %d", step.Step, i+1)
 		case step.Value <= 0 || (i > 0 && step.Value <= e.Steps[i-1].Value):
 			return fmt.Errorf("step %d: value %d must be positive and increasing", step.Step, step.Value)
-		case step.StockID <= 0:
+		case step.TCCash < 0 || (step.TCCash > 0 && (step.StockID != 0 || step.TCCash != reward.Count ||
+			reward.Category != 0 || reward.ItemID != 0 || reward.IconHint != "coupon")):
+			return fmt.Errorf("step %d: invalid battery prize", step.Step)
+		case step.TCCash == 0 && step.StockID <= 0:
 			return fmt.Errorf("step %d: stockId %d", step.Step, step.StockID)
 		case reward.Name == "" || reward.IconHint == "" || reward.Category < 0 || reward.ItemID < 0 ||
 			reward.Count < 1 || reward.Days < 0:

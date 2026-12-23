@@ -39,8 +39,8 @@ import { findTrackChoice } from "../resources/track-duplicates.ts";
 import { isItemRaceRoom, loadItemGameTrackSources, loadItemRaceFields } from "../item/item-race-map.ts";
 import { loadItemRacePresenter } from "../item/item-race-presenter.ts"; // item-mode(fx)
 import { loadHazardTraps } from "../item/hazard-traps.ts"; // speed hazard traps
-import { itemRaceVehicleSpec } from "../physics/item-race-tuning.ts"; // item-mode(p3p)
 import { refreshVehicleDisplaySettings } from "../resources/vehicle-display-settings.ts";
+import { itemRaceVehicleSpec } from "../physics/item-race-tuning.ts"; // item-mode(p3p)
 import { cityTrackChoice, isCityRace } from "../city/city-track.ts"; // city
 import { KartAudioRuntime, loadKartAudio, decodeMotorAudio, parseRoadSoundConfig } from "../vehicle/kart-audio-runtime.ts";
 import { loadCharacterAsset } from "../vehicle/load-character-asset.ts";
@@ -796,7 +796,7 @@ function D10(n) {
           ),
           i = n.files.filter(
             (r) =>
-              r.sourceName === "character_.rho" && r.name === "costumeSet.bml",
+              ["character_.rho", "season_costumes.rho"].includes(r.sourceName) && r.name === "costumeSet.bml",
           );
         if (t.length !== 1 || i.length !== 1)
           throw new Error(
@@ -5752,21 +5752,12 @@ function a40(n) {
 function h6(n, e, t, body) {
   const pc = finalizePcVehicleSpeed(n, e, t);
   if (pc) return pc;
-  const i = r7(e, t),
-    r = i.fields,
-    s = k20,
-    o = { ...n };
+  const i = r7(e, t), r = i.fields, s = k20, o = { ...n };
   for (const a of c40) {
-    if (a === "driftMaxGauge" && i.driftMaxGaugeFromSpeedTypeOnly) {
-      o.driftMaxGauge = Lo;
-      continue;
-    }
-    if ((a === "normalBoosterTime" || a === "teamBoosterTime") && r[a] === qn) {
-      o[a] = qn;
-      continue;
-    }
+    if (a === "driftMaxGauge" && i.driftMaxGaugeFromSpeedTypeOnly) { o.driftMaxGauge = Lo; continue; }
+    if ((a === "normalBoosterTime" || a === "teamBoosterTime") && r[a] === qn) { o[a] = qn; continue; }
     const c = r[a] - s[a];
-    c !== 0 && (o[a] = Math.fround(o[a] + c));
+    if (c !== 0) o[a] = Math.fround(o[a] + c);
   }
   return body ? speedLevelStartForces(o, body, e, t) : o;
 }

@@ -15,7 +15,7 @@
     {"id":12,"order":2,"rank":2},
     {"id":13,"order":1,"rank":3}
   ],
-  "generatedFrom": "client/tools/export-club-data.mjs over mirror/p3553 revision bf1abbedd946ee683299bf55be2e3f8f2837a1801544a106affff5685c3d42a9: etc_/clubMark/clubMark@cn.xml (marks) and etc_/clubMark/clubFrame/clubFrame@cn.xml (frames). Do not edit by hand.",
+  "generatedFrom": "client/tools/export-club-data.mjs over mirror/p3553 revision 8f099149d1f45280b2fc7322496a051a4fd1034d105449972adaa1879c253afd: etc_/clubMark/clubMark@cn.xml (marks) and etc_/clubMark/clubFrame/clubFrame@cn.xml (frames). Do not edit by hand.",
   "marks": [
     {"id":1,"level":5,"order":13},
     {"id":2,"level":5,"order":12},
@@ -509,7 +509,27 @@
     {"id":506,"level":5,"order":106},
     {"id":507,"level":5,"order":105},
     {"id":508,"level":5,"order":104},
-    {"id":509,"level":5,"order":103}
+    {"id":509,"level":5,"order":103},
+    {"id":510,"level":1,"order":81},
+    {"id":511,"level":1,"order":80},
+    {"id":512,"level":1,"order":79},
+    {"id":513,"level":1,"order":78},
+    {"id":514,"level":1,"order":77},
+    {"id":515,"level":2,"order":108},
+    {"id":516,"level":2,"order":107},
+    {"id":517,"level":2,"order":106},
+    {"id":518,"level":2,"order":105},
+    {"id":519,"level":3,"order":130},
+    {"id":520,"level":3,"order":129},
+    {"id":521,"level":3,"order":128},
+    {"id":522,"level":3,"order":127},
+    {"id":523,"level":4,"order":114},
+    {"id":524,"level":4,"order":113},
+    {"id":525,"level":4,"order":112},
+    {"id":526,"level":4,"order":111},
+    {"id":527,"level":5,"order":109},
+    {"id":528,"level":5,"order":108},
+    {"id":529,"level":5,"order":107}
   ],
-  "version": "9aceb0bf4d10c1563a8bf94f24c2a9ddc560af07891ded3f905f9b6093c83e10"
+  "version": "3655c43792cc6439ff017cf3d9c6c63323bbcfba4db6e2cb14db723a307c5996"
 }

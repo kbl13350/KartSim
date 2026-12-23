@@ -30,12 +30,12 @@ func TestEmbeddedDictionary(t *testing.T) {
 			t.Errorf("kart %d missing grade or out of display order", id)
 		}
 	}
-	// 2026-10-01 06:00 Beijing lists balloon 1490.
-	const before, after = int64(1790805600000 - 1), int64(1790805600000)
-	if d.Listed(9, 1490, before) || !d.Listed(9, 1490, after) || d.Listed(9, 99999, after) {
-		t.Fatal("balloon 1490 embargo")
+	// 2026-12-17 06:00 Beijing lists balloon 1509.
+	const before, after = int64(1797458400000 - 1), int64(1797458400000)
+	if d.Listed(9, 1509, before) || !d.Listed(9, 1509, after) || d.Listed(9, 99999, after) {
+		t.Fatal("balloon 1509 embargo")
 	}
-	if d.Size(after) != 3689 || d.Size(before) != 3688 || d.Size(0) != 3698-21 {
+	if d.Size(after) != 3747-7 || d.Size(before) != 3747-25 || d.Size(0) != 3747-25 {
 		t.Fatalf("sizes %d %d %d", d.Size(after), d.Size(before), d.Size(0))
 	}
 	// New releases on Dec 17, 24 and 31, 2026 at 06:00 Beijing time.
@@ -47,12 +47,13 @@ func TestEmbeddedDictionary(t *testing.T) {
 			t.Errorf("kart %d embargo", id)
 		}
 	}
-	owned := map[int]map[int]bool{3: {1: true, 1638: true, 99999: true}, 9: {1490: true}, 4: {1: true}}
+	const next = int64(1798063200000)
+	owned := map[int]map[int]bool{3: {1: true, 1644: true, 99999: true}, 9: {1516: true}, 4: {1: true}}
 	collected := d.Collected(owned, after)
-	if got := collected[3]; len(got) != 2 || got[0] != 1638 || got[1] != 1 {
+	if got := collected[3]; len(got) != 2 || got[0] != 1644 || got[1] != 1 {
 		t.Fatalf("karts in display order %v", got)
 	}
-	if d.Count(owned, 0, after) != 3 || d.Count(owned, 0, before) != 2 || d.Count(owned, 3, 0) != 1 {
-		t.Fatalf("counts %d %d %d", d.Count(owned, 0, after), d.Count(owned, 0, before), d.Count(owned, 3, 0))
+	if d.Count(owned, 0, next) != 3 || d.Count(owned, 0, next-1) != 2 || d.Count(owned, 3, 0) != 1 {
+		t.Fatalf("counts %d %d %d", d.Count(owned, 0, next), d.Count(owned, 0, next-1), d.Count(owned, 3, 0))
 	}
 }

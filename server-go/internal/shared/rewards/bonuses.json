@@ -1,0 +1,4394 @@
+{
+  "source": "etc_/itemBonus@cn.xml",
+  "character": {
+    "1": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "2": {
+      "kind": "dao",
+      "mulRp1": 50,
+      "mulLucci1": 50
+    },
+    "3": {
+      "kind": "dao",
+      "mulRp1": 50,
+      "mulLucci1": 50
+    },
+    "4": {
+      "kind": "ethi",
+      "mulRpIndi": 80,
+      "mulRpTeam": 50
+    },
+    "5": {
+      "kind": "dao",
+      "mulRp1": 50,
+      "mulLucci1": 50
+    },
+    "6": {
+      "kind": "marid",
+      "mulRpIndi": 50,
+      "mulLucciIndi": 50,
+      "mulLucciTeam": 50
+    },
+    "7": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 60,
+      "mulRpTeam": 50
+    },
+    "8": {
+      "kind": "ethi",
+      "mulLucciIndi": 90,
+      "mulLucciTeam": 60
+    },
+    "9": {
+      "kind": "lodumani2",
+      "mulRp1": 300,
+      "mulLucci1": 300
+    },
+    "11": {
+      "kind": "marid",
+      "mulRpIndi": 30,
+      "mulLucciIndi": 30,
+      "mulRpTeam": 30,
+      "mulLucciTeam": 30
+    },
+    "12": {
+      "kind": "dao",
+      "mulRp1": 10,
+      "mulLucci1": 10
+    },
+    "13": {
+      "kind": "revaski",
+      "exp": [
+        0,
+        400
+      ]
+    },
+    "14": {
+      "kind": "marid",
+      "mulLucciIndi": 50,
+      "mulLucciTeam": 40
+    },
+    "15": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "16": {
+      "kind": "mos",
+      "mulRpIndi": 20,
+      "mulLucciIndi": 20,
+      "mulLucciTeam": 10
+    },
+    "17": {
+      "kind": "bazzi2",
+      "mulRpIndi": 70,
+      "mulLucciIndi": 70,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "18": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "19": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 10
+    },
+    "20": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "21": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "22": {
+      "kind": "dao",
+      "mulRp1": 80,
+      "mulLucci1": 80
+    },
+    "23": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "24": {
+      "kind": "bazzi2",
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 300
+    },
+    "25": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "26": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 100
+    },
+    "27": {
+      "kind": "wonwon2",
+      "mulRpIndi": 70,
+      "mulLucciIndi": 70,
+      "mulRpTeam": 50,
+      "mulLucciTeam": 50
+    },
+    "28": {
+      "kind": "dao",
+      "mulRp1": 30,
+      "mulLucci1": 30
+    },
+    "29": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 350,
+      "mulLucciTeam": 50
+    },
+    "30": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 350,
+      "mulLucciTeam": 50
+    },
+    "31": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 250,
+      "mulLucciTeam": 150
+    },
+    "32": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "36": {
+      "kind": "marid",
+      "mulRpIndi": 50,
+      "mulRpTeam": 50,
+      "winTeamRpMul": 50
+    },
+    "37": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "44": {
+      "kind": "wonwon2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "46": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 100
+    },
+    "47": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "48": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "49": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "50": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "51": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "52": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "53": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "54": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "55": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "57": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "58": {
+      "kind": "marid",
+      "mulRpIndi": 30,
+      "mulLucciIndi": 30,
+      "mulRpTeam": 10,
+      "mulLucciTeam": 10
+    },
+    "59": {
+      "kind": "marid",
+      "mulRpIndi": 120,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "60": {
+      "kind": "marid",
+      "mulRpIndi": 120,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "61": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 250,
+      "mulLucciTeam": 100
+    },
+    "62": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 100
+    },
+    "63": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "64": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "65": {
+      "kind": "wonwon",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "66": {
+      "kind": "wonwon2",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "67": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "68": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "69": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "71": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 250,
+      "mulLucciTeam": 250
+    },
+    "72": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 150
+    },
+    "73": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "74": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 300
+    },
+    "75": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "76": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulLucciTeam": 300
+    },
+    "77": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "78": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "79": {
+      "kind": "dao",
+      "mulRp1": 10,
+      "mulLucci1": 10
+    },
+    "80": {
+      "kind": "dao",
+      "mulRp1": 10,
+      "mulLucci1": 10
+    },
+    "81": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "82": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "83": {
+      "kind": "ethi",
+      "mulLucciIndi": 50,
+      "mulLucciTeam": 20
+    },
+    "85": {
+      "kind": "marid",
+      "mulRpIndi": 120,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "86": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 200
+    },
+    "87": {
+      "kind": "marid",
+      "mulRpIndi": 50,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "88": {
+      "kind": "ethi",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "89": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 300
+    },
+    "90": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "91": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "92": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "93": {
+      "kind": "dao",
+      "mulRp1": 30,
+      "mulLucci1": 30
+    },
+    "94": {
+      "kind": "marid",
+      "mulRpIndi": 120,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "95": {
+      "kind": "dao",
+      "mulRp1": 10,
+      "mulLucci1": 10
+    },
+    "96": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "101": {
+      "kind": "dao",
+      "mulRp1": 40,
+      "mulLucci1": 40
+    },
+    "102": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "103": {
+      "kind": "bazzi",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "104": {
+      "kind": "bazzi2",
+      "mulRpIndi": 110,
+      "mulLucciIndi": 110,
+      "mulRpTeam": 220,
+      "mulLucciTeam": 220
+    },
+    "109": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100,
+      "winTeamRpMul": 10,
+      "winTeamLucciMul": 10
+    },
+    "111": {
+      "kind": "gamania",
+      "exp": [
+        0,
+        500
+      ]
+    },
+    "113": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "114": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "115": {
+      "kind": "dao",
+      "mulRp1": 80,
+      "mulLucci1": 80
+    },
+    "118": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "119": {
+      "kind": "ethi",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 100
+    },
+    "120": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 150
+    },
+    "121": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "122": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 250
+    },
+    "125": {
+      "kind": "marid",
+      "mulRpIndi": 120,
+      "mulRpTeam": 120,
+      "winTeamRpMul": 10
+    },
+    "126": {
+      "kind": "dao",
+      "mulRp1": 80,
+      "mulLucci1": 80
+    },
+    "127": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "129": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 150
+    },
+    "131": {
+      "kind": "wonwon2",
+      "mulRpIndi": 300,
+      "mulLucciIndi": 300,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "135": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "136": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "138": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 10
+    },
+    "139": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "140": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "141": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "142": {
+      "kind": "marid",
+      "mulRpIndi": 20,
+      "mulLucciIndi": 20,
+      "mulLucciTeam": 20
+    },
+    "143": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "145": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150
+    },
+    "146": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 0,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "148": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100
+    },
+    "151": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "152": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "153": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "154": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 300
+    },
+    "155": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 10
+    },
+    "160": {
+      "kind": "wonwon2",
+      "mulRpIndi": 10,
+      "mulLucciIndi": 10,
+      "mulRpTeam": 50,
+      "mulLucciTeam": 50
+    },
+    "162": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "163": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "177": {
+      "kind": "bazzi2",
+      "mulLucciIndi": 300,
+      "mulRpTeam": 300
+    },
+    "178": {
+      "kind": "mos",
+      "mulRpIndi": 40,
+      "mulLucciIndi": 100,
+      "mulLucciTeam": 100
+    },
+    "179": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "181": {
+      "kind": "ethi",
+      "mulRpIndi": 100,
+      "mulRpTeam": 90
+    },
+    "182": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "186": {
+      "kind": "bazzi",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "187": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "188": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "189": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150
+    },
+    "190": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "191": {
+      "kind": "ethi",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 10
+    },
+    "198": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 50,
+      "mulLucciTeam": 50
+    },
+    "199": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "200": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 250,
+      "mulLucciTeam": 150
+    },
+    "201": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 10
+    },
+    "202": {
+      "kind": "lodumani2",
+      "mulRp1": 300,
+      "mulLucci1": 300
+    },
+    "203": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "204": {
+      "kind": "wonwon2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "205": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100
+    },
+    "206": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "207": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "winTeamRpMul": 10
+    },
+    "208": {
+      "kind": "dao",
+      "mulRp1": 80,
+      "mulLucci1": 80
+    },
+    "209": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "210": {
+      "kind": "dao",
+      "mulRp1": 80,
+      "mulLucci1": 80
+    },
+    "211": {
+      "kind": "wonwon2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "212": {
+      "kind": "wonwon2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "213": {
+      "kind": "shui",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 10
+    },
+    "214": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "215": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "216": {
+      "kind": "marid",
+      "mulRpIndi": 50,
+      "mulLucciIndi": 50,
+      "mulLucciTeam": 50
+    },
+    "217": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "218": {
+      "kind": "ethi",
+      "mulLucciIndi": 90,
+      "mulLucciTeam": 60
+    },
+    "220": {
+      "kind": "marid",
+      "mulLucciIndi": 50,
+      "mulLucciTeam": 40
+    },
+    "221": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "222": {
+      "kind": "marid",
+      "mulRpIndi": 120,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "223": {
+      "kind": "marid",
+      "mulRpIndi": 120,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "224": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 50
+    },
+    "225": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "226": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "227": {
+      "kind": "bazzi2",
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 300
+    },
+    "228": {
+      "kind": "marid",
+      "mulRpIndi": 120,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "229": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "230": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "232": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100
+    },
+    "234": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "235": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "236": {
+      "kind": "bazzi",
+      "mulRpIndi": 200,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "237": {
+      "kind": "marid",
+      "mulRpIndi": 50,
+      "mulRpTeam": 50,
+      "winTeamRpMul": 50
+    },
+    "238": {
+      "kind": "marid",
+      "mulLucciIndi": 100,
+      "mulLucciTeam": 100,
+      "winTeamLucciMul": 10
+    },
+    "240": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "241": {
+      "kind": "dao",
+      "mulRp1": 100,
+      "mulLucci1": 100
+    },
+    "242": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "243": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "244": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "248": {
+      "kind": "wonwon",
+      "mulRpIndi": 150,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "249": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "250": {
+      "kind": "dao",
+      "mulRp1": 100,
+      "mulLucci1": 100
+    },
+    "251": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "252": {
+      "kind": "bazzi",
+      "mulLucciIndi": 250,
+      "mulRpTeam": 300
+    },
+    "253": {
+      "kind": "bazzi",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "254": {
+      "kind": "bazzi",
+      "mulRpIndi": 200,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 100
+    },
+    "255": {
+      "kind": "bazzi",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "256": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "257": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "258": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "259": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "260": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "261": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "262": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "263": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "264": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "266": {
+      "kind": "bazzi",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "267": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 50,
+      "winTeamRpMul": 50
+    },
+    "268": {
+      "kind": "revaski",
+      "exp": [
+        0,
+        400
+      ]
+    },
+    "269": {
+      "kind": "wonwon2",
+      "mulRpIndi": 300,
+      "mulRpTeam": 200
+    },
+    "270": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 300,
+      "mulLucciTeam": 200
+    },
+    "271": {
+      "kind": "revaski",
+      "exp": [
+        0,
+        400
+      ]
+    },
+    "272": {
+      "kind": "gamania",
+      "exp": [
+        0,
+        800
+      ],
+      "lucci": [
+        0,
+        800
+      ]
+    },
+    "275": {
+      "kind": "bazzi2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "281": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "282": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 50
+    },
+    "284": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "285": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "287": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "288": {
+      "kind": "bazzi",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 200
+    },
+    "289": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "290": {
+      "kind": "dao",
+      "mulRp1": 100,
+      "mulLucci1": 100
+    },
+    "291": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "292": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "293": {
+      "kind": "marid",
+      "mulRpIndi": 50,
+      "mulRpTeam": 50,
+      "winTeamRpMul": 10
+    },
+    "294": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "297": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "298": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 300,
+      "mulLucciTeam": 200
+    },
+    "299": {
+      "kind": "bazzi",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulRpTeam": 300
+    },
+    "300": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 250,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 100
+    },
+    "301": {
+      "kind": "dao",
+      "mulRp1": 80,
+      "mulLucci1": 80
+    },
+    "302": {
+      "kind": "bazzi",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "303": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "304": {
+      "kind": "lodumani",
+      "mulRp1": 300,
+      "mulLucci1": 300
+    },
+    "305": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "306": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 10
+    },
+    "307": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 10
+    },
+    "308": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 10
+    },
+    "309": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 50,
+      "winTeamRpMul": 50
+    },
+    "310": {
+      "kind": "bazzi",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "311": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150
+    },
+    "312": {
+      "kind": "dao",
+      "mulRp1": 100,
+      "mulLucci1": 100
+    },
+    "313": {
+      "kind": "wonwon",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "314": {
+      "kind": "dao",
+      "mulRp1": 150,
+      "mulLucci1": 150
+    },
+    "315": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 250,
+      "mulRpTeam": 250
+    },
+    "316": {
+      "kind": "bazzi",
+      "mulLucciIndi": 250,
+      "mulRpTeam": 250
+    },
+    "317": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 250,
+      "mulLucciTeam": 250
+    },
+    "318": {
+      "kind": "wonwon",
+      "mulRpIndi": 150,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "319": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "320": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulRpTeam": 200,
+      "winTeamRpMul": 100
+    },
+    "321": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulLucciTeam": 100,
+      "winTeamLucciMul": 10
+    },
+    "322": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "324": {
+      "kind": "wonwon",
+      "mulRpIndi": 150,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "325": {
+      "kind": "marid",
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 300
+    },
+    "326": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 200
+    },
+    "327": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 200
+    },
+    "328": {
+      "kind": "marid",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "329": {
+      "kind": "bazzi",
+      "mulLucciIndi": 250,
+      "mulRpTeam": 150
+    },
+    "330": {
+      "kind": "marid",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200,
+      "winTeamRpMul": 100
+    },
+    "331": {
+      "kind": "dao",
+      "mulRp1": 250,
+      "mulLucci1": 250
+    },
+    "332": {
+      "kind": "bazzi",
+      "mulLucciIndi": 150,
+      "mulRpTeam": 250
+    },
+    "340": {
+      "kind": "bazzi2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "341": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "342": {
+      "kind": "dao",
+      "mulRp1": 80,
+      "mulLucci1": 80
+    },
+    "343": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 10
+    },
+    "344": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "345": {
+      "kind": "lodumani",
+      "mulRp1": 300,
+      "mulLucci1": 300
+    },
+    "346": {
+      "kind": "marid",
+      "mulRpIndi": 0,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 300
+    },
+    "347": {
+      "kind": "marid",
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 200,
+      "winTeamLucciMul": 10
+    },
+    "348": {
+      "kind": "bazzi",
+      "mulRpIndi": 200,
+      "mulRpTeam": 150
+    },
+    "349": {
+      "kind": "marid",
+      "mulRpIndi": 250,
+      "mulRpTeam": 250,
+      "winTeamRpMul": 50
+    },
+    "351": {
+      "kind": "dao",
+      "mulRp1": 200,
+      "mulLucci1": 150
+    },
+    "352": {
+      "kind": "marid",
+      "mulRpIndi": 250,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "353": {
+      "kind": "bazzi",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "354": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "355": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "winTeamLucciMul": 100
+    },
+    "357": {
+      "kind": "yeopo",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "358": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulRpTeam": 150
+    },
+    "362": {
+      "kind": "dao",
+      "mulRp1": 150,
+      "mulLucci1": 150
+    },
+    "363": {
+      "kind": "marid",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200,
+      "winTeamLucciMul": 100
+    },
+    "364": {
+      "kind": "dao",
+      "mulRp1": 150,
+      "mulLucci1": 150
+    },
+    "365": {
+      "kind": "dao",
+      "mulRp1": 150,
+      "mulLucci1": 150
+    },
+    "366": {
+      "kind": "dao",
+      "mulRp1": 90,
+      "mulLucci1": 90
+    },
+    "367": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "369": {
+      "kind": "dao",
+      "mulRp1": 200,
+      "mulLucci1": 200
+    },
+    "370": {
+      "kind": "dao",
+      "mulRp1": 250,
+      "mulLucci1": 250
+    },
+    "371": {
+      "kind": "marid",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulLucciTeam": 200
+    },
+    "372": {
+      "kind": "marid",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200,
+      "winTeamLucciMul": 10
+    },
+    "375": {
+      "kind": "dao",
+      "mulRp1": 200,
+      "mulLucci1": 150
+    },
+    "378": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulLucciTeam": 150
+    },
+    "379": {
+      "kind": "marid",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 300
+    },
+    "380": {
+      "kind": "wonwon",
+      "mulRpIndi": 300,
+      "mulLucciIndi": 300,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 300
+    },
+    "381": {
+      "kind": "marid",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "winTeamLucciMul": 100
+    },
+    "382": {
+      "kind": "wonwon2",
+      "mulRpIndi": 300,
+      "mulLucciIndi": 300,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 300
+    },
+    "383": {
+      "kind": "marid",
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 200,
+      "winTeamLucciMul": 10
+    },
+    "384": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 100,
+      "winTeamRpMul": 50
+    },
+    "385": {
+      "kind": "wonwon",
+      "mulRpIndi": 150,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "388": {
+      "kind": "ethi",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "389": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "390": {
+      "kind": "bazzi",
+      "mulRpIndi": 300,
+      "mulLucciIndi": 300,
+      "mulRpTeam": 300,
+      "mulLucciTeam": 300
+    },
+    "393": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "394": {
+      "kind": "steve",
+      "mulRpIndi": 100,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "395": {
+      "kind": "draki",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "398": {
+      "kind": "marid",
+      "mulRpIndi": 200,
+      "mulLucciTeam": 150,
+      "winTeamRpMul": 50
+    },
+    "399": {
+      "kind": "wonwon2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "400": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulRpTeam": 150,
+      "winTeamLucciMul": 50
+    },
+    "401": {
+      "kind": "marid",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150,
+      "winTeamRpMul": 10,
+      "winTeamLucciMul": 10
+    },
+    "403": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulRpTeam": 150,
+      "winTeamLucciMul": 50
+    },
+    "404": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100
+    },
+    "405": {
+      "kind": "dao",
+      "mulRp1": 100,
+      "mulLucci1": 100
+    },
+    "406": {
+      "kind": "draki",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "407": {
+      "kind": "bazzi",
+      "mulRpIndi": 250,
+      "mulRpTeam": 200
+    },
+    "408": {
+      "kind": "marid",
+      "mulLucciIndi": 100,
+      "mulLucciTeam": 150,
+      "winTeamRpMul": 50
+    },
+    "409": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 300
+    },
+    "411": {
+      "kind": "wonwon",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "413": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulRpTeam": 250,
+      "winTeamLucciMul": 100
+    },
+    "417": {
+      "kind": "bazzi",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150
+    },
+    "418": {
+      "kind": "draki",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 100
+    },
+    "419": {
+      "kind": "draki",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 10
+    },
+    "420": {
+      "kind": "ethi",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "winTeamLucciMul": 50
+    },
+    "421": {
+      "kind": "marid",
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 200,
+      "winTeamRpMul": 10
+    },
+    "422": {
+      "kind": "marid",
+      "mulRpIndi": 200,
+      "mulRpTeam": 200,
+      "winTeamLucciMul": 10
+    },
+    "424": {
+      "kind": "wonwon2",
+      "mulRpIndi": 250,
+      "mulLucciTeam": 150
+    },
+    "425": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100
+    },
+    "426": {
+      "kind": "marid",
+      "mulRpIndi": 200,
+      "mulLucciTeam": 200,
+      "winTeamRpMul": 10
+    },
+    "427": {
+      "kind": "draki",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 200
+    },
+    "428": {
+      "kind": "bazzi2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 50,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "429": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 100
+    },
+    "430": {
+      "kind": "bazzi",
+      "mulRpIndi": 250,
+      "mulLucciIndi": 250,
+      "mulLucciTeam": 250
+    },
+    "431": {
+      "kind": "dao",
+      "mulRp1": 100,
+      "mulLucci1": 100
+    },
+    "432": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "433": {
+      "kind": "wonwon2",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "434": {
+      "kind": "ethi",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100
+    },
+    "435": {
+      "kind": "bazzi",
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "436": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 100,
+      "mulLucciTeam": 100
+    },
+    "437": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulLucciTeam": 200,
+      "winTeamLucciMul": 50
+    },
+    "438": {
+      "kind": "marid",
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 100,
+      "winTeamRpMul": 50
+    },
+    "439": {
+      "kind": "draki",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 100
+    },
+    "445": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 100,
+      "mulLucciTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "446": {
+      "kind": "ethi",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 80
+    },
+    "447": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "448": {
+      "kind": "bazzi",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "winTeamLucciMul": 50
+    },
+    "449": {
+      "kind": "yeopo",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "450": {
+      "kind": "ethi",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "winTeamLucciMul": 50
+    },
+    "451": {
+      "kind": "wonwon2",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100
+    },
+    "452": {
+      "kind": "dao",
+      "mulRp1": 150,
+      "mulLucci1": 70
+    },
+    "453": {
+      "kind": "bazzi",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 250
+    },
+    "454": {
+      "kind": "dao",
+      "mulLucci1": 200
+    },
+    "455": {
+      "kind": "draki",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100
+    },
+    "457": {
+      "kind": "wonwon2",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "458": {
+      "kind": "dao",
+      "mulRp1": 150,
+      "mulLucci1": 100,
+      "winTeamLucciMul": 10
+    },
+    "459": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 10
+    },
+    "460": {
+      "kind": "ethi",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "461": {
+      "kind": "mos",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 60,
+      "mulRpTeam": 150
+    },
+    "462": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulLucciTeam": 200
+    },
+    "463": {
+      "kind": "wonwon",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 50
+    },
+    "464": {
+      "kind": "draki",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "465": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "466": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulLucciTeam": 100,
+      "winTeamRpMul": 50
+    },
+    "468": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "469": {
+      "kind": "ethi",
+      "mulRpIndi": 150,
+      "mulLucciTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "470": {
+      "kind": "bazzi",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200
+    },
+    "471": {
+      "kind": "wonwon",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 200,
+      "winTeamRpMul": 50
+    },
+    "472": {
+      "kind": "steve",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200,
+      "winTeamLucciMul": 50
+    },
+    "473": {
+      "kind": "draki",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100
+    },
+    "474": {
+      "kind": "marid",
+      "mulLucciIndi": 100,
+      "mulRpTeam": 150,
+      "winTeamRpMul": 50
+    },
+    "475": {
+      "kind": "bazzi2",
+      "mulRpIndi": 200,
+      "mulRpTeam": 150
+    },
+    "476": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulRpTeam": 150,
+      "mulLucciTeam": 150
+    },
+    "477": {
+      "kind": "draki",
+      "mulLucciIndi": 300,
+      "mulLucciTeam": 150,
+      "winTeamLucciMul": 10
+    },
+    "478": {
+      "kind": "dao",
+      "mulRp1": 100,
+      "mulLucci1": 150,
+      "winTeamRpMul": 10
+    },
+    "479": {
+      "kind": "marid",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100
+    },
+    "480": {
+      "kind": "wonwon2",
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "481": {
+      "kind": "mos",
+      "mulRpIndi": 60,
+      "mulLucciIndi": 100,
+      "mulLucciTeam": 100
+    },
+    "482": {
+      "kind": "draki",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulLucciTeam": 200
+    },
+    "483": {
+      "kind": "steve",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 200,
+      "winTeamRpMul": 50
+    },
+    "484": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "485": {
+      "kind": "ethi",
+      "mulLucciIndi": 150,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 50
+    },
+    "490": {
+      "kind": "dao",
+      "mulRp1": 100,
+      "mulLucci1": 100
+    },
+    "491": {
+      "kind": "marid",
+      "mulRpIndi": 200,
+      "mulRpTeam": 100,
+      "winTeamRpMul": 50
+    },
+    "492": {
+      "kind": "bazzi",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 200,
+      "winTeamRpMul": 50
+    },
+    "493": {
+      "kind": "mos",
+      "mulRpIndi": 150,
+      "mulLucciIndi": 150,
+      "mulRpTeam": 150
+    },
+    "494": {
+      "kind": "dao",
+      "mulRp1": 150,
+      "mulLucci1": 100,
+      "winTeamLucciMul": 10
+    },
+    "495": {
+      "kind": "bazzi2",
+      "mulLucciIndi": 300,
+      "mulRpTeam": 150
+    },
+    "496": {
+      "kind": "wonwon",
+      "mulRpIndi": 200,
+      "mulRpTeam": 250,
+      "mulLucciTeam": 250,
+      "winTeamLucciMul": 10
+    },
+    "497": {
+      "kind": "bazzi",
+      "mulRpIndi": 200,
+      "mulLucciTeam": 200,
+      "winTeamLucciMul": 20
+    },
+    "498": {
+      "kind": "bazzi",
+      "mulLucciIndi": 200,
+      "mulRpTeam": 100,
+      "mulLucciTeam": 300
+    },
+    "499": {
+      "kind": "ethi",
+      "mulRpIndi": 100,
+      "mulLucciIndi": 100,
+      "mulRpTeam": 100,
+      "winTeamLucciMul": 50
+    },
+    "500": {
+      "kind": "draki",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulLucciTeam": 200
+    },
+    "501": {
+      "kind": "dao",
+      "mulRp1": 150,
+      "mulLucci1": 150
+    },
+    "502": {
+      "kind": "mos",
+      "mulRpIndi": 50,
+      "mulLucciIndi": 100,
+      "mulLucciTeam": 100
+    },
+    "503": {
+      "kind": "bazzi2",
+      "mulLucciIndi": 300,
+      "mulLucciTeam": 150
+    },
+    "504": {
+      "kind": "steve",
+      "mulRpIndi": 100,
+      "mulRpTeam": 200,
+      "mulLucciTeam": 200
+    },
+    "505": {
+      "kind": "ethi",
+      "mulRpIndi": 200,
+      "mulLucciIndi": 200,
+      "mulRpTeam": 100
+    }
+  },
+  "pet": {
+    "5": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "6": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "13": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "14": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "15": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "16": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "17": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "18": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "19": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "20": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "21": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "22": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "23": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "24": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "25": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "26": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "27": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "28": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "29": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "30": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "31": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "32": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "33": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "34": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "35": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "37": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "38": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "39": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "41": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "42": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "43": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "44": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "45": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "46": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "47": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "48": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "49": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "50": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "51": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "52": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "53": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "54": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "55": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "56": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "57": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "58": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "59": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "60": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "61": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "62": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "63": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "64": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "65": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "66": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "67": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "68": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "69": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "70": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "72": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "74": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "75": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "76": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "77": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "78": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "79": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "80": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "81": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "82": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "83": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "84": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "85": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "86": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "87": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "88": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "89": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "90": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "91": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "93": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "95": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "97": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "98": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "99": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "100": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "101": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "102": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "103": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "104": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "105": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "107": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "108": {
+      "exp": [
+        0,
+        300
+      ]
+    },
+    "109": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "110": {
+      "lucci": [
+        0,
+        500
+      ]
+    },
+    "111": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "112": {
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "113": {
+      "exp": [
+        0,
+        300
+      ],
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "114": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "115": {
+      "exp": [
+        0,
+        300
+      ],
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "116": {
+      "exp": [
+        0,
+        300
+      ]
+    },
+    "117": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "118": {
+      "exp": [
+        0,
+        300
+      ]
+    },
+    "119": {
+      "exp": [
+        0,
+        400
+      ]
+    },
+    "120": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "121": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "122": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "124": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "125": {
+      "exp": [
+        0,
+        300
+      ]
+    },
+    "126": {
+      "exp": [
+        0,
+        300
+      ]
+    },
+    "127": {
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "128": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "129": {
+      "exp": [
+        0,
+        300
+      ]
+    },
+    "130": {
+      "exp": [
+        0,
+        500
+      ]
+    },
+    "131": {
+      "exp": [
+        0,
+        300
+      ],
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "132": {
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "133": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "134": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "135": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "137": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "138": {
+      "exp": [
+        0,
+        300
+      ],
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "139": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "140": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "141": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "142": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "143": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "144": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "145": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "146": {
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "147": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "148": {
+      "exp": [
+        0,
+        500
+      ]
+    },
+    "149": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "150": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "152": {
+      "exp": [
+        0,
+        300
+      ]
+    },
+    "153": {
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "154": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "155": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "157": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "158": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "159": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "160": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "161": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "162": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "163": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "164": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "165": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "167": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "168": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "169": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "170": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "171": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "172": {
+      "lucci": [
+        0,
+        300
+      ]
+    },
+    "173": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "174": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "175": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "176": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "177": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "178": {
+      "exp": [
+        0,
+        300
+      ]
+    },
+    "179": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "180": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "181": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "182": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "183": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "184": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "185": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "186": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "187": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "188": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "189": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "190": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "191": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "192": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "193": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "194": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "195": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "196": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "197": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "198": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "199": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "200": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "201": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "202": {
+      "exp": [
+        0,
+        200
+      ],
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "30000": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "30002": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "30003": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "30004": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "30005": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "30006": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "30007": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "30008": {
+      "exp": [
+        0,
+        200
+      ]
+    }
+  },
+  "flyingPet": {
+    "1": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "2": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "3": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "4": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "5": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "6": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "7": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "8": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "9": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "10": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "11": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "12": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "13": {
+      "exp": [
+        0,
+        100
+      ],
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "14": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "15": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "16": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "17": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "18": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "25": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "26": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "27": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "28": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "29": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "30": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "31": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "32": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "33": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "34": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "35": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "36": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "37": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "38": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "39": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "40": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "41": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "42": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "43": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "44": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "45": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "46": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "47": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "48": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "49": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "50": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "51": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "52": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "53": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "54": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "56": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "57": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "58": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "60": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "61": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "62": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "63": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "64": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "65": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "66": {
+      "lucci": [
+        0,
+        200
+      ]
+    },
+    "67": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "69": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "71": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "72": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "73": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "74": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "75": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "77": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "78": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "79": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "80": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "81": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "82": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "83": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "84": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "85": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "86": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "87": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "88": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "89": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "90": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "91": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "92": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "93": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "94": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "95": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "96": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "97": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "98": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "99": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "100": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "101": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "102": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "103": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "104": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "105": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "106": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "107": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "108": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "109": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "110": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "111": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "112": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "113": {
+      "exp": [
+        10,
+        100
+      ],
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "114": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "115": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "116": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "117": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "118": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "119": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "120": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "121": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "122": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "123": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "124": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "125": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "126": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "127": {
+      "lucci": [
+        10,
+        100
+      ]
+    },
+    "128": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "129": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "130": {
+      "exp": [
+        0,
+        200
+      ]
+    },
+    "131": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "132": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "133": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "134": {
+      "lucci": [
+        0,
+        100
+      ]
+    },
+    "135": {
+      "exp": [
+        0,
+        100
+      ]
+    },
+    "136": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "137": {
+      "exp": [
+        10,
+        100
+      ]
+    },
+    "138": {
+      "exp": [
+        0,
+        100
+      ]
+    }
+  }
+}

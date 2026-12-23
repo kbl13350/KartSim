@@ -22,7 +22,7 @@ export function decodeMountTree(input) {
   return decodeBinaryXml(body);
 }
 
-function encodeBml(node) {
+export function encodeBml(node) {
   const chunks = [];
   const uint = value => { const b = Buffer.alloc(4); b.writeUInt32LE(value); chunks.push(b); };
   const string = value => { const b = Buffer.from(value ?? '', 'utf16le'); uint(b.length / 2); chunks.push(b); };

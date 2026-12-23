@@ -1575,31 +1575,11 @@ const cB = Array.from({ length: 6 }, () => ({
   constant: 0,
 }));
 
-function lB(n) {
-  return cameraCullingPlanes(n);
-}
+function lB(camera) { return cameraCullingPlanes(camera); }
 
-function si(n, e, t, i, r, s, o, a) {
-  const c = x2(Math.sqrt(lb(e, t, i, e, t, i))),
-    l = c === 0 ? 1 : x2(e / c),
-    u = c === 0 ? 1 : x2(t / c),
-    h = c === 0 ? 1 : x2(i / c),
-    d = cB[n],
-    f = P5(l, u, h, a[0], a[4], a[8], 0),
-    p = P5(l, u, h, a[1], a[5], a[9], 0),
-    v = P5(l, u, h, a[2], a[6], a[10], 0),
-    w = P5(r, s, o, a[0], a[4], a[8], a[12]),
-    g = P5(r, s, o, a[1], a[5], a[9], a[13]),
-    y = P5(r, s, o, a[2], a[6], a[10], a[14]);
-  ((d.normal[0] = f),
-    (d.normal[1] = p),
-    (d.normal[2] = v),
-    (d.constant = x2(-lb(f, p, v, w, g, y))));
-}
 
-function lb(n, e, t, i, r, s) {
-  return x2(x2(x2(n * i) + x2(e * r)) + x2(t * s));
-}
+
+
 
 function bq(n) {
   return (Dl.setFloat32(0, n, !0), Dl.getInt32(0, !0));

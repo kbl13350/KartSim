@@ -70,12 +70,12 @@ export function parseItemTable(root) {
 }
 
 /**
- * lottery.xml: every <lottery id> with its reward list (one rewardList: the
+ * lottery.xml: every <lottery id> with its reward list (one or more rewardLists: the
  * sets drawn, one reward from each) and the reward sets they reference.
  * Lotteries whose id is not a category-24 item in item.kml cannot be owned
  * and are skipped with a warning.
  */
-export function lotteryRows(root, { items, stocks, problem, warn }) {
+export function lotteryRows(root, { items, stocks, problem, warn, limitedRoot }) {
   if (root.name !== "lotteryTable") throw new Error(`lottery.xml root is ${root.name}`);
   const lotteries = [];
   const sets = new Map();
@@ -110,17 +110,37 @@ export function lotteryRows(root, { items, stocks, problem, warn }) {
       sets.set(id, rewards);
     }
     const lists = node.children.filter(child => child.name === "rewardList");
-    if (lists.length !== 1) { problem(`${label}: ${lists.length} rewardLists, expected 1`); continue; }
-    const period = lotteryPeriod(attr(lists[0], "period"));
-    if (!period) problem(`${label}: period ${attr(lists[0], "period")}`);
-    const refs = (attr(lists[0], "refRewardSetId") ?? "").split(",").map(part => positiveInt(part));
-    if (refs.length === 0 || refs.some(ref => ref === undefined)) {
-      problem(`${label}: refRewardSetId ${attr(lists[0], "refRewardSetId")}`);
-      continue;
+    if (!lists.length) { problem('No draw periods for '+label); continue; }
+    const windows = lists.map(list=>{
+      const raw=attr(list,"period");
+      const window=lotteryPeriod(raw);
+      if(!window) throw new Error("Invalid period "+label+" "+raw);
+      window.sets=(attr(list,"refRewardSetId")??"").split(",").map(v=>positiveInt(v));
+      if(window.sets.some(ref=>!ref))throw new Error("Invalid draw set "+label);
+      const limitedId=positiveInt(attr(list,"refLimitedLotteryId"));
+      if(limitedId) {
+        const table=limitedRoot?.children.find(row=>row.name==="limitedLottery" && positiveInt(attr(row,"id"))===limitedId);
+        const limited=table?.children.find(row=>row.name==="rewardList" && attr(row,"period")===raw);
+        const set=limited && table.children.find(row=>row.name==="rewardSet" && attr(row,"id")===attr(limited,"refRewardSetId"));
+        if(!set)throw new Error("Unresolved limited set "+label+" "+raw);
+        window.limited=set.children.filter(row=>row.name==="reward").map(r=>{
+          const stockId=positiveInt(attr(r,"stockId")), weight=positiveInt(attr(r,"prob")), count=positiveInt(attr(r,"count"));
+          if(!stocks.get(stockId)?.items.length||!weight||!count) throw new Error("Invalid limited prize "+stockId);
+          return {stockId,weight,count};
+        });
+        if(!window.limited.length || window.limited.reduce((n,r)=>n+r.weight,0)>10000) throw new Error("Invalid odds "+label);
+      }
+      return window;
+    }).sort((a,b)=>(a.start??"").localeCompare(b.start??""));
+    for(let i=1;i<windows.length;i++) {
+      if(!windows[i-1].end || !windows[i].start || windows[i-1].end>=windows[i].start)
+        throw new Error("Overlapping lottery periods "+label);
     }
+    const refs=windows[0].sets, period={start:windows[0].start,end:windows.at(-1).end};
     const item = items.get(`${LOTTERY_CATEGORY}:${itemId}`);
     if (!item) { warn(`${label} is not a category-${LOTTERY_CATEGORY} item; skipped`); continue; }
     const row = { itemId, name: item.name || (attr(node, "dialogCaption") ?? "").trim(), sets: refs };
+    if (windows.length > 1 || windows[0].limited || [1061,1062,1201,1226,1230,1253,1254,1255,1256,1258].includes(itemId)) row.windows=windows;
     if (!row.name) problem(`${label}: no name`);
     const caption = (attr(node, "dialogCaption") ?? "").trim();
     if (caption && caption !== row.name) row.caption = caption;
@@ -143,11 +163,11 @@ export function lotteryRows(root, { items, stocks, problem, warn }) {
       if (!items.has(`${LOTTERY_CATEGORY}:${key}`)) problem(`${label}: key item ${key} is not in item.kml`);
       row.key = key;
     }
-    for (const ref of refs) usedSets.add(ref);
+    for (const window of windows) for (const ref of window.sets) usedSets.add(ref);
     lotteries.push(row);
   }
   for (const lottery of lotteries)
-    for (const ref of lottery.sets)
+    for (const ref of lottery.windows?.flatMap(w=>w.sets) ?? lottery.sets)
       if (!sets.has(ref)) problem(`lottery ${lottery.itemId}: rewardSet ${ref} is not defined`);
   const rewardSets = [...sets].filter(([id]) => usedSets.has(id)).sort(([a], [b]) => a - b)
     .map(([id, rewards]) => {

@@ -208,8 +208,8 @@ func TestExpeditionBoxes(t *testing.T) {
 		t.Fatalf("names %q %q", d.Name(24, 1228), d.Name(34, 879))
 	}
 	ruby, _ := d.Lottery(1007)
-	if after := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli(); d.Rewards(ruby, after) != nil {
-		t.Fatal("the ruby box opens after its period")
+	if after := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli(); d.Rewards(ruby, after) == nil {
+		t.Fatal("the updated ruby box should have an open end")
 	}
 }
 

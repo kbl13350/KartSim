@@ -244,22 +244,33 @@ func (a *API) timeAttackMissions(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *API) missionsAnswer(w http.ResponseWriter, r *http.Request, account store.Account, trackID string) error {
-	duel, _ := a.missions.ActiveDuel(a.now())
+	now := a.now()
 	goals := a.missions.Goals(trackID)
-	view, err := a.store.TimeAttackMissions(r.Context(), account.ID, trackID, goals, duel)
+	view, err := a.store.TimeAttackMissions(r.Context(), account.ID, trackID, goals, nil)
 	if err != nil {
 		return err
 	}
-	var duelView store.TimeAttackMissionsView
-	if duel != nil && duel.TrackID != trackID {
-		if duelView, err = a.store.TimeAttackMissions(r.Context(), account.ID, duel.TrackID, nil, duel); err != nil {
+	// Events can start together. Keep the single-duel field for older clients.
+	var selected *duelJSON
+	duels := make([]*duelJSON, 0)
+	for i := range a.missions.Duels {
+		event := &a.missions.Duels[i]
+		if !event.Active(now) {
+			continue
+		}
+		dv, err := a.store.TimeAttackMissions(r.Context(), account.ID, event.TrackID, nil, event)
+		if err != nil {
 			return err
 		}
-	} else {
-		duelView = view
+		item := a.duelJSON(event, dv.Duel)
+		duels = append(duels, item)
+		if selected == nil || (event.TrackID == trackID && selected.TrackID != trackID) ||
+			((event.TrackID == trackID) == (selected.TrackID == trackID) && item.From > selected.From) {
+			selected = item
+		}
 	}
 	return writeJSON(w, http.StatusOK, map[string]any{
-		"trackId": trackID, "goals": a.goalsJSON(view.Goals), "duel": a.duelJSON(duel, duelView.Duel),
+		"trackId": trackID, "goals": a.goalsJSON(view.Goals), "duel": selected, "duels": duels,
 		"recordGoalMs": a.missions.RecordGoalMs(trackID),
 	})
 }

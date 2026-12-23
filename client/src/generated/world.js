@@ -4133,9 +4133,7 @@ function fa0(n) {
   return s < 65536 ? s + 65536 : s;
 }
 
-function nT(n, e) {
-  return duplicateAwareFavoriteTrackIds(n, e, IP);
-}
+function nT(favorites, tracks) { return duplicateAwareFavoriteTrackIds(favorites, tracks, IP); }
 
 const C4 = "国服",
   Qd = ["国服", "国服复古", "韩服复古"],

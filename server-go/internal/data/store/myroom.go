@@ -150,6 +150,18 @@ func careerFacts(ctx context.Context, q rowsQueryer, accountID string, now int64
 	}); err != nil {
 		return f, err
 	}
+	// The first goal set counts finishes. Its fifth milestone is 5 laps of
+	// the complete course, independent of when the rider claims the prize.
+	if err := each("SELECT track_id FROM timeattack_missions WHERE account_id = ? AND mission = 'goal:0' AND value >= 5", func(rows *sql.Rows) error {
+		var track string
+		if err := rows.Scan(&track); err != nil {
+			return err
+		}
+		f.PracticedTracks = append(f.PracticedTracks, track)
+		return nil
+	}); err != nil {
+		return f, err
+	}
 	if err := each("SELECT career_id, completed_at FROM account_careers WHERE account_id = ?", func(rows *sql.Rows) error {
 		var id int
 		var at int64
@@ -242,6 +254,16 @@ func (s *Store) CompleteCareer(ctx context.Context, data *career.Data, accountID
 		if _, err := tx.ExecContext(ctx, `INSERT INTO account_careers(account_id, career_id, completed_at)
 			VALUES(?, ?, ?)`, accountID, careerID, now); err != nil {
 			return err
+		}
+		if c.Stock > 0 {
+			entries := make([]RewardBoxEntry, 0, len(c.Reward.Items))
+			for _, item := range c.Reward.Items {
+				entries = append(entries, RewardBoxEntry{Source: "career", Message: "生涯成就奖励", Name: c.Reward.Name,
+					Category: item.Category, ItemID: item.ItemID, Count: item.Count, Days: item.Days})
+			}
+			if err := addRewardBox(ctx, tx, accountID, entries, now); err != nil {
+				return err
+			}
 		}
 		result.Point = c.Point
 		if c.Emblem != 0 {

@@ -487,12 +487,15 @@ const itemWorldRaceAssetPatches = [
 // 冰河圣诞版 (src/resources/xmas-theme.ts): the local racer's classic
 // dashboard takes the Christmas skin on a Christmas model.
 const xmasRaceAssetPatches = [
+  ["    l = r.classicHud ?? !1,", "    l = r.classicHud ?? !1,\n    xmasHudOption = r.xmasHud === !0, // 设置：冰河赛道使用圣诞节码表与道具栏"],
+  ["      anonymous: c,\n      competition: u.competition,",
+    "      anonymous: c,\n      xmasHud: xmasHudOption && C.data.xmas === !0,\n      competition: u.competition,"],
   [`          !z,
           z && l,
         );`,
     `          !z,
           z && l,
-          C.data.xmas === !0,
+          xmasHudOption && C.data.xmas === !0,
         );`],
 ];
 function applyItemWorldPatches(text, patches) {
@@ -5893,6 +5896,18 @@ async function writeIfChanged(filename, contents) {
   contents = localizeGeneratedModule(filename, contents);
   contents = applyBraveCompatibility(filename, contents);
   contents = applyDeathmatchCompatibility(filename, contents);
+  if (filename === "vehicle.js") {
+    contents = contents.replace('r.sourceName === "character_.rho" && r.name === "costumeSet.bml"',
+      '["character_.rho", "season_costumes.rho"].includes(r.sourceName) && r.name === "costumeSet.bml"');
+  }
+  if (filename === "world.js" && !contents.includes("xmasHud: !1,")) {
+    contents = contents.replace(/^( +)classicHud: !1,$/gm, "$&\n$1xmasHud: !1,")
+      .replace('    "classicHud",', '    "classicHud",\n    "xmasHud",');
+  }
+  if (filename === "library.js") {
+    contents = contents.replace("经典仪表包未安装或读取失败，请关闭此设置后重试。",
+      "经典仪表包未安装或读取失败，请在设置里关闭经典码表与圣诞节码表后重试。");
+  }
   if (filename === "ui.js") {
     contents = contents.replace("loadTrackPickerWindowAssets, loadTrackCard }",
       "loadTrackPickerWindowAssets, loadTrackCard, loadSelectableTrackCard, trackPickerImageOwner }")

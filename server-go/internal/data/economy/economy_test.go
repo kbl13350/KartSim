@@ -710,7 +710,7 @@ func TestShopLayout(t *testing.T) {
 	character, _ := catalog.ShopTab("character")
 	if recommend.Name != "推荐" || recommend.DefaultSubTab != "new" || recommend.AllSubTab != "" ||
 		kartBody.AllSubTab != "全部" || character.AllSubTab != "" || len(character.CardItems) == 0 ||
-		character.CardItems[0] != "1:25" {
+		character.CardItems[0] != "1:1" || len(recommend.SubTabs[0].CardItems) != 18 {
 		t.Fatalf("推荐 %+v, 卡丁车 %+v, 角色 %+v", recommend, kartBody, character)
 	}
 
@@ -781,13 +781,11 @@ func TestShopLayout(t *testing.T) {
 		!slices.Equal(couple.ShopSubCategories, []string{"balloon", "couple"}) || !couple.InShopSubCategory("balloon") {
 		t.Errorf("9:1483 = %+v", couple)
 	}
-	// SVIP通行证手杖: 9折 (400 -> 360) and 限购 1 on every 推荐 page.
+	// The old pass promotion has ended. Standalone purchases use current stock.
 	svip := item(16, 364)
 	shown := svip.DisplayOffer()
-	if svip.ShopSubCategory != "etc" || !slices.Equal(svip.Recommend, []string{"new", "hotItem", "event"}) ||
-		!slices.Equal(svip.Marks, []string{MarkDiscount, MarkLimited}) || shown.OfferID != "s26914" ||
-		shown.Price != 360 || shown.OriginalPrice != 400 || shown.DiscountPercent != 10 || shown.DiscountLabel != "9折" ||
-		!shown.Limited || shown.BuyLimit != 1 {
+	if svip.ShopSubCategory != "etc" || len(svip.Recommend) != 0 || len(svip.Marks) != 0 ||
+		shown.OfferID != "s26595" || shown.Price != 200 || shown.Days != 7 || shown.Limited {
 		t.Errorf("16:364 = %+v, shown %+v", svip, shown)
 	}
 	if dao := item(1, 2); !slices.Equal(dao.Recommend, []string{"hotItem"}) || !slices.Equal(dao.Marks, []string{MarkHot}) ||
@@ -807,7 +805,7 @@ func TestEmbeddedEvents(t *testing.T) {
 	if again, err := DefaultEvents(); err != nil || again != events {
 		t.Fatalf("DefaultEvents %p %v, Load used %p", again, err, events)
 	}
-	if len(events.TCCashEvents) != 1 {
+	if len(events.TCCashEvents) != 2 || events.TCCashEvents[1].Steps[0].TCCash != 100 {
 		t.Fatalf("events %+v", events.TCCashEvents)
 	}
 	event := &events.TCCashEvents[0]

@@ -1,3 +1,4 @@
+import { isRoomContainer } from "./my-room-catalog";
 import { tr } from "../i18n/locale";
 import {
   Box3, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
@@ -27,7 +28,7 @@ export interface MyRoomSceneLibrary extends MyRoomResourceLibrary {
 
 export interface MyRoomSceneAssets { track: RoomFile; skydome: RoomFile }
 
-/** Keep model and sky in the same original myRoom.rho room folder. */
+/** Keep model and sky in the same room folder. */
 export function findMyRoomSceneAssets(library: MyRoomResourceLibrary,
   environment: MyRoomEnvironment): MyRoomSceneAssets {
   if (!/^[A-Za-z0-9_]+$/.test(environment.resourceName)) {
@@ -36,7 +37,7 @@ export function findMyRoomSceneAssets(library: MyRoomResourceLibrary,
   const find = (name: string): RoomFile => {
     const suffix = `/${environment.resourceName}/${name}`.toLowerCase();
     const matches = library.files.filter(file =>
-      file.sourceName.toLowerCase() === "myroom.rho" &&
+      isRoomContainer(file.sourceName) &&
       file.virtualPath.toLowerCase().endsWith(suffix));
     if (matches.length !== 1) {
       throw new Error(`${environment.title} 缺少唯一的原版 ${name} 资源。`);

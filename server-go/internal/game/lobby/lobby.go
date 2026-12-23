@@ -193,25 +193,25 @@ func (c *Client) emitSnapshot(roomID string, payload []byte) {
 
 // Lobby owns every room on this node.
 type Lobby struct {
-	nodeID      string
-	clock       Clock
-	wall        func() time.Time
-	presence    Presence
-	tickets     Tickets
-	recorder    Recorder
-	ownership   Ownership
-	allowGuests bool
-	maxPlayers  int
-	maxRooms    int
-	busy        func() bool
-	rates       func() rewards.Rates
-	raceBonus   func() contract.CurrencyAmounts
+	nodeID       string
+	clock        Clock
+	wall         func() time.Time
+	presence     Presence
+	tickets      Tickets
+	recorder     Recorder
+	ownership    Ownership
+	allowGuests  bool
+	maxPlayers   int
+	maxRooms     int
+	busy         func() bool
+	rates        func() rewards.Rates
+	raceBonus    func() contract.CurrencyAmounts
 	trackEnabled func(trackID string) bool
-	customItem  func(trackID string) bool
-	log         *slog.Logger
-	items       *itemmode.Data
-	itemRandom  func() itemmode.Random
-	itemTests   bool
+	customItem   func(trackID string) bool
+	log          *slog.Logger
+	items        *itemmode.Data
+	itemRandom   func() itemmode.Random
+	itemTests    bool
 	// itemChangers gives every item racer unlimited changers
 	// (KART_ITEM_CHANGERS=infinite).
 	itemChangers bool
@@ -2278,9 +2278,14 @@ func (l *Lobby) setRewards(r *room, in rewards.RaceInput, excluded []string) {
 	// of the latest heartbeat.
 	rc.rates = l.rates()
 	bonus := l.raceBonus()
+	finishers := map[string]bool{}
+	for _, reward := range rc.rewards {
+		finishers[reward.PlayerID] = reward.Finished
+	}
+	extra := rewards.RaceBonuses(rc.id, r.mode == "team", encode(rc.snapshot()), finishers)
 	rc.shownRewards = make([]rewards.RacerReward, len(rc.rewards))
 	for i, reward := range rc.rewards {
-		shown := rc.rates.Apply(reward.Reward)
+		shown := rc.rates.Apply(extra[reward.PlayerID].Apply(reward.Reward))
 		if reward.Finished {
 			// The admin-set per-race grant (ECONOMY.md 2.4), credited unscaled.
 			shown.Coupon += bonus.Coupon

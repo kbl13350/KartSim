@@ -28,8 +28,8 @@ async function locale<T>(value: GameLocale, run: () => T | Promise<T>): Promise<
 const rawShop = JSON.parse(readFileSync(new URL("../../../server-go/internal/data/economy/catalog.json", import.meta.url), "utf8"));
 
 test("all catalog item identities have complete EN/KO names and preserve model/format tokens", async () => {
-  assert.equal(Object.keys(itemNameSources).length, 7532);
-  assert.equal(new Set(Object.values(itemNameSources)).size, 7467);
+  assert.equal(Object.keys(itemNameSources).length, 7620);
+  assert.equal(new Set(Object.values(itemNameSources)).size, 7555);
   for (const [key, source] of Object.entries(itemNameSources)) {
     const pair = itemNameTranslations[source];
     assert.ok(pair, `${key}: ${source}`);
@@ -61,7 +61,7 @@ test("shop index translates all server names while API data, resource IDs and of
   const original = structuredClone(catalog);
   for (const lang of ["zh-CN", "en", "ko"] as const) await locale(lang, () => {
     const index = new ShopIndex(catalog);
-    assert.equal(index.entries.length, 6917);
+    assert.equal(index.entries.length, 6982);
     for (const entry of index.entries) {
       const source = catalog.items[entry.order]!;
       assert.equal(entry.item.name, itemDisplayName(source.category, source.itemId, source.name));

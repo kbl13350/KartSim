@@ -39,6 +39,7 @@ const outDir = outIndex >= 0 ? path.resolve(args[outIndex + 1] ?? "")
 
 const SOURCES = {
   lottery: "zeta_/cn/lottery/lottery.xml",
+  limited:"zeta_/cn/lottery/limitedLottery.kml",
   treasureHunt: "zeta_/cn/content/treasureHunt.xml",
   mileage: "zeta_/cn/content/lotteryMileage.xml",
   bingo: "zeta_/cn/content/bingoGachaSet.xml",
@@ -63,13 +64,14 @@ const [lotteryRoot, huntRoot, mileageRoot, stocks, items, bingoRoot, bingoProbab
 ]);
 const catalog = JSON.parse(readFileSync(path.join(projectRoot, "server-go/internal/data/economy/catalog.json"), "utf8"));
 
-const { lotteries, rewardSets } = lotteryRows(lotteryRoot, { items, stocks, problem, warn });
+const { lotteries, rewardSets } = lotteryRows(lotteryRoot, { items, stocks, problem, warn, limitedRoot: await parseXmlAt(SOURCES.limited) });
 const mileage = mileageRows(mileageRoot, { stocks, lotteries, problem, warn });
 const treasureHunts = treasureHuntRows(huntRoot, { stocks, items, problem });
 const bingo = bingoRows(bingoRoot, bingoProbabilityRoot, mileageRoot, { stocks, items, lotteries, problem });
 const packs = packRows(stocks, { lotteries, treasureHunts });
 
 const stockIds = [
+  ...lotteries.flatMap(l=>l.windows?.flatMap(w=>w.limited?.map(r=>r.stockId)??[])??[]),
   ...rewardSets.flatMap(set => set.rewards.map(reward => reward.stockId)),
   ...mileage.flatMap(row => row.prizes.map(prize => prize.stockId)),
   ...treasureHunts.flatMap(hunt => hunt.rewards.map(reward => reward.stockId)),

@@ -67,7 +67,7 @@ const RULES: Rule[] = [
     id: "home", title: "首页（基础资源）", required: true,
     description: "启动与首页必需：界面、字体、首页场景、主菜单音乐、道具与赛道目录、任务与资源下载窗口",
     // zeta_cn_stage (国服界面) and theme_tomb (the home scene's backdrop) are read on every start.
-    names: ["aaa", "locale_ui", "client_update", "stage_common", "stage_mainMenu", "stage_timeAttackReady", "stage_logo", "track_common",
+    names: ["aaa", "locale_ui", "client_update", "season_catalog", "season_room", "stage_common", "stage_mainMenu", "stage_timeAttackReady", "stage_logo", "track_common",
       "theme_common", "theme_village", "theme_tomb", "zeta_cn_stage", "sound_bgm_main", "sound_bgm_village",
       "sound_fx_interface", "sound_fx_etc", "character_common", "myRoom", "dialog2_timeAttackCompetitive",
       "dialog2_personalShop", "dialog2_customMessageBox", "dialog2_progressDialog", "dialog2_questInfo2",
@@ -78,7 +78,7 @@ const RULES: Rule[] = [
   {
     id: "race", title: "比赛通用",
     description: "所有比赛都会用到：道具、特效、引擎与路面音效、赛道广告牌、仪表盘与比赛界面",
-    names: ["effect", "item", "boss", "sound_fx_item", "sound_fx_kart", "sound_fx_road", "sound_fx_surround",
+    names: ["season_style", "effect", "item", "boss", "sound_fx_item", "sound_fx_kart", "sound_fx_road", "sound_fx_surround",
       "sound_fx_battle", "sound_fx_boss", "sound_fx_charger", "stage_speedIndiGame", "stage_speedTeamGame",
       "stage_itemIndiGame", "stage_itemTeamGame", "stage_gameFinalIndi", "stage_gameFinalTeam", "stage_timeAttack",
       "stage_gameReady", "stage_replay", "stage_replayReady", "dialog2_selectTrackEx", "dialog2_selectTrackSmall",
@@ -95,7 +95,7 @@ const RULES: Rule[] = [
   },
   {
     id: "characters", title: "角色", description: "全部角色模型与角色语音（比赛、房间与表情）",
-    patterns: [/^character_(?!common$)/, /^sound_character$/],
+    names: ["season_costumes"], patterns: [/^character_(?!common$)/, /^sound_character$/],
   },
   {
     id: "pets", title: "宠物与飞行宠物", description: "宠物、飞行宠物的模型与音效",
@@ -103,11 +103,11 @@ const RULES: Rule[] = [
   },
   {
     id: "myroom", title: "小屋", description: "小屋场景、拜访与图鉴、探险队界面",
-    names: ["myRoom", "stage_myRoom", "dialog2_findRider", "dialog2_passwordBox", "dialog2_newCareer", "dialog"],
+    names: ["season_room", "myRoom", "stage_myRoom", "dialog2_findRider", "dialog2_passwordBox", "dialog2_newCareer", "dialog"],
   },
   {
     id: "shop", title: "商城与饰品", description: "商城界面与全部饰品（头饰、眼镜、气球、光环等）的模型和图标",
-    names: ["stuff", "stage_mqShop", "stage_shop", "stage_timeShop", "stage_cashInventory", "stage_giftBox",
+    names: ["season_style", "stuff", "stage_mqShop", "stage_shop", "stage_timeShop", "stage_cashInventory", "stage_giftBox",
       "dialog2_buyItem", "dialog2_buyAll", "dialog2_giveGift", "dialog2_giveGiftConfirm", "dialog2_giveGiftDupl",
       "dialog2_itemExpired", "stuff2_slotBG", "stuff2_plate", "stuff2_ethisItem", "stuff2_"],
   },

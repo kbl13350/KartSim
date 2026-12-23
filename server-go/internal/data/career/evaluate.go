@@ -101,15 +101,18 @@ var dictionaryCategory = map[int]int{
 	23: 27, // 印迹 skid mark
 }
 
+func ChapterCounter(chapter int) string { return fmt.Sprintf("story.chapter.%d", chapter) }
+
 // Facts is what the data service knows about one account.
 type Facts struct {
-	Now            int64 // Unix ms the facts were gathered at
-	Exp            int64
-	RegisteredDays int64           // whole days since the account was created
-	LoginDates     map[string]bool // "MM-DD" Beijing dates the account signed in on
-	Friends        int
-	LucciSpent     int64
-	Lucci          int64
+	PracticedTracks []string
+	Now             int64 // Unix ms the facts were gathered at
+	Exp             int64
+	RegisteredDays  int64           // whole days since the account was created
+	LoginDates      map[string]bool // "MM-DD" Beijing dates the account signed in on
+	Friends         int
+	LucciSpent      int64
+	Lucci           int64
 	// Collected holds every item the account ever had (category -> ids);
 	// Owned only those not expired.
 	Collected    map[int]map[int]bool
@@ -179,6 +182,15 @@ func (d *Data) Value(c *Career, f Facts) (value int64, tracked bool) {
 		return f.Counters[CounterLicenseLevel], true
 	case 31: // PRO 라이센스 획득 횟수
 		return f.Counters[CounterLicensePro], true
+	case 33:
+		return f.Counters[ChapterCounter(c.Chapter)], c.Chapter > 0
+	case 59:
+		for _, track := range f.PracticedTracks {
+			if c.Theme == 0 || d.ThemeOf(track) == c.Theme {
+				value++
+			}
+		}
+		return value, true
 	case 40:
 		return raceCount(f, RaceWin, c), true
 	case 42:

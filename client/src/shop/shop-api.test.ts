@@ -193,12 +193,13 @@ test("真实目录带原版商城布局：分类、推荐子页、角标、折�
         entry.engineGrade === 9 ? "engineXun" : entry.engineGrade === 8 ? "engineV1" : "engineEtc");
   }
   const svip = item(16, 364);
-  assert.deepEqual(svip.recommend, ["new", "hotItem", "event"]);
-  assert.deepEqual(svip.marks, ["discount", "limited"]);
+  assert.equal(svip.recommend, undefined);
+  assert.equal(svip.marks, undefined);
   assert.deepEqual(svip.offers.find(offer => offer.offerId === svip.displayOfferId), {
-    offerId: "s26914", currency: "coupon", price: 360, days: 14, count: 1, source: "original",
-    originalPrice: 400, discountPercent: 10, discountLabel: "9折", limited: true, buyLimit: 1,
+    offerId: "s26595", currency: "coupon", price: 200, days: 7, count: 1, source: "original",
   });
+  assert.deepEqual(item(3,1647).marks, ["new"]);
+  assert.match(item(1,503).desc ?? "", /完胜/);
   assert.deepEqual([item(9, 1483).shopSubCategory, item(9, 1483).shopSubCategories], ["couple", ["balloon", "couple"]]);
   // An older catalog's recommend: true names no 推荐 page.
   const legacy = structuredClone(CATALOG_JSON) as { items: Record<string, unknown>[] };

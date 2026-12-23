@@ -1,8 +1,8 @@
-import { loadMultiplayerModeImage } from "../multiplayer/mode-art.ts";
-import { resolveLocalizedPngPath } from "../resources/localized-png.ts";
-import { trackDisplayTitle } from "../resources/track-names.ts";
-import { tr as translateGeneratedLabel } from "../i18n/locale.ts";
 import { resourceText } from "../i18n/locale.ts";
+import { tr as translateGeneratedLabel } from "../i18n/locale.ts";
+import { resolveLocalizedPngPath } from "../resources/localized-png.ts";
+import { loadMultiplayerModeImage } from "../multiplayer/mode-art.ts";
+import { trackDisplayTitle } from "../resources/track-names.ts";
 // Generated from the verified KartSim v39.11 release bundle.
 // Rebuild with: node tools/generate-modules.mjs
 // Stable minified names are retained for behavioral parity.
@@ -6238,8 +6238,7 @@ async function Ma(n, e) {
 }
 
 function LI(n, e, t, i, r, s, o = (a) => a) {
-  const a = e6(n, e, t, i),
-    c = e6(n, e, t, i, (l) => $20(l, s.stats, i));
+  const a = e6(n, e, t, i), c = e6(n, e, t, i, (l) => $20(l, s.stats, i));
   const final = o(c);
   return pcFlyingPetStartForces(final, s.stats) ?? W20(final, r, s.stats, [
     Math.fround(a.startForwardAccelItem - n.startForwardAccelItem),

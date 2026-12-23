@@ -53,6 +53,8 @@ export function spendEvents(rawEvents, { stocks, shopItems, sellable, problem })
       if (step.step !== position + 1) problem(`${label}: steps are not numbered 1..${sorted.length}`);
       if (position > 0 && step.value <= sorted[position - 1].value)
         problem(`${label}: step ${step.step} value ${step.value} does not exceed the previous step`);
+      if (step.tcCash) return { step: step.step, value: step.value, stockId: 0, tcCash: step.tcCash,
+        reward: { name: "活动电池", category: 0, itemId: 0, count: step.tcCash, days: 0, iconHint: "coupon" } };
       const stock = stocks.get(step.stockId);
       if (!stock) { problem(`${label} step ${step.step}: stock ${step.stockId} is not in stock.kml`); return undefined; }
       if (stock.items.length !== 1) {

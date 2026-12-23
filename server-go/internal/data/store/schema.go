@@ -1001,6 +1001,15 @@ var migrations = []migration{
 			CONSTRAINT fk_bingo_boards_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
 		) ` + tableTail,
 	}},
+	{version: 30, statements: []string{
+		`CREATE TABLE IF NOT EXISTS lottery_quota (
+			lottery_id INT NOT NULL,
+			window_start BIGINT NOT NULL,
+			stock_id INT NOT NULL,
+			used INT NOT NULL DEFAULT 0,
+			PRIMARY KEY (lottery_id, window_start, stock_id)
+		) ` + tableTail,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

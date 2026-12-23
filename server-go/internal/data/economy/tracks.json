@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "client/tools/export-economy-data.mjs over mirror/p3553 revision 153d8238f6e9b3e20662412f7c587cc2edf7bd5e56cbad1b03a546007cb1d126: the rewrite time-attack track catalog (timeAttackTrackCatalog: track_/common/track@zz.bml rows with a track model, plus their _rvs reverse models). Do not edit by hand.",
+  "generatedFrom": "client/tools/export-economy-data.mjs over mirror/p3553 revision 8f099149d1f45280b2fc7322496a051a4fd1034d105449972adaa1879c253afd: the rewrite time-attack track catalog (timeAttackTrackCatalog: track_/common/track@zz.bml rows with a track model, plus their _rvs reverse models). Do not edit by hand.",
   "tracks": [
     {"gameType":"item","id":"forest_I01","title":"森林 木桶"},
     {"gameType":"item","id":"forest_I10","title":"森林 瀑布滑道"},
@@ -930,5 +930,5 @@
     {"gameType":"item","id":"world_I03__crz","title":"环游世界 希腊假日 (crz)"},
     {"gameType":"speed","id":"kartcity","title":"kartcity"}
   ],
-  "version": "2b593e8a099a464055bb59ca97f7f69ad2b9df4b03aa4ccceb2cdb25a8bff25c"
+  "version": "92f9e2efe3240b50268af2c6f20d14ada9804acc0ffe87e14a358a3f4e095f15"
 }

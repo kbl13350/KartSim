@@ -57,8 +57,8 @@ const MY_ROOM_DISPLAY_KARTS = 2;
 const MY_ROOM_PASSWORD_LENGTH = 12;
 
 export function defaultMyRoomProfile(): MyRoomProfile {
-  // myRoom.rho/common/myRoomLocale@cn.bml marks environment 16 as the default.
-  return { environmentId: 16, displayName: "我的小屋", message: "" };
+  // myRoom/common/myRoomLocale@cn.bml marks environment 65 as the default.
+  return { environmentId: 65, displayName: "我的小屋", message: "" };
 }
 
 export function validateMyRoomProfile(value: unknown): asserts value is MyRoomProfile {

@@ -4,7 +4,12 @@ export const UPDATE_TABLES = "client_update.rho";
 export const PANDA_STORY = "scenario_panda.rho";
 export const UPDATE_TRACKS = ["panda_I01", "panda_R02", "panda_S01", "panda_S02",
   "tomb_I11", "tomb_R08", "tomb_R06_rvs"];
+export const SEASON_ARCHIVES = ["season_catalog.rho", "season_room.rho", "pet_season.rho",
+  "season_style.rho", "season_costumes.rho"] as const;
+const seasonal = new Set<string>(SEASON_ARCHIVES);
+
 export const CLIENT_UPDATE_CONTAINERS = [
+  ...SEASON_ARCHIVES,
   UPDATE_TABLES, PANDA_STORY, "kart_xun.rho", "theme_panda.rho", "theme_tomb_update.rho",
   "character_wei.rho", "character_shao.rho", "character_meibao.rho", "character_paobao.rho",
   "sound_bgm_panda.rho", "dialog2_selectTrackEx_panda.rho", "track_cards.rho",
@@ -23,17 +28,17 @@ export class ClientUpdate {
 
   order(name: string): number {
     const key = name.toLowerCase();
+    if (seasonal.has(key)) return -2;
     if (key === "track_cards.rho") return 2;
     return key === UPDATE_TABLES || key === PANDA_STORY ? -1 : names.has(key) ? 1 : 0;
   }
 
   shadows(path: string, archive?: string): boolean {
     const key = archive?.toLowerCase();
-    if (key === UPDATE_TABLES || key === PANDA_STORY) {
-      this.paths.add(path.toLowerCase());
-      return false;
-    }
-    return this.paths.size > 0 && this.paths.has(path.toLowerCase());
+    const lower = path.toLowerCase();
+    if (this.paths.has(lower)) return true;
+    if (key && (seasonal.has(key) || key === UPDATE_TABLES || key === PANDA_STORY)) this.paths.add(lower);
+    return false;
   }
 }
 

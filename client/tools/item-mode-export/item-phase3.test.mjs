@@ -313,6 +313,9 @@ test("itemmode.json passives follow itemTable@cn (kart, pet and character passiv
       if (tag === "kart") Object.assign(expected, {
         1639: { mine: 100, banana: 100, waterfly: 80 }, 1642: { waterAngel: 100 }, 1645: { mine: 100, banana: 100 },
       });
+      if (tag === "pet") Object.assign(expected, {
+        200: { devil: 100 }, 201: { waterBomb: 30 }, 202: { waterfly: 20 },
+      });
       const rows = xmlRows(cn, tag);
       if (tag === "kart") for (const variant of taiwanVehicleVariants)
         rows.push({ ...variant.sourceItemAttributes, id: String(variant.itemId) });

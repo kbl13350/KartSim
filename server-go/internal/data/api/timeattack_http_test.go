@@ -14,6 +14,9 @@ import (
 // The 练习计时赛 / 排位计时赛 HTTP tests need MySQL (KART_TEST_MYSQL_DSN).
 
 type missionsBody struct {
+	Duels []struct {
+		TrackID string `json:"trackId"`
+	} `json:"duels"`
 	TrackID string `json:"trackId"`
 	Goals   []struct {
 		Index   int    `json:"index"`
@@ -221,4 +224,36 @@ func TestTimeAttackPracticeGoalsRankedAndDuel(t *testing.T) {
 	}
 	h.post("/api/timeattack/duel/settle", map[string]any{"requestId": uuid(), "key": "nope", "stage": 1, "elapsedMs": 1, "finished": true}, auth).
 		expect(t, http.StatusBadRequest, "INVALID_DUEL")
+}
+
+func TestPandaDuelTracksIndependent(t *testing.T) {
+	clock := newFakeClock(time.Date(2026, 12, 24, 4, 0, 0, 0, time.UTC))
+	h := newHarness(t, harnessOptions{mysql: true, now: clock.now})
+	u := datatest.Unique()
+	_, token := h.register("pd_"+u, "Pd"+u)
+	auth := bearerHeader(token)
+	get := func(track string) missionsBody {
+		var out missionsBody
+		h.get("/api/timeattack/missions?trackId="+track, auth).expect(t, http.StatusOK, "").json(t, &out)
+		return out
+	}
+	for _, track := range []string{"panda_I01", "panda_R02", "village_R07", "tomb_I11", "tomb_R08", "tomb_R06_rvs"} {
+		m := get(track)
+		if len(m.Goals) != 4 || len(m.Goals[0].Stages) != 5 {
+			t.Fatalf("goals for %s: %+v", track, m.Goals)
+		}
+		if track != "panda_I01" && track != "panda_R02" {
+			continue
+		}
+		if len(m.Duels) != 2 || m.Duel == nil || m.Duel.TrackID != track || len(m.Duel.Stages) != 3 {
+			t.Fatalf("wrong duel %s: %+v", track, m.Duel)
+		}
+		if m.Duel.Standing[1].Open {
+			t.Fatal("unlock leaked between tracks")
+		}
+		h.post("/api/timeattack/duel/settle", map[string]any{"requestId": uuid(), "key": m.Duel.Key, "stage": 1, "difficulty": 0, "elapsedMs": 100000, "finished": true}, auth).expect(t, http.StatusOK, "")
+		if !get(track).Duel.Standing[1].Open {
+			t.Fatal("duel did not advance")
+		}
+	}
 }

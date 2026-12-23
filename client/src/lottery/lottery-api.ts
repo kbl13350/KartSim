@@ -135,6 +135,9 @@ export interface GachaList {
 }
 
 export interface GachaDetail {
+  serverTime?: number;
+  windows?: Array<{from:number; until:number; limited:boolean}>;
+  limited?: Array<{stockId:number; left:number; count:number; weight:number; items:LotteryItem[]}>;
   lottery: {
     itemId: number; name: string; caption: string; desc: string; effect: string; dialog: string;
     /** Reward sets: one reward is drawn from each. */
@@ -395,6 +398,18 @@ export function parseGachaDetail(value: unknown): GachaDetail {
     packs: packs(body.packs), daily: daily(body.daily),
   };
   if (body.key) detail.key = ownedRef(body.key);
+  if (body.windows) {
+    detail.serverTime = int(body.serverTime, "服务器时间");
+    detail.windows = list(body.windows, "奖池时段").map(raw => {
+      const row = record(raw, "奖池时段");
+      return { from:int(row.from, "开始时间"), until:int(row.until, "结束时间"), limited:row.limited === true };
+    });
+  }
+  if (body.limited) detail.limited = list(body.limited, "限量奖励").map(raw => {
+    const row = record(raw, "限量奖励");
+    return { stockId:int(row.stockId, "奖励"), left:int(row.left, "剩余"), count:int(row.count,"总数"),
+      weight:int(row.weight,"概率"), items:items(row.items) };
+  });
   if (body.mileage) {
     const mileage = record(body.mileage, "保底");
     detail.mileage = { points: int(mileage.points ?? 0, "保底积分"), event: mileage.event === true,

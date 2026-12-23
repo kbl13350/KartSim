@@ -1,6 +1,6 @@
-import { translateItemName } from "../i18n/item-names.ts";
-import { trackDisplayTitle } from "../resources/track-names.ts";
 import { resourceText } from "../i18n/locale.ts";
+import { trackDisplayTitle } from "../resources/track-names.ts";
+import { translateItemName } from "../i18n/item-names.ts";
 // Generated from the verified KartSim v39.11 release bundle.
 // Rebuild with: node tools/generate-modules.mjs
 // Stable minified names are retained for behavioral parity.

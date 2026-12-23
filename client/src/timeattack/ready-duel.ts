@@ -18,7 +18,7 @@ import { storyGhostSources } from "./ready-story";
 import { formatRecordTime, settleDuelRace, timeAttackErrorMessage } from "./timeattack-api";
 
 const TITLE = "赛道对决";
-/** Each stage's NPC recording (timeAttackMission.xml mission ksv), in DataPack4. */
+/** Each stage's NPC recording (timeAttackMission.xml mission ksv), in the current catalog or DataPack4. */
 const DUEL_KSV_ROOT = "zeta_/cn/content/timeAttack/ksv";
 
 interface CatalogEntry { itemId: number; path: string }
