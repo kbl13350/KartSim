@@ -140,6 +140,7 @@ struct Server {
     options.ksvStartProb = ksvStartProb;
     options.weakStartProb = weakStartProb;
     options.weakSpots = hasWeakSpots ? &weakSpots : nullptr;
+    options.noLink = a.is(38, "1");  // 禁止 Link（--no-link）
     envs.resize(N);
     for (RlEnv& env : envs) env.attach(scene, options);
   }
@@ -341,6 +342,7 @@ int trace(const char* tracePath, const char* actionsPath, Server& server) {
       e.env.traceFile = nullptr;
       std::fprintf(out, "D %d", i);
       hex(out, reward); hex(out, done); hex(out, e.outcome); hex(out, e.progress); hex(out, e.steps); hex(out, e.raceMs);
+      hex(out, e.lastAction); hex(out, e.link.links); hex(out, e.link.blocked);
       traceObs(out, e); std::fputc('\n', out);
       if (done) {
         e.reset();

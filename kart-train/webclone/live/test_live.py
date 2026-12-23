@@ -224,6 +224,48 @@ class LiveDriverTest(unittest.TestCase):
         self.assertEqual(live.driver_id(self.track, self.kart, race=("组队", "国服", "S3")),
                          self.ident + "-team-cn-s3")
 
+    def test_no_link_models_get_a_driver_of_their_own(self):
+        data = {"jobs": {
+            "plain": {"args": ["--map", self.track, "--kart", str(self.kart)]},
+            "guarded": {"args": ["--map", self.track, "--kart", str(self.kart), "--no-link"]},
+        }}
+        asked = []
+
+        def best(track, kart, data=None, repeat=None, race=None, no_link=None):
+            asked.append(no_link)
+            return (12.0, "guarded") if no_link else (10.0, "plain")
+
+        def inventory():
+            with patch.object(newmap, "find_map", return_value={"track": self.track}), \
+                    patch.object(newmap, "best_job", side_effect=best):
+                return {bool(row.get("noLink")): row for row in live.driver_inventory(data)}
+        rows = inventory()
+        self.assertEqual(set(rows), {False, True})  # the two families are two drivers of one map and kart
+        self.assertEqual((rows[False]["source"], rows[True]["source"]), ("plain", "guarded"))
+        self.assertEqual((rows[False]["state"], rows[True]["state"]), ("missing", "missing"))
+        self.assertEqual(sorted(asked, key=str), [None, True])
+        self.assertEqual(live.driver_id(self.track, self.kart, no_link=True), self.ident + "-nolink")
+        self.assertEqual(live.driver_id(self.track, self.kart, 4, no_link=True), self.ident + "-nolink-rpt4")
+        self.assertEqual(live.driver_id(self.track, self.kart, race=("组队", "国服", "S3"), no_link=True),
+                         self.ident + "-team-cn-s3-nolink")
+        # Each family's saved driver is its own: the ordinary driver's file says nothing about the other one.
+        saved = {**self.model, "kart": self.kart, "source": "guarded", "trained": 12.0}
+        (self.drivers / f"{self.ident}-nolink.json").write_text(json.dumps({**saved, "noLink": True}), "utf-8")
+        rows = inventory()
+        self.assertEqual((rows[False]["state"], rows[True]["state"]), ("missing", "current"))
+        # A file in that place that was not made with the guard is not that driver.
+        (self.drivers / f"{self.ident}-nolink.json").write_text(json.dumps(saved), "utf-8")
+        self.assertEqual(inventory()[True]["state"], "outdated")
+
+    def test_the_no_link_driver_is_made_from_the_no_link_models(self):
+        todo = [(self.track, self.kart, 2, live.race_options.DEFAULT, "还没有", 12.0, "guarded", True),
+                (self.track, self.kart, 2, live.race_options.DEFAULT, "还没有", 10.0, "plain", False)]
+        with patch.object(live, "outdated_drivers", return_value=todo), patch.object(live, "cmd_driver") as driver:
+            live.cmd_drivers()
+        self.assertEqual([call.args for call in driver.call_args_list],
+                         [(self.track, self.kart, 2, live.race_options.DEFAULT, True),
+                          (self.track, self.kart, 2, live.race_options.DEFAULT)])
+
     def test_changed_resource_profile_rebuilds_existing_driver(self):
         (self.drivers / f"{self.ident}.json").write_text(json.dumps({
             **self.model, "kart": self.kart, "profileDigest": "obsolete-profile",

@@ -11,6 +11,7 @@ import type { KsvReference, KsvStart } from "./ksv-reference";
 import { advanceReverseGuard } from "./reverse-guard";
 import { FAILURE_SECONDS, KMH_PER_SECOND_LOST, RESCUE_SECONDS, type WeakSpots } from "./weak-spots";
 import { RaceTelemetry } from "./race-telemetry";
+import { LinkGuard } from "./no-link";
 export { N_ACTIONS } from "./action-space";
 
 interface Vec { x: number; y: number; z: number }
@@ -224,6 +225,11 @@ export interface RlOptions {
   reverseStart?: boolean;
   finishAware?: boolean;
   finishDriftGuard?: boolean;
+  /**
+   * 禁止 Link: a drift is not begun while 前进 has stayed down and the 小喷 of the drift before it is still waiting
+   * (no-link.ts). The drift key of such a decision is simply not pressed. Off when absent.
+   */
+  noLink?: boolean;
   repeat: number; maxSteps: number; officialProb: number; rng: () => number;
   /** Metres of progress credited for filling the drift gauge once (0 = progress is the only reward). */
   gaugeReward?: number;
@@ -277,6 +283,8 @@ export class RlEnv {
   readonly obs: Float32Array;
   readonly env: KartEnv;
   steps = 0; progress = 0; outcome = 0; raceMs = 0; speedKmh = 0;
+  /** The action the last step() really drove with: after the finish drift guard and the Link guard. */
+  lastAction = 0;
   /** Diagnostic only: the KSV part of the last decision's reward. */
   ksvReward = 0;
   /** Diagnostic only: whether each KSV term ran in the last decision. */
@@ -287,6 +295,8 @@ export class RlEnv {
   weakStarted = false; weakStartCount = 0;
   /** 驾驶体检 of the running episode (race-telemetry.ts); never rewarded. */
   readonly telemetry = new RaceTelemetry();
+  /** The drift keys of this episode as no-link.ts sees them: it counts Link starts, and with noLink keeps them out. */
+  readonly link = new LinkGuard();
   private readonly surface: any;
   private readonly rays: Pick<RayGrid, "queryBest">;
   private base = 0; private section = 0; private potential = 0; private start = 0;
@@ -378,6 +388,7 @@ export class RlEnv {
     this.guardLap = route.lap;
     this.lastRaceMs = this.env.now - this.env.startAt;
     this.telemetry.reset();
+    this.link.reset();
     this.observe();
     return this.obs;
   }
@@ -472,9 +483,13 @@ export class RlEnv {
 
   step(action: number): [number, number] {
     action = this.actionFor(action);
-    const [steer, accel, drift, boost, exceed] = decodeAction(action);
-    const keys: Keys = { left: steer === 1 || steer === 3, right: steer === 2 || steer === 3, up: accel === 1, down: accel === 2, drift: drift === 1, boost: boost === 1,
+    const [steer, accel, wantDrift, boost, exceed] = decodeAction(action);
+    const wanted = { left: steer === 1 || steer === 3, right: steer === 2 || steer === 3, up: accel === 1, down: accel === 2, drift: wantDrift === 1, boost: boost === 1,
       exceed: exceed === 1 };
+    // 禁止 Link: the keys really pressed are the wanted ones, or the wanted ones without the drift key.
+    const keys: Keys = this.link.next(wanted, this.env.v.runtime.driftLifecycleB50 > 0, this.options.noLink === true);
+    const drift = keys.drift ? 1 : 0, linked = this.link.linked;
+    this.lastAction = drift === wantDrift ? action : encodeAction([steer, accel, drift, boost, exceed]);
     const sectionBefore = this.section;
     let wall = false, ended = "";
     for (let i = 0; i < this.options.repeat; i++) {
@@ -655,7 +670,7 @@ export class RlEnv {
       speedBeforeKmh, speedKmh: this.speedKmh, wall, drifting: !!vehicle.state.drifting,
       boosters: vehicle.state.nitro, boosterCapacity: vehicle.runtime.speedSlots.length,
       boostTimeS: vehicle.state.boostTime, progressM: this.progress,
-      raceMs: ended === "finished" ? this.raceMs : raceMs, official: this.official });
+      raceMs: ended === "finished" ? this.raceMs : raceMs, official: this.official, linked });
     return [reward, done];
   }
 

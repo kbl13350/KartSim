@@ -72,7 +72,7 @@ await build({
     b.onLoad({ filter: /.*/, namespace: "upstream" }, () => ({ contents: collisionSource, loader: "js" }));
     b.onResolve({ filter: /^\.\/src\// }, args => ({ path: path.resolve(client, args.path) +
       (path.extname(args.path) ? "" : ".ts") }));
-    b.onResolve({ filter: /^\.\/(action-space|finish-context)$/ }, args =>
+    b.onResolve({ filter: /^\.\/(action-space|finish-context|no-link)$/ }, args =>
       ({ path: path.join(here, `${args.path}.ts`) }));
     b.onResolve({ filter: /\?(raw|url)$/ }, args => ({
       path: path.resolve(args.resolveDir, args.path.replace(/\?(raw|url)$/, "")), namespace: "raw",

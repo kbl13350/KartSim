@@ -16,6 +16,7 @@ export const TELEMETRY_FIELDS = [
   "cut_s",       // seconds of booster given up by ending one early (letting go of 前进)
   "top_kmh",     // highest speed
   "avg_kmh",     // mean speed
+  "links",       // Link starts: drifts begun with 前进 held down while the 小喷 of the drift before was still waiting (no-link.ts)
 ] as const;
 
 export interface TelemetrySample {
@@ -31,6 +32,8 @@ export interface TelemetrySample {
   /** Metres along the route since the episode began, and race time. */
   progressM: number; raceMs: number;
   official: boolean;
+  /** The decision began a drift that is a Link start (no-link.ts). */
+  linked?: boolean;
 }
 
 const TICK_S = 0.016, SPEED_BIN_KMH = 4, SPEED_BINS = 160;
@@ -43,7 +46,7 @@ export class RaceTelemetry {
   private startS = -1; private startBoost = 0;
   private drifts = 0; private driftTicks = 0; private wasDrifting = false;
   private cutS = 0; private lastState = 0; private lastBoostTimeS = 0;
-  private progress = 0;
+  private progress = 0; private links = 0;
   private readonly speeds = new Float64Array(SPEED_BINS);
 
   reset(): void {
@@ -52,7 +55,7 @@ export class RaceTelemetry {
     this.startS = -1; this.startBoost = 0;
     this.drifts = this.driftTicks = 0; this.wasDrifting = false;
     this.cutS = 0; this.lastState = 0; this.lastBoostTimeS = 0;
-    this.progress = 0;
+    this.progress = 0; this.links = 0;
     this.speeds.fill(0);
   }
 
@@ -84,6 +87,7 @@ export class RaceTelemetry {
       this.cutS += this.lastBoostTimeS - seconds;
     this.lastState = state; this.lastBoostTimeS = sample.boostTimeS;
     this.progress = sample.progressM;
+    if (sample.linked) this.links++;
   }
 
   /** Values in the order of TELEMETRY_FIELDS. */
@@ -112,6 +116,7 @@ export class RaceTelemetry {
       this.cutS,
       this.top,
       this.speedSum / ticks,
+      this.links,
     ];
   }
 }

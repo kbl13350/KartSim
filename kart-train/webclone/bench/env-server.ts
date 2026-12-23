@@ -20,7 +20,7 @@ import { KsvReference } from "./ksv-reference";
 import { WeakSpots } from "./weak-spots";
 
 // kartArg: 0/absent = practice kart (original path); positive = ordinary kart's itemId from the CSV catalog.
-const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, finishArg, driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg] = process.argv.slice(2);
+const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, finishArg, driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg, noLinkArg] = process.argv.slice(2);
 const finishAware = true, obsDim = FINISH_OBS_DIM;
 const N = Number(nArg ?? 8), repeat = Number(repeatArg ?? 2), maxSteps = Number(maxArg ?? 1000);
 const evalMode = mode === "eval";
@@ -70,7 +70,9 @@ const envs = Array.from({ length: N }, () => new RlEnv(shared, info,
       miniBoostReward: Number(miniBoostRewardArg ?? 0), lowSpeedExceedReward: Number(lowSpeedExceedRewardArg ?? 0),
       reverseStart: reverseStartArg === "1", shortcutReward: Number(shortcutRewardArg ?? 0),
       shortcutPenalty: Number(shortcutPenaltyArg ?? 0), shortcutPractice: Number(shortcutPracticeArg ?? 0),
-      ksvReference, ksvTimeReward, ksvRouteReward, ksvStartProb, weakStartProb, weakSpots }));
+      ksvReference, ksvTimeReward, ksvRouteReward, ksvStartProb, weakStartProb, weakSpots,
+      // 禁止 Link（--no-link）: in training and in the timed races alike, so a model is timed the way it was trained.
+      noLink: noLinkArg === "1" }));
 
 function shortcutSummary(): string {
   const entries = new Map<number, number>(), choices = new Map<number, number>();

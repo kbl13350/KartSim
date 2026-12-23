@@ -157,11 +157,11 @@ export class RaceProbe {
  */
 export class FaithfulSolo {
   readonly rl: RlEnv;
-  /** The action the last step() really drove with (after the finish drift guard). */
+  /** The action the last step() really drove with (after the finish drift guard and the Link guard). */
   action = 0;
 
   constructor(readonly shared: KartEnv, repeat: number, finishDriftGuard: boolean,
-    finishAware = true, equalBranches = false) {
+    finishAware = true, equalBranches = false, noLink = false) {
     this.rl = new RlEnv(shared, buildTrackInfo(shared, equalBranches), {
       repeat,
       maxSteps: Math.trunc(300 / (repeat * 0.016)),
@@ -169,6 +169,7 @@ export class FaithfulSolo {
       rng: () => 0.5,
       finishAware,
       finishDriftGuard,
+      noLink,
     });
     this.rl.reset(true);
   }
@@ -181,9 +182,9 @@ export class FaithfulSolo {
 
   /** Advance one decision; true when the trainer's evaluator would end the race. */
   step(action: number): boolean {
-    // RlEnv.step() applies the same pure guard; keep its result for the replay's key record.
-    this.action = this.rl.actionFor(action);
+    // RlEnv.step() applies the guards; keep what it really drove with for the replay's key record.
     const [, done] = this.rl.step(action);
+    this.action = this.rl.lastAction;
     return done !== 0;
   }
 }

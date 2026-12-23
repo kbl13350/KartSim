@@ -484,6 +484,47 @@ console.log('PASS KSV route learning: off by default, picks a library recording,
 }
 console.log('PASS cross-track start: other tracks\' models are offered apart, never by default, and sent with the first step\'s standard');
 
+// 禁止 Link: the models trained with it are marked in both lists, picking one switches the option on for the new
+// run, and the switch travels with the request like any other.
+{
+  const posts = [];
+  const saved = run('JSON.stringify([S.d.jobs, S.d.crossStarts ?? null, S.d.switches])');
+  run(`S.d.switches = [{name:'--no-link', label:'禁止 Link 漂移', help:''}, {name:'--flying', label:'飞行起步', help:''}];
+    S.d.jobs = [{name:'plain', kart:S.kart, model:true, best:94, last:true, noLink:false},
+                {name:'guarded', kart:S.kart, model:true, best:97, last:true, noLink:true}];
+    S.d.crossStarts = [{job:'far-guarded', map:'village_R09', mapName:'老图', kart:S.kart, kartName:'本车型', sameKart:true, seconds:95.5, imported:false, oldRules:false, buildLabel:'', noLink:true}];
+    S.custom = freshCustom(); renderCustom()`);
+  const labels = Object.fromEntries(JSON.parse(run('JSON.stringify([...customStarts(), ...crossStarts()])')));
+  assert.match(labels.guarded, /禁止 Link/);
+  assert.match(labels['guarded:last'], /禁止 Link/);
+  assert.doesNotMatch(labels.plain, /禁止 Link/);
+  assert.match(labels['cross:far-guarded'], /禁止 Link$/);
+  const pick = value => handlers.document.change({ target: { id: 'customStart', value, dataset: {}, blur() {} } });
+  pick('plain');
+  assert.equal(run('!!S.custom.switches["--no-link"]'), false, 'an ordinary model leaves the option off');
+  pick('guarded:last');
+  assert.equal(run('S.custom.switches["--no-link"]'), true, 'a 禁止 Link model switches it on');
+  assert.equal(run('!!S.custom.switches["--flying"]'), false, 'and no other switch');
+  handlers.document.change({ target: { dataset: { switch: '--no-link' }, checked: false } });
+  assert.equal(run('S.custom.switches["--no-link"]'), false, 'it can still be switched off by hand');
+  run('S.custom.switches = {}');
+  pick('cross:far-guarded');
+  assert.equal(run('S.custom.switches["--no-link"]'), true, 'also for a model of another track');
+  context.confirm = question => { posts.push(question); return true; };
+  context.fetch = async (path, options) => { posts.push([path, JSON.parse(options.body)]); return { ok: true, json: async () => ({ ok: true, text: '已派出' }) }; };
+  context.linkButton = { disabled: false, textContent: '开始' };
+  run('S.custom.hours = 1; customSubmit(linkButton, S.track, "新图")');
+  await flush();
+  assert.match(posts.shift(), /禁止 Link 漂移/);
+  assert.deepEqual(posts.shift()[1].switches, ['--no-link']);
+  // A panel program from before the switch has none to set: picking the model changes nothing.
+  run('S.d.switches = []; S.custom.switches = {}');
+  pick('guarded');
+  assert.equal(run('JSON.stringify(S.custom.switches)'), '{}');
+  run(`[S.d.jobs, S.d.crossStarts, S.d.switches] = ${saved}; S.custom = freshCustom(); renderCustom()`);
+}
+console.log('PASS 禁止 Link: its models are marked among the starts, and picking one switches the option on for the new run');
+
 run(`S.o={...baseOverview,hub:true,serviceStartup:{state:'done'}}; renderChecks()`);
 assert.match(element('checks').innerHTML, /data-act="services-stop" >停止后台服务/);
 assert.match(element('checks').innerHTML, /环境检查/);

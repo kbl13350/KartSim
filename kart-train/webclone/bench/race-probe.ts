@@ -128,6 +128,8 @@ function recordTrajectory(solo: FaithfulSolo) {
     if (trackId !== baseTrackId) notes.push(`在带空气墙的训练图 ${trackId} 上跑出：游戏里没有这些墙，这一场要是蹭到过空气墙，换到游戏里走线会不同`);
     // The garage build (改装) the model was trained with travels as race.build. The game's AI 榜 drives stock karts only.
     if (file.build) notes.push(`用改装后的车辆跑出（改装码 ${file.build}）：游戏的 AI 榜只用原厂车，上榜后走线和成绩会不同`);
+    // 禁止 Link: the model was trained and is driven with the Link guard, so these keys hold no Link start.
+    if (file.noLink) notes.push("按“禁止 Link”跑出：没有一次起漂是在前一次漂移的小喷还没触发、前进键一直按着的时候开始的");
     // Trained with the automatic dual booster, exported under the AI 榜's rule: the taps that arm it are key events.
     notes.push(`按游戏 AI 榜的规则（关闭自动双喷）跑出：双喷由指法里的氮气键点按触发，其中 ${env.taps} 次是导出时替模型补上的`);
     const tuning = Object.fromEntries(Object.entries(env.v.tuning)
@@ -146,6 +148,7 @@ function recordTrajectory(solo: FaithfulSolo) {
         flyingPet: { equipped: false, itemId: null }, laps: file.laps, tickMs, repeat,
         mode: file.mode ?? "个人", speedVersion: file.speedVersion ?? "国服", speedTier: file.speedTier ?? "标准",
         ...(file.build ? { build: file.build } : {}),
+        ...(file.noLink ? { noLink: true } : {}),
         speed: raceSettings.speed, booster: raceSettings.booster ? 1 : 0, dualBoostAuto: false, dualBoostTaps: env.taps,
         raceMs, ticks: ticks.length, state: outcome, notes },
       timing: { tickMs, tickHz: 1000 / tickMs, repeat, decisionMs: tickMs * repeat, decisionHz: 1000 / (tickMs * repeat),
@@ -162,7 +165,7 @@ function recordTrajectory(solo: FaithfulSolo) {
 if (faithful) {
   const policy = new Policy(file);
   const solo = new FaithfulSolo(shared, file.repeat, file.finishDriftGuard === true,
-    file.finishAware !== false, file.equalBranches === true);
+    file.finishAware !== false, file.equalBranches === true, file.noLink === true);
   const frames: { tick: number; cars: number[][] }[] = [];
   const collisionEvents: { type: "collision"; kind: "wall"; slot: number; timeMs: number; strength: number }[] = [];
   let landingSequence = 0, collisionSequence = 0;

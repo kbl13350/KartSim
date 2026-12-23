@@ -11,6 +11,8 @@ export interface PolicyFile {
   /** base64 of little-endian 32-bit floats */
   mean: string; scale: string;
   layers: { rows: number; cols: number; w: string; b: string }[];
+  /** 禁止 Link: the model was trained with the Link guard (bench/no-link.ts), and is driven with it. */
+  noLink?: boolean;
 }
 
 function floats(text: string): Float32Array {

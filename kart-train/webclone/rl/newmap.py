@@ -96,6 +96,7 @@ SWITCHES = [
     ("--reverse-start", "倒车专项训练", "默认关闭。开启后，中途练习局先把车头掉转，再学习倒车沿赛道正向跑；正式发车和计时赛不替它掉头。从零开始还会提高初始倒车偏好；接着练保留原模型偏好。正式起点发车比例仍由上面的参数控制。", None),
     ("--finish-drift-guard", "禁止终点前漂移", "最后一圈接近终点时，禁止再用漂移积攒氮气；训练和 AI 现场开车按同一设置运行", None),
     ("--flying-start", "带速起步", "中途起步的练习局从行进中开始：有车速，带着一些气和氮气", None),
+    ("--no-link", "禁止 Link 漂移", "默认关闭。开启后，前一次漂移的小喷还没触发、前进键又一直按着没松时，不让下一次漂移开始：那一拍的漂移键不会按下，别的键照常。松开前进再起漂的普通双喷、连喷，以及小喷触发后或过期后的起漂都不受影响。训练、计时赛、AI 司机和导出的指法都按它执行，任务名带 -nolink", None),
     ("--equal-branch-progress", "岔路同等计分（实验）", "并行的几条路在汇合处记同样的进度", "village_I02"),
 ]
 # 学习链: the trainings a kart goes through on a map, in order. The first stage starts from scratch; every later one
@@ -311,6 +312,14 @@ def kart_of(job):
     return int(option(job, "--kart", "0") or 0)
 
 
+NO_LINK = "--no-link"
+
+
+def no_link_of(job):
+    """Whether a job trains with 禁止 Link (bench/no-link.ts): its model is driven and timed with the Link guard."""
+    return NO_LINK in job.get("args", ())
+
+
 def borrow_track_of(job):
     """The other track whose model a job started from (跨赛道起步); "" for every other job."""
     return option(job, "--borrow-track")
@@ -466,8 +475,12 @@ def first_finish(job_name):
     return next((hours for hours, outcome, _ in races(job_name) if outcome == "finished"), None)
 
 
-def best_job(map_id, kart=0, data=None, repeat=None, race=None):
+def best_job(map_id, kart=0, data=None, repeat=None, race=None, no_link=None):
     """(seconds, job) of the fastest saved model of a map, among jobs of the SAME kart only.
+
+    Models trained with 禁止 Link and ordinary models are never ranked together: they drive under different rules, so
+    their times do not compare. `no_link` True or False names the family; None takes the ordinary models when the
+    map has any and the 禁止 Link ones otherwise, so a kart trained only with the switch still continues.
 
     Karts never share models or lap times: a job without --kart is the practice kart (0), so old practice-kart
     jobs stay in their own bucket and are never mixed with an ordinary kart's jobs (and vice versa).
@@ -480,11 +493,16 @@ def best_job(map_id, kart=0, data=None, repeat=None, race=None):
              and (race is None or race_of(job) == race_options.normalize(*race))
              and (farm.RUNS / name / "best.pt").exists()]
     timed = [entry for entry in timed if entry[1] is not None]
+    jobs = (hub() if data is None else data)["jobs"]
+    ordinary = [entry for entry in timed if not no_link_of(jobs[entry[2]])]
+    guarded = [entry for entry in timed if no_link_of(jobs[entry[2]])]
+    timed = (ordinary or guarded) if no_link is None else guarded if no_link else ordinary
     if not timed:
         what = "练习车V1" if kart == 0 else f"车型 {kart}"
         rhythm = f"（{frequency.label(repeat)}）" if repeat is not None else ""
         race_text = f"（{race_options.label(*race)}）" if race is not None else ""
-        raise SystemExit(f"{map_id} 的{what}{rhythm}{race_text}还没有跑完过整场比赛的模型：先 start，等 status 里出现成绩")
+        family = "（禁止 Link）" if no_link else ""
+        raise SystemExit(f"{map_id} 的{what}{rhythm}{race_text}{family}还没有跑完过整场比赛的模型：先 start，等 status 里出现成绩")
     return min(timed)[1:]
 
 
@@ -633,14 +651,19 @@ def cmd_train(command, key, machine, hours, local, kart=0, borrow_kart=None, fro
             # A run that borrowed a start is tagged: recorded in the job and in train.py's config.json.
             extra += ["--borrow-kart", str(borrow_kart)]
         borrow_suffix = f"-b{borrow_kart}" if borrow_kart is not None else ""
-        job = submit(machine, f"{row['track']}-s2{suffix}{borrow_suffix}{rhythm}",
+        # 禁止 Link stays with the model: going on from one keeps the switch (the advanced form can drop it).
+        guarded = no_link_of(hub()["jobs"][source])
+        if guarded:
+            extra.append(NO_LINK)
+        job = submit(machine, f"{row['track']}-s2{suffix}{borrow_suffix}{rhythm}{'-nolink' if guarded else ''}",
                      [*args, "--init", f"{source}.pt", "--gauge-reward", "0", *extra])
         who = ("本车最近一次第一步的模型" if from_first is not None else
                "本车原装时的最快模型" if borrow_kart == kart else
                f"车型 {borrow_kart} 的最快模型" if borrow_kart is not None else "本车最快模型")
         result = f"（{seconds:.2f} 秒{note}）" if seconds is not None else ""
         print(f"RESULT 已派给 {machine}：任务 {job}（{row['name']}，第二步，{hours:g} 小时），从{who} {source}{result}起步。"
-              + ("借来的只是走线，成绩要用本车物理重新跑出来。" if borrow_kart is not None else ""))
+              + ("借来的只是走线，成绩要用本车物理重新跑出来。" if borrow_kart is not None else "")
+              + ("起点是“禁止 Link”练出的模型，这次沿用禁止 Link。" if guarded else ""))
     print(f"几分钟后用 python newmap.py status {row['track']} 看成绩。")
 
 
@@ -663,8 +686,11 @@ def cmd_drill(key, machine, section, hours, local, flying=False, entropy=None, k
         args.append("--flying-start")
     if entropy is not None:
         args.extend(["--entropy", f"{entropy:g}"])
+    guarded = no_link_of(hub()["jobs"][source])
+    if guarded:
+        args.append(NO_LINK)  # 禁止 Link stays with the model it goes on from
     suffix = ("f" if flying else "") + (f"e{entropy:g}" if entropy is not None else "") + kart_suffix(kart) \
-        + race_options.tag(*race) + frequency.tag(repeat)
+        + race_options.tag(*race) + frequency.tag(repeat) + ("-nolink" if guarded else "")
     job = submit(machine, f"{row['track']}-drill{section}{suffix}", args)
     print(f"RESULT 已派给 {machine}：专项任务 {job}（{row['name']}，只练第 {section} 段{'，带速起步' if flying else ''}"
           f"{f'，探索力度 {entropy:g}' if entropy is not None else ''}，{hours:g} 小时），"
@@ -747,6 +773,7 @@ def cmd_custom(key, machine, hours, local, kart=0, start=None, settings=None, sw
     base = f"{row['track']}-x{kart_suffix(kart)}{race_options.tag(*race)}{frequency.tag(repeat)}" \
         + ("-ksv" if ksv_reference else "") \
         + ("-xt" if cross_track else "") \
+        + ("-nolink" if NO_LINK in switches else "") \
         + (f"-{tag}" if tag else "")
     if dry_run:
         print(f"RESULT 只是预演，没有派出去。会派给 {machine} 的任务（名字 {base}，重名就在后面加编号）：{' '.join(args)}")
@@ -793,10 +820,12 @@ def cmd_stage(key, machine, stage_key, hours, local, kart=0, repeat=frequency.DE
     settings = dict(stage["settings"])
     if seed is not None:
         settings["--seed"] = seed
-    start = None
+    start, switches = None, list(stage["switches"])
     if stage is not CHAIN[0]:
         start = best_job(row["track"], kart, repeat=repeat, race=race)[1]
-    cmd_custom(key, machine, hours, local, kart, start, settings, list(stage["switches"]), chain_tag(stage),
+        if no_link_of(hub()["jobs"].get(start, {})):
+            switches.append(NO_LINK)  # 禁止 Link stays with the model the stage goes on from
+    cmd_custom(key, machine, hours, local, kart, start, settings, switches, chain_tag(stage),
                dry_run=dry_run, repeat=repeat, race=race)
 
 
@@ -816,7 +845,7 @@ def cmd_status(key=""):
             hours, outcome, seconds = timed[-1]
             result = (f"已练 {hours:.2f} 小时，首次完赛在第 {first_finish(name):.2f} 小时，最好 {best:.2f} 秒，最近一场 "
                       + (f"{seconds:.2f} 秒" if outcome == "finished" else f"没跑完（{outcome}）"))
-        print(f"{name:<26}{names.get(map_id.lower(), map_id)}  {stage}  {job['worker']}  {status_text(job)}  {result}"
+        print(f"{name:<26}{names.get(map_id.lower(), map_id)}  {stage}{'·禁止 Link' if no_link_of(job) else ''}  {job['worker']}  {status_text(job)}  {result}"
               + ("  （旧规则）" if old_rules(job) else ""))
     if not shown:
         print("没有训练任务。" if not key else f"{key} 还没有训练任务。")
