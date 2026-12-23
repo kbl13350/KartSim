@@ -2,7 +2,8 @@ import { activeBrowserSession } from "../account/account-runtime";
 import type { BrowserAccountSession } from "../account/browser-session";
 import { MenusApi } from "../menus/menus-api";
 import type { ReadyLotteryController } from "../timeattack/ready-lottery";
-import type { ReadyHomeController } from "../timeattack/ready-home";
+import { closeReadyHomeWhenCovered, type ReadyHomeController } from "../timeattack/ready-home";
+import { wishDestination } from "./shortcuts";
 import type { BmlLibrary } from "../ui/bml-kit";
 import { confirmGame, showGameToast } from "../ui/game-popups";
 import { ensureFeatureResources } from "../ui/resource-panel";
@@ -138,67 +139,70 @@ export function mountSeason(
       }
     },
     shortcut(q) {
-      if (q.shortcut === 12 && q.id >= 24 && q.id <= 28) {
-        h.go("battle");
-        return;
-      }
-      if (!controller || h.busy) return;
+      if (h.busy) return;
+      const destination = wishDestination(q);
+      if (!destination) return;
+      if (destination.page === "battle") return h.go("battle");
+      if (!controller) return;
       const home = controller.activeHome;
-      close();
-      if (q.id === 53 && q.shortcut === 5) {
-        void import("../timeattack/ready-house").then((m) =>
-          m.openReadyHouse(controller as unknown as import("../timeattack/ready-house").ReadyHouseController),
-        );
-        return;
-      }
-      if (q.kind===10||q.kind===11) {
-        void import("../timeattack/ready-competitive").then(m=>m.openCompetitive(controller));
-        return;
-      }
-      switch (q.shortcut) {
-        case 2:
-        case 3:
-        case 4: {
-          if (!home) return;
-          home.setPage("single");
-          home.selectCategory(
-            q.shortcut === 3 ? "cat_scenario" : q.shortcut === 4 ? "cat_riderSchool" : "cat_timeAttack",
-          );
-          break;
-        }
-        case 5:
-          void import("../ui/messenger-window")
-            .then(({ toggleMessengerWindow }) => toggleMessengerWindow({ library, root, onActivate: play }))
-            .catch(() => home?.showNotice("好友聊天系统载入失败"));
-          break;
-        case 6:
-        case 7:
-        case 8: {
-          const gear = controller.host.getSelection();
-          if (gear) {
-            controller.openGarageX(gear, controller.host.getReadyOptions(),
-              q.shortcut === 6 ? "parts" : q.shortcut === 8 ? "disassemble" : "level");
+      const navigate = async () => {
+        close();
+        switch (destination.page) {
+          case "competitive":
+          case "practice":
+          case "ranked":
+          case "license":
+          case "story": {
+            if (!home) return;
+            controller.homePage = "single";
+            home.setPage("single");
+            if (destination.page === "story") {
+              home.selectCategory("cat_scenario");
+              if (destination.chapter) home.single.focusStoryChapter(destination.chapter);
+              return;
+            }
+            if (destination.page === "license") {
+              home.selectCategory("cat_riderSchool");
+              if (destination.level) home.single.selectLicense(destination.level);
+              return;
+            }
+            home.selectCategory("cat_timeAttack");
+            const options = home.single.options;
+            if (destination.page === "competitive") options.onCompetitive?.();
+            if (destination.page === "ranked") options.onRanking?.();
+            if (destination.page === "practice") (options.onPractice ?? options.onTimeAttack)();
+            return;
           }
-          break;
+          case "friends": {
+            const { toggleMessengerWindow } = await import("../ui/messenger-window");
+            if (!controller.disposed) toggleMessengerWindow({ library, root, onActivate: play });
+            return;
+          }
+          case "club": {
+            const club = await import("../timeattack/ready-club");
+            if (!controller.disposed)
+              await club.openReadyClub(controller as unknown as import("../timeattack/ready-club").ReadyClubController);
+            return;
+          }
+          case "house": {
+            const house = await import("../timeattack/ready-house");
+            if (!controller.disposed)
+              await house.openReadyHouse(controller as unknown as import("../timeattack/ready-house").ReadyHouseController);
+            break;
+          }
+          case "garage": {
+            const gear = controller.host.getSelection();
+            if (!gear) return;
+            await controller.openGarageX(gear, controller.host.getReadyOptions(), destination.tab);
+            break;
+          }
+          case "multiplayer":
+            await controller.openMultiplayer(destination.channel, destination.gameplay);
+            break;
         }
-        case 9:
-          void import("../timeattack/ready-club").then((m) =>
-            m.openReadyClub(controller as unknown as import("../timeattack/ready-club").ReadyClubController),
-          );
-          break;
-        case 10:
-        case 11: {
-          const item = q.shortcut === 10;
-          void controller.openMultiplayer(
-            (item ? "item" : "speed") + (q.desc.includes("组队") ? "Team" : "Indi") + "Combine",
-            item ? "item" : "ordinary",
-          );
-          break;
-        }
-        case 12:
-          void controller.openMultiplayer("flagTeam","flagTeam");
-          break;
-      }
+        if (home && controller.activeHome === home) closeReadyHomeWhenCovered(controller);
+      };
+      void navigate().catch(() => home?.showNotice("任务目标页面载入失败，请重试。"));
     },
     battle(plan) {
       if (h.busy || !controller) return;

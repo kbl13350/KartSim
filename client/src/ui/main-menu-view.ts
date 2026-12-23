@@ -115,6 +115,7 @@ export type MainMenuPage = "home" | "single";
 
 /** One chapter card on the 故事模式 tab. */
 export interface StoryMenuChapter {
+  id?: number;
   name: string;
   title: string;
   subTitle?: string;
@@ -542,6 +543,7 @@ export class MainMenuView {
   private replayHeader?: ReplayBrowseHeader;
   private replayLoading = false;
   private storyFocus?: string;
+  private targetChapter?: number;
   private storyListRect?: Rect;
   private license?: LicenseMenu;
   private licenseLevel?: number;
@@ -610,6 +612,7 @@ export class MainMenuView {
   }
 
   selectCategory(category: SingleCategory): void {
+    this.targetChapter = undefined;
     this.category = category;
     this.render();
     this.options.onCategory?.(category);
@@ -640,8 +643,23 @@ export class MainMenuView {
   }
 
   /** Chapters for the 故事模式 tab; undefined while they load. */
+  /** Focus a return mission even if its chapter list is still loading. */
+  focusStoryChapter(id: number): void {
+    const index = this.story?.findIndex(chapter => chapter.id === id) ?? -1;
+    if (index < 0) {
+      this.targetChapter = id;
+      return;
+    }
+    this.targetChapter = undefined;
+    this.storyFocus = this.story![index]!.name;
+    this.storyRow = Math.min(this.maxStoryRow(), Math.floor(index / 2));
+    this.render();
+  }
+
   setStoryChapters(chapters: StoryMenuChapter[] | undefined): void {
     this.story = chapters;
+    if (this.targetChapter && chapters?.some(chapter => chapter.id === this.targetChapter))
+      return this.focusStoryChapter(this.targetChapter);
     this.storyRow = Math.min(this.storyRow, this.maxStoryRow());
     this.render();
   }

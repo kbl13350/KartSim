@@ -182,7 +182,7 @@ export async function loadStoryMenu(controller: ReadyStoryController): Promise<S
     const done = progress.cleared[chapter.name]?.length ?? 0;
     const library = story.library as StoryReadyLibrary;
     return {
-      name: chapter.name, title: chapter.title, subTitle: chapter.subTitle, desc: chapter.desc,
+      id: chapter.id, name: chapter.name, title: chapter.title, subTitle: chapter.subTitle, desc: chapter.desc,
       card: await chapterCard(library, chapter.name),
       sub: await chapterPicture(library, chapter.name),
       showNew: chapter.showNew,

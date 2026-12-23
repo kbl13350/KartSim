@@ -21,6 +21,7 @@ type Options = {
   library: BmlLibrary;
   signal: AbortSignal;
   view: Garage;
+  parts?: boolean;
   currentKart(): number | undefined;
   play(): void;
 };
@@ -81,7 +82,7 @@ export async function disassemble(o: Options) {
   const [initial] = await Promise.all([inventory(), ensureFeatureResources(root, "disassemble")]);
   if (signal.aborted) return;
   let data = initial,
-    parts = false,
+    parts = !!o.parts,
     filter = new Set([1, 2, 3, 4]),
     page = 0,
     exchange = false,

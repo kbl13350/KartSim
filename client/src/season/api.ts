@@ -18,6 +18,7 @@ export type Task = Range & {
   target?: number;
   rule?: string;
   shortcut?: number;
+  game?: number;
   difficulty?: number;
   retry?: boolean;
   emblem?: number;
