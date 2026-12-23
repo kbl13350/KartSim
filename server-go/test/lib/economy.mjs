@@ -161,7 +161,7 @@ export function applyRate(amount, value) {
  * The race.rewards a game node shows (ECONOMY.md 2.1): the base rewards of
  * rewards.RaceRewards (rounded once), scaled by `rates` with applyRate like
  * the data service credits them. racers: every racer who finished loading,
- * [{playerId, rank, finished, team}]; roadblock: {runnerId, runnerWon} for
+ * [{playerId, rank, finished, team, equipmentPercent?: {exp, lucci}}]; roadblock: {runnerId, runnerWon} for
  * roadblock races. Returns {playerId: {exp, lucci}}, the shape of
  * race.rewards in room snapshots.
  */
@@ -192,8 +192,12 @@ export function raceRewards({ channel, mode = "individual", winningTeam = 0, roa
       exp *= RACE.winningTeamBonus;
       lucci *= RACE.winningTeamBonus;
     }
+    // The client bonus is applied to the rounded base, before server rates.
+    // An unfinished race carries no character bonus.
+    const extra = finished ? racer.equipmentPercent : undefined;
+    const credit = (base, percent, rate) => applyRate(applyRate(roundHalfUp(base), (100 + (percent ?? 0)) / 100), rate);
     result[racer.playerId] = {
-      exp: applyRate(roundHalfUp(exp), rates.exp), lucci: applyRate(roundHalfUp(lucci), rates.lucci),
+      exp: credit(exp, extra?.exp, rates.exp), lucci: credit(lucci, extra?.lucci, rates.lucci),
     };
   }
   return result;

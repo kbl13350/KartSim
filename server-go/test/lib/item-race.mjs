@@ -47,7 +47,7 @@ export const ITEM_NAMES = Object.freeze(Object.fromEntries([
 export const ITEM_RULES = Object.freeze({
   [ITEM.booster]: { target: "self" },
   [ITEM.banana]: { target: "area", point: true, hit: "anyone", blocks: ["shield", "angel"] },
-  [ITEM.waterBomb]: { target: "area", point: true, hit: "opponents", blocks: ["angel"] },
+  [ITEM.waterBomb]: { target: "area", point: true, hit: "others", blocks: ["angel"] },
   [ITEM.waterFly]: { target: "aheadOne", speed: 60, hit: "targets", blocks: ["shield", "angel"] },
   [ITEM.rocket]: { target: "aimed", speed: 100, hit: "targets", blocks: ["shield", "angel"] },
   [ITEM.guideRocket]: { target: "leader", speed: 100, hit: "targets", blocks: ["shield", "angel"] },
@@ -59,12 +59,12 @@ export const ITEM_RULES = Object.freeze({
   // A transform@zz destination: a devil drawn on a reverse track of level 0/2/3/4.
   [ITEM.drrMine]: { target: "allOpponents", hit: "targets", blocks: [] },
   // Neither the shield nor the angel blocks a UFO; only an EMP cures it (C.1, C.5).
-  [ITEM.ufo]: { target: "leader", speed: 60, hit: "targets", blocks: [] },
+  [ITEM.ufo]: { target: "leader", hit: "targets", blocks: [] },
   // The EMP takes the user's team members under a UFO slow when it takes effect.
   [ITEM.emp]: { target: "ufoSlowed" },
   [ITEM.thunderbolt]: { target: "allAhead", hit: "targets", blocks: ["angel"] },
   [ITEM.barricade]: { target: "leader", place: "target", hit: "opponents", blocks: ["shield", "angel"] },
-  [ITEM.cloud2]: { target: "allBehind", hit: "targets", blocks: [] },
+  [ITEM.cloud2]: { target: "area", point: true, hit: "opponents", blocks: [] },
   [ITEM.scanning]: { target: "ownTeam" },
   [ITEM.slotLock]: { target: "allOpponents", hit: "targets", blocks: [] },
   [ITEM.timeBomb]: { target: "area", place: "user", hit: "anyone", blocks: ["angel"] },

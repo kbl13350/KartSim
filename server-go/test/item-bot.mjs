@@ -431,9 +431,13 @@ async function reportHit(race, used, shot) {
   }
 }
 
-/** Whether the bot can be hit by an area item of `userId` (water bombs and barricades spare teammates). */
+/** Water bombs can hit teammates, while clouds and barricades spare them. */
 function canBeHitBy(race, idx, userId) {
-  if (ITEM_RULES[idx]?.hit !== "opponents" || race.team === null) return true;
+  const hit = ITEM_RULES[idx]?.hit;
+  if (hit === "others" || hit === "opponents") {
+    if (userId === state.playerId) return false;
+  }
+  if (hit !== "opponents" || race.team === null) return true;
   const user = race.room.race.roster.find(member => member.playerId === userId);
   return user?.team !== race.team;
 }

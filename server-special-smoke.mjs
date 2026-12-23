@@ -634,16 +634,19 @@ async function teamItems(race) {
   await opponent.items.expectError("escape", { useId: bomb.useId }, "INVALID_USE");
   console.log("  ✓ time bomb placed by its user, trapping a teammate who escapes; only the angel blocks it");
 
-  // 水炸弹: opponents only (avoidItemTeamKill), only the angel blocks it.
+  // 水炸弹: CN allows teammate hits. The thrower cannot report their own hit.
   const thrower = await obtain(race, [second, third], ITEM.waterBomb);
   const waterBomb = await useItem(race, thrower);
-  await mateOf(thrower).items.expectError("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb,
+  await thrower.items.expectError("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb,
     result: "hit" }, "INVALID_TARGET");
+  const friendly = await mateOf(thrower).items.request("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb,
+    result: "hit" });
+  assert.equal(friendly.result, "hit");
   const wet = opponentsOf(thrower)[0];
   await wet.items.expectError("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb, result: "blocked",
     by: "shield" }, "INVALID_BY");
   await wet.items.request("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb, result: "blocked", by: "angel" });
-  console.log("  ✓ water bomb hits opponents only; the shield does not block it");
+  console.log("  ✓ water bomb hits teammates and opponents, not its user; only angel blocks it");
 
   // 随机导弹: one of the opponents ahead.
   const launcher = await obtain(race, [second, third], ITEM.randomRocket);
@@ -677,10 +680,14 @@ async function itemRace(team) {
     assert.ok(listed.rooms.some(entry => entry.roomId === roomId && entry.channelName === channelName));
     const ordinary = await peers[1].request({ type: "list-ordinary", page: 0 });
     assert.ok(!ordinary.rooms.some(entry => entry.roomId === roomId), "item rooms are not ordinary rooms");
-    // Item rooms take only the exported item tracks (exactly the browser's
-    // item catalog): speed tracks, blocked tracks and reverse tracks without
-    // a cn track_rvs row are refused; 40 (竞速随机) has no item pool.
-    for (const trackId of ["village_R01", "tomb_I05", "desert_I03_rvs"]) {
+    // Manual selection also admits the recovered reverse and Crazy courses
+    // with verified item boxes. Speed-only and missing maps remain invalid.
+    for (const trackId of ["tomb_I05", "desert_I03_rvs", "beach_I02__crz"]) {
+      if (clientItemTracks) assert.ok(clientItemTracks.has(trackId), trackId);
+      room = (await host.request({ type: "track", roomId, trackId })).room;
+      assert.equal(room.trackId, trackId);
+    }
+    for (const trackId of ["village_R01", "ice_I01", "panda_S02", "nowhere_I01"]) {
       await host.expectError({ type: "track", roomId, trackId }, "TRACK_NOT_ITEM");
     }
     await host.expectError({ type: "random-track", roomId, randomTrackCode: 40 }, "INVALID_TRACK");

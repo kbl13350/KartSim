@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  browserAccepts, browserEventValidation, expectedTargets, grantable, groupWeight, ITEM, ITEM_NAMES, ItemChannel,
+  browserAccepts, browserEventValidation, expectedTargets, grantable, groupWeight, ITEM, ITEM_NAMES, ITEM_RULES, ItemChannel,
   itemLife, kartSample, loadItemData, motionRace, MotionPump, othersMask, rankGroup, repoRoot, ServerClock, slotOf,
   transformedOnTrack, wireVector,
 } from "./item-race.mjs";
@@ -44,7 +44,10 @@ test("expected targets follow the server's rules", () => {
   assert.deepEqual(expectedTargets(ITEM.guideRocket, "a2", standings, teams), ["b1"]);
   assert.deepEqual(expectedTargets(ITEM.guideRocket, "b1", standings, teams), ["a1"]);
   assert.deepEqual(expectedTargets(ITEM.thunderbolt, "a2", standings, teams), ["b1", "b2"]);
-  assert.deepEqual(expectedTargets(ITEM.cloud2, "a1", standings, teams), ["b2"]);
+  assert.deepEqual(expectedTargets(ITEM.cloud2, "a1", standings, teams), []);
+  assert.equal(ITEM_RULES[ITEM.cloud2].point, true);
+  assert.equal(ITEM_RULES[ITEM.cloud2].hit, "opponents");
+  assert.equal(ITEM_RULES[ITEM.waterBomb].hit, "others");
   assert.deepEqual(expectedTargets(ITEM.devil, "a1", standings, teams), ["b1", "b2"]);
   assert.deepEqual(expectedTargets(ITEM.angel, "b2", standings, teams), ["b2", "b1"]);
   assert.deepEqual(expectedTargets(ITEM.shield, "b2", standings, teams), ["b2"]);
@@ -197,6 +200,8 @@ test("browser validators: item events the browser would drop count as rejected",
   const hit = { type: "item", roomId: "r", raceId: "x", action: "hit", playerId: "p", useId: 0, itemId: 17,
     result: "hit", hazardId: 3 };
   assert.ok(browserAccepts(parseServerEvent, validation, hit));
-  assert.ok(!browserAccepts(parseServerEvent, validation, { ...hit, userId: null }));
+  // Track hazards have no firing rider. An ordinary item must identify its user.
+  assert.ok(browserAccepts(parseServerEvent, validation, { ...hit, userId: null }));
+  assert.ok(!browserAccepts(parseServerEvent, validation, { ...hit, useId: 1, hazardId: undefined, userId: null }));
   assert.ok(!browserAccepts(parseServerEvent, validation, { type: "mystery" }));
 });

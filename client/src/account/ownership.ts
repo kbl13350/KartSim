@@ -8,7 +8,7 @@ import type { InventoryItem } from "./account-session";
 
 /** Categories sold by the shop and checked against the inventory (economy.Kinds). */
 export const OWNED_CATEGORIES: ReadonlySet<number> = new Set([
-  1, 2, 3, 4, 8, 9, 11, 12, 16, 18, 20, 21, 26, 27, 31, 32, 52, 58, 61, 70, 71,
+  1, 2, 3, 4, 8, 9, 11, 12, 16, 18, 20, 21, 23, 26, 27, 31, 32, 52, 58, 61, 70, 71,
 ]);
 
 /** The new-rider kit (newRiderItem@cn and catalog.json `starter`). */

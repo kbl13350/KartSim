@@ -375,8 +375,10 @@ await runLocalCluster("frontend-economy-check", {
     const fresh = await shopApi.fetchShopCatalog(alice);
     const again = await shopApi.fetchShopCatalog(alice);
     const catalogRequests = alice.fetchLog.filter(entry => entry.url.endsWith("/api/shop/catalog"));
-    // 6,032 garage items and the two item changer vouchers (7:3, 7:4).
-    assert.equal(fresh.items.length, 6034, "6,034 sellable items");
+    // CN + regional shops, including both changer vouchers and the love letter.
+    assert.equal(fresh.items.length, 6983, "6,983 sellable items");
+    const letter = fresh.items.find(item => item.category === 23 && item.itemId === 4);
+    assert.ok(letter?.offers.some(o => o.currency === "coupon" && o.price === 280));
     assert.deepEqual(fresh.items.filter(item => item.category === 7).map(item => item.itemId), [3, 4]);
     assert.equal(again, fresh, "a 304 keeps the cached catalog object");
     assert.deepEqual(catalogRequests.map(entry => entry.status), [200, 304]);
@@ -425,7 +427,7 @@ await runLocalCluster("frontend-economy-check", {
     view = garageViewCatalog(garageCatalog);
     assert.deepEqual(ids(view.karts), [0, kart.itemId], "the bought kart appears in the garage");
     // A lucci rental of a character, from the 10,000 starting lucci.
-    const character = fresh.items.find(item => item.category === 1 && item.itemId !== 3 &&
+    const character = fresh.items.find(item => item.category === 1 && item.itemId === 4 &&
       item.offers.some(offer => offer.currency === "lucci" && offer.days > 0 && offer.price <= 10_000 && !offer.minExp));
     const characterOffer = character.offers.find(offer => offer.currency === "lucci" && offer.days > 0 &&
       offer.price <= 10_000 && !offer.minExp);
@@ -452,7 +454,11 @@ await runLocalCluster("frontend-economy-check", {
     console.log("✓ profile PUT accepts the bought kart, the rented character and free slots 43/68");
 
     // ----------------------------------------------------- tickets and join
-    const server = await gameServers.chooseGameServer(aliceServers, null, signal);
+    // The default is the global lobby. This two-node check also exercises
+    // the explicit server picker used when the lobby is unavailable.
+    const lobby = await gameServers.chooseGameServer(aliceServers, null, signal);
+    assert.equal(lobby.nodeId, "lobby");
+    const server = await gameServers.chooseGameServer(aliceServers, null, signal, new Set([lobby.nodeId]));
     assert.equal(server.nodeId, "fe-a");
     const aliceClient = await enterGame(aliceServers, server, alice, raceEquipment);
     clients.push(aliceClient);
@@ -510,10 +516,12 @@ await runLocalCluster("frontend-economy-check", {
     const finished = await bobClient.request({ type: "finish", roomId, raceId, elapsedMs: 65_000 });
     assert.equal(finished.room.phase, "finished");
     const shown = parseRaceRewards(finished.room.race.rewards);
+    // 葱头 earns +80% RP for a win. 皮蛋 earns +50% RP and Lucci on completion.
     const expected = raceRewards({ channel: channelName, rates, racers: [
-      { playerId: aliceId, rank: 1, finished: true }, { playerId: bobId, rank: 2, finished: true }] });
+      { playerId: aliceId, rank: 1, finished: true, equipmentPercent: { exp: 80, lucci: 0 } },
+      { playerId: bobId, rank: 2, finished: true, equipmentPercent: { exp: 50, lucci: 50 } }] });
     assert.deepEqual(Object.fromEntries(shown), expected, "race.rewards show the rates the data service credits");
-    assert.deepEqual(expected[aliceId], { exp: 132, lucci: 240 }, "88 × 1.5 exp, 120 × 2 lucci");
+    assert.deepEqual(expected[aliceId], { exp: 237, lucci: 240 }, "round(88 × 1.8) × 1.5 exp, 120 × 2 lucci");
     console.log(`✓ race finished; result rows show ${formatRaceReward(shown.get(aliceId))} / ` +
       `${formatRaceReward(shown.get(bobId))} (rates ×${rates.exp} exp, ×${rates.lucci} lucci)`);
     await aliceClient.request({ type: "return-room", roomId, raceId });

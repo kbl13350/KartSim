@@ -46,6 +46,8 @@ const catalog = {
     { kind: "dye", category: 70, itemId: 7, title: "紫色染色剂" },
     { kind: "balloon", category: 9, itemId: 5, title: "气球" },
     { kind: "goggle", category: 8, itemId: 9, title: "眼镜" },
+    { kind: "card", category: 23, itemId: 4, title: "情书" },
+    { kind: "card", category: 23, itemId: 5, title: "情侣对戒" },
     // Not a shop category: free garage content stays listed.
     { kind: "tuneEnginePatch", category: 43, itemId: 2, title: "部件" },
   ],
@@ -65,6 +67,8 @@ test("the garage lists only owned, unexpired items with rental time left", () =>
   assert.deepEqual(filtered.characters.map(character => character.itemId), [3]);
   assert.deepEqual(filtered.equipment.map(entry => `${entry.category}:${entry.itemId}`),
     ["2:6", "70:7", "9:5", "43:2"]);
+  const cards = ownedGarageCatalog(catalog, ownership([...starterKit, item(23, 4, { quantity: 1 })]));
+  assert.deepEqual(cards.equipment.filter(row => row.category === 23).map(row => row.itemId), [4]);
   // The full catalog is untouched for races, ghosts and other players.
   assert.equal(catalog.karts.length, 4);
 });

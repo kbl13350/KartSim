@@ -238,7 +238,7 @@ await runLocalCluster("economy-smoke", {
     const candidates = [];
     for (const item of catalog.items) {
       if (item.isAdditional || starterKeys.has(itemKey(item)) || exclude.includes(itemKey(item))) continue;
-      for (const offer of item.offers) if (offer.count === 1 && predicate(offer)) candidates.push({ item, offer });
+      for (const offer of item.offers) if (offer.count === 1 && predicate(offer, item)) candidates.push({ item, offer });
     }
     candidates.sort((a, b) => (a.item.category === 1 ? 0 : 1) - (b.item.category === 1 ? 0 : 1) ||
       a.offer.price - b.offer.price);
@@ -246,7 +246,8 @@ await runLocalCluster("economy-smoke", {
   };
   const permanent = pickOffer(offer => offer.currency === "coupon" && offer.days === 0 && !offer.minExp);
   assert.ok(permanent, "the catalog has no coupon permanent offer");
-  const rental = pickOffer(offer => offer.currency === "lucci" && offer.days > 0 && !offer.minExp &&
+  // 蓝蓝 has a fixed +50% RP/Lucci for finishing a solo race.
+  const rental = pickOffer((offer, item) => item.category === 1 && item.itemId === 6 && offer.currency === "lucci" && offer.days > 0 && !offer.minExp &&
     offer.price * 2 <= STARTING_LUCCI - 1000, [itemKey(permanent.item)]);
   assert.ok(rental, "the catalog has no affordable lucci rental offer");
   const gated = pickOffer(offer => offer.currency === "coupon" && offer.minExp > 0,
@@ -528,9 +529,12 @@ await runLocalCluster("economy-smoke", {
     beforeFinish: race => waitUntilRaceCounts(aliceIn.control, race) });
   const raceId = counted.raceId;
   assert.deepEqual(counted.race.results.map(row => row.playerId), [bobId, aliceId]);
+  const racers = [{ playerId: aliceId, rank: 1, finished: true }, { playerId: bobId, rank: 2, finished: false }];
+  const baseRewards = raceRewards({ channel: channelName, rates, racers });
+  assert.deepEqual(baseRewards[aliceId], { exp: 88, lucci: 120 }, "winner of 2 in a Combine channel");
   const expectedRewards = raceRewards({ channel: channelName, rates, racers: [
-    { playerId: aliceId, rank: 1, finished: true }, { playerId: bobId, rank: 2, finished: false }] });
-  assert.deepEqual(expectedRewards[aliceId], { exp: 88, lucci: 120 }, "winner of 2 in a Combine channel");
+    { ...racers[0], equipmentPercent: { exp: 50, lucci: 50 } }, racers[1]] });
+  assert.deepEqual(expectedRewards[aliceId], { exp: 132, lucci: 180 }, "蓝蓝's finish bonus");
   assertRaceRewards(counted.race, [aliceId, bobId], { expected: expectedRewards, label: "10-second race" });
   console.log(`✓ after 10 s of server time: race.rewards ${JSON.stringify(expectedRewards[aliceId])} for the ` +
     `finish, ${JSON.stringify(expectedRewards[bobId])} for an elapsedMs shorter than the observed time`);
@@ -631,8 +635,8 @@ await runLocalCluster("economy-smoke", {
     return result.body;
   };
   const redelivered = await postRace(settlement(raceId, roomId, [
-    { playerId: aliceId, accountId: await accountIdOf(alice), name: alice.nickname, ...expectedRewards[aliceId] },
-    { playerId: bobId, accountId: await accountIdOf(bob), name: bob.nickname, ...expectedRewards[bobId] },
+    { playerId: aliceId, accountId: await accountIdOf(alice), name: alice.nickname, ...baseRewards[aliceId] },
+    { playerId: bobId, accountId: await accountIdOf(bob), name: bob.nickname, ...baseRewards[bobId] },
   ]));
   assert.deepEqual(redelivered, { stored: true, duplicate: true });
   assert.deepEqual(await alice.summary(), aliceAfter, "a redelivered race must not credit again");
@@ -803,6 +807,9 @@ await runLocalCluster("economy-smoke", {
   const relogin = await http(dataOrigin, "/multiplayer/auth/login", { method: "POST", timeoutMs,
     body: { username: alice.username, password: alice.password }, headers: alice.headers });
   assert.equal(relogin.status, 200, `login while registration is closed: ${relogin.text}`);
+  assertApiError(await alice.call("/api/account"), 401, "SESSION_REPLACED", "token revoked by login");
+  assert.ok(relogin.body.token && relogin.body.token !== alice.token);
+  alice.token = relogin.body.token;
   await ctx.waitNodesListed(20_000);
   const back = await enterGameWhenFree(cluster, nodeA, alice, { timeoutMs: 45_000 });
   ctx.track(back.control);
