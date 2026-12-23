@@ -24,6 +24,7 @@ const form = reactive({
   username: '',
   currency: 'coupon' as GrantCurrency,
   amount: undefined as number | undefined,
+  activityDays: 0,
   note: '',
 })
 const outcome = ref<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -42,6 +43,7 @@ watch(open, (value) => {
   if (!value) return
   form.username = props.username ?? ''
   form.amount = undefined
+  form.activityDays = 0
   outcome.value = null
   const account = props.account
   balance.value = account ? { username: account.username, level: account.level, exp: account.exp,
@@ -87,19 +89,22 @@ async function sendGrant() {
     return
   }
   const currency = form.currency
+  const activityDays = currency === 'coupon' && amount > 0 ? (form.activityDays ?? 0) : 0
+  const unit = currency !== 'coupon' ? currencyName(currency) :
+    amount < 0 ? '电池（优先扣活动电池）' : activityDays ? `活动电池（含今天共${activityDays}天）` : '付费电池'
   const verb = amount > 0 ? '发放' : '扣除'
   const confirmed = await confirmAction(
-    `确认向 ${target} ${verb} ${formatNumber(Math.abs(amount))} ${currencyName(currency)}？`, verb,
+    `确认向 ${target} ${verb} ${formatNumber(Math.abs(amount))} ${unit}？`, verb,
     { type: amount < 0 ? 'warning' : 'info', danger: amount < 0, confirmText: verb })
   if (!confirmed) return
   submitting.value = true
   try {
-    const grant = { username: target, currency, amount, note }
+    const grant = { username: target, currency, amount, note, ...(activityDays ? { activityDays } : {}) }
     const result = await api.post<GrantResult>('/api/admin/grant', { ...grant, requestId: grantRequestId(grant) })
     pendingGrant = null
     const account = result.account
     const wallet = account.wallet ?? { coupon: account.coupon ?? 0, lucci: account.lucci ?? 0, koin: account.koin ?? 0 }
-    let message = `已${verb} ${formatNumber(Math.abs(result.applied))} ${currencyName(currency)}。当前：Lv.${account.level}，` +
+    let message = `已${verb} ${formatNumber(Math.abs(result.applied))} ${unit}。当前：Lv.${account.level}，` +
       `经验 ${formatNumber(account.exp)}，点券 ${formatNumber(wallet.coupon)}，金币 ${formatNumber(wallet.lucci)}，` +
       `K币 ${formatNumber(wallet.koin)}`
     if (result.duplicate) message = '该发放已经处理过，未重复执行。' + message
@@ -110,6 +115,7 @@ async function sendGrant() {
     outcome.value = { type: 'success', text: message }
     balance.value = { username: target, level: account.level, exp: account.exp, ...wallet }
     form.amount = undefined
+  form.activityDays = 0
     emit('done')
   } catch (error) {
     if (error instanceof ApiError && (error.code === 'REQUEST_ID_CONFLICT' || error.code === 'INVALID_REQUEST_ID')) {
@@ -154,6 +160,10 @@ async function sendGrant() {
           class="amount"
         />
         <div class="hint">正数发放，负数扣除；绝对值不超过 10 亿，扣除后不能为负数。</div>
+      </el-form-item>
+      <el-form-item v-if="form.currency === 'coupon' && (form.amount ?? 0) > 0" label="有效天数">
+        <el-input-number v-model="form.activityDays" :min="0" :max="3650" :precision="0" controls-position="right" />
+        <div class="hint">填 0 发放付费电池，可用于赠送。填正数发放活动电池，按北京时间从今天算起，最后一天结束时到期。</div>
       </el-form-item>
       <el-form-item label="备注" required>
         <el-input v-model="form.note" maxlength="200" show-word-limit placeholder="必填，写入流水" />

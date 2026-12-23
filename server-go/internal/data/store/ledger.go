@@ -118,6 +118,7 @@ type ledger struct {
 	now       int64
 	levels    *economy.Levels
 	wallet    Wallet
+	batteries []batteryLot
 	exp       int64
 	// levelUps lists the level rewards granted in this transaction.
 	levelUps []economy.LevelReward
@@ -157,6 +158,9 @@ func (s *Store) lockLedger(ctx context.Context, tx *sql.Tx, accountID string, no
 		accountID).Scan(&l.exp); err != nil {
 		return nil, err
 	}
+	if err := l.loadBatteries(); err != nil {
+		return nil, err
+	}
 	if created {
 		// The admin-set registration grant (ECONOMY.md 2.3).
 		settings, err := s.economySettings(ctx, tx)
@@ -190,6 +194,10 @@ func upsertRow(ctx context.Context, tx *sql.Tx, query string, args ...any) (bool
 // this currency. A debit below zero is errInsufficientFunds; a credit stops
 // at MaxBalance (the ledger records what was applied).
 func (l *ledger) add(currency economy.Currency, delta int64, reason, ref, note string) (bool, error) {
+	return l.applyBalance(currency, delta, reason, ref, note, 0)
+}
+
+func (l *ledger) applyBalance(currency economy.Currency, delta int64, reason, ref, note string, activityUntil int64) (bool, error) {
 	update, ok := walletUpdates[currency]
 	if !ok {
 		return false, fmt.Errorf("unknown currency %q", currency)
@@ -210,15 +218,33 @@ func (l *ledger) add(currency economy.Currency, delta int64, reason, ref, note s
 	if after == balance {
 		return false, nil
 	}
+	var activity int64
+	if currency == economy.Coupon {
+		if delta > 0 && (reason != ReasonAdmin || activityUntil > 0) {
+			activity = after - balance
+		} else if delta < 0 {
+			b := l.batterySummary()
+			if reason == reasonGift {
+				if b.Paid < -delta {
+					return false, errPaidBattery
+				}
+			} else {
+				activity = -min(-delta, b.Activity)
+			}
+		}
+	}
 	_, err := l.tx.ExecContext(l.ctx, `INSERT INTO wallet_ledger
-		(account_id, currency, delta, balance_after, reason, ref_id, note, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
-		l.accountID, string(currency), after-balance, after, reason, ref, note, l.now)
+		(account_id, currency, delta, balance_after, reason, ref_id, note, created_at,activity_delta,activity_until) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		l.accountID, string(currency), after-balance, after, reason, ref, note, l.now, activity, activityUntil)
 	if _, duplicate := duplicateKey(err); duplicate {
 		return false, nil
 	} else if err != nil {
 		return false, err
 	}
 	if _, err := l.tx.ExecContext(l.ctx, update, after, l.now, l.accountID); err != nil {
+		return false, err
+	}
+	if err := l.changeActivity(activity, activityUntil); err != nil {
 		return false, err
 	}
 	l.wallet.set(currency, after)

@@ -7,7 +7,12 @@
 
 export type Currency = "coupon" | "lucci" | "koin";
 
+export interface BatterySummary {
+  paid: number; activity: number; expiring: number; expiresAt: number;
+}
+
 export interface AccountSummary {
+  batteries?: BatterySummary;
   account: { username: string; nickname: string; admin: boolean; createdAt: number };
   progress: {
     level: number; exp: number; levelExp: number; nextLevelExp: number | null;

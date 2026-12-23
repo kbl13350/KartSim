@@ -14,7 +14,8 @@ import { tr } from "../i18n/locale";
  * backdrop click whose press began before that, and an Enter held since
  * opening (auto-repeat, or no Enter release seen yet).
  */
-import type { Currency } from "../account/account-session";
+import { batteryBreakdown, batteryTip } from "./batteries";
+import type { BatterySummary, Currency } from "../account/account-session";
 import { isShopApiError, shopErrorMessage, type ShopPurchaseResult } from "./shop-api";
 import type { ShopItem, ShopOffer } from "./shop-catalog";
 import {
@@ -212,6 +213,7 @@ export interface BuyDialogViewOptions {
   /** The shop's screen; the 1920×1080 reference screen by default. */
   screen?: { width: number; height: number };
   controller: BuyDialogController;
+  batteries?(): BatterySummary | undefined;
   /** Draw the item picture into the item window (220×150). */
   renderPreview(host: HTMLElement): (() => void) | void;
   onClose(state: BuyDialogState): void;
@@ -252,6 +254,7 @@ export class BuyDialogView {
   private readonly okButton: HTMLButtonElement;
   private readonly cancelButton: HTMLButtonElement;
   private readonly closeButton: HTMLButtonElement;
+  private previousBatteries?: BatterySummary;
   private readonly panels = new Map<Currency, { panel: HTMLElement; labels: HTMLElement[] }>();
   private readonly previewCleanup?: () => void;
   private readonly unsubscribe: () => void;
@@ -332,12 +335,13 @@ export class BuyDialogView {
     for (const currency of ["coupon", "lucci", "koin"] as const) {
       const node = find(BUY_DIALOG, WALLET_PANELS[currency]);
       const panel = tree.elements.get(node)!;
-      const labels = node.children.map(child => tree.elements.get(child)!);
-      const label = CURRENCY_LABELS[currency];
+      const labels = node.children.filter(child => !attr(child, "name")?.endsWith("Detail"))
+        .map(child => tree.elements.get(child)!);
+      const label = currency === "coupon" ? tr("电池") : CURRENCY_LABELS[currency];
       setText(labels[0]!, tr("我的{0}", { "0": label }));
-      setText(labels[2]!, label);
+      setText(labels[2]!, currency === "coupon" ? tr("个") : label);
       setText(labels[4]!, tr("剩余{0}", { "0": label }));
-      setText(labels[6]!, label);
+      setText(labels[6]!, currency === "coupon" ? tr("个") : label);
       labels[1]!.classList.add("ks-shop-dialog-amount");
       labels[5]!.classList.add("ks-shop-dialog-amount");
       panel.classList.add("ks-shop-dialog-wallet");
@@ -345,6 +349,8 @@ export class BuyDialogView {
       this.panels.set(currency, { panel, labels });
     }
 
+    const guide = find(BUY_DIALOG, "freeBatteryGuide");
+    setText(tree.elements.get(guide.children.at(-1)!)!, tr("优先使用活动电池。"));
     this.note = tree.named("lblAskBuy");
     this.note.classList.add("ks-shop-dialog-note");
     // The status line under the note (busy, failures, success).
@@ -561,6 +567,16 @@ export class BuyDialogView {
     const before = state.phase === "success" && resultBalance !== undefined
       ? resultBalance + offer.price : balance;
     const remaining = state.phase === "success" && resultBalance !== undefined ? resultBalance : after;
+    const batteries = this.options.batteries?.();
+    if (!state.result) this.previousBatteries = batteries;
+    const held = this.previousBatteries;
+    const active = offer.currency === "coupon";
+    this.tree.named("freeBatteryGuide").hidden = !active || !!state.message;
+    setText(this.tree.named("myCashDetail"), active && held ? batteryBreakdown(held) : "");
+    const predicted = state.result?.batteries;
+    setText(this.tree.named("afterCashDetail"), !active ? "" : predicted ? batteryBreakdown(predicted) :
+      held ? batteryBreakdown(held, offer.price) : "");
+    this.tree.named("cashPanel").title = active && held ? batteryTip(held) : "";
     for (const [currency, { panel, labels }] of this.panels) {
       panel.hidden = currency !== offer.currency;
       if (currency !== offer.currency) continue;

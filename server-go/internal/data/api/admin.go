@@ -266,11 +266,12 @@ func (a *API) accountParam(ctx context.Context, r *http.Request) (id string, mat
 // answer's account is an AccountRow plus its wallet.
 func (a *API) adminGrant(w http.ResponseWriter, r *http.Request) error {
 	var request struct {
-		Username  string `json:"username"`
-		Currency  string `json:"currency"`
-		Amount    int64  `json:"amount"`
-		Note      string `json:"note"`
-		RequestID string `json:"requestId"`
+		ActivityDays int    `json:"activityDays"`
+		Username     string `json:"username"`
+		Currency     string `json:"currency"`
+		Amount       int64  `json:"amount"`
+		Note         string `json:"note"`
+		RequestID    string `json:"requestId"`
 	}
 	if err := decodeJSON(w, r, &request); err != nil {
 		return err
@@ -280,7 +281,7 @@ func (a *API) adminGrant(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if (request.Currency != store.GrantExp && !economy.Currency(request.Currency).Valid()) ||
-		request.Amount == 0 || request.Amount > maxGrantAmount || request.Amount < -maxGrantAmount {
+		!store.ValidActivityGrant(request.Currency, request.Amount, request.ActivityDays) || request.Amount == 0 || request.Amount > maxGrantAmount || request.Amount < -maxGrantAmount {
 		return errInvalidGrant
 	}
 	if !validText(request.Note, maxGrantNote) {
@@ -306,7 +307,7 @@ func (a *API) adminGrant(w http.ResponseWriter, r *http.Request) error {
 	now := a.nowMillis()
 	result, err := a.store.AdminGrant(ctx, store.Grant{
 		AccountID: accountID, Currency: request.Currency, Amount: request.Amount,
-		Admin: admin.Username, RequestID: id, Note: request.Note, Now: now,
+		Admin: admin.Username, RequestID: id, Note: request.Note, Now: now, ActivityDays: request.ActivityDays,
 	})
 	if err != nil {
 		return err

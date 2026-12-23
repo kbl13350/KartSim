@@ -209,6 +209,7 @@ test("价格已变化（409 PRICE_CHANGED）：提示刷新商店，购买按钮
 function openView(options: Parameters<typeof setup>[1] & {
   wallet?: Record<Currency, number>;
   enterHeld?: boolean;
+  activity?: number;
 } = {}) {
   const dom = installShopTestDom();
   const layer = dom.document.createElement("div");
@@ -218,6 +219,10 @@ function openView(options: Parameters<typeof setup>[1] & {
   const view = new BuyDialogView({
     layer: layer as unknown as HTMLElement,
     controller: fixture.controller,
+    batteries: () => options.activity === undefined ? undefined : {
+      paid: (options.wallet?.coupon ?? 1000) - options.activity, activity: options.activity,
+      expiring: 0, expiresAt: 0,
+    },
     renderPreview: () => {},
     onClose: state => closes.push(state),
     ...(options.enterHeld === undefined ? {} : { enterHeld: options.enterHeld }),
@@ -247,7 +252,7 @@ function openView(options: Parameters<typeof setup>[1] & {
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 test("对话框按原版 mqBuyItem@cn：道具名称、选择期限的下拉框、当前货币的前后余额", () => {
-  const view = openView({ wallet: { coupon: 1000, lucci: 3000, koin: 0 } });
+  const view = openView({ wallet: { coupon: 1000, lucci: 3000, koin: 0 }, activity: 90 });
   try {
     const label = (name: string) => view.panel(name).text();
     assert.equal(view.dialog.querySelector(".ks-caption-text")!.text(), "兑换道具");
@@ -261,7 +266,10 @@ test("对话框按原版 mqBuyItem@cn：道具名称、选择期限的下拉框�
     assert.equal(view.panel("koinPanel").hidden, true);
     assert.equal(label("myCash"), "1,000");
     assert.equal(label("afterCash"), "880");
-    assert.equal(view.panel("cashPanel").querySelectorAll(".ks-bml")[0]!.text(), "我的点券");
+    assert.equal(view.panel("cashPanel").querySelectorAll(".ks-bml")[0]!.text(), "我的电池");
+    assert.equal(label("myCashDetail"), "活动 90 / 付费 910");
+    assert.equal(label("afterCashDetail"), "活动 0 / 付费 880");
+    assert.equal(view.panel("freeBatteryGuide").hidden, false);
     assert.equal(view.ok.text(), "确定");
     assert.equal(view.cancel.text(), "取消");
     assert.equal(view.note(), "* 要兑换所选道具吗？兑换后道具将放入车库。适当娱乐，理性消费。");
@@ -273,6 +281,7 @@ test("对话框按原版 mqBuyItem@cn：道具名称、选择期限的下拉框�
     assert.equal(view.list.hidden, true);
     assert.equal(view.controller.state.selected.offer.offerId, "s3");
     assert.equal(view.panel("lucciPanel").hidden, false);
+    assert.equal(view.panel("freeBatteryGuide").hidden, true);
     assert.equal(label("myLucci"), "3,000");
     assert.equal(label("afterLucci"), "500");
     // The keyboard changes the term on the closed combo too.

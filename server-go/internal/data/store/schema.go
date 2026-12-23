@@ -1101,6 +1101,32 @@ var migrations = []migration{
     CONSTRAINT fk_contest_reported FOREIGN KEY(rider_id) REFERENCES accounts(id) ON DELETE CASCADE
   ) ` + tableTail,
 	}},
+	{version: 36, statements: []string{
+		`CREATE TABLE IF NOT EXISTS activity_batteries (
+			account_id CHAR(36) ` + idColumn + ` NOT NULL,
+			expires_at BIGINT NOT NULL, remaining BIGINT NOT NULL,
+			PRIMARY KEY (account_id, expires_at),
+			CONSTRAINT fk_activity_wallet FOREIGN KEY (account_id) REFERENCES wallets(account_id) ON DELETE CASCADE
+		) ` + tableTail,
+		`CREATE TABLE IF NOT EXISTS shop_gifts (
+			id BIGINT NOT NULL AUTO_INCREMENT, request_id CHAR(36) ` + idColumn + ` NOT NULL,
+			sender_id CHAR(36) ` + idColumn + `, sender_name VARCHAR(64) NOT NULL,
+			recipient_id CHAR(36) ` + idColumn + ` NOT NULL, recipient_name VARCHAR(64) NOT NULL,
+			message VARCHAR(64) NOT NULL, offer_id VARCHAR(64) ` + idColumn + ` NOT NULL,
+			price BIGINT NOT NULL, category INT NOT NULL, item_id INT NOT NULL, item_name VARCHAR(200) NOT NULL,
+			count INT NOT NULL, days INT NOT NULL, created_at BIGINT NOT NULL, resolved_at BIGINT,
+			state VARCHAR(10) ` + idColumn + ` NOT NULL, hidden BOOLEAN NOT NULL DEFAULT FALSE,
+			PRIMARY KEY(id), UNIQUE KEY uq_shop_gift_request(sender_id,request_id),
+			KEY idx_shop_gifts_box(recipient_id,state,hidden,id),
+			KEY idx_shop_gifts_item(recipient_id,state,category,item_id),
+			CONSTRAINT fk_shop_gift_to FOREIGN KEY (recipient_id) REFERENCES accounts(id) ON DELETE CASCADE,
+			CONSTRAINT fk_shop_gift_from FOREIGN KEY (sender_id) REFERENCES accounts(id) ON DELETE SET NULL
+		) ` + tableTail,
+	}, columns: []tableColumn{
+		{table: "wallet_ledger", name: "activity_delta", definition: "BIGINT NOT NULL DEFAULT 0"},
+		{table: "wallet_ledger", name: "activity_until", definition: "BIGINT NOT NULL DEFAULT 0"},
+		{table: "admin_grants", name: "activity_days", definition: "INT NOT NULL DEFAULT 0"},
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.

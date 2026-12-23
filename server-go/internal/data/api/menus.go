@@ -230,7 +230,7 @@ func (a *API) listQuests(w http.ResponseWriter, r *http.Request) error {
 type noticeJSON struct {
 	Title   string `json:"title"`
 	Message string `json:"message"`
-	Kind    string `json:"kind"` // "notice", "quest" or "rewardBox"
+	Kind    string `json:"kind"` // "notice", "quest", "giftBox" or "rewardBox"
 }
 
 // listNotices answers the current admin notices and the rider's reminders:
@@ -249,6 +249,13 @@ func (a *API) listNotices(w http.ResponseWriter, r *http.Request) error {
 	if count > 0 {
 		notices = append(notices, noticeJSON{Title: "奖励箱", Kind: "rewardBox",
 			Message: "奖励箱中有" + strconv.Itoa(count) + "个道具。|保管的道具在保管时间结束后将自动删除，请在到期前领取道具。"})
+	}
+	pending, err := a.store.IncomingGiftCount(ctx, account.ID)
+	if err != nil {
+		return err
+	}
+	if pending > 0 {
+		notices = append(notices, noticeJSON{Title: "礼物箱", Kind: "giftBox", Message: "有" + strconv.Itoa(pending) + "份礼物等待接收。|点击查看礼物箱。"})
 	}
 	rows, err := a.quests(r, account.ID)
 	if err != nil {

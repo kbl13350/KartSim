@@ -45,11 +45,12 @@ func requestID(value string) (string, error) {
 
 // summaryJSON is ECONOMY.md 8 AccountSummary.
 type summaryJSON struct {
-	Account   summaryAccount     `json:"account"`
-	Progress  progressJSON       `json:"progress"`
-	Wallet    store.Wallet       `json:"wallet"`
-	Stats     store.SummaryStats `json:"stats"`
-	Onboarded bool               `json:"onboarded"`
+	Batteries store.BatterySummary `json:"batteries"`
+	Account   summaryAccount       `json:"account"`
+	Progress  progressJSON         `json:"progress"`
+	Wallet    store.Wallet         `json:"wallet"`
+	Stats     store.SummaryStats   `json:"stats"`
+	Onboarded bool                 `json:"onboarded"`
 }
 
 type summaryAccount struct {
@@ -101,8 +102,8 @@ func (a *API) summary(r *http.Request, account store.Account) (summaryJSON, erro
 	return summaryJSON{
 		Account: summaryAccount{Username: loaded.Account.Username, Nickname: loaded.Account.Nickname,
 			Admin: loaded.Account.Admin, CreatedAt: loaded.CreatedAt},
-		Progress:  a.licensed(a.progress(loaded.Exp), loaded.License, loaded.ProUntil),
-		Wallet:    loaded.Wallet,
+		Progress: a.licensed(a.progress(loaded.Exp), loaded.License, loaded.ProUntil),
+		Wallet:   loaded.Wallet, Batteries: loaded.Batteries,
 		Stats:     loaded.Stats,
 		Onboarded: loaded.Onboarded,
 	}, nil

@@ -194,7 +194,7 @@ func TestOpenRegistrationCreatesAnEconomy(t *testing.T) {
 		return names
 	}
 	raw = map[string]map[string]any{}
-	for _, name := range []string{"account", "progress", "wallet", "stats"} {
+	for _, name := range []string{"account", "progress", "wallet", "stats", "batteries"} {
 		var fields map[string]any
 		if err := json.Unmarshal(top[name], &fields); err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -202,16 +202,17 @@ func TestOpenRegistrationCreatesAnEconomy(t *testing.T) {
 		raw[name] = fields
 	}
 	for name, want := range map[string][]string{
-		"account":  {"admin", "createdAt", "nickname", "username"},
-		"progress": {"exp", "glove", "gloveName", "level", "levelExp", "license", "maxLevel", "nextLevelExp", "proUntil", "tryLevel"},
-		"wallet":   {"coupon", "koin", "lucci"},
-		"stats":    {"podiums", "points", "races", "wins"},
+		"account":   {"admin", "createdAt", "nickname", "username"},
+		"progress":  {"exp", "glove", "gloveName", "level", "levelExp", "license", "maxLevel", "nextLevelExp", "proUntil", "tryLevel"},
+		"wallet":    {"coupon", "koin", "lucci"},
+		"batteries": {"activity", "expiresAt", "expiring", "paid"},
+		"stats":     {"podiums", "points", "races", "wins"},
 	} {
 		if got := keys(raw[name]); !slices.Equal(got, want) {
 			t.Fatalf("%s keys %v, want %v", name, got, want)
 		}
 	}
-	if len(top) != 5 || string(top["onboarded"]) != "false" {
+	if len(top) != 6 || string(top["onboarded"]) != "false" {
 		t.Fatalf("summary %s", body)
 	}
 

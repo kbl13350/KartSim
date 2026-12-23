@@ -5,7 +5,7 @@ import { suspendMessengerWindow, toggleMessengerWindow, type MessengerWindowOpti
 import { openReadyHouse } from "./ready-house";
 import type { ReadyShopController } from "./ready-shop";
 import { openReadyClub, type ReadyClubController } from "./ready-club";
-import { ensureReadyNoticer, openReadyFindRider, openReadyQuests, openReadyRewardBox, suspendReadyMenus,
+import { ensureReadyNoticer, openReadyFindRider, openReadyGiftBox, openReadyQuests, openReadyRewardBox, suspendReadyMenus,
   toggleReadyChat, toggleReadyNoticer, type ReadyMenusController } from "./ready-menus";
 import { openShopUnlessRacing } from "./ready-shop-guard";
 import { goReadyHome, openReadyHome, preloadReadyHome, syncReadyHome,
@@ -289,6 +289,7 @@ export async function enterTimeAttackReady(
           tr("好友聊天系统：{0}", { "0": error instanceof Error ? error.message : String(error) })));
       },
       onClub: () => { void openReadyClub(controller as unknown as ReadyClubController); },
+      onGiftBox: () => { void openReadyGiftBox(controller as ReadyMenusController); },
       onRewardBox: () => { void openReadyRewardBox(controller as ReadyMenusController); },
       shortcuts: () => {
         const view = (controller as ReadyHomeController).activeHome;

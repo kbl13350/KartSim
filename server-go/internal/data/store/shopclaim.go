@@ -20,7 +20,8 @@ var ErrShopClaimClosed = apierr.New(http.StatusForbidden, "SHOP_CLAIM_CLOSED")
 
 // ShopClaimResult is what one click changed.
 type ShopClaimResult struct {
-	Wallet Wallet `json:"wallet"`
+	Batteries BatterySummary `json:"batteries"`
+	Wallet    Wallet         `json:"wallet"`
 	// Granted is what this request credited (zero for a repeated requestId).
 	Granted CurrencyGrant `json:"granted"`
 	// Duplicate: the requestId had been credited before; nothing changed.
@@ -78,6 +79,7 @@ func (s *Store) ClaimShopGrant(ctx context.Context, accountID, requestID string,
 			}
 		}
 		result.Wallet = l.wallet
+		result.Batteries = l.batterySummary()
 		result.Duplicate = configured && !applied
 		return nil
 	})

@@ -1,5 +1,6 @@
 import { refreshVehicleDisplaySettings, vehicleCatalogDisplayEnabled } from "../resources/vehicle-display-settings";
 import { itemDisplayName } from "../i18n/item-names";
+import type { BrowserAccountSession } from "../account/browser-session";
 import { tr, gameLocale } from "../i18n/locale";
 /**
  * The shop (server-go/ECONOMY.md 7.6 and 8), rebuilt after the original CN
@@ -476,6 +477,7 @@ class ShopView {
   private tipKey?: string;
   private tipCleanup?: () => void;
   private stagePreview?: ShopStage;
+  private giftDialog?: AbortController;
   private dialog?: BuyDialogView;
   private dialogController?: BuyDialogController;
   private hadSummary: boolean;
@@ -1392,9 +1394,13 @@ class ShopView {
       this.options.onActivate?.();
       this.openBuy(entry);
     });
-    gift.addEventListener("click", () => {
+    const canGive = item.offers.some(o => o.currency === "coupon");
+    gift.disabled = !canGive;
+    if (!canGive) gift.title = tr("赠送功能仅可使用付费电池。");
+    gift.addEventListener("click", event => {
+      if (event.detail > 1 || !canGive) return;
       this.options.onActivate?.();
-      this.showToast(tr("赠送暂未开放"));
+      this.openGift(entry, shown);
     });
     detail.addEventListener("click", () => {
       this.options.onActivate?.();
@@ -1598,8 +1604,31 @@ class ShopView {
 
   // --- Purchase -----------------------------------------------------------
 
+  private openGift(entry: ShopEntry, offer: ShopOffer): void {
+    if (this.giftDialog || this.dialog || this.disposed) return;
+    const session = this.options.session as BrowserAccountSession;
+    if (this.sessionEnded() || typeof session.requestJson !== "function" ||
+        typeof session.applySummary !== "function") return this.showToast(tr("请先登录。"));
+    this.pinnedKey = undefined;
+    this.setActive(undefined);
+    const controller = this.giftDialog = new AbortController();
+    const done = (message?: string) => {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      this.giftDialog = undefined;
+      if (message && !this.disposed) this.showToast(message);
+    };
+    void import("./gift-dialog").then(({ openGiftDialog }) => openGiftDialog({
+      root: this.options.root, library: this.options.library as import("../ui/bml-kit").BmlLibrary,
+      session, offer, item: entry.item, signal: controller.signal, done, play: this.options.onActivate,
+    })).catch(error => {
+      if (!controller.signal.aborted) console.warn("赠送礼物窗口载入失败", error);
+      done(tr("赠送礼物窗口载入失败，请重试。"));
+    });
+  }
+
   private openBuy(entry: ShopEntry): void {
-    if (this.dialog || this.disposed) return;
+    if (this.giftDialog || this.dialog || this.disposed) return;
     if (entry.item.category === 3 && !vehicleCatalogDisplayEnabled(entry.item)) {
       this.showToast(shopErrorMessage("VEHICLE_DISABLED"));
       return;
@@ -1634,6 +1663,7 @@ class ShopView {
     this.dialog = new BuyDialogView({
       layer: this.modalLayer,
       screen: this.screen,
+      batteries: () => this.options.session.summary()?.batteries,
       controller,
       renderPreview: host => renderArt(host, entry.item, "dialog", this.options.preview, false),
       onClose: state => this.onDialogClosed(state),
@@ -1770,6 +1800,7 @@ class ShopView {
     document.removeEventListener("keyup", this.onKeyUp, true);
     this.resizeObserver?.disconnect();
     window.removeEventListener("resize", this.fit);
+    this.giftDialog?.abort();
     this.dialog?.dispose();
     this.dialogController?.dispose();
     this.dialog = undefined;

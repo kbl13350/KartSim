@@ -1,4 +1,5 @@
 import { attr, btn, named, nodeName, offset, inside, Original, STAGE, type Rect } from "../season/original";
+import { batteryTip } from "../shop/batteries";
 import { withAttributes } from "./bml-kit";
 import { SeasonApi, isOpen, type SeasonView } from "../season/api";
 import { tr } from "../i18n/locale";
@@ -468,6 +469,10 @@ export class ClientHome {
       "shop",
       {
         label: (_n, k) => (k === "curCash" ? String(money?.coupon ?? 0) : undefined),
+        after: (_n, k, r) => {
+          const info = o.session?.summary()?.batteries;
+          if (k === "gCoinBG" && info) u.tooltip(r, batteryTip(info));
+        },
         button: (_n, k) =>
           k === "shopGCoinCharge" ? btn("账户", () => o.onAccount?.(), !o.onAccount) : undefined,
       },

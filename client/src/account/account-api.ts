@@ -91,7 +91,9 @@ export function parseAccountSummary(value: unknown): AccountSummary {
     throw new AccountServiceError("INVALID_ACCOUNT_SUMMARY");
   const level = Math.max(1, Math.floor(finiteNumber(progress.level, 1)));
   const next = progress.nextLevelExp;
+  const batteries = readBatteries(value.batteries, count(wallet.coupon));
   return {
+    ...(batteries ? { batteries } : {}),
     account: {
       username: account.username, nickname: account.nickname,
       admin: account.admin === true, createdAt: finiteNumber(account.createdAt),
@@ -114,6 +116,15 @@ export function parseAccountSummary(value: unknown): AccountSummary {
     },
     onboarded: value.onboarded === true,
   };
+}
+
+export function readBatteries(value: unknown, coupon: number): AccountSummary["batteries"] {
+  if (!record(value)) return;
+  const { paid, activity, expiring, expiresAt } = value;
+  if (typeof paid !== "number" || typeof activity !== "number" || typeof expiring !== "number" ||
+      typeof expiresAt !== "number" || ![paid, activity, expiring, expiresAt].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      paid + activity !== coupon || expiring > activity || (expiresAt === 0) !== (expiring === 0)) return;
+  return { paid, activity, expiring, expiresAt };
 }
 
 function inventoryItem(value: unknown): InventoryItem | undefined {

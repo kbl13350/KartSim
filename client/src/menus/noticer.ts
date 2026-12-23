@@ -26,6 +26,10 @@ export function localizeMiniNotice(notice: MiniNotice): MiniNotice {
     if (count) return { ...notice, title: tr("奖励箱"), message: tr(
       "奖励箱中有{count}个道具。|保管的道具在保管时间结束后将自动删除，请在到期前领取道具。", { count }) };
   }
+  if (notice.kind === "giftBox") {
+    const count = /^有(\d+)份礼物/.exec(notice.message)?.[1];
+    if (count) return { ...notice, title: tr("礼物箱"), message: tr("有{count}份礼物等待接收。|点击查看礼物箱。", { count }) };
+  }
   if (notice.kind === "quest") {
     const count = /^还有(\d+)个任务可以进行，\|点击任务按钮查看详情。$/.exec(notice.message)?.[1];
     if (count) return { ...notice, title: tr(notice.title), message: tr(
@@ -49,6 +53,7 @@ export interface NoticerOptions {
   root: HTMLElement;
   api: MenusApi;
   onRewardBox?(): void;
+  onGiftBox?(): void;
   onQuests?(): void;
   onActivate?(): void;
 }
@@ -175,6 +180,7 @@ export class Noticer {
         color: "rgb(84,100,129)" });
       case "noticeMsg": {
         const open = notice.kind === "rewardBox" ? this.options.onRewardBox
+          : notice.kind === "giftBox" ? this.options.onGiftBox
           : notice.kind === "quest" ? this.options.onQuests : undefined;
         const text = paintText(notice.message, { size: 14, align: "center", middle: true,
           color: "rgb(84,100,129)", lineGap: 5 });

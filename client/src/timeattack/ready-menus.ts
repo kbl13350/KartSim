@@ -72,6 +72,17 @@ export function openReadyRewardBox(controller: ReadyMenusController): Promise<vo
   }));
 }
 
+export function openReadyGiftBox(controller: ReadyMenusController): Promise<void> {
+  const ready = context(controller, tr("礼物箱"));
+  if (!ready) return Promise.resolve();
+  return openModal(controller, tr("礼物箱"), async close => {
+    const { openGiftBox } = await import("../shop/gift-box");
+    return openGiftBox({ root: ready.host.root, session: ready.session, library: ready.library,
+      changed: () => void controller.activeNoticer?.noticer.refresh(false),
+      play: () => ready.host.getInterfaceAudio()?.playClick(), close });
+  });
+}
+
 export function openReadyQuests(controller: ReadyMenusController): Promise<void> {
   const ready = context(controller, tr("任务"));
   if (!ready) return Promise.resolve();
@@ -159,6 +170,7 @@ export function ensureReadyNoticer(controller: ReadyMenusController): Noticer | 
   const noticer = new Noticer({
     library: library as BmlLibrary, root: controller.host.root, api: new MenusApi(session),
     onRewardBox: () => void openReadyRewardBox(controller),
+    onGiftBox: () => void openReadyGiftBox(controller),
     onQuests: () => void openReadyQuests(controller),
     onActivate: () => controller.host.getInterfaceAudio()?.playClick(),
   });

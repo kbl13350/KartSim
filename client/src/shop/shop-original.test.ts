@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { jc } from "../generated/formats.js";
+import { mirrorArchives } from "../resources/mirror-archives.test-support";
+import { jc, s2 } from "../generated/formats.js";
 import {
   attr, BUY_DIALOG, CAM_INTRO, camIntroPan, find, frameName, parseLayoutXml, screenRect, SHOP_CARD_TIP, SHOP_CARDS,
   SHOP_FRAMES, SHOP_STRINGS, shopColor, ShopLayout, shopScreen, shopText, STAGE_WINDOW, TC_CASH_SLOT, TC_CASH_WINDOW,
@@ -14,10 +15,18 @@ const DATA_FULL = new URL("../../../recovered/data-full/", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, DATA_FULL), "utf8");
 const body = (text: string) => text.replace(/^<\?xml[^>]*>\n/, "").replace(/\n$/, "");
 
-test("内嵌的原版布局与解码后的原版资源逐字一致", () => {
+test("内嵌的原版布局与当前客户端的资源一致", async () => {
   const constants = data as unknown as Record<string, string>;
-  for (const [name, path] of Object.entries(data.ORIGINAL_SOURCES))
+  for (const [name, path] of Object.entries(data.ORIGINAL_SOURCES)) {
+    if (name === "STAGE_WINDOW_XML" || name === "BUY_DIALOG_XML") {
+      const key = path.replace("_", "_/").replace(".rho/", "/").replace(".xml", "");
+      const mounted = s2(await mirrorArchives().read("season_catalog.rho", key));
+      const shape = (node: ShopNode): unknown => [node.name, node.attributes, node.children.map(shape)];
+      assert.deepEqual(shape(parseLayoutXml(constants[name]!)), shape(mounted), key);
+      continue;
+    }
     assert.equal(constants[name], body(read(path)), `${name} = ${path}`);
+  }
   const frames = read("gui_monocoque.rho/frame.bml.xml");
   const embedded = parseLayoutXml(data.MONOCOQUE_FRAMES_XML);
   assert.deepEqual(embedded.children.map(frame => frame.name), [...data.ORIGINAL_FRAME_NAMES]);

@@ -540,12 +540,12 @@ test("搜索：搜索按钮打开输入框（最多 10 个字），回车查找�
   }
 });
 
-test("赠送、兑奖券与精品记录照原版显示并提示暂未开放，充值按钮隐藏", async () => {
+test("赠送要求登录，原版兑奖券与精品记录保留", async () => {
   const shop = await openTestShop([], [], { taskbarHeight: SHOP_TASKBAR_HEIGHT });
   try {
     assert.equal(shop.root.querySelector(".ks-shop")!.style.getPropertyValue("--ks-shop-taskbar"), "79px");
     shop.card("3:10").querySelector("[data-name=giveGift]")!.click();
-    assert.equal(shop.toast(), "赠送暂未开放");
+    assert.equal(shop.toast(), "请先登录。");
     assert.equal(shop.root.querySelectorAll("[data-name=shopGCoinCharge]").length, 1, "only the big 充值 button");
     assert.equal(shop.root.querySelectorAll("[data-name=shopGCoinCharge]")[0]!.hidden, true,
       "充值 is not offered, and the data service has no 点击获取点券 button");

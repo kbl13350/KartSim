@@ -3,7 +3,8 @@ import { tr } from "../i18n/locale";
  * Shop requests to the data service (server-go/ECONOMY.md 6): the catalog
  * with an in-memory ETag cache, and idempotent purchases.
  */
-import type { AccountSession, Currency, InventoryItem } from "../account/account-session";
+import { readBatteries } from "../account/account-api";
+import type { AccountSession, Currency, InventoryItem, BatterySummary } from "../account/account-session";
 import { parseShopCatalog, ShopCatalogError, type ShopCatalog, type ShopOffer } from "./shop-catalog";
 
 export const SHOP_CATALOG_PATH = "/api/shop/catalog";
@@ -191,6 +192,7 @@ export async function fetchShopCatalog(session: ShopApiSession,
 
 export interface ShopPurchaseResult {
   wallet: Record<Currency, number>;
+  batteries?: BatterySummary;
   item: InventoryItem;
   purchaseId: string;
 }
@@ -227,7 +229,9 @@ export function parsePurchaseResult(value: unknown): ShopPurchaseResult {
     source: (item.source as string | undefined) ?? "shop",
     ...(typeof item.systemKey === "string" && item.systemKey ? { systemKey: item.systemKey } : {}),
   };
+  const batteries = readBatteries(body.batteries, wallet.coupon);
   return {
+    ...(batteries ? { batteries } : {}),
     wallet: { coupon: wallet.coupon, lucci: wallet.lucci, koin: wallet.koin },
     item: inventoryItem,
     purchaseId: String(purchaseId),
@@ -402,6 +406,7 @@ export interface FreeCouponStatus {
 
 export interface FreeCouponClaimResult {
   wallet: Record<Currency, number>;
+  batteries?: BatterySummary;
   /** What this click credited (all zero for a repeated requestId). */
   granted: Record<Currency, number>;
   duplicate: boolean;
@@ -449,7 +454,8 @@ export function parseFreeCouponClaim(value: unknown): FreeCouponClaimResult {
   const wallet = grantAmounts(body.wallet);
   const granted = grantAmounts(body.granted);
   if (!wallet || !granted || typeof body.duplicate !== "boolean") throw invalid();
-  return { wallet, granted, duplicate: body.duplicate };
+  const batteries = readBatteries(body.batteries, wallet.coupon);
+  return { wallet, granted, duplicate: body.duplicate, ...(batteries ? { batteries } : {}) };
 }
 
 /**
