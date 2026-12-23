@@ -55,9 +55,101 @@
         </div>
         <p id="key-hud-empty" class="key-hud-empty" hidden></p>
       </div>
+      <div id="broadcast-hud" class="broadcast-hud" aria-label="AI 实时播报 HUD" hidden>
+        <div id="bc-finish" class="bc-finish" hidden>
+          <div class="bc-finish-top">
+            <span class="bc-finish-eyebrow">🏁 AI 实机完赛成绩</span>
+            <span id="bc-finish-badge" class="bc-finish-badge"></span>
+          </div>
+          <div id="bc-finish-time" class="bc-finish-time">0:00.000</div>
+          <div id="bc-finish-splits" class="bc-finish-splits"></div>
+          <div id="bc-finish-metrics" class="bc-finish-metrics"></div>
+          <div id="bc-finish-tech" class="bc-finish-tech" hidden></div>
+          <div id="bc-finish-sub" class="bc-finish-sub"></div>
+        </div>
+        <div class="bc-feed-dock" aria-hidden="true">
+          <div id="bc-feed" class="bc-feed"></div>
+          <div id="bc-combo" class="bc-combo" hidden></div>
+        </div>
+        <div class="bc-bottom">
+          <div id="bc-keys" class="bc-card bc-keys" role="group" aria-label="AI 实时按键">
+            <div class="bc-card-head">
+              <div class="bc-card-title">
+                <svg class="bc-kbd-icon" viewBox="0 0 20 14" aria-hidden="true">
+                  <rect x="1" y="1" width="18" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                  <rect x="3.5" y="4" width="2" height="2" rx="0.5" fill="currentColor"/>
+                  <rect x="7" y="4" width="2" height="2" rx="0.5" fill="currentColor"/>
+                  <rect x="10.5" y="4" width="2" height="2" rx="0.5" fill="currentColor"/>
+                  <rect x="14" y="4" width="2.5" height="2" rx="0.5" fill="currentColor"/>
+                  <rect x="5" y="8.2" width="10" height="2" rx="0.6" fill="currentColor"/>
+                </svg>
+                <span>AI 实时按键</span>
+              </div>
+              <span id="bc-keys-rate" class="bc-card-sub"></span>
+            </div>
+            <div class="bc-key-grid">
+              <div class="bc-keys-mod">
+                <div class="bc-cap bc-cap-shift" data-key="drift"><span class="bc-cap-main">Shift</span><span class="bc-cap-sub">漂移</span></div>
+                <div class="bc-cap bc-cap-ctrl" data-key="boost"><span class="bc-cap-main">Ctrl</span><span class="bc-cap-sub">氮气</span></div>
+                <div class="bc-cap bc-cap-space" data-key="exceed"><span class="bc-cap-main">Space</span><span class="bc-cap-sub">EX</span></div>
+              </div>
+              <div class="bc-keys-arrows">
+                <div class="bc-cap bc-cap-up" data-key="up"><span class="bc-cap-main">↑</span><span id="bc-cap-up-sub" class="bc-cap-sub">油门</span></div>
+                <div class="bc-cap bc-cap-left" data-key="left"><span class="bc-cap-main">←</span></div>
+                <div class="bc-cap bc-cap-down" data-key="down"><span class="bc-cap-main">↓</span></div>
+                <div class="bc-cap bc-cap-right" data-key="right"><span class="bc-cap-main">→</span></div>
+                <div id="bc-quickpull-bridge" class="bc-quickpull-bridge" hidden><span>快拉</span></div>
+              </div>
+            </div>
+            <div class="bc-keys-telemetry">
+              <div class="bc-card-foot">
+                <div id="bc-keys-chips" class="bc-keys-chips"><span class="bc-chip" data-key="idle">待命</span></div>
+                <span id="bc-keys-count" class="bc-keys-count">累计 0</span>
+              </div>
+              <div class="bc-kps-row">
+                <div class="bc-kps-readout"><span class="bc-kps-label">KPS</span><strong id="bc-kps-value" class="bc-kps-value">0.0 键/秒</strong></div>
+                <canvas id="bc-kps-wave" class="bc-kps-wave" aria-hidden="true"></canvas>
+              </div>
+            </div>
+          </div>
+          <div id="bc-decision" class="bc-card bc-decision bc-timeline-card" role="group" aria-label="机制 · 指法时间轴">
+            <div class="bc-card-head">
+              <div class="bc-card-title">
+                <svg class="bc-tl-icon" viewBox="0 0 18 14" aria-hidden="true">
+                  <rect x="0" y="1.5" width="7" height="2.4" rx="1.2" fill="#38bdf8"/>
+                  <rect x="5" y="5.8" width="10" height="2.4" rx="1.2" fill="#fb923c"/>
+                  <rect x="2" y="10.1" width="8.5" height="2.4" rx="1.2" fill="#a855f7"/>
+                  <rect x="6.5" y="0.4" width="1.4" height="13.2" fill="#f8fafc"/>
+                </svg>
+                <span>机制 · 指法时间轴</span>
+              </div>
+              <div class="bc-tl-head-right">
+                <span id="bc-tech-badge" class="bc-tech-badge" hidden></span>
+                <span class="bc-card-sub bc-tl-scale">-1.2s ◀ <em>NOW</em> ▶ +2.0s</span>
+              </div>
+            </div>
+            <div class="bc-timeline-wrap">
+              <canvas id="bc-timeline-canvas" class="bc-timeline-canvas" aria-hidden="true"></canvas>
+            </div>
+            <div class="bc-slip-box bc-slip-compact">
+              <div class="bc-slip-head">
+                <span class="bc-slip-label">车身滑角</span>
+                <span id="bc-slip-readout" class="bc-slip-readout" data-color="sky">0.0° · 发车待命</span>
+              </div>
+              <div class="bc-slip-bar">
+                <span class="bc-slip-seg bc-seg-grip"></span>
+                <span class="bc-slip-seg bc-seg-mid"></span>
+                <span class="bc-slip-seg bc-seg-golden"></span>
+                <span class="bc-slip-seg bc-seg-over"></span>
+                <i id="bc-slip-needle" class="bc-slip-needle"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div id="countdown" class="countdown"></div>
       <div id="loading"><strong id="load-title">正在准备比赛</strong><span id="load-detail">读取本机游戏资源…</span></div>
-      <div class="stage-note">鼠标拖动环绕 · 滚轮拉近 · 空格暂停 · P 游玩视角 · K 键位 · F 全屏 · Esc 返回</div>
+      <div class="stage-note">鼠标拖动环绕 · 滚轮拉近 · 空格暂停 · P 游玩视角 · B 播报 HUD · K 键位 · F 全屏 · Esc 返回</div>
     </section>
     <aside>
       <div class="aside-head"><h2>实时排名</h2><span id="finish-count">0 / 0 完赛</span></div>
@@ -67,7 +159,7 @@
     </aside>
   </main>
   <footer>
-    <div class="buttons"><button id="play" class="primary" disabled>播放比赛</button><button id="camera-play" aria-pressed="false" title="P 切换原版追尾驾驶视角" disabled>游玩视角</button><button id="restart" disabled>重新起跑</button><button id="draft-highlight" disabled>看尾流爆发</button><button id="mechanic-toggle" aria-pressed="true" title="M 切换隐藏机制 HUD 与时间轴" disabled>隐藏机制</button><button id="keys-toggle" aria-pressed="true" title="K 切换实时按键与指法时间轴" disabled>隐藏键位</button><button id="fullscreen" aria-pressed="false" aria-controls="race-stage" title="纯游戏画面，只保留选手名字和键位；F 切换，Esc 返回" disabled>游戏全屏</button><label for="speed">播放速度</label><select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="duration"></span></div>
+    <div class="buttons"><button id="play" class="primary" disabled>播放比赛</button><button id="camera-play" aria-pressed="false" title="P 切换原版追尾驾驶视角" disabled>游玩视角</button><button id="restart" disabled>重新起跑</button><button id="draft-highlight" disabled>看尾流爆发</button><button id="broadcast-toggle" aria-pressed="false" title="B 切换播报 HUD" disabled>播报 HUD</button><button id="mechanic-toggle" aria-pressed="true" title="M 切换隐藏机制 HUD 与时间轴" disabled>隐藏机制</button><button id="keys-toggle" aria-pressed="true" title="K 切换实时按键与指法时间轴" disabled>隐藏键位</button><button id="fullscreen" aria-pressed="false" aria-controls="race-stage" title="纯游戏画面，只保留选手名字和播报 HUD；F 切换，Esc 返回" disabled>游戏全屏</button><label for="speed">播放速度</label><select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="duration"></span></div>
     <div class="sound-controls"><button id="sound" aria-pressed="false" disabled>开启音效</button><label for="volume">音量</label><input id="volume" aria-label="音效音量" type="range" min="0" max="100" step="1" value="40"><output id="sound-status" aria-live="polite">仅播放当前观看车辆</output></div>
     <div class="timeline-stack">
       <label class="timeline-label" for="timeline">比赛进度</label><input id="timeline" aria-label="比赛进度" type="range" min="0" max="1" step="0.016" value="0" disabled>

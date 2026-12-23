@@ -1,5 +1,5 @@
-import { Box3, Group, Mesh, MeshBasicMaterial,
-  PerspectiveCamera, RingGeometry, Scene,
+import { Box3, CanvasTexture, Group, LinearFilter, Mesh, MeshBasicMaterial,
+  OrthographicCamera, PerspectiveCamera, PlaneGeometry, RingGeometry, Scene,
   SRGBColorSpace, Vector3, WebGLRenderer, Matrix4, Frustum, Sphere } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sw, Tr, U1 } from '@game/generated/library.js';
@@ -20,32 +20,63 @@ import { DEFAULT_CAMERA_MODE, restoreSpectatorCamera } from './camera-mode.mjs';
 import { MECHANIC_LANES, boosterLabel, buildMechanicTrack, mechanicFlags, miniWindowAt,
   motionOf, nextEvent, segmentAt } from './mechanic-track.mjs';
 import { KeyHud } from './key-hud.js';
+import { BroadcastHud } from './broadcast-hud.js';
+import { BroadcastHudCanvas, createHudCardCanvases, updateHudCardCanvases } from './broadcast-hud-canvas.js';
+import { selectWebCodecsConfigs } from './broadcast-hud-logic.mjs';
+import { NativeRaceHud } from './native-hud.js';
+import { renderOfflineRaceAudio } from './offline-audio.js';
 import { S } from '../race/race-format.mjs';
 
 const $ = id => document.getElementById(id);
-const profiling = new URLSearchParams(location.search).has('profile');
-const embedded = new URLSearchParams(location.search).get('embed') === '1';
+const urlParams = new URLSearchParams(location.search);
+const profiling = urlParams.has('profile');
+const embedded = urlParams.get('embed') === '1';
+const renderMode = urlParams.get('render') === '1';
+const renderBackend = urlParams.get('mode') ?? '';
+const paramBoostBlur = urlParams.get('boostBlur');
+const boostBlurEnabled = paramBoostBlur === null ? !renderMode : paramBoostBlur === '1';
+const paramCamera = urlParams.get('camera');
+const paramBroadcast = urlParams.get('broadcast');
+const paramTitle = urlParams.get('title') ?? '';
+const VALID_CAMERA_MODES = new Set(['follow', 'play', 'leader', 'pack', 'overview', 'free']);
 document.body.classList.toggle('embed-mode', embedded);
+document.body.classList.toggle('render-mode', renderMode);
 const frameMetrics = profiling ? new FrameMetrics($('render-stats')) : undefined;
 const COLORS = ['#a9e785', '#7bbaf4', '#f4ae78', '#d3a0ef', '#80d5c9', '#ed92a8', '#d9cb7b', '#b2c5d3',
   '#ff7b6e', '#79c0ff', '#ffd166', '#c792ea', '#4dd0b1', '#ff9f43', '#b0ff6a', '#e0aaff'];
 let replay, map, world, renderer, camera, controls, scenery, overlay, vehicles, driveCamera;
-let elapsed = -3, playing = true, selected = 0, speed = 1, mode = DEFAULT_CAMERA_MODE, previousNow;
+let elapsed = -3, playing = !renderMode, selected = 0, speed = 1;
+let mode = VALID_CAMERA_MODES.has(paramCamera) ? paramCamera : (renderMode ? 'play' : DEFAULT_CAMERA_MODE);
+let previousNow, lastRenderElapsed;
 let width = 0, height = 0, rendered = 0, cameraSnap = true, uiClock = -1, renderError;
 let rows = [], current = [], totalSeconds, trackBounds;
-let redraw = true, viewportSize = { width: 1, height: 1 };
-let nativeCars, raceAudio, extras;
+let redraw = true, viewportSize = { width: 1, height: 1 }, forcedRenderSize = null;
+let nativeCars, raceAudio, extras, nativeHud, loadedLibrary, loadedBaseTrackId;
 let raceSource, meta, participants;
-let soundWanted = embedded;
+let soundWanted = embedded && !renderMode;
 let mechanicVisible = true, mechanicTrack, mechanicSlot = -1;
 let mechanicPreviousRow, mechanicPreviousTime;
 let mechanicClock = -1, mechanicWatched = 0, mechanicCatchup;
 let mechanicPulse = '', mechanicPulseUntil = 0;
 let mechanicChipElements = new Map();
 let mechanicElements;
-let keyHud;
+let keyHud, broadcastHud;
+let resolveRenderReady, rejectRenderReady;
+const renderReadyPromise = new Promise((resolve, reject) => {
+  resolveRenderReady = resolve;
+  rejectRenderReady = reject;
+});
+window.__kartRenderController = {
+  ready: renderReadyPromise,
+  async renderAt() { throw Error('Renderer is still initializing'); },
+  async exportWebCodecs() { throw Error('Renderer is still initializing'); },
+  async exportAudio() { throw Error('Renderer is still initializing'); },
+};
 const racerName = slot => participants[slot]?.name ?? `车手 ${slot + 1}`;
 const presentationTime = () => meta.presentationOffsetMs + Math.max(0, elapsed) * 1000;
+const hudPresentationTime = () => Math.max(0, meta.presentationOffsetMs + elapsed * 1000);
+const replayHasFinished = () => Boolean(replay?.standings?.some(row => Number.isFinite(row.raceMs)));
+const defaultHoldTailSec = () => (replayHasFinished() ? 4.0 : 1.5);
 let cleanView = false, nativeFullscreen = false;
 const namePosition = new Vector3(), nameRay = new Vector3(), carPosition = new Vector3();
 let highlightIndex = -1;
@@ -412,7 +443,9 @@ function updateUi(force = false) {
   if (force) redraw = true;
   updateMechanicPlayhead();
   // Keys change every 16 ms tick, so they follow each drawn frame rather than the 10 Hz HUD clock.
-  keyHud?.update(mode === 'leader' ? mechanicWatched : selected, elapsed, force);
+  const activeSlot = mode === 'leader' ? mechanicWatched : selected;
+  keyHud?.update(activeSlot, elapsed, force);
+  broadcastHud?.update(activeSlot, current[activeSlot], elapsed, finished(activeSlot), force);
   const mechanicBucket = Math.floor(Math.max(0, elapsed) * 30);
   const mechanicDue = force || mechanicClock !== mechanicBucket;
   if (mechanicDue && !force) {
@@ -422,7 +455,8 @@ function updateUi(force = false) {
   const bucket = Math.floor(elapsed * 10);
   if (!force && uiClock === bucket) return;
   uiClock = bucket;
-  $('clock').textContent = formatTime(elapsed);
+  // The broadcast HUD's result card plays on past the finish; the replay clock itself ends with the race.
+  $('clock').textContent = formatTime(Math.min(elapsed, totalSeconds));
   $('timeline').value = Math.max(0, elapsed);
   $('play').textContent = playing ? '暂停' : elapsed >= totalSeconds ? '再看一遍' : '播放比赛';
   $('play').setAttribute('aria-pressed', String(playing));
@@ -443,6 +477,7 @@ function updateUi(force = false) {
     mechanicClock = mechanicBucket;
     updateMechanicHud(watched, data, catchup);
   }
+  if (switched) broadcastHud?.update(watched, data, elapsed, finished(watched), true);
   if (catchup && elapsed >= 0 && !finished(watched) && catchup.drag < 1)
     $('selected-stat').textContent += `\n后追减阻 ${((1 - catchup.drag) * 100).toFixed(1)}% · 距领先 ${catchup.gap.toFixed(0)} m`;
   const burst = !!data[S.draftBurst] && elapsed >= 0, charging = !!data[S.draftCharging] && elapsed >= 0;
@@ -474,14 +509,14 @@ function updateUi(force = false) {
 }
 
 function updateCars() {
-  current = raceSource.sample(elapsed, current);
+  current = raceSource.sample(Math.min(totalSeconds, elapsed), current);
   current.forEach((row, slot) => {
     const car = vehicles[slot];
     // Original simulation basis: local X right, Y up, Z forward.
     rotation.makeBasis(basisRight.set(row[S.rightX], row[S.rightY], row[S.rightZ]).normalize(),
       basisUp.set(row[S.upX], row[S.upY], row[S.upZ]).normalize(), basisForward.set(row[S.forwardX], row[S.forwardY], row[S.forwardZ]).normalize());
     car.setRotationFromMatrix(rotation); car.position.set(row[S.x], row[S.y] + .12, row[S.z]);
-    car.userData.ring.visible = !cleanView && slot === selected;
+    car.userData.ring.visible = !cleanView && !renderMode && slot === selected;
     updateNativeKart(nativeCars[slot], row, presentationTime(), finished(slot),
       { ksvSteering: meta.replay?.source === 'dual-ksv' });
   });
@@ -545,6 +580,105 @@ function moveCamera(dt) {
   camera.lookAt(controls.target); cameraSnap = false;
 }
 
+function renderSceneFrame(dt, animateEffects, forceUi = false, skipDomUi = false, skipDraw = false) {
+  renderer.info.reset();
+  updateCars();
+  // A jump of the replay clock or another watched kart: the player effects start clean before the camera asks.
+  extras?.begin(presentationTime(), watchedSlot());
+  // A pause freezes the presentation; settle the follow camera in this draw.
+  if (!animateEffects) cameraSnap = true;
+  moveCamera(Math.min(.1, dt)); frameMetrics?.mark('cars');
+  const watched = watchedSlot();
+  if (!renderMode) raceAudio.update(watched, current[watched], elapsed, playing, finished(watched), speed);
+  if (!skipDomUi) updateUi(forceUi);
+  frameMetrics?.mark('uiAudio');
+  const w = forcedRenderSize ? forcedRenderSize.width : Math.max(1, viewportSize.width || $('viewport').clientWidth);
+  const h = forcedRenderSize ? forcedRenderSize.height : Math.max(1, viewportSize.height || $('viewport').clientHeight);
+  const ratio = forcedRenderSize ? 1 : (renderMode ? Math.min(2, devicePixelRatio || 1) : renderPixelRatio(devicePixelRatio, w, h));
+  if (w !== width || h !== height || ratio !== renderer.getPixelRatio()) {
+    // As sharp as the game draws this size on this display (detail-policy.mjs).
+    width = w; height = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  camera.updateMatrixWorld();
+  if (!skipDomUi) updateNames();
+  frameMetrics?.mark('names');
+  const tick = presentationTime();
+  map.stageBinding?.beginFrame?.(tick); world.updateRender(tick, camera, width, height);
+  frameMetrics?.mark('world');
+  carFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  nativeCars.forEach((car, slot) => {
+    carPosition.set(current[slot][S.x], current[slot][S.y], current[slot][S.z]);
+    carSphere.center.copy(carPosition);
+    // Up to eight karts (the game's grid) every one is drawn in full; only a larger merged field is thinned out.
+    renderNativeKart(car, tick, camera, width, height, world, frameMetrics,
+      kartDetail(nativeCars.length, { watched: slot === watched, visible: carFrustum.intersectsSphere(carSphere),
+        distance: camera.position.distanceTo(carPosition), frame: rendered, slot }));
+    // Drift marks and smoke, road dust, exhaust, crash sparks, shock wave. They age by drawn frames like in the
+    // game, so a paused replay leaves them as they are.
+    if (animateEffects) extras?.updateKart(slot, current[slot], tick, camera, width, height, car.view.root, car.view.root.visible);
+  });
+  if (animateEffects) extras?.updateWatched(watched, current[watched], tick, camera, mode === 'play');
+  nativeCars.outlineBatch.flush();
+  frameMetrics?.mark('native');
+  if (!skipDraw) {
+    renderer.autoClear = false; renderer.clear(true, true, true); renderer.setTransparentSort(jm);
+    if (world.skydome) { e4(world.skydome, camera); yo(renderer, () => renderer.render(world.skydome, camera)); }
+    e4(scenery, camera, false); frameMetrics?.mark('sort');
+    yo(renderer, () => renderer.render(scenery, camera));
+    // Match main in normal viewing (boost blur enabled in play camera); default off only in ?render=1 (overridable via ?boostBlur=1/0).
+    if (boostBlurEnabled && animateEffects && mode === 'play') extras?.renderPost(renderer, tick);
+    renderer.setTransparentSort(null); overlay.updateMatrixWorld(); renderer.render(overlay, camera);
+  }
+  if (nativeHud && (renderMode || broadcastHud?.visible)) {
+    const clampedSec = Math.max(0, Math.min(totalSeconds, elapsed));
+    const frameIdx = raceSource.frameIndex(clampedSec);
+    const hudRow = replay.frames[frameIdx]?.nativeHud?.[watched];
+    const ghostRows = participants.length > 1 ? current.filter((_, s) => s !== watched) : [];
+    const currentLap = Math.max(1, Math.min(meta.laps, Math.round(Number(current[watched][S.lap]) || 1)));
+    const lapTimes = watched === 0 && Array.isArray(meta.replay?.lapTimes) ? meta.replay.lapTimes : [];
+    const completedLaps = lapTimes.slice(0, Math.max(0, currentLap - 1)).filter(ms => Number.isFinite(ms) && ms > 0);
+    const bestLapMs = completedLaps.length > 0 ? Math.min(...completedLaps) : undefined;
+    const standing = replay.standings.find(s => s.slot === watched);
+    const finishSeconds = Number.isFinite(standing?.raceMs) ? standing.raceMs / 1000 : null;
+    const order = ranking();
+    const localRank = Math.max(1, order.findIndex(item => item.slot === watched) + 1);
+    const rankInfo = {
+      rank: localRank,
+      riderCount: Math.max(1, participants.length),
+      rows: order.map((item, idx) => ({
+        participantId: item.slot === watched ? 'player' : `ghost${item.slot}`,
+        slot: item.slot,
+        rank: idx + 1,
+        local: item.slot === watched,
+        name: racerName(item.slot),
+        color: undefined,
+      })),
+    };
+    nativeHud.updateAndRender({
+      renderer,
+      elapsed,
+      presentationMs: hudPresentationTime(),
+      raceStartMs: meta.presentationOffsetMs,
+      finishSeconds,
+      row: current[watched],
+      nativeHudRow: hudRow,
+      lap: currentLap,
+      totalLaps: meta.laps,
+      bestLapMs,
+      rankInfo,
+      ghostRows,
+      finished: finished(watched),
+      skipDraw,
+    });
+  }
+  if (!skipDraw) {
+    renderer.autoClear = true;
+    rendered++;
+  }
+  frameMetrics?.mark('render');
+}
+
 function draw(now) {
   requestAnimationFrame(draw);
   if (renderError || document.hidden) { previousNow = undefined; return; }
@@ -555,59 +689,382 @@ function draw(now) {
     if (!playing && !redraw) return;
     redraw = false;
     frameMetrics?.begin(now);
-    renderer.info.reset();
-    if (playing) elapsed = Math.min(totalSeconds, elapsed + dt * speed);
-    if (elapsed >= totalSeconds) playing = false;
-    updateCars();
-    // A jump of the replay clock or another watched kart: the player effects start clean before the camera asks.
-    extras?.begin(presentationTime(), watchedSlot());
-    // A pause freezes the presentation; settle the follow camera in this draw.
-    if (!playing) cameraSnap = true;
-    moveCamera(Math.min(.1, dt)); frameMetrics?.mark('cars');
-    const watched = watchedSlot();
-    raceAudio.update(watched, current[watched], elapsed, playing, finished(watched), speed);
-    updateUi(); frameMetrics?.mark('uiAudio');
-    const w = viewportSize.width, h = viewportSize.height;
-    const ratio = renderPixelRatio(devicePixelRatio, w, h);
-    if (w !== width || h !== height || ratio !== renderer.getPixelRatio()) {
-      // As sharp as the game draws this size on this display (detail-policy.mjs).
-      width = w; height = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
-      camera.aspect = w / h; camera.updateProjectionMatrix();
-    }
-    camera.updateMatrixWorld();
-    updateNames(); frameMetrics?.mark('names');
-    const tick = presentationTime();
-    map.stageBinding?.beginFrame?.(tick); world.updateRender(tick, camera, width, height);
-    frameMetrics?.mark('world');
-    carFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    nativeCars.forEach((car, slot) => {
-      carPosition.set(current[slot][S.x], current[slot][S.y], current[slot][S.z]);
-      carSphere.center.copy(carPosition);
-      // Up to eight karts (the game's grid) every one is drawn in full; only a larger merged field is thinned out.
-      renderNativeKart(car, tick, camera, width, height, world, frameMetrics,
-        kartDetail(nativeCars.length, { watched: slot === watched, visible: carFrustum.intersectsSphere(carSphere),
-          distance: camera.position.distanceTo(carPosition), frame: rendered, slot }));
-      // Drift marks and smoke, road dust, exhaust, crash sparks, shock wave. They age by drawn frames like in the
-      // game, so a paused replay leaves them as they are.
-      if (playing) extras?.updateKart(slot, current[slot], tick, camera, width, height, car.view.root, car.view.root.visible);
-    });
-    if (playing) extras?.updateWatched(watched, current[watched], tick, camera, mode === 'play');
-    nativeCars.outlineBatch.flush();
-    frameMetrics?.mark('native');
-    renderer.autoClear = false; renderer.clear(true, true, true); renderer.setTransparentSort(jm);
-    if (world.skydome) { e4(world.skydome, camera); yo(renderer, () => renderer.render(world.skydome, camera)); }
-    e4(scenery, camera, false); frameMetrics?.mark('sort');
-    yo(renderer, () => renderer.render(scenery, camera));
-    // The boost blur goes over the finished picture of the driving camera, where the game draws it.
-    if (playing && mode === 'play') extras?.renderPost(renderer, tick);
-    renderer.setTransparentSort(null); overlay.updateMatrixWorld(); renderer.render(overlay, camera); renderer.autoClear = true; rendered++;
-    frameMetrics?.mark('render');
+    // The tail after the finish belongs to the broadcast HUD's result card. Without that HUD the replay ends
+    // where the race ends, as it does on main.
+    const maxElapsed = totalSeconds + (broadcastHud?.visible ? defaultHoldTailSec() : 0);
+    if (playing) elapsed = Math.min(maxElapsed, elapsed + dt * speed);
+    if (elapsed >= maxElapsed) playing = false;
+    renderSceneFrame(dt, playing, false);
     frameMetrics?.end({ elapsed, playing, rendered, width, height, far: camera.far, pixelRatio: renderer.getPixelRatio(),
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
   } catch (error) {
     renderError = String(error.stack || error); playing = false; raceAudio?.reset(); $('loading').hidden = false;
     progress('观战画面遇到错误', error.message); console.error(error);
   }
+}
+
+async function renderAtDeterministic(elapsedSec) {
+  const maxElapsed = totalSeconds + defaultHoldTailSec();
+  const target = Math.max(-3.5, Math.min(maxElapsed, Number(elapsedSec) || 0));
+  const sequential = lastRenderElapsed !== undefined
+    && target > lastRenderElapsed
+    && (target - lastRenderElapsed) < 0.25;
+  const dt = sequential ? (target - lastRenderElapsed) : 0;
+  if (!sequential) {
+    cameraSnap = true;
+    resetPresentation();
+  }
+  elapsed = target;
+  lastRenderElapsed = target;
+  renderSceneFrame(dt, sequential, true, false);
+  await new Promise(resolve => requestAnimationFrame(() => resolve()));
+}
+
+async function exportWebCodecsDeterministic({
+  width: exportW = 1920,
+  height: exportH = 1080,
+  fps = 60,
+  startS = -3.2,
+  maxSeconds = 0,
+  bitrate = 18_000_000,
+  broadcast = true,
+  title = '',
+  frameStart = 0,
+  frameCount = 0,
+  workerId = 0,
+  totalFrames: totalFramesArg = 0,
+} = {}) {
+  if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function') {
+    return { ok: false, fallbackReason: 'WebCodecs VideoEncoder unavailable' };
+  }
+  const safeW = Math.max(2, Math.round(Number(exportW) || 1920) & ~1);
+  const safeH = Math.max(2, Math.round(Number(exportH) || 1080) & ~1);
+  const safeFps = Math.max(1, Math.round(Number(fps) || 60));
+
+  const candidates = selectWebCodecsConfigs({ width: safeW, height: safeH, fps: safeFps, bitrate });
+  const supportedConfigs = [];
+  for (const candidate of candidates) {
+    try {
+      const support = await VideoEncoder.isConfigSupported(candidate);
+      if (support?.supported) {
+        const cfg = support.config ?? candidate;
+        if (!supportedConfigs.some(c => c.codec === cfg.codec && c.hardwareAcceleration === cfg.hardwareAcceleration)) {
+          supportedConfigs.push(cfg);
+        }
+      }
+    } catch { /* try next candidate */ }
+  }
+  if (supportedConfigs.length === 0) {
+    return { ok: false, fallbackReason: 'No supported H.264 WebCodecs VideoEncoder config' };
+  }
+  // Keep primary prefer-hardware candidate plus one safe no-preference fallback (e.g. NVENC session limit).
+  const attemptConfigs = [supportedConfigs[0]];
+  const swFallback = supportedConfigs.find(c => c.hardwareAcceleration !== 'prefer-hardware');
+  if (swFallback && swFallback !== supportedConfigs[0]) attemptConfigs.push(swFallback);
+
+  const holdTailSec = defaultHoldTailSec();
+  const spanSec = maxSeconds > 0 ? maxSeconds : Math.max(0.1, (totalSeconds + holdTailSec) - startS);
+  const totalFrames = totalFramesArg > 0 ? Math.floor(totalFramesArg) : Math.max(1, Math.round(spanSec * safeFps));
+  const rangeStart = Math.max(0, Math.min(totalFrames, Math.floor(Number(frameStart) || 0)));
+  const rangeEnd = frameCount > 0 ? Math.min(totalFrames, rangeStart + Math.floor(Number(frameCount))) : totalFrames;
+  const shardFrames = Math.max(0, rangeEnd - rangeStart);
+  if (shardFrames <= 0) {
+    return { ok: false, fallbackReason: `Empty shard [${rangeStart}, ${rangeEnd}) of ${totalFrames}` };
+  }
+
+  // Hide DOM Broadcast HUD during zero-copy WebGL HUD plane compositing.
+  broadcastHud?.setVisible(false);
+  forcedRenderSize = { width: safeW, height: safeH };
+
+  // Build dirty-checked HUD card textures (keys, decision, post-finish summary) on an orthographic WebGL scene.
+  let hudScene = null;
+  let hudCamera = null;
+  let hudBundle = null;
+  const hudTextures = {};
+  const hudMeshes = {};
+  const hudDisposables = [];
+  const hudCanvas = broadcast
+    ? new BroadcastHudCanvas({ race: replay, raceSource, racerName, customTitle: title || paramTitle })
+    : null;
+
+  if (broadcast) {
+    hudScene = new Scene();
+    hudCamera = new OrthographicCamera(0, safeW, safeH, 0, -10, 10);
+    hudCamera.position.z = 1;
+    hudBundle = createHudCardCanvases(safeW, safeH);
+    for (const key of ['keys', 'decision', 'feed', 'finish']) {
+      const card = hudBundle.cards[key];
+      const tex = new CanvasTexture(card.canvas);
+      tex.colorSpace = SRGBColorSpace;
+      tex.generateMipmaps = false;
+      tex.minFilter = LinearFilter;
+      tex.magFilter = LinearFilter;
+      const geo = new PlaneGeometry(card.w, card.h);
+      const mat = new MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const mesh = new Mesh(geo, mat);
+      mesh.position.set(card.x + card.w / 2, safeH - (card.y + card.h / 2), key === 'finish' ? 0.5 : (key === 'feed' ? 0.2 : 0));
+      mesh.frustumCulled = false;
+      mesh.visible = key !== 'finish' && key !== 'feed';
+      hudScene.add(mesh);
+      hudTextures[key] = tex;
+      hudMeshes[key] = mesh;
+      hudDisposables.push(tex, geo, mat);
+    }
+  }
+
+  const runEncodePass = async chosenConfig => {
+    let pendingChunks = [];
+    let pendingBytes = 0;
+    let totalBytes = 0;
+    let emittedChunks = 0;
+    let encoderError = null;
+    let uploadChain = Promise.resolve();
+    let inFlightUploads = 0;
+
+    const sendBatch = (merged, frameNum) => {
+      inFlightUploads++;
+      uploadChain = uploadChain.then(async () => {
+        try {
+          const res = await fetch(`/__render_chunk?worker=${workerId}&frame=${frameNum}&total=${shardFrames}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: merged,
+          });
+          if (!res.ok) throw Error(`/__render_chunk HTTP ${res.status}`);
+        } finally {
+          inFlightUploads--;
+        }
+      });
+    };
+
+    const flushBatch = async (frameNum, force = false) => {
+      if (pendingBytes === 0 && !force) return;
+      if (pendingBytes > 0 && (force || pendingBytes >= 1024 * 1024)) {
+        const merged = new Uint8Array(pendingBytes);
+        let offset = 0;
+        for (const part of pendingChunks) {
+          merged.set(part, offset);
+          offset += part.byteLength;
+        }
+        pendingChunks = [];
+        pendingBytes = 0;
+        sendBatch(merged, frameNum);
+      }
+      if (inFlightUploads >= 2 || force) {
+        await uploadChain;
+      }
+    };
+
+    const encoder = new VideoEncoder({
+      output(chunk) {
+        const copy = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(copy);
+        pendingChunks.push(copy);
+        pendingBytes += copy.byteLength;
+        totalBytes += copy.byteLength;
+        emittedChunks++;
+      },
+      error(err) {
+        encoderError = err instanceof Error ? err : new Error(String(err));
+      },
+    });
+
+    try {
+      encoder.configure(chosenConfig);
+
+      // 180-frame (3.0s) silent pre-roll for non-zero shards so chase camera boost spring,
+      // drift skidmarks, exhaust flames, speed air, minimap slerp, tachometer & HUD hysteresis
+      // match the preceding shard frame-for-frame with zero seam jump.
+      if (rangeStart > 0) {
+        const preRollFrames = Math.min(rangeStart, Math.max(6, Math.round(safeFps * 3)));
+        const preStart = rangeStart - preRollFrames;
+        for (let w = preStart; w < rangeStart; w++) {
+          const tw = startS + w / safeFps;
+          const seq = w > preStart;
+          if (!seq) {
+            cameraSnap = true;
+            resetPresentation();
+            hudCanvas?.reset();
+          }
+          elapsed = tw;
+          const skipDraw = w < rangeStart - 4;
+          renderSceneFrame(seq ? (1 / safeFps) : 0, seq, false, true, skipDraw);
+          if (hudCanvas) {
+            const slot = watchedSlot();
+            hudCanvas.computeState(slot, current[slot], elapsed, finished(slot));
+          }
+        }
+      }
+
+      const startedMs = performance.now();
+      const keyFrameInterval = safeFps * 2;
+      const frameDurationUs = Math.round(1_000_000 / safeFps);
+
+      for (let i = rangeStart; i < rangeEnd; i++) {
+        if (encoderError) throw encoderError;
+        const localIdx = i - rangeStart;
+        const localDone = localIdx + 1;
+        const t = startS + i / safeFps;
+        const sequential = i > 0;
+        const dt = sequential ? (1 / safeFps) : 0;
+        if (i === 0) {
+          cameraSnap = true;
+          resetPresentation();
+          hudCanvas?.reset();
+        }
+        elapsed = t;
+        renderSceneFrame(dt, sequential, false, true, false);
+
+        if (hudCanvas && hudScene && hudCamera && hudBundle) {
+          const slot = watchedSlot();
+          const hudState = hudCanvas.computeState(slot, current[slot], elapsed, finished(slot));
+          const dirty = updateHudCardCanvases(hudBundle, hudState);
+          for (const key of ['keys', 'decision', 'feed', 'finish']) {
+            if (dirty[key]) hudTextures[key].needsUpdate = true;
+          }
+          if (hudMeshes.feed) {
+            hudMeshes.feed.visible = (hudState.feedItems?.length ?? 0) > 0 || Boolean(hudState.comboStreak?.visible);
+          }
+          if (hudMeshes.finish) {
+            hudMeshes.finish.visible = Boolean(hudState.finishSummary?.visible);
+          }
+          renderer.autoClear = false;
+          renderer.clearDepth();
+          renderer.render(hudScene, hudCamera);
+          renderer.autoClear = true;
+        }
+
+        // Zero-copy GPU-resident VideoFrame directly from the WebGL canvas.
+        const timestampUs = Math.round(localIdx * 1_000_000 / safeFps);
+        const videoFrame = new VideoFrame(renderer.domElement, { timestamp: timestampUs, duration: frameDurationUs });
+        encoder.encode(videoFrame, { keyFrame: localIdx === 0 || (localIdx % keyFrameInterval) === 0 });
+        videoFrame.close();
+
+        while (encoder.encodeQueueSize > 8) {
+          if (encoderError) throw encoderError;
+          await new Promise(resolve => setTimeout(resolve, 2));
+        }
+        if (localDone % 60 === 0 || pendingBytes >= 1024 * 1024) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          await flushBatch(localDone, localDone % 60 === 0);
+        }
+      }
+
+      await encoder.flush();
+      if (encoderError) throw encoderError;
+      await flushBatch(shardFrames, true);
+      await uploadChain;
+
+      const wallSeconds = Number(((performance.now() - startedMs) / 1000).toFixed(2));
+      const avgFps = Number((shardFrames / Math.max(0.01, wallSeconds)).toFixed(2));
+      const summary = {
+        ok: true,
+        mode: 'webcodecs',
+        workerId,
+        codec: chosenConfig.codec,
+        hardwareAcceleration: chosenConfig.hardwareAcceleration ?? 'no-preference',
+        frames: shardFrames,
+        totalFrames,
+        frameStart: rangeStart,
+        frameEnd: rangeEnd,
+        bytes: totalBytes,
+        width: safeW,
+        height: safeH,
+        fps: safeFps,
+        trackId: meta.track.id,
+        duration: totalSeconds,
+        wallSeconds,
+        avgFps,
+      };
+
+      const doneRes = await fetch(`/__render_done?worker=${workerId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(summary),
+      });
+      if (!doneRes.ok) throw Error(`/__render_done HTTP ${doneRes.status}`);
+      return summary;
+    } catch (err) {
+      err.emittedChunks = emittedChunks;
+      throw err;
+    } finally {
+      try { if (encoder.state !== 'closed') encoder.close(); } catch { /* ignore */ }
+    }
+  };
+
+  try {
+    for (let attempt = 0; attempt < attemptConfigs.length; attempt++) {
+      const cfg = attemptConfigs[attempt];
+      try {
+        return await runEncodePass(cfg);
+      } catch (err) {
+        const canRetrySoftware = attempt + 1 < attemptConfigs.length
+          && cfg.hardwareAcceleration === 'prefer-hardware'
+          && (err?.emittedChunks ?? 0) === 0;
+        if (canRetrySoftware) {
+          console.warn(`[webcodecs#${workerId}] hardware session unavailable (${err?.message ?? err}), retrying with no-preference`);
+          continue;
+        }
+        return { ok: false, fallbackReason: `WebCodecs encode failed: ${err?.message ?? err}` };
+      }
+    }
+    return { ok: false, fallbackReason: 'No WebCodecs config succeeded' };
+  } finally {
+    forcedRenderSize = null;
+    for (const item of hudDisposables) {
+      try { item.dispose?.(); } catch { /* ignore */ }
+    }
+  }
+}
+
+async function exportAudioDeterministic({ startS = -3.2, maxSeconds = 0, slot } = {}) {
+  const holdTailSec = defaultHoldTailSec();
+  const spanSec = maxSeconds > 0 ? maxSeconds : Math.max(0.1, (totalSeconds + holdTailSec) - startS);
+  const targetSlot = Number.isInteger(slot) && slot >= 0 && slot < participants.length ? slot : watchedSlot();
+  const startedMs = performance.now();
+  const result = await renderOfflineRaceAudio({
+    library: loadedLibrary,
+    audioConfig: {
+      ...nativeCars[targetSlot].audioConfig,
+      trackId: loadedBaseTrackId,
+      presentationOffsetMs: meta.presentationOffsetMs,
+    },
+    chargeBoostBySpeed: meta.kart.chargeBoostBySpeed,
+    raceSource,
+    slot: targetSlot,
+    startS,
+    spanSec,
+    trackMeta: { id: loadedBaseTrackId, folder: loadedBaseTrackId },
+  });
+
+  const res = await fetch('/__render_audio', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: result.wavBytes,
+  });
+  if (!res.ok) throw Error(`/__render_audio HTTP ${res.status}`);
+
+  return {
+    ok: true,
+    durationSec: Number(result.durationSec.toFixed(3)),
+    sampleRate: result.sampleRate,
+    bytes: result.wavBytes.byteLength,
+    bgmLoaded: result.bgmLoaded,
+    bgmTrack: result.bgmTrack,
+    bgmError: result.bgmError ?? null,
+    bgmAttempts: result.bgmAttempts ?? 1,
+    bgmRmsDb: result.bgmRmsDb ?? null,
+    sfxRmsDb: result.sfxRmsDb ?? null,
+    mixRmsDb: result.mixRmsDb ?? null,
+    counts: result.counts,
+    wallSeconds: Number(((performance.now() - startedMs) / 1000).toFixed(2)),
+  };
 }
 
 function choose(slot) {
@@ -621,6 +1078,8 @@ function choose(slot) {
 function resetPresentation() {
   raceAudio?.reset();
   resetMechanicMotion();
+  broadcastHud?.reset();
+  nativeHud?.reset();
   nativeCars.forEach(car => { car.previousTime = undefined; });
 }
 
@@ -690,6 +1149,16 @@ function wire() {
   $('camera').value = mode;
   wireMechanics();
   keyHud = new KeyHud({ race: replay, embedded, racerName, seek: seekTo, onChange: () => { redraw = true; } });
+  const forceBroadcast = paramBroadcast === '1' ? true : paramBroadcast === '0' ? false : renderMode ? true : undefined;
+  broadcastHud = new BroadcastHud({
+    race: replay,
+    raceSource,
+    embedded,
+    racerName,
+    forceVisible: forceBroadcast,
+    customTitle: paramTitle,
+    onChange: () => { redraw = true; updateUi(true); },
+  });
   const togglePlayCamera = () => {
     raceAudio.reset(); mode = mode === 'play' ? 'follow' : 'play';
     $('camera').value = mode; cameraSnap = true; updateUi(true);
@@ -719,16 +1188,17 @@ function wire() {
     void requestSound();
   }
   const solo = participants.length === 1;
+  document.body.classList.toggle('solo-render', renderMode && solo);
   if (solo) {
     $('draft-highlight').hidden = true;
     $('draft-status').hidden = true;
     for (const value of ['leader', 'pack']) $('camera').querySelector(`option[value="${value}"]`)?.remove();
     const stageNote = document.querySelector('.stage-note');
-    if (stageNote) stageNote.textContent = '鼠标拖动环绕 · 滚轮拉近 · 空格暂停 · K 键位 · F 全屏 · Esc 返回';
+    if (stageNote) stageNote.textContent = '鼠标拖动环绕 · 滚轮拉近 · 空格暂停 · B 播报 HUD · K 键位 · F 全屏 · Esc 返回';
   } else {
     const stageNote = document.querySelector('.stage-note');
     const switchCars = participants.length > 9 ? '数字 1–9 或 [ / ] 换车' : `数字 1–${participants.length} 换车`;
-    if (stageNote) stageNote.textContent = `鼠标拖动环绕 · 滚轮拉近 · 空格暂停 · ${switchCars} · K 键位 · F 全屏 · Esc 返回`;
+    if (stageNote) stageNote.textContent = `鼠标拖动环绕 · 滚轮拉近 · 空格暂停 · ${switchCars} · B 播报 HUD · K 键位 · F 全屏 · Esc 返回`;
   }
   $('draft-highlight').addEventListener('click', () => {
     highlightIndex = (highlightIndex + 1) % highlights.length;
@@ -765,6 +1235,9 @@ function wire() {
     }
     if (event.code === 'KeyP' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) {
       event.preventDefault(); if (!event.repeat) togglePlayCamera(); return;
+    }
+    if (event.code === 'KeyB' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) {
+      event.preventDefault(); if (!event.repeat) broadcastHud?.setVisible(!broadcastHud.visible); return;
     }
     if (event.code === 'KeyK' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) {
       event.preventDefault(); if (!event.repeat) keyHud.setVisible(!keyHud.visible); return;
@@ -826,6 +1299,7 @@ async function boot() {
     if (!event.background) progress('正在读取原始游戏场景', `${event.file} · ${(event.loadedBytes / 1048576).toFixed(1)} MB`);
   });
   const library = await Sw.load(bundle.sources, undefined, bundle.archiveIndexes);
+  loadedLibrary = library;
   // Same bold font resource as the native multiplayer name/rank display.
   await f5('KartSim Spectator Names', await U1(library, ['gui_/font'], 'SourceHanSansCN-Bold', '.otf').bytes());
   progress(`正在装配${meta.track.name}`, mergedKsv ? (ksvInputs === 1 ? '即将开始 KSV 回放…'
@@ -839,6 +1313,7 @@ async function boot() {
   // Reverse recordings use the same folder's track_rvs.1s, never an _rvs folder.
   const trackAsset = await resolveTrackAsset(library, meta.track.id);
   const baseTrackId = trackAsset.trackId;
+  loadedBaseTrackId = baseTrackId;
   map = await builder.loadAssetMap(trackAsset.path, baseTrackId);
   world = new _L(map.data, map.scene, map.renderScene, map.skydome);
   // The game anchors its animated track at START - phase; the replay clock starts at START.
@@ -852,8 +1327,15 @@ async function boot() {
   // detail-policy.mjs). A replay still plays when they cannot be loaded.
   extras = participants.length > FULL_DETAIL_KARTS ? undefined
     : await RaceExtras.load(library, map, scenery, world, nativeCars,
-      participants.map(row => row.kart?.id ?? meta.kart.id), progress)
+      participants.map(row => row.kart?.id ?? meta.kart.id), progress, { boostBlur: boostBlurEnabled })
       .catch(error => { console.warn('回放的驾驶特效没有加载：', error); return undefined; });
+  nativeHud = renderBackend === 'audio-only' ? undefined
+    : await NativeRaceHud.load({
+      library,
+      map,
+      nativeCar: nativeCars[0],
+      participantCount: participants.length,
+    }).catch(error => { console.warn('原生游戏 HUD 未加载：', error); return undefined; });
   raceAudio = new RaceAudio(library, { ...nativeCars[0].audioConfig,
     trackId: baseTrackId, presentationOffsetMs: meta.presentationOffsetMs }, meta.kart.chargeBoostBySpeed,
     updateSoundUi, raceSource);
@@ -861,7 +1343,7 @@ async function boot() {
   overlay = new Scene(); vehicles = participants.map((_, slot) => kart(slot)); vehicles.forEach(car => overlay.add(car));
   trackBounds = new Box3();
   map.data.sections.forEach(section => section.frames.forEach(frame => trackBounds.expandByPoint(new Vector3(frame.position.x, frame.position.y, frame.position.z))));
-  renderer = new WebGLRenderer({ antialias: true, alpha: false });
+  renderer = new WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: renderMode && renderBackend === 'webcodecs' });
   renderer.setPixelRatio(renderPixelRatio(devicePixelRatio, $('viewport').clientWidth, $('viewport').clientHeight));
   renderer.info.autoReset = false;
   renderer.outputColorSpace = SRGBColorSpace; renderer.setClearColor('#7fa6b7'); $('viewport').append(renderer.domElement);
@@ -891,12 +1373,48 @@ async function boot() {
         riderVertices: car.character?.object.getObjectByName('ReCharacter:P3528Cull')?.children.length ?? 0 })),
       order: ranking().map(row => row.slot), positions: current.map(row => row.slice(0, 3)),
       nativeTriangles: renderer.info.render.triangles, totalSeconds, audio: raceAudio.snapshot(),
-      keys: keyHud.snapshot() }),
+      nativeHud: Boolean(nativeHud),
+      keys: keyHud.snapshot(), broadcast: broadcastHud.snapshot() }),
     seek: seconds => seekTo(seconds),
     // The player effects themselves, for a look at them from the console.
     extras,
   };
-  requestAnimationFrame(draw);
+  window.__kartRenderController = {
+    ready: renderReadyPromise,
+    renderAt: renderAtDeterministic,
+    exportWebCodecs: exportWebCodecsDeterministic,
+    exportAudio: exportAudioDeterministic,
+  };
+  if (renderMode) {
+    playing = false;
+    redraw = false;
+    if (renderBackend !== 'webcodecs' && renderBackend !== 'audio-only') {
+      await renderAtDeterministic(0);
+    }
+    resolveRenderReady({
+      duration: totalSeconds,
+      finished: replayHasFinished(),
+      laps: meta.laps,
+      trackId: meta.track.id,
+      trackName: meta.track.name,
+      participants: participants.length,
+    });
+  } else {
+    resolveRenderReady({
+      duration: totalSeconds,
+      finished: replayHasFinished(),
+      laps: meta.laps,
+      trackId: meta.track.id,
+      trackName: meta.track.name,
+      participants: participants.length,
+    });
+    requestAnimationFrame(draw);
+  }
 }
 
-boot().catch(error => { console.error(error); progress('比赛观战载入失败', error.message); window.__raceViewerError = String(error.stack || error); });
+boot().catch(error => {
+  console.error(error);
+  progress('比赛观战载入失败', error.message);
+  window.__raceViewerError = String(error.stack || error);
+  rejectRenderReady(error);
+});

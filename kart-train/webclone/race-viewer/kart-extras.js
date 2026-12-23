@@ -37,9 +37,10 @@ export class RaceExtras {
   cars = []; watched = -1; previousTime = undefined;
 
   /** Loads the effects of every kart of the race. `karts` are the cars loadRaceKarts() returned. */
-  static async load(library, map, scene, world, karts, kartIds, report) {
+  static async load(library, map, scene, world, karts, kartIds, report, { boostBlur = true } = {}) {
     const extras = new RaceExtras();
     extras.world = world; extras.scene = scene;
+    extras.boostBlurEnabled = Boolean(boostBlur);
     const random = new GameRandom();
     extras.shake = new CameraShake(random); extras.wave = new CameraWave();
     extras.route = new RouteFollower(world, extras.shake, extras.wave, routeTagFamily);
@@ -55,7 +56,9 @@ export class RaceExtras {
       own.exhaust = await optional('尾气', () => ops.loadExhaust(library, random, kartScene, asset.visual.attachments));
       own.crash = await optional('撞击', () => ops.loadCrash(library, random, map.environment, map.stageBinding));
       own.shockWave = await optional('冲击波', () => ops.loadShockWave(library, map.environment, map.stageBinding));
-      own.blur = await optional('加速模糊', () => ops.loadMotionBlur(library, asset.visual, body.boosterMs));
+      if (extras.boostBlurEnabled) {
+        own.blur = await optional('加速模糊', () => ops.loadMotionBlur(library, asset.visual, body.boosterMs));
+      }
       for (const effect of [own.drift, own.exhaust, own.crash, own.shockWave]) if (effect?.object) scene.add(effect.object);
       extras.cars.push(own);
     }
@@ -124,12 +127,12 @@ export class RaceExtras {
     const own = this.cars[slot];
     if (!own) return;
     this.air?.update(time, row[S.kmh], own.context.body.linearVelocity, camera, true);
-    own.blur?.setState(row[S.boosterState], row[S.kmh], time, driving);
+    if (this.boostBlurEnabled) own.blur?.setState(row[S.boosterState], row[S.kmh], time, driving);
   }
 
-  /** The boost blur over the finished picture, where the game draws it: after the world and the sky. */
+  /** The boost blur over the finished picture, where the game draws it (on by default; disabled in `?render=1`). */
   renderPost(renderer, time) {
-    this.cars[this.watched]?.blur?.render(renderer, time);
+    if (this.boostBlurEnabled) this.cars[this.watched]?.blur?.render(renderer, time);
   }
 
   /**
