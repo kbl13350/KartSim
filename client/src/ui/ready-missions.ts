@@ -9,6 +9,8 @@ import { tr } from "../i18n/locale";
  * the duel info, and the buttons they add (tabs, reward claims, 开始对决,
  * the 难度设定 cycle). Everything else stays the release drawing.
  */
+import { findTrackChoice } from "../resources/track-duplicates";
+import type { ReadyTrack } from "../timeattack/ready-flow";
 import { activeBrowserSession } from "../account/account-runtime";
 import { claimTimeAttackGoal, fetchTimeAttackMissions, formatRecordTime, timeAttackErrorMessage,
   type DuelEvent, type DuelStage, type DuelStanding, type GoalSet, type MissionReward,
@@ -33,6 +35,13 @@ export interface DuelRaceRequest {
   difficulty: number;
 }
 
+export interface ReadyCard {
+  trackTitle: string;
+  trackIcon: Texture;
+  trackCard: Texture;
+  trackDifficulty: Node;
+}
+
 /** The generated Ready view (ui.js ty) as this module uses it. */
 export interface MissionReadyView {
   options: {
@@ -50,7 +59,7 @@ export interface MissionReadyView {
     onNotice?(message: string): void;
     recordFor(options: ReadyOptions): unknown;
   };
-  assets: {
+  assets: ReadyCard & {
     definition: Node;
     strings: Map<string, string>;
     images: Map<string, Texture>;
@@ -59,8 +68,6 @@ export interface MissionReadyView {
     frameConfig: unknown;
     frames: Map<string, unknown>;
     frame: { image: CanvasImageSource };
-    trackDifficulty: Node;
-    trackTitle: string;
   };
   context: CanvasRenderingContext2D;
   preview: { render(context: CanvasRenderingContext2D, rect: Rect, time: number): void; dispose(): void };
@@ -108,6 +115,7 @@ export interface ReadyMissionDependencies {
   loadPreview(library: unknown, kart: unknown, character: unknown, environment: unknown, stageBinding: unknown,
     profile: unknown): Promise<MissionReadyView["preview"]>;
   loadTexture(file: ResourceFile): Promise<Texture>;
+  loadCard(library: unknown, track: ReadyTrack): Promise<ReadyCard>;
 }
 
 /** A resource under roots by name (@cn before @zz, like every window's images). */
@@ -123,12 +131,14 @@ export interface ReadyMissionState {
   tab: MissionTab;
   templates?: { duel: Node; training: Node };
   data?: TimeAttackMissions;
+  cards?: Map<string, ReadyCard>;
   loadError?: string;
   /** The duel stage shown (1-based), and the 难度设定 level picked for it. */
   stage: number;
   difficulty: number;
-  npc?: { stage: number; preview?: MissionReadyView["preview"]; loading?: Promise<void>; portrait?: Texture };
+  npc?: { stage: number; preview?: MissionReadyView["preview"]; loading?: Promise<void> };
   icons?: ItemIcons;
+  rewardButtons?: Node[];
   rows: { duel: Node[]; training: Node[]; revision: number };
   busy: boolean;
   disposed: boolean;
@@ -149,7 +159,7 @@ const DUEL_NODES = new Set(["duelInfoPanel", "vsIconOn", "difficulty"]);
 /** Images of the duel nodes and the row templates (not loaded by the release's visible-node scan). */
 const EXTRA_IMAGES = ["timeAttack_main_periodBG", "timeAttack_match_iconVS", "timeAttack_match_iconVsComplete@zz",
   "timeAttack_main_iconLevel0", "timeAttack_main_iconLevel1", "timeAttack_main_slotVsBG1", "timeAttack_main_slotVsBG2",
-  "timeAttack_enemy_slotBreak@zz", "timeAttack_main_slotVsClear", "timeAttack_main_slotVsEmpty",
+  "timeAttack_main_slotVsBG3", "timeAttack_enemy_slotBreak@zz", "timeAttack_main_slotVsClear", "timeAttack_main_slotVsEmpty",
   "timeAttack_main_slotNormalBG", "timeAttack_main_slotNormalClear", "timeAttack_main_slotGageBar",
   "timeAttack_main_slotSpecialBG", "timeAttack_main_slotSpecialClear"];
 const EXTRA_BUTTONS = ["timeAttack_main_tabBtn_", "timeAttack_main_btnVsMatching_@zz", "timeAttack_main_btnReward_"];
@@ -246,6 +256,37 @@ export async function installReadyMissions(view: MissionReadyView, deps: ReadyMi
   }
   try {
     state.data = await fetchTimeAttackMissions(session, view.options.trackId);
+    const data = state.data;
+    if (data.duel) {
+      // SelectTrackEx supplies both manual and grouped paths. Preload the same card,
+      // theme icon and difficulty widget as the main Ready panel before switching.
+      const cards = new Map<string, ReadyCard>([[view.options.trackId, {
+        trackTitle: view.assets.trackTitle, trackDifficulty: view.assets.trackDifficulty,
+        trackIcon: view.assets.trackIcon, trackCard: view.assets.trackCard,
+      }]]);
+      state.cards = cards;
+      const events = data.duels?.length ? data.duels : [data.duel];
+      const tracks = await (library as { timeAttackTrackCatalog(): Promise<ReadyTrack[]> }).timeAttackTrackCatalog();
+      await Promise.all(events.map(async event => {
+        if (cards.has(event.trackId)) return;
+        const track = findTrackChoice(tracks, event.trackId);
+        if (!track) return;
+        try { cards.set(event.trackId, await deps.loadCard(library, track)); }
+        catch (error) { console.warn("赛道对决选图卡载入失败", event.trackId, error); }
+      }));
+      if (view.disposed || state.disposed) return;
+      data.duels = events.filter(event => cards.has(event.trackId));
+      const selected = data.duels.find(event => event.trackId === view.options.trackId) ?? data.duels[0];
+      data.duel = selected;
+      // Every open row needs a portrait, even while the selected 3D rider is still loading.
+      if (selected) await Promise.all(selected.stages.map(async (stage, index) => {
+        const standing = selected.standing[index];
+        if (!standing?.open) return;
+        const portrait = await loadPortrait(view, deps, stage, standing.won);
+        if (portrait && !state.disposed) view.assets.images.set(portrait.key, portrait.texture);
+      }));
+      if (view.disposed || state.disposed) return;
+    }
     resetDuelStage(state);
     // The window opens on the duel when the event runs on this track.
     if (state.data.duel && state.data.duel.trackId === view.options.trackId) selectTab(view, "duel", deps);
@@ -259,6 +300,10 @@ export function disposeReadyMissions(view: MissionReadyView): void {
   const state = view.missions;
   if (!state || state.disposed) return;
   state.disposed = true;
+  state.icons?.dispose();
+  state.cards?.clear();
+  for (const button of state.rewardButtons ?? []) view.assets.buttonStyles.delete(button);
+  state.rewardButtons = [];
   state.npc?.preview?.dispose();
   state.npc = undefined;
 }
@@ -267,6 +312,7 @@ function selectTab(view: MissionReadyView, tab: MissionTab, deps: ReadyMissionDe
   const state = view.missions;
   if (!state || state.tab === tab) return;
   state.tab = tab;
+  updateReadyCard(view);
   view.refreshRecord();
   if (tab === "duel") ensureNpcPreview(view, deps);
 }
@@ -281,14 +327,12 @@ function resetDuelStage(state: ReadyMissionState): void {
   state.npc = undefined;
 }
 
-export function cycleDuel(state: ReadyMissionState): boolean {
-  const data = state.data;
-  const list = data?.duels;
-  if (!data || !list || list.length < 2 || state.busy || state.disposed) return false;
-  const index = list.findIndex(item => item.key === data.duel?.key);
-  data.duel = list[(index + 1) % list.length];
-  resetDuelStage(state);
-  return true;
+/** The template has one trackCardPanel shared by the two tabs. */
+export function updateReadyCard(view: MissionReadyView): void {
+  const state = view.missions;
+  const id = state?.tab === "duel" && state.data?.duel ? state.data.duel.trackId : view.options.trackId;
+  const card = state?.cards?.get(id);
+  if (card) Object.assign(view.assets, card);
 }
 
 function currentDuel(state: ReadyMissionState): { event: DuelEvent; stage: DuelStage; standing: DuelStanding } | undefined {
@@ -326,28 +370,33 @@ function ensureNpcPreview(view: MissionReadyView, deps: ReadyMissionDependencies
   const profile = { ...view.options.profile, initial: "", equipment: { ...view.options.profile.equipment,
     itemIds: { 2: duel.stage.npc.color || 0, 70: duel.stage.npc.dye || 0, 3: duel.stage.npc.kartId, 4: itemIds[4] ?? 0,
       8: 0, 9: 0, 11: 0, 16: 0, 26: 0, 27: 0, 52: 0 }, kartSerial: 0 } };
-  npc.loading = Promise.all([
-    deps.loadPreview(view.options.library, kart, character, view.options.environment, view.options.stageBinding, profile)
-      .then(preview => {
-        if (state.disposed || state.npc !== npc) { preview.dispose(); return; }
-        npc.preview = preview;
-      }),
-    loadPortrait(view, deps, duel.stage).then(texture => { npc.portrait = texture; }),
-  ]).then(() => { if (!view.disposed) view.render(); }).catch(error => {
-    view.options.onNotice?.(tr("对手预览加载失败：{error}", { error: error instanceof Error ? error.message : String(error) }));
-  });
+  npc.loading = deps.loadPreview(view.options.library, kart, character, view.options.environment,
+    view.options.stageBinding, profile).then(preview => {
+      if (state.disposed || state.npc !== npc) { preview.dispose(); return; }
+      npc.preview = preview;
+      if (!view.disposed) view.render();
+    }).catch(error => {
+      if (!state.disposed && state.npc === npc)
+        view.options.onNotice?.(tr("对手预览加载失败：{error}", { error: error instanceof Error ? error.message : String(error) }));
+    });
 }
 
-/** The NPC's scene emotion picture (stage_scene <character>_<emotion>), when the mirror has it. */
-async function loadPortrait(view: MissionReadyView, deps: ReadyMissionDependencies,
-  stage: DuelStage): Promise<Texture | undefined> {
+/** The _1 scene already includes the cracked overlay. Older _0 pictures use the BML cover. */
+async function loadPortrait(view: MissionReadyView, deps: ReadyMissionDependencies, stage: DuelStage,
+  won: boolean): Promise<{ key: string; texture: Texture } | undefined> {
+  const id = stage.npc.characterId;
+  const prefix = `npc-portrait-${id}`;
+  for (const pose of won ? [1, 0] : [0]) {
+    try {
+      const texture = await deps.loadTexture(resource(view.options.library, [READY_ROOT + "/npc"], `${id}_${pose}`));
+      return { key: `${prefix}-${pose}`, texture };
+    } catch { /* Some older characters have only a normal or story portrait. */ }
+  }
+  const name = PORTRAITS[id];
+  if (!name) return undefined;
   try {
-    return await deps.loadTexture(resource(view.options.library, [READY_ROOT + "/npc"], `${stage.npc.characterId}_0`));
-  } catch { /* Old characters have scene portraits only. */ }
-  const names = PORTRAITS[stage.npc.characterId];
-  if (!names) return undefined;
-  try {
-    return await deps.loadTexture(resource(view.options.library, [SCENE_ROOT], `${names}_05`));
+    const texture = await deps.loadTexture(resource(view.options.library, [SCENE_ROOT], `${name}_05`));
+    return { key: `${prefix}-0`, texture };
   } catch {
     return undefined;
   }
@@ -365,6 +414,7 @@ function missionNodeVisible(view: MissionReadyView, node: Node, parent: Node | u
   const random = view.options.randomGroup !== undefined;
   if (!state?.templates || random) return deps.visible(node, view.hasReplay, view.reverseTrack, random);
   const duelTab = state.tab === "duel";
+  if (name === "rvs" && duelTab && state.data?.duel) return /_rvs$/i.test(state.data.duel.trackId);
   if (name === "dualTabBtnPanel") return true;
   if (name === "duel") return duelTab; // the duel list container and the 开始对决 button
   if (name === "training") return !duelTab; // the goal list container and the 开始 button
@@ -418,19 +468,6 @@ export function drawReadyMissionChildren(view: MissionReadyView, node: Node, rec
     if (view.options.randomGroup && attr(child, "name") === "trackInfoPanel") continue;
     view.drawNode(child, rect, node);
   }
-  if (name === "duelInfoPanel" && state?.tab === "duel" && state.data?.duel) {
-    const { duel, duels } = state.data;
-    const canCycle = (duels?.length ?? 0) > 1;
-    const box = { x: rect.x + 16, y: rect.y + 48, width: 278, height: 32 };
-    const ctx = view.context;
-    ctx.save();
-    ctx.fillStyle = view.hoveredButton === "cycle-duel" ? "#086893" : "#102c48e8";
-    ctx.fillRect(box.x, box.y, box.width, box.height);
-    const position = canCycle ? `   ${duels!.findIndex(item => item.key === duel.key) + 1}/${duels!.length}   ▶` : "";
-    deps.paintText(ctx, duel.track + position, box, { render: "bold16", align: "center", color: "#fff" });
-    ctx.restore();
-    if (canCycle) view.buttonHits.push({ id: "cycle-duel", name: "duelCycle", rect: box });
-  }
   if (name === "trackCardPanel" && !view.options.randomGroup) view.drawNode(view.assets.trackDifficulty, rect);
 }
 
@@ -483,7 +520,7 @@ function stageLayout(set: GoalSet): { stage: number; count: number; value: numbe
 /** The row nodes, rebuilt when the data changes (node identity keys the button hit state). */
 function buildRows(view: MissionReadyView, deps: ReadyMissionDependencies): void {
   const state = view.missions!;
-  const revision = (state.data ? 1 : 0) + (state.npc?.portrait ? 2 : 0) + state.stage * 10 + state.difficulty * 100 +
+  const revision = (state.data ? 1 : 0) + state.stage * 10 + state.difficulty * 100 +
     (state.data?.goals.reduce((sum, set) => sum + set.stages.reduce((inner, stage) =>
       inner + stage.value + (stage.claimed ? 1000 : 0) + (stage.cleared ? 100 : 0), 0), 0) ?? 0) * 1000 +
     (state.data?.duel?.standing.reduce((sum, entry) => sum + entry.losses + (entry.won ? 50 : 0), 0) ?? 0) * 1_000_000;
@@ -492,29 +529,33 @@ function buildRows(view: MissionReadyView, deps: ReadyMissionDependencies): void
   const templates = state.templates!;
   const strings = view.assets.strings;
   const translate = (key: string, fallback: string) => deps.translate(`#sb(${key})`, strings).replace(/^#sb\(.*\)$/, fallback);
+  for (const button of state.rewardButtons ?? []) view.assets.buttonStyles.delete(button);
+  const rewardButtons: Node[] = [];
+  state.rewardButtons = rewardButtons;
   state.rows.training = (state.data?.goals ?? []).map(set => {
     const row = clone(templates.training);
     const current = stageLayout(set);
     const normal = find(row, "normalMissionPanel")!;
     const hidden = find(row, "hiddenMissionPanel")!;
-    setAttr(hidden, "visible", "false");
+    setAttr(normal, "visible", String(!set.hidden));
+    setAttr(hidden, "visible", String(set.hidden));
+    if (set.hidden) {
+      setAttr(find(row, "bg")!, "image", "timeAttack_main_slotSpecialBG");
+      setAttr(find(row, "clearCover")!, "image", "timeAttack_main_slotSpecialClear");
+    }
+    const panel = set.hidden ? hidden : normal;
     const allClaimed = set.stages.every(stage => stage.claimed);
     const title = set.type === "crash" ? tr(set.title).replace("%s", String(current.requirement)) : tr(set.title);
-    setAttr(find(normal, "title")!, "text", title);
-    const progress = find(normal, "progressPanel")!;
+    setAttr(find(panel, "title")!, "text", title);
+    const progress = find(panel, "progressPanel")!;
     const desc = find(progress, "desc")!;
-    const cur = find(progress, "cur")!, sepa = find(progress, "sepa")!, tar = find(progress, "tar")!;
-    const bar = find(progress, "bar")!;
-    if (set.type === "record") {
-      const target = set.stages[0]!.requirement;
-      setAttr(desc, "text", `${translate("trainingMissionRacordDesc", tr("目标时间"))} ${formatRecordTime(target)} ${
-        translate("trainingMissionRacordTarget", tr("以内完成"))}`);
-      setAttr(desc, "windowSize", "230 16");
-      setAttr(cur, "visible", "false");
-      setAttr(sepa, "visible", "false");
-      setAttr(tar, "visible", "false");
-      setAttr(bar, "visible", current.value > 0 ? "true" : "false");
+    if (set.hidden) {
+      setAttr(desc, "text", translate("trainingMissionRacordDesc", tr("目标时间")));
+      setAttr(find(progress, "target")!, "text",
+        `${formatRecordTime(current.requirement)} ${translate("trainingMissionRacordTarget", tr("以内完成"))}`);
     } else {
+      const cur = find(progress, "cur")!, tar = find(progress, "tar")!;
+      const bar = find(progress, "bar")!;
       setAttr(desc, "text", tr("{stage}阶段", { stage: current.stage }));
       setAttr(cur, "text", String(Math.min(current.value, current.count)));
       setAttr(tar, "text", String(current.count));
@@ -526,8 +567,10 @@ function buildRows(view: MissionReadyView, deps: ReadyMissionDependencies): void
     const claimable = current.cleared && !current.claimed;
     setAttr(rewardButton, "visible", claimable ? "true" : "false");
     setAttr(rewardButton, "name", `rewardBtn_${set.index}_${current.stage}`);
-    if (claimable) view.assets.buttonStyles.set(rewardButton,
-      deps.buttonStyle(rewardButton, view.assets.frameConfig, state.frameBml!));
+    if (claimable) {
+      rewardButtons.push(rewardButton);
+      view.assets.buttonStyles.set(rewardButton, deps.buttonStyle(rewardButton, view.assets.frameConfig, state.frameBml!));
+    }
     setAttr(find(row, "clearCover")!, "visible", allClaimed ? "true" : "false");
     const rewardPanel = find(row, "rewardPanel")!;
     setAttr(rewardPanel, "name", "rewardPanel");
@@ -539,28 +582,27 @@ function buildRows(view: MissionReadyView, deps: ReadyMissionDependencies): void
   state.rows.duel = duel ? duel.stages.map((stage, index) => {
     const row = clone(templates.duel);
     const standing = duel.standing[index]!;
-    // slotVsBG1 is the lit card of the stage shown; the others are dark.
-    setAttr(row, "texture", state.stage === stage.stage ? "timeAttack_main_slotVsBG1" : "timeAttack_main_slotVsBG2");
+    const selected = standing.open && state.stage === stage.stage;
+    setAttr(row, "texture", `timeAttack_main_slotVsBG${!standing.open ? 3 : selected ? 1 : 2}`);
     const info = find(row, "infoPanel")!;
     const portraitPanel = find(row, "portraitPanel")!;
     const rewardPanel = find(row, "rewardPanel")!;
     const closeMsg = find(row, "closeMsg")!;
     setAttr(find(info, "step")!, "text", tr("{stage} 阶段", { stage: stage.stage }));
     setAttr(find(info, "name")!, "text", stage.npc.name);
+    if (selected) {
+      for (const key of ["name", "step"]) setAttr(find(info, key)!, "textColor", "255 60 60 60");
+    }
     // A locked stage shows only 在上一阶段胜利时开放.
     setAttr(closeMsg, "visible", standing.open ? "false" : "true");
     setAttr(info, "visible", standing.open ? "true" : "false");
     setAttr(rewardPanel, "visible", standing.open ? "true" : "false");
     setAttr(portraitPanel, "visible", standing.open ? "true" : "false");
     const portrait = find(portraitPanel, "portrait")!;
-    const portraitName = `npc-portrait-${stage.npc.characterId}`;
-    if (standing.open && state.npc?.stage === stage.stage && state.npc.portrait) {
-      view.assets.images.set(portraitName, state.npc.portrait);
-      setAttr(portrait, "texture", portraitName);
-    } else {
-      portrait.attributes = portrait.attributes.filter(entry => entry.name !== "texture");
-    }
-    setAttr(find(portraitPanel, "clearCover")!, "visible", standing.won ? "true" : "false");
+    const prefix = `npc-portrait-${stage.npc.characterId}`;
+    const broken = standing.won && view.assets.images.has(`${prefix}-1`);
+    setAttr(portrait, "texture", `${prefix}-${broken ? 1 : 0}`);
+    setAttr(find(portraitPanel, "clearCover")!, "visible", String(standing.won && !broken));
     rewardPanel.children.forEach((slot, slotIndex) => {
       const reward = stage.rewards[slotIndex];
       const icon = find(slot, "icon")!;
@@ -582,7 +624,7 @@ function drawRewardPicture(view: MissionReadyView, node: Node, rect: Rect, deps:
   if (!reward || !icons) return;
   const texture = reward.type === "lucci" ? icons.icon({ category: 0, itemId: 0, currency: "lucci" })
     : reward.type === "emblem" ? icons.icon({ category: 0, itemId: 0, emblem: reward.value })
-      : reward.type === "rp" ? undefined
+      : reward.type === "rp" ? icons.icon({ category: 0, itemId: 0, currency: "rp" })
         : icons.icon({ category: reward.category ?? 0, itemId: reward.itemId ?? 0 });
   const inset = Math.min(rect.width, rect.height) >= 80 ? 6 : 2;
   const box = { x: rect.x + inset, y: rect.y + inset, width: rect.width - inset * 2, height: rect.height - inset * 2 };
@@ -610,7 +652,8 @@ export function drawReadyMissionLabel(view: MissionReadyView, node: Node, rect: 
   const duelTab = state?.templates !== undefined && state.tab === "duel";
   let text: string | undefined;
   if (deps.trackCardPanel(parent)) {
-    text = `${view.reverseTrack ? tr("[反]") : ""}${view.assets.trackTitle}`;
+    const reverse = duelTab && state?.data?.duel ? /_rvs$/i.test(state.data.duel.trackId) : view.reverseTrack;
+    text = `${reverse ? tr("[反]") : ""}${view.assets.trackTitle}`;
   } else if (name === "value" && parent !== undefined) {
     const record = view.record as Record<string, string> | undefined;
     const keys: Record<string, string> = { setting: "setting", record: "time", kart: "kart", crash: "crash",
@@ -710,15 +753,6 @@ export function activateReadyMissionButton(view: MissionReadyView, name: string)
     view.render();
     return;
   }
-  if (name === "duelCycle") {
-    if (cycleDuel(state)) {
-      view.options.onActivate?.();
-      view.refreshRecord();
-      if (deps) ensureNpcPreview(view, deps);
-      view.render();
-    }
-    return;
-  }
   if (name === "difficultyCycle") {
     const duel = currentDuel(state);
     if (duel) {
@@ -736,7 +770,8 @@ export function activateReadyMissionButton(view: MissionReadyView, name: string)
     void claimReward(view, Number(claim[1]), Number(claim[2]));
     return;
   }
-  if (name === "duel") {
+  // The Ready hotkey uses the training button name even while that control is hidden.
+  if (name === "duel" || (name === "training" && state.tab === "duel")) {
     const duel = currentDuel(state);
     if (!duel || !duel.standing.open) {
       view.options.onNotice?.(deps ? deps.translate("#sb(duelMissionCloseMessage)", view.assets.strings) : tr("在上一阶段胜利时开放"));

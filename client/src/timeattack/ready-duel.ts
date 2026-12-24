@@ -63,7 +63,7 @@ export async function startDuelRace(controller: ReadyDuelController, selection: 
   const catalog = await library.timeAttackGarageCatalog();
   const advantageMs = duel.stage.difficulties[duel.difficulty]?.advantageMs ?? 0;
   const targetMs = duel.stage.targetMs + advantageMs;
-  // The duel runs on the event's track, whatever track the window shows.
+  // Resolve the same event path as the Ready card, retaining the practice selection for the return trip.
   const tracks = await library.timeAttackTrackCatalog();
   const track = findTrackChoice(tracks, duel.event.trackId);
   if (!track) throw new Error(tr("赛道 {track} 不在本地资源中", { track: duel.event.trackId }));

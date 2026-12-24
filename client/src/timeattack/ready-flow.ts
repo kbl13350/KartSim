@@ -13,7 +13,7 @@ import { goReadyHome, openReadyHome, preloadReadyHome, syncReadyHome,
 import { startDuelRace, type ReadyDuelController } from "./ready-duel";
 import type { DuelRaceRequest } from "../ui/ready-missions";
 import { tellPlayer } from "../ui/game-popups";
-import { expandTrackChoices, visibleTrackId } from "../resources/track-duplicates";
+import { expandTrackChoices, findTrackChoice, visibleTrackId } from "../resources/track-duplicates";
 import { refreshTrackDisplaySettings } from "../resources/track-display-settings";
 
 /** The selection carried from the Ready screen into a single-player race. */
@@ -68,6 +68,7 @@ interface ReadyLibrary {
 }
 
 interface ReadyView {
+  missions?: import("../ui/ready-missions").ReadyMissionState;
   show(): void;
   freeze(): void;
   unfreeze(): void;
@@ -403,6 +404,14 @@ export async function openTrackSelect(
   host.shell.openModal("track-select");
   try {
     const tracks = await library.timeAttackTrackCatalog();
+    const missions = controller.activeTimeAttackReady?.missions;
+    const data = missions?.data;
+    const duel = missions?.tab === "duel" ? data?.duel : undefined;
+    const scheduled = data?.duels?.length ? data.duels : data?.duel ? [data.duel] : [];
+    const duelTrackIds = new Set(scheduled.flatMap(event => {
+      const track = findTrackChoice(tracks, event.trackId);
+      return track ? [visibleTrackId(track.id, tracks)] : [];
+    }));
     let groups: RandomTrackGroup[] = [];
     let randomTrackNames = new Map<string, string>();
     try {
@@ -424,7 +433,8 @@ export async function openTrackSelect(
       library,
       root: host.root,
       tracks,
-      selectedTrackId: visibleTrackId(selection.trackId, tracks),
+      selectedTrackId: visibleTrackId(duel?.trackId ?? selection.trackId, tracks),
+      duelTrackIds, openDuelTab: !!duel,
       randomGroups: groups,
       randomTrackNames,
       selectedRandomGroupId: controller.activeRandomGroup?.id,

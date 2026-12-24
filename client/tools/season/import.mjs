@@ -78,7 +78,7 @@ for(const key of ["quest/QuestAutomation","quest/kartPassQuestAutomation","quest
 // The base mirror contains previous seasons under the very same virtual paths.
 for(const key of [
   "stage/mqShop/stage_window@cn","stage/mqShop/stage_stringBag",
-  "stage/mainMenu/mq_window@cn","dialog2/buyItem/mqBuyItem@cn","dialog2/buyItem/buyItem_stringBag",
+  "stage/mainMenu/mq_window@cn","dialog2/selectTrackEx/config@cn","dialog2/buyItem/mqBuyItem@cn","dialog2/buyItem/buyItem_stringBag",
   "dialog2/giveGift/giveGift@zz","dialog2/giveGift/giveGift_stringBag",
 ]) add(catalog,key.replace("/", "_/")+".bml", load(key+".xml"));
 // These four templates live in dialog.rho, which would otherwise block

@@ -20,6 +20,7 @@ export interface TrackPickerState<
 > {
   options: {
     tracks: Track[];
+    duelTrackIds?: ReadonlySet<string>;
     favoriteTrackIds: Set<string>;
     randomGroups?: Group[];
   };
@@ -44,6 +45,7 @@ export function filteredTracks<Track extends SelectableTrack>(
   const terms = state.searchQuery.split(" ").filter(Boolean);
   return state.options.tracks.filter(track => {
     if (!gameTypeEnabled(state, track)) return false;
+    if (state.selectedTheme === "1025") return state.options.duelTrackIds?.has(track.id) ?? false;
     if (state.selectedTheme === "favorite") return state.options.favoriteTrackIds.has(track.id);
     if (state.selectedTheme === undefined) return terms.every(term => `${track.title} ${track.id}`.toLowerCase().includes(term.toLowerCase()));
     return state.selectedTheme === "0" || track.theme === state.selectedTheme || track.resourceCategory === state.selectedTheme;

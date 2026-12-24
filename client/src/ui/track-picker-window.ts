@@ -40,6 +40,8 @@ export interface TrackPickerWindowOptions {
   /** Game types offered; 道具赛 rooms pass ["item"] (absent: both, independently). */
   gameTypes?: readonly ("item" | "speed")[];
   tracks: TrackPickerTrack[];
+  duelTrackIds?: ReadonlySet<string>;
+  openDuelTab?: boolean;
   randomGroups?: TrackPickerRandomGroup[];
   randomTrackNames?: Map<string, string>;
   selectedTrackId: string;
@@ -64,7 +66,7 @@ interface TrackPickerHit {
 
 export interface TrackPickerWindowDependencies {
   loadAssets(library: TrackPickerWindowLibrary,
-    randomGroups: TrackPickerRandomGroup[]): Promise<{
+    randomGroups: TrackPickerRandomGroup[], showDuel?: boolean): Promise<{
       randomAvailable: boolean;
       randomError?: unknown;
       assets: TrackPickerWindowAssets;
@@ -350,7 +352,8 @@ export class TrackPickerWindow {
     this.speedEnabled &&= trackGameTypeOffered(options, "speed");
     const track = options.tracks.find(candidate => candidate.id === options.selectedTrackId);
     if (!track) throw new Error("P3528 SelectTrackEx 当前赛道不在 mode 9 候选中。");
-    this.selectedTheme = this.selectedRandomGroupId === undefined ? track.resourceCategory ?? track.theme : "1024";
+    this.selectedTheme = options.openDuelTab && options.duelTrackIds?.has(track.id) ? "1025" :
+      this.selectedRandomGroupId === undefined ? track.resourceCategory ?? track.theme : "1024";
     this.placeInitialOffsets();
     this.prepareElements();
     this.element.className = "client-dialog";
@@ -368,8 +371,9 @@ export class TrackPickerWindow {
     if (options.tracks.length === 0)
       throw new Error("P3528 mode 9 没有可选择的普通计时赛赛道。");
     const dependencies = this.dependencies;
+    const showDuel = !!options.duelTrackIds && options.tracks.some(track => options.duelTrackIds!.has(track.id));
     const loaded = await dependencies.loadAssets(options.library,
-      options.randomGroups ?? []);
+      options.randomGroups ?? [], showDuel);
     if (loaded.randomError !== undefined)
       options.onError?.(new Error(`随机赛道界面不可用：${
         loaded.randomError instanceof Error ? loaded.randomError.message
@@ -667,6 +671,9 @@ export class TrackPickerWindow {
       drawImage(this.context, this.assets.selectedCard,
         this.dependencies.layoutRect(childNode(authored, "selectTrackThumbBG"), rectangle));
     if (track.reverse === true) this.drawReverseStamp(rectangle);
+    if (this.assets.duelMark && this.options.duelTrackIds?.has(track.id))
+      drawImage(this.context, this.assets.duelMark,
+        this.dependencies.layoutRect(childNode(authored,"duelMark"), rectangle, undefined, this.assets.duelMark));
     const difficulty = childNode(authored, "difficulty");
     const labelRect = this.dependencies.layoutRect(difficulty, rectangle,
       undefined, this.assets.difficultyLabel);

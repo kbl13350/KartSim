@@ -1903,8 +1903,8 @@
     },
     {
       "file": "ui.js",
-      "bytes": 79994,
-      "sha256": "0faf0c6704438eff54d656ba06b149e710c3abdd47b810a8c7f18a1637cc7f97",
+      "bytes": 80292,
+      "sha256": "8d5304aa7739d2819e2ae78e2282f79293b035f466358f4b97a93470d209f7bd",
       "imports": 120,
       "exports": 34
     },

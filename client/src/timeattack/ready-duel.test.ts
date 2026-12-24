@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { matrixFromQuaternion, setBodyBasis } from "../driving/orientation-math";
 import { mirrorArchives } from "../resources/mirror-archives.test-support";
-import type { DuelRaceRequest } from "../ui/ready-missions";
+import { activateReadyMissionButton, updateReadyCard, type DuelRaceRequest, type MissionReadyView } from "../ui/ready-missions";
 import { duelNpcGhost } from "./ready-duel";
 import type { DuelStage } from "./timeattack-api";
 
@@ -80,4 +80,43 @@ test("每个对决阶段都有原版录像，目标时间就是录像成绩", as
   const missing = request("tomb_I09", 1, 0);
   missing.stage.ksv = "";
   await assert.rejects(duelNpcGhost(library, missing, "tomb_I09", catalog), /对决录像/);
+});
+
+test("对决与练习共用原版选图卡，F5 只启动当前解锁的赛道和阶段", () => {
+  const training = { trackTitle: "城镇 钟楼", trackCard: {}, trackIcon: {}, trackDifficulty: {} };
+  const duel = { trackTitle: "熊猫 耀竹高速", trackCard: {}, trackIcon: {}, trackDifficulty: {} };
+  const stage = request("panda_R02", 1, 0).stage;
+  const standing = { stage: 1, open: false };
+  const starts: DuelRaceRequest[] = [];
+  const view = {
+    options: {
+      trackId: "village_I01",
+      onTraining: () => assert.fail("F5 在对决页不应启动普通练习"),
+      onDuel: (_: unknown, data: DuelRaceRequest) => starts.push(data),
+    },
+    assets: { ...training },
+    missions: {
+      templates: {}, tab: "duel", stage: 1, difficulty: 0,
+      cards: new Map([["village_I01", training], ["panda_R02", duel]]),
+      data: { duel: { trackId: "panda_R02", stages: [stage], standing: [standing] } },
+    },
+  } as unknown as MissionReadyView;
+  updateReadyCard(view);
+  assert.equal(view.assets.trackTitle, duel.trackTitle);
+  assert.equal(view.assets.trackCard, duel.trackCard);
+  assert.equal(view.assets.trackIcon, duel.trackIcon);
+  assert.equal(view.assets.trackDifficulty, duel.trackDifficulty);
+  activateReadyMissionButton(view, "training");
+  assert.equal(starts.length, 0);
+  standing.open = true;
+  activateReadyMissionButton(view, "training");
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0]!.event.trackId, "panda_R02");
+  assert.equal(starts[0]!.stage, stage);
+  view.missions!.tab = "training";
+  updateReadyCard(view);
+  assert.equal(view.assets.trackTitle, training.trackTitle);
+  assert.equal(view.assets.trackCard, training.trackCard);
+  assert.equal(view.assets.trackIcon, training.trackIcon);
+  assert.equal(view.assets.trackDifficulty, training.trackDifficulty);
 });

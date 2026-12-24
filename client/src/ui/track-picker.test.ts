@@ -85,3 +85,15 @@ test("switching random game type preserves equivalent card and level", () => {
     }
   }
 });
+
+test("the duel tab uses the active schedule, keeps mode filters and leaves all tracks available", () => {
+  const picker=state("1025",true,true);
+  assert.deepEqual(filteredTracks(picker),[]);
+  picker.options.duelTrackIds=new Set(["a","d","not-mounted"]);
+  assert.deepEqual(filteredTracks(picker).map(t=>t.id),["a","d"]);
+  picker.speedEnabled=false;
+  assert.deepEqual(filteredTracks(picker).map(t=>t.id),["d"]);
+  picker.speedEnabled=true;
+  picker.selectedTheme="0";
+  assert.deepEqual(filteredTracks(picker),tracks);
+});
