@@ -48,6 +48,22 @@ export function clientUpdateNotice(): MiniNotice {
     message: tr("新增 9 辆迅赛车、7 张地图|单人游戏 → 故事模式|《未知的尖端城市》共 20 关") };
 }
 
+// One message per original 迷你提示窗 page, using the existing arrows.
+// Only authored and account notices take part in automatic pop-ups.
+const updates: ReadonlyArray<() => MiniNotice> = [
+  () => ({ kind: "update", title: tr("竞速与道具赛更新"),
+    message: tr("多人游戏新增个人等级赛|竞速和道具均可参加|单人游戏可挑战竞争排位赛") }),
+  () => ({ kind: "update", title: tr("跑跑通行证与活动"),
+    message: tr("大厅查看通行证和签到任务|繁荣兑换所和合成已开放|限时活动请查看开放时间") }),
+  () => ({ kind: "update", title: tr("故事模式更新"),
+    message: tr("登录后同步 53 章故事进度|首次通关可领取奖励|多人目标按比赛结算累计") }),
+  clientUpdateNotice,
+];
+
+export function clientUpdatePages(): MiniNotice[] {
+  return updates.map(page => page());
+}
+
 export interface NoticerOptions {
   library: BmlLibrary;
   root: HTMLElement;
@@ -115,9 +131,10 @@ export class Noticer {
       return;
     }
     if (this.disposed) return;
-    const onUpdate = this.page === this.notices.length;
+    const updateIndex = this.page - this.notices.length;
     this.notices = result.notices;
-    this.page = onUpdate ? this.notices.length : Math.min(this.page, Math.max(0, this.notices.length - 1));
+    this.page = updateIndex >= 0 ? this.notices.length + updateIndex
+      : Math.min(this.page, Math.max(0, this.notices.length - 1));
     const key = JSON.stringify(this.notices);
     if (auto && key !== this.seen && this.notices.length && !this.suspended) {
       this.page = 0;
@@ -170,10 +187,10 @@ export class Noticer {
 
   private state(entry: Node): NodeState {
     const rawNotice = this.notices[this.page];
-    const notice = rawNotice ? localizeMiniNotice(rawNotice) : clientUpdateNotice();
+    const notice = rawNotice ? localizeMiniNotice(rawNotice) : updates[this.page - this.notices.length]!();
     switch (nodeName(entry)) {
       case "noticerClose": return { label: tr("关闭"), action: () => this.hide() };
-      case "noticePageInfo": return { text: `${this.page + 1}/${this.notices.length + 1}` };
+      case "noticePageInfo": return { text: `${this.page + 1}/${this.notices.length + updates.length}` };
       case "scrollLeft": return { label: tr("上一条"), action: () => this.turn(-1) };
       case "scrollRight": return { label: tr("下一条"), action: () => this.turn(1) };
       case "noticeTitle": return paintText(notice.title, { size: 14, bold: true, align: "center", middle: true,
@@ -191,7 +208,7 @@ export class Noticer {
   }
 
   private turn(step: number): void {
-    const pages = this.notices.length + 1;
+    const pages = this.notices.length + updates.length;
     this.page = (this.page + step + pages) % pages;
     this.options.onActivate?.();
     this.view?.render();

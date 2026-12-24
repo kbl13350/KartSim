@@ -23,6 +23,18 @@ export const taskbarTranslations: Record<string, readonly [string, string]> = {
   "聊天": ["Chat", "채팅"], "查找车手": ["Find Rider", "라이더 찾기"],
   "好友聊天系统": ["Friends & Chat", "친구 및 채팅"],
   "上一条": ["Previous notice", "이전 알림"], "下一条": ["Next notice", "다음 알림"],
+  "竞速与道具赛更新": ["Speed & Item Races", "스피드 및 아이템전 업데이트"],
+  "多人游戏新增个人等级赛|竞速和道具均可参加|单人游戏可挑战竞争排位赛": [
+    "Solo leagues in Multiplayer|Choose Speed or Item|Ranked trials in Single Player",
+    "멀티 플레이 개인 등급전 추가|스피드 또는 아이템전 선택|싱글 플레이에서 경쟁 타임어택"],
+  "跑跑通行证与活动": ["Kart Pass & Events", "카트 패스와 이벤트"],
+  "大厅查看通行证和签到任务|繁荣兑换所和合成已开放|限时活动请查看开放时间": [
+    "Lobby pass and check-ins|Exchange and crafting|Check event times in game",
+    "로비에서 패스와 출석 확인|교환소와 합성 이용 가능|이벤트 일정을 확인하세요"],
+  "故事模式更新": ["Story Progress", "시나리오 업데이트"],
+  "登录后同步 53 章故事进度|首次通关可领取奖励|多人目标按比赛结算累计": [
+    "Sign in to sync 53 chapters|Earn first-clear rewards|Races count after results",
+    "로그인 시 53개 챕터 진행 저장|최초 클리어 보상 지급|멀티 목표는 경기 후 반영"],
   "耀竹城更新": ["Yaozhu City Update", "야오주성 업데이트"],
   "新增 9 辆迅赛车、7 张地图|单人游戏 → 故事模式|《未知的尖端城市》共 20 关": [
     "9 new XUN karts and 7 tracks|Single Player → Story Mode|20 new missions in Yaozhu City",

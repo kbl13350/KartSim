@@ -6,7 +6,7 @@ import { licenseLock, licenseName, channelLicenseWarning } from "../license/lice
 import { licenseErrorMessage, type LicenseState } from "../license/license-api";
 import { tr } from "./locale";
 import { drawTaskbarButton, taskbarButtonLabel, type TaskbarButton, type TaskbarImage } from "../ui/taskbar";
-import { clientUpdateNotice, localizeMiniNotice } from "../menus/noticer";
+import { clientUpdateNotice, clientUpdatePages, localizeMiniNotice } from "../menus/noticer";
 import { claimedMessage, rewardTitle, storageLeft } from "../menus/reward-box-screen";
 import { formatMyRoomString, readMyRoomStringBag, type MyRoomHudNode } from "../ui/my-room-hud";
 import { rankedEntries, settingsLabel } from "../timeattack/ready-replays";
@@ -52,6 +52,21 @@ test("Yaozhu City update shows the new content and story entry in all three lang
       assert.deepEqual(message.match(/\d+/g), ["9", "7", "20"]);
       assert.equal(message.split("|").length, 3);
       if (locale !== "zh-CN") assert.doesNotMatch(title + message, /[\p{Script=Han}]/u);
+    });
+  }
+});
+
+test("季节公告沿用三行提示窗，保留原来的耀竹城消息", () => {
+  for (const locale of ["zh-CN", "en", "ko"]) {
+    withLocale(locale, () => {
+      const pages = clientUpdatePages();
+      assert.equal(pages.length, 4);
+      assert.deepEqual(pages.at(-1), clientUpdateNotice());
+      for (const { kind, title, message } of pages) {
+        assert.equal(kind, "update");
+        assert.equal(message.split("|").length, 3);
+        if (locale !== "zh-CN") assert.doesNotMatch(title + message, /[\p{Script=Han}]/u);
+      }
     });
   }
 });
