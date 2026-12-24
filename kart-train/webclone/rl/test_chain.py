@@ -78,8 +78,10 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(view[1]["switches"], [{"flag": "--flying-start", "label": "带速起步"}])
 
     def test_a_stage_is_dispatched_as_a_custom_training_from_the_fastest_model(self):
+        # cmd_stage looks the starting model up in the hub's records (禁止 Link stays with it); none exist in a fresh clone
         with patch.object(newmap, "cmd_custom") as custom, patch.object(newmap, "best_job", return_value=(98.1, "fast")), \
-                patch.object(newmap, "find_map", return_value={"track": TRACK}):
+                patch.object(newmap, "find_map", return_value={"track": TRACK}), \
+                patch.object(newmap, "hub", return_value={"workers": {}, "jobs": {}}):
             newmap.cmd_stage(TRACK, "pc", "2", 1.5, False, kart=1587, repeat=1, seed=3)
         args, kwargs = custom.call_args
         self.assertEqual(args[:6], (TRACK, "pc", 1.5, False, 1587, "fast"))
