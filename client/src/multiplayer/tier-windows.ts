@@ -112,17 +112,19 @@ function tag(u: Original, g: number, r: Rect, large = false) {
   );
   if (image) u.c.drawFitted(image, r);
 }
-function gradeHooks(u: Original, me: Score): BmlHooks {
+function gradeHooks(u: Original, me: Score, page: "info" | "queue"): BmlHooks {
   const g = tierGrade(me.mp),
     key = gradeTexture(g),
     ranked = me.peak > 0;
   return {
     visible: (_n, k) => {
-      if (k === "currPTCount") return !ranked;
+      // The queue template puts the placement count at the same position
+      // as the unranked artwork. The lobby has two distinct slots.
+      if (k === "currPTCount") return !ranked && (page === "info" || me.games > 0);
       if (k === "placementTestText") return !ranked && me.games > 0;
       if (k === "noneAttendText") return false;
       if (k === "currTierNoGameCountImageText") return !ranked && !me.games;
-      if (k === "currTierNoGameCountImageBar") return false;
+      if (k === "currTierNoGameCountImageBar") return page === "queue" && !ranked && !me.games;
       if (k === "currTierImageText" || k === "currTierImageText2") return ranked && g > 1;
       if (k === "currTierImageText3") return ranked && g === 1;
       if (k.startsWith("curMp_")) return ranked && k === "curMp_" + gradeClass(g);
@@ -176,7 +178,7 @@ export function drawInfo(
       m && prizes(m[1] === "cur" ? current?.stock : m[1] === "next" ? next.stock : next.reach)?.[Number(m[2])]
     );
   };
-  const g = gradeHooks(u, me),
+  const g = gradeHooks(u, me, "info"),
     end = now >= s.until;
   const days = Math.max(0, Math.ceil((s.until - now) / 86400000));
   const labels: Record<string, string> = {
@@ -258,7 +260,7 @@ export function drawQueue(
   cancel: () => void,
   busy: boolean,
 ) {
-  const g = gradeHooks(u, v.board.score);
+  const g = gradeHooks(u, v.board.score, "queue");
   const labels: Record<string, string> = {
     gameType: tierName(mode),
     out_trackName: "随机赛道",
