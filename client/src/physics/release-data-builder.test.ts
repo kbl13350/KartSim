@@ -32,9 +32,50 @@ function referenceAliases(map: Map<string, object>): Record<string, string> {
   return aliases;
 }
 
-test("editable CSV strings exactly match the immutable extracted release", releaseComparison, () => {
+// Only the independently verified differences documented in physics/README.md
+// are allowed. Check the original values and the corrected values, including
+// exact float encodings, and keep the private capture itself immutable.
+function expectedD10(): string {
+  const changes = [
+    [16, "0.7154901623725891", "0.6639999747276306"],
+    [22, "24.760000228881836", "25.1560001373291"],
+    [28, "4318", "4766"],
+    [33, "3080", "3044"],
+    [38, "1.4035999774932861", "1.8570599555969238"],
+  ] as const;
+  const speeds: string[] = [];
+  const result = extracted("vehicle-physics-d10.csv").replace(/^1604,[47],[^\r\n]*/gm, line => {
+    const values = line.split(",");
+    speeds.push(values[1]!);
+    for (const [index, before, after] of changes) {
+      assert.equal(values[index], before);
+      values[index] = after;
+    }
+    return values.join(",");
+  });
+  assert.deepEqual(speeds, ["4", "7"]);
+  return result;
+}
+
+function expectedOverrides() {
+  assert.ok(originalMap);
+  const result = structuredClone(originalMap);
+  for (const speed of [4, 7]) {
+    const rider = result.get("1466:" + speed)!;
+    const artemis = result.get("1486:" + speed)!;
+    assert.equal(originalMap.get("1466:" + speed)?.transAccelFactor, 1.8624000549316406);
+    assert.equal(originalMap.get("1466:" + speed)?.boostAccelFactor, 1.5399999618530273);
+    assert.equal(originalMap.get("1486:" + speed)?.instAccelGaugeMinUsable, 200);
+    delete rider.transAccelFactor;
+    delete rider.boostAccelFactor;
+    delete artemis.instAccelGaugeMinUsable;
+  }
+  return result;
+}
+
+test("editable CSV matches the captured release with the verified 1604 default parts", releaseComparison, () => {
   assert.equal(local("vehicle-physics-h10.csv"), extracted("vehicle-physics-h10.csv"));
-  assert.equal(local("vehicle-physics-d10.csv"), extracted("vehicle-physics-d10.csv"));
+  assert.equal(local("vehicle-physics-d10.csv"), expectedD10());
 });
 
 test("editable JSON reconstructs every original Map key, value and alias", releaseComparison, () => {
@@ -48,10 +89,10 @@ test("editable JSON reconstructs every original Map key, value and alias", relea
   );
 
   assert.equal(data.h10, extracted("vehicle-physics-h10.csv"));
-  assert.equal(data.d10, extracted("vehicle-physics-d10.csv"));
+  assert.equal(data.d10, expectedD10());
   assert.equal(data.hn.size, originalMap.size);
   assert.deepEqual([...data.hn.keys()], [...originalMap.keys()], "Map iteration order");
-  for (const [key, expected] of originalMap) {
+  for (const [key, expected] of expectedOverrides()) {
     const actual = data.hn.get(key);
     assert.ok(actual, `missing ${key}`);
     assert.deepEqual(Object.keys(actual), Object.keys(expected), `${key} field order`);
@@ -68,9 +109,9 @@ test("editable JSON reconstructs every original Map key, value and alias", relea
 test("generated data module exposes the readable files with release semantics", releaseComparison, () => {
   assert.ok(originalMap);
   assert.equal(runtimeH10, extracted("vehicle-physics-h10.csv"));
-  assert.equal(runtimeD10, extracted("vehicle-physics-d10.csv"));
+  assert.equal(runtimeD10, expectedD10());
   assert.deepEqual([...runtimeHn.keys()], [...originalMap.keys()]);
-  assert.deepEqual(runtimeHn, originalMap);
+  assert.deepEqual(runtimeHn, expectedOverrides());
   assert.deepEqual(referenceAliases(runtimeHn), referenceAliases(originalMap));
 });
 

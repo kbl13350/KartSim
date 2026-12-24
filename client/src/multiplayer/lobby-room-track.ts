@@ -71,8 +71,9 @@ export async function loadLobbyRoomTrack(host: LobbyRoomTrackHost,
   host.trackTitle = trackId ? tr("正在加载赛道…") : tr("尚未选择赛道");
 
   if (random) {
-    host.trackTitle = dependencies.mode(host.room) === "deathmatch" ? tr(DEATHMATCH_RANDOM_LABEL)
-      : dependencies.mode(host.room) === "lte"
+    const mode = dependencies.mode(host.room);
+    host.trackTitle = mode === "deathmatch" ? tr(DEATHMATCH_RANDOM_LABEL)
+      : mode === "lte"
       ? tr("全部随机（LTE限定3张）") : tr(random.title);
     try {
       const token = dependencies.mode(host.room) === "lte"

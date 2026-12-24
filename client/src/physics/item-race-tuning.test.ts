@@ -5,6 +5,8 @@ import { vehiclePhysicsParameters, type PhysicsParameterSpec } from "../driving/
 import { bundledVehicleSpecCatalog } from "./bundled";
 import { VehicleSpecCatalog } from './catalog';
 import { h10, d10, hn } from './release-data';
+import { taiwanVehicleVariant } from "../resources/taiwan-vehicle-variants";
+import { hasPcVehicleParameters } from "./pc-vehicle-parameters";
 import { taiwanVehicle } from "../resources/taiwan-vehicles";
 import {
   ITEM_RACE_TUNING_SOURCES, extractItemRaceTuning, formatItemRaceTuning,
@@ -79,6 +81,12 @@ test("legacy catalog kart item booster factors come from their own parameter fil
     let spec: PhysicsParameterSpec;
     try { spec = catalog.lookup(kart.itemId, 7).spec as unknown as PhysicsParameterSpec; }
     catch { continue; }
+    if (taiwanVehicleVariant(kart.itemId)) {
+      assert.ok(hasPcVehicleParameters(spec), `${kart.itemId} uses the launcher profile`);
+      assert.equal(itemRaceVehicleSpec(spec, itemMode, kartParameter(kart.internalId), 0), spec,
+        `${kart.itemId} preserves its own item booster instead of applying a second CN override`);
+      continue;
+    }
     const regional = taiwanVehicle(kart.itemId);
     const parameter = regional?.body ?? kartParameter(kart.internalId);
     if (regional) {

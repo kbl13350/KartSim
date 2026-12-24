@@ -155,5 +155,12 @@ function exercise(readable: boolean) {
 }
 
 test("multiplayer window shell construction, text and lifecycle match release", () => {
-  assert.deepEqual(exercise(true), exercise(false));
+  const reference = exercise(false);
+  // Pop-ups have their own stacking context so a child cannot cover a later dialog.
+  assert.deepEqual(exercise(true), {
+    ...reference, constructorSnapshot: {
+      ...reference.constructorSnapshot,
+      elementStyle: { ...reference.constructorSnapshot.elementStyle, isolation: "isolate" },
+    },
+  });
 });

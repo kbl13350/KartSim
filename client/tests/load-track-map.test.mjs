@@ -35,6 +35,7 @@ function fixture(options = {}) {
     dispose() { log("dispose", name); } });
   const model = { name: "track model", root: {
     kind: options.invalidRoot ? "node" : "track",
+    scene: { name: "track root", children: [] },
     trackObjects: options.minimaps === 0 ? [] : options.minimaps === 2
       ? [{ kind: "ToMinimap", name: "m1" }, { kind: "ToMinimap", name: "m2" }]
       : [{ kind: "ToMinimap", name: "minimap" }],
@@ -81,7 +82,7 @@ function fixture(options = {}) {
   const movingObject = { object: { name: "moving object" },
     transform: { name: "moving transform" } };
   const moving = options.moving ? [movingObject] : [];
-  const projection = { status: "parsed", renderRoot: { name: "event root" } };
+  const projection = { status: "parsed", renderRoot: { name: "event root", children: [] } };
   const triangles = options.rail
     ? [{ roadDescriptor: "rail", origin: { mesh: "mesh" } }] : [];
   const deferred = options.deferred
@@ -111,10 +112,10 @@ function fixture(options = {}) {
     Vn0: method("dummy sounds", [{ name: "dummy sound" }]),
     YW: method("extract road", road),
     K30: method("moving objects", moving),
-    j30: method("matrix roots", [{ name: "matrix root" }]),
+    j30: method("matrix roots", [{ name: "matrix root", children: [] }]),
     Um: method("admit moving", {
       status: "admit", animator: { name: "animator" },
-      renderRoot: { name: "moving root" },
+      renderRoot: { name: "moving root", children: [] },
     }),
     $k: method("project event", projection),
     Kn0: class { constructor(value) { log("event runtime", value); this.name = "event runtime"; } },

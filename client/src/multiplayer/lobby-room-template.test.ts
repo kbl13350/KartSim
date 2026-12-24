@@ -103,13 +103,35 @@ function original(deps: ReturnType<typeof dependencies>): Original {
     ) as Original;
 }
 
+// The developer ribbon was added after v39.11. Validate its geometry and
+// placement separately, then compare every original node in its original order.
+function releaseLayout(room: RoomTemplateNode | undefined) {
+  assert.ok(room);
+  const badges: string[] = [];
+  const inspect = (parent: RoomTemplateNode): RoomTemplateNode => {
+    const owner = parent.attributes.find(a => a.name === "name")?.value;
+    return { ...parent, children: parent.children.filter(child => {
+      const name = child.attributes.find(a => a.name === "name")?.value;
+      if (!name?.endsWith("/developerTag")) return true;
+      assert.deepEqual(child, node("Panel", `${owner}/developerTag`, [], {
+        leftTopWH: "0 0 128 22", align: "hcenter;bottom", adjust: "0 26",
+      }));
+      badges.push(name);
+      return false;
+    }).map(inspect) };
+  };
+  const layout = inspect(room);
+  assert.deepEqual(badges, ["rider0/developerTag", "rider7/developerTag"]);
+  return layout;
+}
+
 test("room template rider slots, filtering and roadblock layout match release", () => {
   const deps = dependencies();
   const releaseFns = original(deps);
   for (const roadblock of [false, true]) {
     const { root, card, teams, difficulty, balloon } = fixture(roadblock);
-    assert.deepEqual(buildLobbyRoomTemplate(root, card, teams, difficulty,
-      balloon, roadblock, deps),
+    assert.deepEqual(releaseLayout(buildLobbyRoomTemplate(root, card, teams, difficulty,
+      balloon, roadblock, deps)),
     releaseFns.Pl0(root, card, teams, difficulty, balloon, roadblock),
     `roadblock=${roadblock}`);
   }
@@ -150,7 +172,7 @@ test("room template resources retain release concurrent fetch order", async () =
       const modernEvents: unknown[][] = [];
       const modern = await loadLobbyRoomTemplate(library, true,
         dependencies(modernEvents));
-      assert.deepEqual(modern, baseline);
+      assert.deepEqual(releaseLayout(modern), baseline);
       assert.deepEqual(modernEvents, events);
     }
   }

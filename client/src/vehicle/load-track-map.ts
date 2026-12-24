@@ -172,14 +172,19 @@ export async function loadTrackMap(
     ? xmasTrackModelPath(owner.assetHost.getLibrary(), path, trackId) : undefined;
   if (xmasPath) path = xmasPath;
   const asset = owner.assetHost.requireAsset(path);
-  const library = owner.assetHost.getLibrary();
-  const indexedVariant = library?.files && resourceTracks(library).find(entry =>
+  if (asset.extension !== "1s") throw new Error("玩家地图必须来自原始 track.1s 资源。");
+  // Classify only the model just resolved by the resource host. Named
+  // variants must also have a matching entry in the mounted track index.
+  const indexedVariant = resourceTracks({ files: [asset] }).find(entry =>
     entry.id === trackId && entry.model.virtualPath === path);
-  if (asset.extension !== "1s" ||
-    (!/^(?:track|track_rvs|track_xmas|track_xmas_rvs)\.1s$/i.test(asset.name) && !indexedVariant))
-    throw new Error("玩家地图必须来自原始 track.1s 资源。");
+  if (!/^(?:track|track_rvs|track_xmas|track_xmas_rvs)\.1s$/i.test(asset.name)) {
+    const source = owner.assetHost.getLibrary();
+    if (!indexedVariant || !source?.files?.some((file: { virtualPath: string }) => file.virtualPath === path))
+      throw new Error("玩家地图必须来自原始 track.1s 资源。");
+  }
 
   const model = ops.decodeModel(await asset.bytes());
+  const library = owner.assetHost.getLibrary();
   preparePracticeScene(model, trackId);
   const lteCoinSource = lte && library
     ? await ops.loadLteCoins(library, model) : undefined;
@@ -199,7 +204,7 @@ export async function loadTrackMap(
   const trainingCourse = riderSchoolCourse(trackId) ||
     (indexedVariant && extraTrackCategory({ ...indexedVariant, variant: "" }) === "resource:training");
   const course = ops.validateCourse(model, ops.assetProvenance(asset), mode, {
-    weather, warp, resourcePractice,
+    weather, warp, ...(resourcePractice ? { resourcePractice: true } : {}),
     p3553CourseSound: mode === "speed-individual" ||
       ops.resourceVersion("p3553") === "p3553",
     lteCoins: lteCoinSource !== undefined,
@@ -212,14 +217,15 @@ export async function loadTrackMap(
   const dummySounds = mode === "speed-individual" ||
     ops.resourceVersion("p3553") === "p3553"
     ? ops.dummySounds(model) : [];
+  const roadExtent = trackMetadataOverride(trackId)?.roadExtent;
   const road = ops.extractRoad(model, mode, {
     forceReverse: brave ? brave.localTeam !== brave.forwardTeam : /_rvs$/i.test(trackId),
     // Keep the original CN extraction contract; imported boost/jump meshes use
     // their UV V orientation even when two vertices share the same U value.
-    consistentUvTangents: taiwanTrack(trackId) !== undefined,
+    ...(taiwanTrack(trackId) ? { consistentUvTangents: true } : {}),
     // 卡丁城 and 地图工坊 maps are wider than the release's 2 km road grid.
-    roadExtent: trackMetadataOverride(trackId)?.roadExtent,
-    practiceScene: PRACTICE_SCENE_IDS.has(trackId) ? trackId : undefined,
+    ...(roadExtent === undefined ? {} : { roadExtent }),
+    ...(PRACTICE_SCENE_IDS.has(trackId) ? { practiceScene: trackId } : {}),
   });
   const braveRoute = brave ? braveMapRoute(brave, model, road) : undefined;
   const deathmatchRoute = deathmatch ? deathmatchMapRoute(deathmatch, model, trackId) : undefined;
@@ -344,19 +350,22 @@ export async function loadTrackMap(
       ...itemRoots.roots,
       ...sceneryObjects.map((object: any) => object.object),
     ];
+    const hiddenNodes = invisibleTrackGeometry([model.root.scene, ...additionalRoots]);
     renderScene = await ops.loadScene(model, owner.assetHost.getLibrary(),
       path, metadata, {
         additionalRoots,
         matrixOnlyRoots,
-        hiddenNodes: invisibleTrackGeometry([model.root.scene, ...additionalRoots]),
+        ...(hiddenNodes.size ? { hiddenNodes } : {}),
         rootPoseOverrides,
         advertisementSources: advertisements,
         environment,
         stageBinding,
         advanceEnvironment: false,
       });
-    renderScene = await withCarriedHazardItems(renderScene, sceneryObjects,
-      owner.assetHost.getLibrary(), environment, stageBinding, ops);
+    if (sceneryObjects.length) {
+      renderScene = await withCarriedHazardItems(renderScene, sceneryObjects,
+        owner.assetHost.getLibrary(), environment, stageBinding, ops);
+    }
     warpNextCamera = ops.warpNextCamera(model, renderScene);
     if (mode === "speed-individual" && warp?.inType !== "fairy" &&
       course.records.some((record: any) =>

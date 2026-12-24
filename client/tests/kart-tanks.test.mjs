@@ -27,7 +27,10 @@ const sizeClassFor = capacity => capacity < 30 ? "small" : capacity < 45 ? "medi
 test("every row follows the documented formula", () => {
   assert.equal(table.version, 1);
   assert.match(table.formula, /round\(40 × \(V \/ Vmed\)\^0\.6\), 20, 100\)/);
-  const measured = table.karts.filter(row => row.measured).map(volume).sort((a, b) => a - b);
+  // FUEL.md freezes the calibration set at P3553. Regional variants and
+  // new models must not move the median or change existing tank capacities.
+  const measured = table.karts.filter(row => row.measured && row.itemId <= 1638).map(volume).sort((a, b) => a - b);
+  assert.equal(measured.length, 1545);
   const middle = measured.length >> 1;
   const median = measured.length % 2 ? measured[middle] : (measured[middle - 1] + measured[middle]) / 2;
   assert.equal(table.medianVolume, Math.round(median * 1e4) / 1e4);

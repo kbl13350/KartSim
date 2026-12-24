@@ -77,7 +77,7 @@ const addedCodes = [
   "RATE_LIMITED", "STORAGE_QUOTA_EXCEEDED", "INVALID_NICKNAME", "STARTER_ALREADY_CLAIMED",
   "INVALID_STARTER", "ACCOUNT_ONLINE", "PRICE_CHANGED", "REQUEST_ID_CONFLICT",
   // An admin's ban (server-go/ADMIN.md 5).
-  "ACCOUNT_BANNED",
+  "ACCOUNT_BANNED", "VEHICLE_DISABLED",
 ];
 
 test("multiplayer account URL, headers, style and error text match release", () => {

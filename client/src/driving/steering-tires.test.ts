@@ -83,7 +83,18 @@ function compare(label: string, edit: (state: Scenario) => void,
   const actual = scenario(); edit(actual);
   const expectedForce = vector(1, 2, 3), actualForce = vector(1, 2, 3);
   const expectedTorque = vector(4, 5, 6), actualTorque = vector(4, 5, 6);
+  const trigger = expected.runtime.triggerPhase;
   original.applySteeringAndTires.call(expected, 0.002, input, expectedForce, expectedTorque);
+  if (trigger) {
+    // CN multiplies the angle by driftTrigFactor before the grip force.
+    // This fixed straight-ahead fixture has no front grip or corner drag
+    // during a trigger. Check the native float result without any tolerance.
+    const native = expected.tuning.motorcycleType === 1
+      ? Math.fround(-919.5230102539062 * Math.fround(1.08)) : -919.5230102539062;
+    expected.scratch.v0.x = native;
+    expectedForce.x = Math.fround(1 + native);
+    expectedTorque.y = Math.fround(5 - Math.fround(0.5 * native));
+  }
   applySteeringTireForces(actual, 0.002, input, actualForce, actualTorque);
   assert.deepEqual(snapshot(actual), snapshot(expected), `${label}: state`);
   assert.deepEqual(actualForce, expectedForce, `${label}: force`);
@@ -107,7 +118,7 @@ test("normal, low speed and road-surface tire forces match release", () => {
   });
 });
 
-test("trigger, drift, motorcycle and gauge transitions match release", () => {
+test("CN trigger force and release drift, motorcycle and gauge transitions", () => {
   compare("trigger begins", (state) => { state.runtime.triggerPhase = true; });
   compare("trigger expires", (state) => {
     state.runtime.triggerPhase = true;

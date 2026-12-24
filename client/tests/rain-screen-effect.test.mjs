@@ -78,9 +78,28 @@ function exercise(Type, initiallyEnabled) {
   return states;
 }
 
-test("rain screen renderer matches release particles and screen geometry", () => {
+// The current renderer draws translucent streaks for the textureless drops.
+// Keep the release particle simulation, projection, lifespan, draw range,
+// material and vertex ordering as the reference, with the documented style.
+class StreakReference extends Original {
+  writeQuads(visible, width, height) {
+    super.writeQuads(visible, width, height);
+    visible.forEach(({ particle, projected, alpha }, i) => {
+      const depth = Math.fround(Math.fround(projected.z + 1) / 2);
+      const size = Math.fround(Math.fround(1.8 - depth) * particle.size);
+      const dx = Math.max(1, 0.12 * size) / Math.max(1, width);
+      for (let vertex = 0; vertex < 4; vertex++) {
+        const offset = 4 * i + vertex;
+        this.positions[3 * offset] = projected.x + (vertex < 2 ? -dx : dx);
+        this.colors.set([0.85, 0.9, 1, 0.45 * alpha], 4 * offset);
+      }
+    });
+  }
+}
+
+test("rain streaks retain release particles, projection and screen geometry", () => {
   for (const enabled of [false, true]) {
-    const original = exercise(Original, enabled);
+    const original = exercise(StreakReference, enabled);
     assert.ok(original.some(state => state.drawRange.count > 0));
     assert.deepEqual(exercise(Rewritten, enabled), original);
   }

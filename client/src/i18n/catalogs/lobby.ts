@@ -1,5 +1,8 @@
 /** Lobby and multiplayer interface translations, including original menu fallbacks. */
 export const lobbyTranslations: Record<string, readonly [string, string]> = {
+  "该车辆已关闭，请重新打开选择赛车或车库并更换车辆。": [
+    "This kart is disabled. Reopen Kart Selection or the Garage to choose another kart.",
+    "이 카트는 이용할 수 없습니다. 카트 선택 또는 차고를 다시 열어 다른 카트를 선택하세요."],
   "死斗": ["Deathmatch", "데스매치"],
   "8人 · 红蓝4对4撞落计分": ["8 players · red vs blue knockouts", "8인 · 레드 대 블루 추락 점수전"],
   "等待8人，红蓝各4人": ["Waiting for 8 · 4 per team", "8인 대기 · 팀당 4명"],

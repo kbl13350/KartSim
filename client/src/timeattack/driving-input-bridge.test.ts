@@ -115,7 +115,10 @@ function makeBridge(rewritten: boolean, mode: {
       resetInputVisibility() { events.push(["lamps-reset"]); },
       setInputPair(which, down) { events.push(["lamp-input", which, down]); },
     }; },
-    getLifecycle() { events.push(["get-lifecycle"]); return lifecycle; },
+    // AI playback probes the same lifecycle before human input. It is a
+    // read-only lookup. The active/accepts/booster calls below still record
+    // the identity, arguments and order of every race gate.
+    getLifecycle() { return lifecycle; },
     getGamepadPads() { events.push(["pads"]); return "pads"; },
     getGamepadMap() { events.push(["pad-map"]); return "map"; },
     resumeGamepadAutoForward() { events.push(["resume-auto"]); },

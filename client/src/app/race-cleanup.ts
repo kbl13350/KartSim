@@ -112,8 +112,10 @@ export function releaseRaceForReady(
   session.physics?.hardCancelControls();
   session.coordinator?.dispose();
   session.coordinator = undefined;
-  session.formula?.dispose();
-  session.formula = undefined;
+  if (session.formula) {
+    session.formula.dispose();
+    session.formula = undefined;
+  }
 
   for (const ghost of session.ghosts) ghost.view.dispose();
   session.ghosts = [];

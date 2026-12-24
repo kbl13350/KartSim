@@ -163,9 +163,12 @@ export function updateLobbyRoom(host: LobbyRoomLifecycleHost,
   host.lastCountdownLocked = host.countdownLocked;
   if (busy || !connected || room.phase !== "open") host.closeEmotionWheel();
 
+  // Translation and the bubble use the same decoded in-room emote text.
+  const parsedText = new Map<string, string>();
   for (const chat of room.chat ?? []) {
     if (chat.sequence > host.lastChatSequence) {
       const parsed = dependencies.parseChat(chat.text, emotions);
+      parsedText.set(chat.text, parsed.text);
       if (parsed.text) {
         host.bubbles.set(chat.playerId, {
           sequence: chat.sequence,
@@ -199,7 +202,7 @@ export function updateLobbyRoom(host: LobbyRoomLifecycleHost,
     if (host.animation !== undefined) dependencies.cancelFrame(host.animation);
     host.animation = undefined;
   }
-  syncRoomChatTranslations(host, text => dependencies.parseChat(text, emotions).text);
+  syncRoomChatTranslations(host, text => parsedText.get(text) ?? dependencies.parseChat(text, emotions).text);
   host.view.render();
   void host.loadTrack();
 }

@@ -148,9 +148,10 @@ export function createMultiplayerRaceLoader(
           throw new Error("组队赛卡片缺少本机队伍身份。");
         const item = isItemRace(raceAssets.drivingMode);
         trackCard = await deps.loadTrackCard({
-          library, root, trackId: room.trackId,
+          library, root, trackId,
           trackDirectory: config.gameplay === "brave" ? "village_R07" : directory,
-          trackTitle: trackDisplayTitle(room.trackId, raceAssets.map.metadata.cnTitle ?? ""),
+          trackTitle: trackDisplayTitle(typeof trackId === "string" ? trackId : directory,
+            raceAssets.map.metadata.cnTitle ?? ""),
           difficulty: raceAssets.map.metadata.difficulty,
           game: {
             modeKey: special ? special.key : config.gameplay === "brave" ? "DeadRacingTeam"

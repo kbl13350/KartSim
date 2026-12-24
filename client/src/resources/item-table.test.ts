@@ -1,3 +1,4 @@
+import { taiwanVehicleVariants } from "./taiwan-vehicle-variants";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -155,7 +156,14 @@ test("真实 p3553 ItemTable 叠加 @cn 后只有 CN 覆盖的行与发行版不
   const actual = await authored.itemTableGarageDefinitions();
   const originalKinds = new Set(expected.map(item => item.kind));
   const overlaid = new Set(x1(localized).root.children.map(node => `${node.name}:${Number(j0(node, "id"))}`));
-  const kept = actual.filter(item => originalKinds.has(item.kind));
+  // These variants share CN model resources but have distinct equipment IDs.
+  const variants = actual.filter(row => row.identityClass === "taiwan-variant");
+  // Fixtures without external kart archives do not include 52005/52006.
+  const sourceKarts = new Set(actual.filter(row => row.kind === "kart" && row.identityClass !== "taiwan-variant")
+    .map(row => row.itemId));
+  assert.deepEqual(variants.map(row => row.itemId),
+    taiwanVehicleVariants.filter(row => sourceKarts.has(row.cnItemId)).map(row => row.itemId));
+  const kept = actual.filter(item => originalKinds.has(item.kind) && item.identityClass !== "taiwan-variant");
   const baseline = withoutTrans(expected);
   assert.equal(kept.length, baseline.length);
   kept.forEach((item, index) => {

@@ -34,7 +34,7 @@ test("GM badge is independent of host and ready status and hidden for empty seat
       const host = { playerId: "p", room: { hostId: roomHost ? "p" : "other", mode: "individual", phase: "open" },
         connected: true } as unknown as LobbyRoomStateHost;
       const deps = { nodeName: (n: unknown) => n as string, slots: () => [{ open: true, member }, { open: true }],
-        roadblockRunner: () => undefined } as unknown as LobbyRoomStateDependencies;
+        roadblockRunner: () => undefined, gameplayMode: () => "ordinary" } as unknown as LobbyRoomStateDependencies;
       const state = (name: string) => lobbyRoomNodeState(host, name, deps);
       assert.equal(state("rider0/developerTag").visible, gm === true);
       assert.equal(state("rider0/bossTag_me").visible, roomHost);

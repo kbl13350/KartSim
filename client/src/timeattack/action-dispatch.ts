@@ -264,7 +264,7 @@ export function showTimeAttackResult(
     host.promoteTimeAttackRecord(action.elapsedMs, counts).then(() => {
       // 我的回放 dates its cards from here; the record itself carries no time.
       if (typeof trackId === "string" && options) noteReplayRecorded(runRecordKey(trackId, options));
-    }).catch(error => {
+    }, error => {
       host.hud.showDebugText(
         `TimeAttack record 保存失败：${error instanceof Error ? error.message : String(error)}`,
         "error",
