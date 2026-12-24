@@ -106,6 +106,10 @@ export function windowData(library: BmlLibrary, key: string, bag?: string) {
             changes.frame = focus ? "DefaultFocusedButton" : "DefaultStaticButton";
           if (!attr(entry, "textColor")) changes.textColor = focus ? "white" : "black";
         }
+        if (attr(entry, "leftTopWH") === "fullscreen") {
+          changes.leftTopWH = undefined;
+          changes.windowRect = "fullscreen";
+        }
         if (attr(entry, "windowSize") === "fullwidth fullheight") {
           changes.windowSize = undefined;
           changes.windowRect = "fullscreen";
