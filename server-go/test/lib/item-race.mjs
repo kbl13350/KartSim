@@ -47,7 +47,7 @@ export const ITEM_NAMES = Object.freeze(Object.fromEntries([
 export const ITEM_RULES = Object.freeze({
   [ITEM.booster]: { target: "self" },
   [ITEM.banana]: { target: "area", point: true, hit: "anyone", blocks: ["shield", "angel"] },
-  [ITEM.waterBomb]: { target: "area", point: true, hit: "others", blocks: ["angel"] },
+  [ITEM.waterBomb]: { target: "area", point: true, hit: "anyone", blocks: ["shield", "angel"] },
   [ITEM.waterFly]: { target: "aheadOne", speed: 60, hit: "targets", blocks: ["shield", "angel"] },
   [ITEM.rocket]: { target: "aimed", speed: 100, hit: "targets", blocks: ["shield", "angel"] },
   [ITEM.guideRocket]: { target: "leader", speed: 100, hit: "targets", blocks: ["shield", "angel"] },
@@ -62,12 +62,12 @@ export const ITEM_RULES = Object.freeze({
   [ITEM.ufo]: { target: "leader", hit: "targets", blocks: [] },
   // The EMP takes the user's team members under a UFO slow when it takes effect.
   [ITEM.emp]: { target: "ufoSlowed" },
-  [ITEM.thunderbolt]: { target: "allAhead", hit: "targets", blocks: ["angel"] },
-  [ITEM.barricade]: { target: "leader", place: "target", hit: "opponents", blocks: ["shield", "angel"] },
+  [ITEM.thunderbolt]: { target: "allAhead", hit: "targets", blocks: ["shield", "angel"] },
+  [ITEM.barricade]: { target: "leaderRoad", place: "target", hit: "anyone", blocks: ["shield", "angel"] },
   [ITEM.cloud2]: { target: "area", point: true, hit: "opponents", blocks: [] },
   [ITEM.scanning]: { target: "ownTeam" },
   [ITEM.slotLock]: { target: "allOpponents", hit: "targets", blocks: [] },
-  [ITEM.timeBomb]: { target: "area", place: "user", hit: "anyone", blocks: ["angel"] },
+  [ITEM.timeBomb]: { target: "area", place: "user", hit: "anyone", blocks: ["shield", "angel"] },
 });
 
 /** The node's item data (itemmode.json). */
@@ -104,7 +104,7 @@ export function groupWeight(data, table, idx, group) {
  * `standings` are the racing player IDs best first, `teams` maps player ID →
  * team (0 in an individual race), `aimed` is the targetId sent.
  */
-export function expectedTargets(idx, user, standings, teams, aimed) {
+export function expectedTargets(idx, user, standings, teams, aimed, slowed = new Set()) {
   const mates = (a, b) => a === b || (teams[a] !== 0 && teams[a] === teams[b]);
   const position = standings.indexOf(user);
   const opponents = (from, to) => standings.slice(from, to).filter(id => !mates(user, id));
@@ -112,16 +112,40 @@ export function expectedTargets(idx, user, standings, teams, aimed) {
     case "self": return [user];
     case "ownTeam": return [user, ...standings.filter(id => id !== user && mates(user, id))];
     case "aheadOne": return opponents(0, position).slice(-1);
-    case "leader": return opponents(0, standings.length).slice(0, 1);
+    case "leader": return opponents(0, 1);
+    case "leaderRoad": return standings.slice(0, 1);
     case "randomAhead": return opponents(0, position); // one of these (or none)
     case "allAhead": return opponents(0, position);
     case "allBehind": return opponents(position + 1, standings.length);
     case "allOpponents": return opponents(0, standings.length);
     case "aimed": return aimed ? [aimed] : [];
-    // ufoSlowed: nobody unless a teammate reported a UFO hit (callers that
-    // report one work out the cure themselves).
+    case "ufoSlowed": return standings.filter(id => mates(user, id) && slowed.has(id));
     default: return [];
   }
+}
+
+/**
+ * In the smoke races discarded UFOs get no hit report. Resolve them at the
+ * EMP pulse using server use IDs, since concurrent replies can arrive out of
+ * order. One pulse cures all currently active UFOs on each eligible kart.
+ */
+export function expectedEmpTargets(data, uses, standings, teams) {
+  const ufos = [];
+  const expected = new Map();
+  for (const use of [...uses].sort((a, b) => a.useId - b.useId)) {
+    const at = use.startAt + itemLife(data, use.itemId, "Use");
+    if (use.itemId === ITEM.ufo) {
+      for (const target of use.targets)
+        ufos.push({ target, from: at, until: at + itemLife(data, ITEM.ufo, "Affect") });
+    } else if (use.itemId === ITEM.emp) {
+      const active = ufos.filter(ufo => ufo.from <= at && at < ufo.until);
+      const targets = expectedTargets(ITEM.emp, use.playerId, standings, teams, undefined,
+        new Set(active.map(ufo => ufo.target)));
+      expected.set(use.useId, targets);
+      for (const ufo of active) if (targets.includes(ufo.target)) ufo.until = at;
+    }
+  }
+  return expected;
 }
 
 /**

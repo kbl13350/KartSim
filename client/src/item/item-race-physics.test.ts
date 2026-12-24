@@ -58,6 +58,27 @@ function realRace() {
   };
 }
 
+test("two UFOs landing on either side of one EMP in a physics frame need two pulses", () => {
+  const race = realRace();
+  race.step(512);
+  const start = race.now + SERVER_OFFSET_MS;
+  const use = (useId: number, itemId: number, offset: number) =>
+    race.connection.emit({ action: "used", playerId: RIVAL, useId, itemId,
+      targets: [SELF], startAt: start + offset, etaMs: 0 });
+  use(1, ItemIdx.ufo, 0);
+  use(2, ItemIdx.ufo, 3);
+  race.step(1008);
+  use(3, ItemIdx.emp, 1001);
+  // Both UFOs land between 1488 and 1504 ms, with EMP at 1501.
+  race.step(496);
+  assert.equal(race.physics.itemEffects.hasSource("slow", ItemIdx.ufo), true);
+  assert.equal(race.presenter.of("kartEffect").filter(call => call[1] === "emp").length, 1);
+  use(4, ItemIdx.emp, 1504);
+  race.step(512);
+  assert.equal(race.physics.itemEffects.hasSource("slow", ItemIdx.ufo), false);
+  assert.equal(race.presenter.of("kartEffect").filter(call => call[1] === "emp").length, 2);
+});
+
 test("a used booster runs the item booster state on the real kart", async () => {
   const race = realRace();
   race.step(500);
@@ -90,6 +111,82 @@ test("a rocket launches the real kart for Affect.life and the presenter follows 
   race.step(1600);
   assert.ok(!race.physics.itemEffects.active.has("launch"));
   assert.ok(race.presenter.of("endKartEffect").some(call => call[1] === "launch"));
+});
+
+test("lightning stops a moving kart after its warning without shrinking it", () => {
+  const race = realRace();
+  race.step(1000);
+  race.connection.emit({ action: "used", playerId: RIVAL, useId: 9, itemId: ItemIdx.thunderbolt,
+    targets: [SELF], startAt: race.now + SERVER_OFFSET_MS, etaMs: 0 });
+  race.step(2096);
+  const effects = race.physics.itemEffects;
+  assert.ok(race.driver.horizontalSpeed > 1);
+  assert.equal(effects.active.has("hold"), false);
+  race.step(16);
+  assert.ok(effects.active.has("hold"));
+  assert.equal(effects.active.has("shrink"), false);
+  assert.equal(effects.canUseItem, false);
+  const stopped = { ...race.physics.body.position };
+  race.step(1472);
+  assert.equal(race.driver.horizontalSpeed, 0);
+  assert.deepEqual(race.physics.body.position, stopped);
+  race.step(48);
+  assert.equal(effects.active.has("hold"), false);
+  assert.equal(effects.canUseItem, true);
+  assert.ok(race.driver.horizontalSpeed > 0);
+});
+
+test("escaping the talisman never shortens an overlapping lightning hold", () => {
+  const race = realRace();
+  race.step(512);
+  const start = race.now + SERVER_OFFSET_MS;
+  race.connection.emit({ action: "used", playerId: RIVAL, useId: 7, itemId: ItemIdx.thunderbolt,
+    targets: [SELF], startAt: start, etaMs: 0 });
+  race.step(1488);
+  race.connection.emit({ action: "used", playerId: RIVAL, useId: 8, itemId: ItemIdx.talisman,
+    targets: [SELF], startAt: start + 1488, etaMs: 512 });
+  race.step(688);
+  const effects = race.physics.itemEffects;
+  const qte = race.controller.hudState(race.now).talisman!;
+  for (const key of qte.keys) effects.directionPress(key);
+  race.step(640);
+  assert.equal(race.controller.hudState(race.now).lock, undefined);
+  assert.equal(effects.canUseItem, false, "lightning still holds the kart after the QTE");
+  const holds = race.presenter.of("kartEffect").filter(call => call[1] === "hold");
+  assert.deepEqual(holds.map(call => call[4]), [
+    { itemId: ItemIdx.talisman, holdUseId: 8 }, { itemId: ItemIdx.thunderbolt, holdUseId: 7 },
+  ]);
+  assert.equal((race.presenter.of("endKartEffect").at(-1)?.[2] as { holdUseId?: number })?.holdUseId, 8);
+  assert.equal(race.driver.horizontalSpeed, 0);
+  race.step(848);
+  assert.equal(effects.canUseItem, true);
+  assert.equal(race.connection.of("escape").length, 1);
+});
+
+test("escaping a toxic bubble starts its five-second lock immediately without a blue shield", () => {
+  const race = realRace();
+  race.step(512);
+  const position = race.physics.body.position;
+  const start = race.now;
+  race.connection.emit({ action: "used", playerId: RIVAL, useId: 44, itemId: ItemIdx.infectedBomb,
+    targets: [], startAt: start - 1000 + SERVER_OFFSET_MS, etaMs: 0,
+    point: threeToClient(position) });
+  race.step(64);
+  const effects = race.physics.itemEffects;
+  assert.ok(effects.active.has("trap"));
+  for (let i = 0; i < 10; i++) effects.escapePress();
+  race.step(896);
+  assert.equal(race.controller.hudState(race.now).lock, undefined);
+  race.step(80);
+  assert.deepEqual(race.connection.of("escape"), [{ useId: 44 }]);
+  assert.equal(effects.active.has("trap"), false);
+  assert.equal(effects.escapeShieldRemainingMs, 0);
+  const remaining = race.controller.hudState(race.now).lock?.remainingMs;
+  assert.ok(remaining !== undefined && remaining > 4950 && remaining <= 5000);
+  const until = race.now + remaining;
+  assert.deepEqual(race.controller.hudState(until - 1).lock, { remainingMs: 1 });
+  assert.equal(race.controller.hudState(until).lock, undefined);
+  assert.equal(race.controller.lockWindows.some(window => window.until > until), false);
 });
 
 test("a water bomb traps the real kart, then the blue shield shows and protects it", () => {

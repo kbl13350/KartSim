@@ -7,8 +7,10 @@ import { inflateSync } from "node:zlib";
 
 import { RhoReader } from "../codecs/rho";
 import { y9, YW } from "../generated/formats.js";
+import { ITEM_RULES } from "../item/item-catalog";
+import { clientToThreePoint } from "../item/item-race-rules";
 import type { RhoArchiveIndex } from "../resources/archive-index";
-import type { RouteSection, Vec3 } from "../world/route";
+import { sampleRoute, type RouteSection, type Vec3 } from "../world/route";
 import { prepareCurrentSectionReset, resetRouteState, updateRoute } from "../world/route-state";
 import { routeSurfaceKind, routeTagFamily } from "../world/route-tag";
 import { alignLicenseFrames, alignLicenseSections, licenseEventScenes, markLicenseGoal } from "./license-course";
@@ -129,6 +131,27 @@ test("every 驾照考试 course runs to its goal without stopping the race", asy
 });
 
 let c005Model: unknown;
+
+test("the item race water bomb reaches target0 across the entire C108 red band", async () => {
+  const parsed = await trackModel("village_C108");
+  // The generated format types model each pair of gate triangles as an array.
+  const route: unknown = YW(parsed, "time-attack", { forceReverse: false });
+  const { sections } = route as { sections: readonly RouteSection[] };
+  const section = sections.findIndex(entry => entry.surface === "event:waterbomb");
+  assert.ok(section >= 0);
+  const target = parsed.root.trackObjects.find((object: { name: string }) => object.name === "target0");
+  const [x, y, z] = target.transform.position;
+  const centre = clientToThreePoint({ x, y, z });
+  const length = sections[section]!.length;
+  for (const fraction of [0, 0.5, 1]) {
+    const state = { section, localDistance: length * fraction };
+    const landing = sampleRoute(sections, state, ITEM_RULES.waterBombForwardDistance);
+    assert.ok(landing.sampled);
+    // WaterBomb Set.size is 10. A centred throw should also line up horizontally.
+    assert.ok(distance(landing.point, centre) < 10, `miss at ${fraction} of the red band`);
+    if (fraction === 0.5) assert.ok(Math.hypot(landing.point.x - centre.x, landing.point.z - centre.z) < 1);
+  }
+});
 
 test("a checkpoint reset on village_C005 puts the kart where it is on the road", async () => {
   c005Model ??= await trackModel("village_C005");

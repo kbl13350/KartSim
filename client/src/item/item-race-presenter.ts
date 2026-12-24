@@ -66,6 +66,9 @@ export interface ItemPresenterUse {
   startMs: number;
   etaMs: number;
   point?: ItemPresenterVec3;
+  /** Another object in the same row shares the original cast and launch sound. */
+  extraObject?: boolean;
+  facing?: ItemPresenterVec3;
   /** Missiles fired at once (`used.count`: 2 for a two-missile kart, the second 200 ms later). */
   count?: number;
 }
@@ -75,6 +78,7 @@ export interface ItemPresenterPlacement {
   itemId: number;
   userId: string;
   point: ItemPresenterVec3;
+  facing?: ItemPresenterVec3;
   /** The use's start (its timeline origin). */
   startMs: number;
 }
@@ -106,7 +110,16 @@ export interface ItemPresenterHit {
   variant?: ItemHitVariant;
 }
 
+export interface ItemKartEndOptions {
+  tail?: boolean;
+  /** A successful talisman input only releases the matching hold after EscapeAffect. */
+  holdUseId?: number;
+  atMs?: number;
+}
+
 export interface ItemKartEffectOptions {
+  /** Concurrent strikes and talismans each have their own visual lifetime. */
+  holdUseId?: number;
   /** pull: the racer the magnet pulls toward; its field faces that kart. */
   target?: string;
   /** invisible: this client may see the kart (its own racer and teammates see it translucent). */
@@ -140,7 +153,7 @@ export interface ItemRacePresenter {
    */
   kartEffect(playerId: string, kind: ItemKartEffect, startMs: number, durationMs: number,
     options?: ItemKartEffectOptions): void;
-  endKartEffect(playerId: string, kind: ItemKartEffect, options?: { tail?: boolean }): void;
+  endKartEffect(playerId: string, kind: ItemKartEffect, options?: ItemKartEndOptions): void;
   sound(itemId: number, stem: string,
     options?: { position?: ItemPresenterVec3; key?: string; loop?: boolean }): void;
   stopSound(key: string): void;
@@ -320,6 +333,7 @@ interface UseRecord {
 type SlotKind = ItemKartEffect | "scan" | "siren";
 
 interface KartSlot {
+  readonly holdUseId?: number;
   readonly playerId: string;
   readonly kind: SlotKind;
   startMs: number;
@@ -342,11 +356,12 @@ interface HitCause { fx: ItemFx; atMs: number; variant?: ItemHitVariant }
 const useGroup = (useId: number) => `use:${useId}`;
 const targetGroup = (useId: number, playerId: string) => `use:${useId}:${playerId}`;
 const shotGroup = (useId: number, playerId: string, shot: number) => `use:${useId}:${playerId}:shot:${shot}`;
-const slotKey = (playerId: string, kind: SlotKind) => `kart:${playerId}:${kind}`;
+const slotKey = (playerId: string, kind: SlotKind, holdUseId?: number) =>
+  `kart:${playerId}:${kind}${holdUseId === undefined ? "" : ":" + holdUseId}`;
 
 /** The default look of each kart effect: the classic item that causes it (appendix B). */
 const DEFAULT_SOURCE: Partial<Record<ItemKartEffect, number>> = {
-  trap: 9, slow: 3, shrink: 111, reverse: 2, pull: 5, shield: 10, angel: 11, emp: 12,
+  trap: 9, slow: 3, shrink: 112, reverse: 2, pull: 5, shield: 10, angel: 11, emp: 12,
   invincible: 36, timeBomb: 13,
 };
 
@@ -354,6 +369,7 @@ const DEFAULT_SOURCE: Partial<Record<ItemKartEffect, number>> = {
 const OWN_EFFECTS: ReadonlySet<ItemKartEffect> = new Set(["shield", "angel", "emp", "invincible", "invisible"]);
 
 interface KartMotionEntry {
+  readonly holdUseId?: number;
   readonly kind: ItemKartEffect;
   readonly motion: KartMotion;
   readonly startMs: number;
@@ -413,6 +429,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
       case "ufo": return this.launchUfo(record, fx);
       case "beam": return this.launchBeam(record, fx);
       case "magnet":
+        if (!event.targets.length) return;
         this.slot(user, "pull", s, fx.field.lifeMs, fx.field, {
           target: event.targets[0], fromUse: true, cause: fx,
         });
@@ -420,8 +437,10 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
       case "throw": return this.launchThrow(record, fx);
       case "timeBomb": return this.launchTimeBomb(record, fx);
       case "barricade":
-        this.show(group, fx.launch, s, s, s + fx.launch.lifeMs, onKart(user));
-        this.play(fx.launchSound, s, { kind: "kart", playerId: user }, group);
+        if (!event.extraObject) {
+          this.show(group, fx.launch, s, s, s + fx.launch.lifeMs, onKart(user));
+          this.play(fx.launchSound, s, { kind: "kart", playerId: user }, group);
+        }
         if (event.point) this.placeBarricade(record, fx, event.point);
         return;
       case "cloud": return this.launchCloud(record, fx);
@@ -438,7 +457,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     const record = this.uses.get(event.useId);
     if (!record) return;
     record.placed = { ...event.point };
-    if (record.fx.kind === "barricade") this.placeBarricade(record, record.fx, record.placed);
+    if (record.fx.kind === "barricade") this.placeBarricade(record, record.fx, record.placed, event.facing);
   }
 
   hit(event: ItemPresenterHit): void {
@@ -548,7 +567,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     if (this.disposed) return;
     const end = startMs + Math.max(0, durationMs);
     const { fx, visual } = this.lookOf(playerId, kind, startMs, options.itemId);
-    this.startKartMotion(playerId, kind, fx, startMs, end);
+    this.startKartMotion(playerId, kind, fx, startMs, end, options.holdUseId);
     if (kind === "invisible") {
       this.slot(playerId, kind, startMs, end - startMs, undefined, { cause: fx });
       const slot = this.slots.get(slotKey(playerId, kind));
@@ -567,25 +586,35 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     const fallbackTrap = kind === "trap" && !visual.model ? this.plan.shared.trap : undefined;
     this.slot(playerId, kind, startMs, end - startMs, visual.model ?? fallbackTrap, {
       sound: visual.sound, after: visual.after, afterSound: visual.afterSound,
-      pulse: visual.pulse || kind === "timeBomb", target: options.target, cause: fx,
+      pulse: visual.pulse || kind === "timeBomb", target: options.target, cause: fx, holdUseId: options.holdUseId,
     });
   }
 
-  endKartEffect(playerId: string, kind: ItemKartEffect, options: { tail?: boolean } = {}): void {
+  endKartEffect(playerId: string, kind: ItemKartEffect, options: ItemKartEndOptions = {}): void {
     if (this.disposed) return;
-    const slot = this.slots.get(slotKey(playerId, kind));
-    if (!slot) return;
+    if (kind === "hold" && options.holdUseId === undefined) {
+      // A reset or replacement releases all holds on this kart.
+      for (const [key, slot] of this.slots)
+        if (slot.playerId === playerId && slot.kind === kind) this.endSlot(key, slot, options);
+      return;
+    }
+    const key = slotKey(playerId, kind, options.holdUseId);
+    const slot = this.slots.get(key);
+    if (slot) this.endSlot(key, slot, options);
+  }
+
+  private endSlot(key: string, slot: KartSlot, options: ItemKartEndOptions): void {
     if (options.tail === false && slot.after) {
       // The EMP's own fired01 blows the UFO away: its ordinary leave (fired02) does not play too.
       if (slot.after.visual) this.finish(slot.after.visual);
       if (slot.after.request) this.dropRequest(slot.after.request);
       slot.after = undefined;
     }
-    const now = this.nowMs;
+    const now = options.atMs ?? this.nowMs;
     if (slot.endMs <= now) return;
-    this.endedSlots.set(slotKey(playerId, kind), slot.endMs);
+    this.endedSlots.set(key, slot.endMs);
     this.retimeSlot(slot, Math.max(now, slot.startMs));
-    this.endKartMotion(playerId, kind, now);
+    this.endKartMotion(slot.playerId, slot.kind, now, slot.holdUseId);
   }
 
   /**
@@ -596,7 +625,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
    * no item; the kart still rides the motion of the item that just hit it.
    */
   startKartMotion(playerId: string, kind: ItemKartEffect, fx: ItemFx | undefined, startMs: number,
-    endMs: number): void {
+    endMs: number, holdUseId?: number): void {
     const cause = this.causes.get(playerId);
     const recent = cause && Math.abs(startMs - cause.atMs) <= ITEM_FX_TUNING.trapCauseWindowMs ? cause : undefined;
     const small = kind === "launch" && (recent?.variant === "small" || recent?.variant === "balloon");
@@ -605,16 +634,16 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     const track = path ? this.motionTracks.get(path) : undefined;
     if (!track || !(endMs > startMs)) return;
     const list = this.kartMotions.get(playerId) ?? [];
-    list.push({ kind, motion: new KartMotion(track, startMs), startMs, endMs });
+    list.push({ kind, motion: new KartMotion(track, startMs), startMs, endMs, holdUseId });
     this.kartMotions.set(playerId, list);
   }
 
   /** An effect cut short (an escape, a reset): its kart comes down from where it is. */
-  endKartMotion(playerId: string, kind: ItemKartEffect, nowMs: number): void {
+  endKartMotion(playerId: string, kind: SlotKind, nowMs: number, holdUseId?: number): void {
     const list = this.kartMotions.get(playerId);
     if (!list) return;
     for (const entry of list) {
-      if (entry.kind !== kind || entry.endMs <= nowMs) continue;
+      if (entry.kind !== kind || entry.holdUseId !== holdUseId || entry.endMs <= nowMs) continue;
       entry.endMs = Math.max(nowMs, entry.startMs);
       entry.landing = undefined;
     }
@@ -890,7 +919,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     const s = event.startMs;
     const user = event.userId;
     const group = useGroup(event.useId);
-    this.play(fx.launchSound, s, { kind: "kart", playerId: user }, group);
+    if (!event.extraObject) this.play(fx.launchSound, s, { kind: "kart", playerId: user }, group);
     let start: Vec3 | undefined;
     let fallback: Vec3 | undefined;
     let direction: Vec3 | undefined;
@@ -948,7 +977,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     this.play(fx.burstSound, blast, { kind: "kart", playerId: user }, group);
   }
 
-  placeBarricade(record: UseRecord, fx: BarricadeFx, point: Vec3): void {
+  placeBarricade(record: UseRecord, fx: BarricadeFx, point: Vec3, facing = record.event.facing): void {
     if (record.barricade) return;
     const { event } = record;
     const group = useGroup(event.useId);
@@ -957,8 +986,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     const fall = stand + fx.active.lifeMs;
     const where = { ...point };
     const target = event.targets[0];
-    let facing: Vec3 | undefined;
-    // The wall stands across its target's road: facing the way the target drives.
+    // Prefer the road at the drop point. Older events only have the target's heading.
     const face = (frame: ItemPresenterFrame) => {
       const pose = (target && frame.pose(target)) || frame.pose(event.userId);
       if (pose) facing ??= { ...pose.forward };
@@ -966,7 +994,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     };
     const placer = () => atPoint(() => where, face);
     this.show(group, fx.rise, rise, rise, stand, placer());
-    this.play(fx.riseSound, rise, { kind: "point", position: where }, group);
+    if (!event.extraObject) this.play(fx.riseSound, rise, { kind: "point", position: where }, group);
     const active = this.show(group, fx.active, stand, stand, fall, placer());
     const end = this.show(group, fx.end, fall, fall, fall + fx.end.lifeMs, placer());
     const endSound = this.play(fx.endSound, fall, { kind: "point", position: where }, group);
@@ -1094,8 +1122,8 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
    */
   slot(playerId: string, kind: SlotKind, startMs: number, durationMs: number,
     model: FxModel | undefined, options: { sound?: FxSound; after?: FxModel; afterSound?: FxSound;
-      pulse?: boolean; target?: string; fromUse?: boolean; cause?: ItemFx } = {}): void {
-    const key = slotKey(playerId, kind);
+      pulse?: boolean; target?: string; fromUse?: boolean; cause?: ItemFx; holdUseId?: number } = {}): void {
+    const key = slotKey(playerId, kind, options.holdUseId);
     const end = startMs + Math.max(0, durationMs);
     const existing = this.slots.get(key);
     const running = existing && existing.endMs > Math.max(startMs, this.nowMs) &&
@@ -1110,7 +1138,8 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
     const begin = running && existing ? Math.min(existing.startMs, startMs) : startMs;
     if (existing) this.cancel(key);
     this.endedSlots.delete(key);
-    const slot: KartSlot = { playerId, kind, startMs: begin, endMs: end, model, cause: options.cause };
+    const slot: KartSlot = { playerId, kind, startMs: begin, endMs: end, model, cause: options.cause,
+      holdUseId: options.holdUseId };
     this.slots.set(key, slot);
     const placer = options.target ? this.facing(playerId, options.target)
       : options.pulse ? this.pulsing(playerId, begin, () => slot.endMs) : onKart(playerId);
@@ -1148,7 +1177,7 @@ export class ItemRacePresenterImpl<Archive> implements ItemRacePresenter {
   retimeSlot(slot: KartSlot, endMs: number): void {
     slot.endMs = endMs;
     if (slot.main) slot.main.endMs = endMs;
-    if (slot.after) this.scheduleAfter(slot, slotKey(slot.playerId, slot.kind));
+    if (slot.after) this.scheduleAfter(slot, slotKey(slot.playerId, slot.kind, slot.holdUseId));
   }
 
   /** On the user's kart, its forward turned toward the target while the target has a pose. */

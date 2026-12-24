@@ -6,7 +6,7 @@
 import { ItemRaceController, type ItemRaceConnection } from "../item/item-race-controller";
 import type { ItemCatalog } from "../item/item-catalog";
 import type { ItemRacePresenter, ItemPresenterPose } from "../item/item-race-presenter-contract";
-import type { Vec3 } from "../item/item-race-rules";
+import { roadAxis, type Vec3 } from "../item/item-race-rules";
 import { isItemRace } from "./lobby-item-mode";
 
 export interface ActiveItemRaceHost {
@@ -20,7 +20,7 @@ export interface ActiveItemRaceHost {
   local: {
     physics: ConstructorParameters<typeof ItemRaceController>[0]["physics"];
     track?: { sampleRoute?(vehicle: unknown, lookahead: number):
-      { sampled: boolean; point?: Vec3 } };
+      { sampled: boolean; point?: Vec3; direction?: Vec3; up?: Vec3 } };
     itemRacing(): boolean;
     itemSuspended(): boolean;
     items?: unknown;
@@ -91,6 +91,10 @@ export function createActiveItemRace(host: ActiveItemRaceHost, race: ItemRaceRos
       routePointAhead: distance => {
         const sample = local.track?.sampleRoute?.(local.physics, distance);
         return sample?.sampled && sample.point ? { ...sample.point } : undefined;
+      },
+      routeAxisAhead: distance => {
+        const sample = local.track?.sampleRoute?.(local.physics, distance);
+        return sample?.sampled && sample.direction && sample.up ? roadAxis(sample.direction, sample.up) : undefined;
       },
     },
     remotes: {

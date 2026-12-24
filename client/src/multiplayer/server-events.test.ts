@@ -229,6 +229,7 @@ test("the item event type and item requests are part of the client protocol", ()
     { ...request, action: "use", itemId: 7, targetId: "player-2" },
     { ...request, action: "use", itemId: 8, point: { x: 1, y: 2, z: 3 } },
     { ...request, action: "place", useId: 9, point: { x: 1, y: 2, z: 3 } },
+    { ...request, action: "place", useId: 9, point: { x: 1, y: 2, z: 3 }, axis: { x: 0, y: 1, z: 0 } },
     { ...request, action: "hit", useId: 9, itemId: 7, result: "blocked", by: "angel" },
     { ...request, action: "hit", useId: 0, itemId: 8, result: "hit", hazardId: 4 },
     { ...request, action: "swap" },
@@ -242,6 +243,7 @@ test("the item event type and item requests are part of the client protocol", ()
     { ...request, action: "cube", cubeId: 1, capacity: 4 },
     { ...request, action: "cube", cubeId: 0, capacity: 2 },
     { ...request, action: "use", itemId: 300 },
+    { ...request, action: "use", itemId: 17, point: { x: 1, y: 2, z: 3 }, axis: { x: Number.NaN, y: 1, z: 0 } },
     { ...request, action: "place", useId: 0, point: { x: 1, y: 2, z: 3 } },
     { ...request, action: "hit", useId: 1, itemId: 7, result: "hit", by: "shield" },
     { ...request, action: "throw" },
@@ -296,6 +298,14 @@ test("phase 3: changers, double rockets, hit outcomes, slot pushes and lucci (IT
       { ...item, requestId: "r3", action: "slots", slots: [6, 7], changers: { slot: 0, item: 0, itemArmed: false } }],
     [{ ...item, action: "lucci", amount: 10, reason: "lucciUfo" },
       { ...item, action: "lucci", amount: 10, reason: "lucciUfo" }],
+    [{ ...item, action: "grant", cubeId: 1, itemId: 15, slots: [15, 7], slotRounds: [5, 0] },
+      { ...item, action: "grant", cubeId: 1, itemId: 15, slots: [15, 7], slotRounds: [5, 0] }],
+    [{ ...item, action: "slots", slots: [15, 15, -1], slotRounds: [1, 4, 0] },
+      { ...item, action: "slots", slots: [15, 15, -1], slotRounds: [1, 4, 0] }],
+    [{ ...item, action: "used", playerId, useId: 8, itemId: 15, targets: [], startAt: 1, etaMs: 0,
+      slots: [15, -1], slotRounds: [3, 0] },
+    { ...item, action: "used", playerId, useId: 8, itemId: 15, targets: [], startAt: 1, etaMs: 0,
+      slots: [15, -1], slotRounds: [3, 0] }],
     // The node's per-slot special booster icons (0: the item's own).
     [{ ...item, requestId: "r6", action: "grant", cubeId: 3, itemId: 31, slots: [31, -1], slotIcons: [241, 0] },
       { ...item, requestId: "r6", action: "grant", cubeId: 3, itemId: 31, slots: [31, -1], slotIcons: [241, 0] }],
@@ -334,6 +344,10 @@ test("phase 3: changers, double rockets, hit outcomes, slot pushes and lucci (IT
     { ...item, action: "grant", cubeId: 3, itemId: 31, slots: [31, -1], slotIcons: [241] },
     { ...item, action: "grant", cubeId: 3, itemId: 31, slots: [31, -1], slotIcons: [241, -1] },
     { ...item, action: "slots", slots: [31, -1], slotIcons: "241" },
+    ...[[5], [6, 0], [0, 0], [1.5, 0], [1, 1], ["1", 0], null].map(slotRounds =>
+      ({ ...item, action: "slots", slots: [15, -1], slotRounds })),
+    { ...item, action: "used", playerId, useId: 1, itemId: 15, targets: [], startAt: 1,
+      etaMs: 0, slotRounds: [4, 0] },
     { ...item, action: "used", playerId, useId: 9, itemId: 6, targets: [], startAt: 1, etaMs: 0,
       slotIcons: [0, 0] },
   ];
@@ -358,4 +372,16 @@ test("phase 3: changers, double rockets, hit outcomes, slot pushes and lucci (IT
     { ...request, action: "hit", useId: 0, itemId: 8, result: "hit", shot: 0, hazardId: 2 },
     { ...request, action: "hit", useId: 9, itemId: 7, result: "blocked", by: "goggle" },
   ]) assert.equal(isValidItemRequest(invalid), false, JSON.stringify(invalid));
+});
+
+test("server-assigned obstacles keep distinct positions and identifiers", () => {
+  const point = { x: 20, y: 30, z: 4 };
+  const extra = { useId: 8, point: { ...point, x: 10 } };
+  const placed = { ...item, action: "placed", playerId, useId: 7, itemId: 113, point, objects: [extra] };
+  const used = { ...item, action: "used", playerId, useId: 7, itemId: 17, point, targets: [],
+    startAt: 100, etaMs: 0, objects: [extra, { useId: 9, point: { ...point, x: 30 } }] };
+  for (const event of [used, placed]) assert.deepEqual(parseServerEvent(event, deps), event);
+  for (const objects of [[], [extra, extra], [{ useId: 7, point }], [{ useId: 9, point: {} }], null])
+    assert.deepEqual(parseServerEvent({ ...placed, objects }, deps), { type: "error", code: "INVALID_ITEM_EVENT" });
+  assert.deepEqual(parseServerEvent({ ...used, itemId: 7 }, deps), { type: "error", code: "INVALID_ITEM_EVENT" });
 });

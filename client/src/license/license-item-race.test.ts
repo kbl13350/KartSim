@@ -96,7 +96,7 @@ test("导弹练习: the missile locks on the board, hits it and comes back (nonL
 });
 
 test("水炸弹练习: a water bomb thrown at the target traps it when it lands", async () => {
-  const board = target(RIVAL, { x: 0, y: 0, z: 25 });
+  const board = target(RIVAL, { x: 0, y: 0, z: 212 });
   const { f, authority, hits } = race({ capacity: 1, startSlots: [ItemIdx.waterBomb], targets: [board] });
   authority.start();
   await frames(f, authority, 50);
@@ -117,7 +117,7 @@ test("水炸弹练习: thrown at the red mark, the bomb lands on the board 200 u
   press(f, "press");
   await frames(f, authority, 1200);
   assert.deepEqual(hits, [[RIVAL, ItemIdx.waterBomb]]);
-  // Without a landing it falls where it was thrown, short of the board.
+  // Without an override the fixed throw lands beyond a board at 200.
   const short = race({ capacity: 1, startSlots: [ItemIdx.waterBomb], targets: [target(RIVAL, { x: 0, y: 0, z: 200 })] });
   short.authority.start();
   await frames(short.f, short.authority, 50);

@@ -376,12 +376,13 @@ test("a barricade is thrown, falls ahead of its target, stands, and breaks when 
   at(1);
   assert.deepEqual(models(presenter), ["item/barricade/바리게이트_사용.1s"]);
   assert.equal(played.at(-1)!.path.split("/").at(-1), "장애물 발사.ogg");
-  presenter.placed({ useId: 11, itemId: ItemIdx.barricade, userId: "C", point: { x: 30, y: 0, z: 120 }, startMs: 0 });
+  presenter.placed({ useId: 11, itemId: ItemIdx.barricade, userId: "C", point: { x: 30, y: 0, z: 120 },
+    facing: { x: 1, y: 0, z: 0 }, startMs: 0 });
   at(1000);
   let [wall] = shown(presenter);
   assert.equal(wall!.model, "item/barricade/바리게이트_시작.1s");
   assert.ok(nearVec(wall!.position, [30, 0, 120]));
-  assert.ok(nearVec(wall!.forward, [0, 0, 1]), "across the target's road");
+  assert.ok(nearVec(wall!.forward, [1, 0, 0]), "across the road at the drop point");
   assert.equal(played.at(-1)!.path.split("/").at(-1), "장애물 등장.ogg");
   at(1266);
   assert.deepEqual(models(presenter), ["item/barricade/바리게이트_진행.1s"]);
@@ -479,7 +480,7 @@ test("thunderbolt warns and strikes every target; a blocked target sees the defe
   assert.deepEqual(models(presenter), ["item/thunderbolt/벼락_방어.1s", "item/thunderbolt/벼락_피격.1s"]);
   assert.ok(nearVec(shown(presenter).find(entry => entry.model.endsWith("벼락_피격.1s"))!.position, [0, 0, 60]));
   presenter.hit({ useId: 14, itemId: ItemIdx.thunderbolt, victimId: "B", result: "hit", atMs: 2100 });
-  presenter.kartEffect("B", "shrink", 2100, 1500);
+  presenter.kartEffect("B", "hold", 2100, 1500);
   at(2100);
   assert.deepEqual(models(presenter), ["item/thunderbolt/벼락_피격진행.1s"]);
   const names = played.map(sound => sound.path.split("/").at(-1));
@@ -1079,6 +1080,23 @@ test("waterbombFly ticks on its target, bursts there and traps with the common b
   at(11_000);
   at(13_000);
   assert.ok(!models(presenter).some(model => model.startsWith("item/waterbombFly")));
+});
+
+test("talisman escape cuts only its own hold visual and keeps the lightning strike", async () => {
+  const { presenter, at } = await setup();
+  at(0);
+  presenter.kartEffect("B", "hold", 100, 4000, { itemId: ItemIdx.talisman, holdUseId: 24 });
+  presenter.kartEffect("B", "hold", 200, 1500, { itemId: ItemIdx.thunderbolt, holdUseId: 25 });
+  at(350);
+  assert.ok(models(presenter).includes("item/talisman/부적_피격.1s"));
+  assert.ok(models(presenter).includes("item/thunderbolt/벼락_피격진행.1s"));
+  presenter.endKartEffect("B", "hold", { holdUseId: 24, atMs: 850 });
+  at(849);
+  assert.ok(models(presenter).includes("item/talisman/부적_피격.1s"));
+  at(851);
+  assert.deepEqual(models(presenter), ["item/thunderbolt/벼락_피격진행.1s"]);
+  at(1701);
+  assert.deepEqual(models(presenter), []);
 });
 
 test("talisman and snowman land on their target from the user", async () => {

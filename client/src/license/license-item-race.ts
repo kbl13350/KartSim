@@ -22,7 +22,7 @@ import { he, Iw, Q9, Rw, S9, U1, fn } from "../generated/library.js";
 import {
   ItemInputRouter, itemReverseDrivingEffect, type ItemDirectionKey, type ItemInputTransition,
 } from "../input/item-input";
-import { ItemIdx, type ItemCatalog } from "../item/item-catalog";
+import { ITEM_RULES, ItemIdx, type ItemCatalog } from "../item/item-catalog";
 import type { ItemTrackModel } from "../item/item-cube-source";
 import { loadItemCubeField, type ItemCubeField, type ItemPairWorld, type ItemWorldMatrix } from "../item/item-cubes";
 import { createItemHazardField, type ItemHazardField } from "../item/item-hazards";
@@ -66,13 +66,12 @@ const LICENSE_PULL = { acceleration: 60, maximumSpeed: 100 };
  * 水炸弹练习 (C108): "在赛道中红色标出来的位置上，按 Ctrl 使用水炸弹" and trap the
  * target before the goal (stage_stringBag step11_1/2). The red band
  * (event:waterbomb, x 590–572) is 211 units before the target (target0,
- * x 370); the item race's throw (1 s of the kart's speed plus 20 ahead) lands
- * about 65 on. Here the player's water bomb lands this far down the course
+ * x 370). The exercise uses the item race's fixed range down the course
  * from where it is thrown, as far off the centre line as the kart, and traps
  * what stands within its Set size (10): only a throw from the red band
  * reaches the target [还原].
  */
-const LOB_DISTANCE = 211;
+const LOB_DISTANCE = ITEM_RULES.waterBombForwardDistance;
 
 /** The course centre line at a distance ahead of the kart (Track.sampleRoute), three.js. */
 interface LicenseRouteSample { sampled: boolean; point?: Vec3; direction?: Vec3 }
@@ -374,7 +373,13 @@ export class LicenseItemRace {
       catalog: this.catalog,
       physics: this.physics,
       connection: this.authority,
-      local: { racing: () => this.racing, suspended: () => this.suspended },
+      local: {
+        racing: () => this.racing, suspended: () => this.suspended,
+        ...(ai ? { routePointAhead: (distance: number) => {
+          const sample = this.route?.(distance);
+          return sample?.sampled ? sample.point : undefined;
+        } } : {}),
+      },
       remotes: {
         pose: id => id === ATTACKER ? this.attackerPose() : this.target(id)?.pose,
         racing: id => this.target(id)?.alive === true,

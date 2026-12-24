@@ -224,17 +224,37 @@ test("someone else's banana spins every kart that runs into it", async () => {
   assert.equal(g.physics.itemEffects.applied.length, 0);
 });
 
-test("a water bomb lands ahead and traps anyone but its user in its blast window, teammates too", async () => {
+test("water bombs follow the route at a fixed distance regardless of speed or drift", async () => {
+  for (const [itemId, speed] of [[9, 0], [9, 80], [ItemIdx.snowBomb, 38], [ItemIdx.infectedBomb, 60]] as const) {
+    const f = controllerFixture();
+    await holding(f, [itemId, -1]);
+    f.physics.body.linearVelocity = { x: speed / 2, y: 10, z: speed };
+    press(f, 1000);
+    assert.deepEqual(f.connection.of("use")[0]!.point, { x: 0, y: -212, z: 0 });
+    await settle();
+  }
+});
+
+test("a water bomb can catch a thrower who reaches the blast in time", async () => {
   const f = controllerFixture({ teamRace: true });
+  f.state.route = { x: 0, y: 0, z: 30 };
   await holding(f, [9, -1]);
   press(f, 1000);
   assert.deepEqual(f.connection.of("use")[0]!.point, threeToClient({ x: 0, y: 0, z: 30 }));
   await settle();
-  // My own bomb never traps me.
   f.physics.body.position = { x: 0, y: 0, z: 30 };
-  at(f, 2500);
+  at(f, 1999);
   assert.equal(f.connection.of("hit").length, 0);
-  // An opponent's bomb does, with the blue shield after the bubble.
+  at(f, 2000);
+  assert.deepEqual(f.connection.of("hit"), [{ useId: 101, itemId: 9, result: "hit" }]);
+  at(f, 2500);
+  assert.equal(f.connection.of("hit").length, 1);
+});
+
+test("a water bomb catches opponents and teammates and gives immunity after escape", () => {
+  const f = controllerFixture({ teamRace: true });
+  serve(f);
+  f.physics.body.position = { x: 0, y: 0, z: 30 };
   used(f, { useId: 21, itemId: ItemIdx.waterBomb, playerId: RIVAL, startAt: server(2500),
     point: threeToClient({ x: 0, y: 0, z: 35 }) });
   at(f, 3400);
@@ -290,7 +310,19 @@ test("rockets aim at the nearest opponent ahead, lock on and fire on release", a
   assert.deepEqual(f.connection.of("use").at(-1), { itemId: 7 });
 });
 
-test("aiming skips teammates, keeps its target, moves on after losing it and drops on cancel", async () => {
+test("magnets can lock onto a teammate while offensive missiles skip them", async () => {
+  for (const itemId of [5, 103, 7]) {
+    const f = controllerFixture({ teamRace: true });
+    await holding(f, [itemId, -1]);
+    f.poses.set(MATE, pose({ x: 0, y: 0, z: 34 }));
+    f.poses.set(RIVAL, pose({ x: 0, y: 0, z: 80 }));
+    press(f, 1000);
+    release(f, 1000 + ITEM_RACE_TUNING.aimLockMs);
+    assert.equal(f.connection.of("use")[0]!.targetId, itemId === 7 ? RIVAL : MATE);
+  }
+});
+
+test("rocket aiming skips teammates, keeps its target, moves on after losing it and drops on cancel", async () => {
   const f = controllerFixture({ teamRace: true });
   await holding(f, [7, -1]);
   f.poses.set(MATE, pose({ x: 0, y: 0, z: 10 }));
@@ -313,6 +345,74 @@ test("aiming skips teammates, keeps its target, moves on after losing it and dro
   assert.equal(f.controller.aim, undefined);
   release(f, 1800);
   assert.equal(f.connection.of("use").length, 0);
+});
+
+test("five releases before the replies consume one launcher, then reveal the next item", async () => {
+  const f = controllerFixture();
+  let left = 5;
+  f.connection.reply = ({ action, fields }) => {
+    if (action === "cube") return { action: "grant", cubeId: 1, itemId: 15, slots: [15, 6], slotRounds: [5, 0] };
+    if (fields.itemId !== 15) throw new Error("launcher lost");
+    left--;
+    return { type: "item", action: "used", playerId: SELF, useId: 5 - left, itemId: 15, targets: [RIVAL],
+      startAt: server(f.state.now), etaMs: 300,
+      ...(left ? { slots: [15, 6], slotRounds: [left, 0] } : { slots: [6, -1] }) };
+  };
+  f.controller.cube(1);
+  await settle();
+  f.poses.set(RIVAL, pose({ x: 0, y: 0, z: 20 }));
+  for (let shot = 1; shot <= 5; shot++) {
+    press(f, shot * 500);
+    release(f, shot * 500 + 400);
+    const hud = f.controller.hudState(f.state.now);
+    assert.deepEqual(hud.slots, shot < 5 ? [15, 6] : [6, -1]);
+    assert.deepEqual(hud.slotRounds, shot < 5 ? [5 - shot, 0] : undefined);
+  }
+  assert.deepEqual(f.connection.of("use"), Array(5).fill({ itemId: 15, targetId: RIVAL }));
+  await settle();
+  assert.equal(f.controller.slots.pending.length, 0);
+  assert.deepEqual(f.controller.slots.slots, [6, -1]);
+});
+
+test("releasing exactly at lock time aims even if no frame ran at the threshold", async () => {
+  const f = controllerFixture();
+  await holding(f, [7, -1]);
+  f.poses.set(RIVAL, pose({ x: 0, y: 0, z: 30 }));
+  press(f, 1000);
+  at(f, 1000 + ITEM_RACE_TUNING.aimLockMs - 1);
+  release(f, 1000 + ITEM_RACE_TUNING.aimLockMs);
+  assert.equal(f.connection.of("use")[0]!.targetId, RIVAL);
+});
+
+test("aim grace retains existing locks only on eligible racers and freezes partial progress", async () => {
+  for (const lost of ["bend", "hidden", "left", "partial"]) {
+    const f = controllerFixture();
+    await holding(f, [7, -1]);
+    f.poses.set(RIVAL, pose({ x: 0, y: 0, z: 30 }));
+    press(f, 1000);
+    if (lost !== "partial") at(f, 1400);
+    if (lost === "left") f.poses.delete(RIVAL);
+    else if (lost === "hidden") f.controller.invisible.set(RIVAL, { from: 1400, until: 5000 });
+    else f.poses.set(RIVAL, pose({ x: 80, y: 0, z: 1 }));
+    if (lost === "partial") {
+      at(f, 1250);
+      at(f, 1450);
+      f.controller.aimScreen = { x: 800, y: 450 };
+      assert.equal(f.controller.hudState(1450).aim?.progress, 250 / ITEM_RACE_TUNING.aimLockMs);
+    }
+    release(f, 1500);
+    assert.equal(f.connection.of("use")[0]!.targetId, lost === "bend" ? RIVAL : undefined, lost);
+  }
+});
+
+test("a missed gold magnet does not give a free shield", async () => {
+  const f = controllerFixture();
+  await holding(f, [103, -1]);
+  press(f, 1000);
+  release(f, 1500);
+  await settle();
+  assert.equal(f.controller.shieldUntil, 0);
+  assert.equal(f.physics.itemEffects.applied.length, 0);
 });
 
 test("a magnet locked on an opponent pulls the kart toward it", async () => {
@@ -357,6 +457,54 @@ test("a rocket at me warns until it arrives, then launches the kart once", async
   used(f, { useId: 6, itemId: ItemIdx.waterFly, targets: [SELF], startAt: server(3000), etaMs: 900 });
   at(f, 3100);
   assert.equal(f.controller.hudState(3100).warning, "waterfly");
+});
+
+test("two shields intercept a water blast and lightning independently before the next missile lands", async () => {
+  const f = controllerFixture();
+  await holding(f, [10, 10]);
+  used(f, { useId: 1, itemId: ItemIdx.thunderbolt, targets: [SELF], startAt: server(1000) });
+  press(f, 1200);
+  press(f, 1500);
+  await settle();
+  used(f, { useId: 2, itemId: ItemIdx.waterBomb, startAt: server(1500),
+    point: threeToClient({ x: 0, y: 0, z: 0 }) });
+  at(f, 2500);
+  assert.equal(f.controller.shieldUntil, 3500);
+  at(f, 3100);
+  assert.equal(f.controller.shieldUntil, 0);
+  used(f, { useId: 3, itemId: ItemIdx.rocket, targets: [SELF], startAt: server(3100), etaMs: 300 });
+  at(f, 3400);
+  assert.deepEqual(f.connection.of("hit"), [
+    { useId: 2, itemId: 9, result: "blocked", by: "shield" },
+    { useId: 1, itemId: 111, result: "blocked", by: "shield" },
+    { useId: 3, itemId: 7, result: "hit" },
+  ]);
+});
+
+test("siren contact does not consume a shield and is checked again after expiry", async () => {
+  const f = controllerFixture();
+  await holding(f, [10, -1]);
+  f.poses.set(RIVAL, pose({ x: 0, y: 0, z: 1 }));
+  press(f, 1000);
+  used(f, { useId: 1, itemId: ItemIdx.siren, targets: [RIVAL], startAt: server(1000) });
+  at(f, 1600);
+  assert.equal(f.connection.of("hit").length, 0);
+  assert.equal(f.controller.shieldUntil, 3000);
+  at(f, 3000);
+  assert.deepEqual(f.connection.of("hit"), [{ useId: 1, itemId: 24, result: "hit" }]);
+});
+
+test("a second gold shield cannot interrupt or shorten a running protect shield", async () => {
+  const f = controllerFixture();
+  await holding(f, [81, 36]);
+  press(f, 0);
+  press(f, 800);
+  await settle();
+  for (const t of [900, 4200, 4500]) {
+    used(f, { useId: t, itemId: ItemIdx.rocket, targets: [SELF], startAt: server(t - 300), etaMs: 300 });
+    at(f, t);
+  }
+  assert.deepEqual(f.connection.of("hit").map(h => h.result), ["blocked", "blocked", "hit"]);
 });
 
 test("shield, angel, EMP and escape immunity block the hits they cover", async () => {
@@ -420,7 +568,7 @@ test("devil, thunderbolt and UFO land on the Appendix B timeline", () => {
   at(f, 2500);
   assert.deepEqual(kinds(), [["reverse", 3000], ["slow", 3000]]);
   at(f, 3100);
-  assert.deepEqual(kinds(), [["reverse", 3000], ["slow", 3000], ["shrink", 1500]]);
+  assert.deepEqual(kinds(), [["reverse", 3000], ["slow", 3000], ["hold", 1500]]);
 });
 
 test("a slot lock blocks every item but the angel for its window", async () => {
@@ -515,7 +663,8 @@ test("the targeted leader places the barricade ahead on its route and can run in
   at(f, 1999);
   assert.deepEqual(f.connection.of("place"), []);
   at(f, 2000);
-  assert.deepEqual(f.connection.of("place"), [{ useId: 9, point: threeToClient({ x: 2, y: 1, z: 70 }) }]);
+  assert.deepEqual(f.connection.of("place"), [{ useId: 9, point: threeToClient({ x: 2, y: 1, z: 70 }),
+    axis: { x: 1, y: 0, z: 0 } }]);
   const placed = f.presenter.of("placed")[0]![0] as Record<string, unknown>;
   assert.deepEqual(placed.point, { x: 2, y: 1, z: 70 });
   assert.equal(placed.startMs, 1000);
@@ -535,7 +684,7 @@ test("the targeted leader places the barricade ahead on its route and can run in
   assert.deepEqual(g.connection.of("place")[0]!.point, threeToClient({ x: 0, y: 0, z: 70 }));
 });
 
-test("other opponents meet a placed barricade; the user's teammates do not", () => {
+test("a placed barricade is a shared obstacle even for the user's team", () => {
   const f = controllerFixture({ teamRace: true });
   serve(f);
   at(f, 1000);
@@ -553,7 +702,70 @@ test("other opponents meet a placed barricade; the user's teammates do not", () 
   g.connection.emit({ action: "placed", useId: 9, itemId: 113, playerId: MATE,
     point: threeToClient({ x: 0, y: 0, z: 0 }) });
   at(g, 3000);
-  assert.equal(g.connection.of("hit").length, 0);
+  assert.deepEqual(g.connection.of("hit"), [{ useId: 9, itemId: 113, result: "hit" }]);
+});
+
+test("mine rows send the centre once, including for a pair of water mines", async () => {
+  for (const itemId of [17, 37]) {
+    const f = controllerFixture();
+    await holding(f, [itemId, 6]);
+    press(f, 1000);
+    assert.deepEqual(f.connection.of("use"), [{ itemId, point: { x: 0, y: 4, z: 0 }, axis: { x: 1, y: 0, z: 0 } }]);
+    await settle();
+    assert.deepEqual(f.controller.slots.slots, [6, -1]);
+  }
+});
+
+test("the leader receives both side barriers from its single place reply even around a bend", async () => {
+  const f = controllerFixture({ teamRace: true });
+  const center = { x: 40, y: 2, z: 25 };
+  f.state.route = center;
+  f.controller.options.local.routeAxisAhead = () => ({ x: 0, y: 0, z: -1 });
+  const sides = [10, -10].map((d, i) => ({ useId: 10 + i, point: threeToClient({ ...center, z: center.z + d }) }));
+  f.connection.reply = ({ action }) => action === "place" ? { objects: sides } : { removed: true };
+  used(f, { useId: 9, playerId: MATE, itemId: ItemIdx.barricade, targets: [SELF], startAt: server(0) });
+  at(f, 1000);
+  await settle();
+  assert.equal(f.connection.of("place").length, 1);
+  assert.deepEqual(f.connection.of("place")[0]!.axis, { x: 0, y: 1, z: 0 });
+  assert.deepEqual([...f.controller.areas.keys()], [9, 10, 11]);
+  assert.equal(f.presenter.of("used").length, 3);
+  const peer = controllerFixture({ teamRace: true });
+  serve(peer);
+  used(peer, { useId: 9, playerId: MATE, itemId: ItemIdx.barricade, targets: [OTHER], startAt: server(0) });
+  peer.connection.emit({ action: "placed", useId: 9, playerId: MATE, itemId: ItemIdx.barricade,
+    point: threeToClient(center), objects: sides });
+  for (const view of [f, peer]) {
+    for (const [event] of [...view.presenter.of("placed"), ...view.presenter.of("used").slice(1)])
+      assert.deepEqual((event as { facing: unknown }).facing, { x: 1, y: 0, z: 0 });
+  }
+  f.connection.emit({ action: "hit", playerId: OTHER, useId: 9, itemId: 113, result: "hit", removed: true });
+  f.physics.body.position = { ...center };
+  at(f, 1500);
+  assert.equal(f.connection.of("hit").length, 0);
+  f.physics.body.position = { ...center, z: 35 };
+  at(f, 1800);
+  assert.deepEqual(f.connection.of("hit"), [{ useId: 10, itemId: 113, result: "hit" }]);
+  await settle();
+  assert.deepEqual([...f.controller.areas.keys()], [11]);
+});
+
+test("a remote mine row spends just the triggered mine and never repeats the cast", () => {
+  const f = controllerFixture();
+  serve(f);
+  const atX = (x: number) => threeToClient({ x, y: 0, z: 0 });
+  const event = { action: "used", useId: 9, itemId: ItemIdx.mine, playerId: RIVAL, targets: [],
+    startAt: server(0), etaMs: 0, point: atX(0),
+    objects: [{ useId: 10, point: atX(-5) }, { useId: 11, point: atX(5) }] };
+  f.connection.emit(event);
+  f.connection.emit(event);
+  f.physics.body.position.x = 5;
+  at(f, 499);
+  assert.equal(f.connection.of("hit").length, 0);
+  at(f, 500);
+  assert.deepEqual(f.connection.of("hit"), [{ useId: 11, itemId: 17, result: "hit" }]);
+  assert.deepEqual([...f.controller.areas.keys()], [9, 10]);
+  assert.equal(f.presenter.of("used").length, 3);
 });
 
 test("my time bomb counts down, explodes where I am and traps me too", async () => {
@@ -1041,6 +1253,27 @@ test("two time bombs used close together both explode where I am", async () => {
   hs.reject = undefined;
   at(h, 4000);
   assert.deepEqual(h.connection.of("place").map(place => place.useId), [101]);
+});
+
+test("a moving kart can only touch the water column while it exists, even on a slow frame", () => {
+  function cross(startMs: number, from: number, endMs: number, to: number) {
+    const f = controllerFixture();
+    serve(f);
+    at(f, 0);
+    used(f, { itemId: ItemIdx.waterBomb, useId: 1, startAt: server(0),
+      point: threeToClient({ x: 0, y: 0, z: 100 }) });
+    f.physics.body.position.z = from;
+    at(f, startMs);
+    f.physics.body.position.z = to;
+    at(f, endMs);
+    return f.physics.itemEffects.applied;
+  }
+  // Radius 10 at z=100, active from 1 to 2 seconds.
+  assert.equal(cross(500, 70, 1100, 130).length, 0, "gone by detonation");
+  assert.equal(cross(500, 50, 1200, 120)[0]!.options.elapsedMs, 200, "already inside when it bursts");
+  assert.equal(cross(1800, 80, 2200, 120)[0]!.options.elapsedMs, 300, "crossed before it dissipated");
+  assert.equal(cross(1800, 60, 2300, 110).length, 0, "entered too late");
+  assert.equal(cross(1100, 80, 1116, 130).length, 0, "warped past it");
 });
 
 test("a fast kart or a long frame cannot step over a banana", () => {

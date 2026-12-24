@@ -76,7 +76,7 @@ import {
   RECORDER_SNIPPET, recordedRace, RouteWalker, shotsOf, slotOffset, threeToClient,
 } from "./lib/item-bot-lib.mjs";
 import {
-  browserAccepts, browserEventValidation, ITEM, ITEM_NAMES, ITEM_RULES, ItemChannel, kartSample, loadItemData,
+  browserAccepts, browserEventValidation, ITEM, ITEM_NAMES, ITEM_RULES, ItemChannel, itemLife, kartSample, loadItemData,
   MotionPump, othersMask, repoRoot, ServerClock, slotOf, wireVector,
 } from "./lib/item-race.mjs";
 
@@ -127,7 +127,7 @@ if (!existsSync(rewriteModules)) {
 const { tsImport } = await import(rewriteModules);
 const load = specifier => tsImport(resolve(repoRoot, specifier), import.meta.url);
 const [{ parseServerEvent }, { isValidRoomSnapshot }, { isValidItemRequest }, payload, { buildTrackCourseGraph },
-  { projectSectionDistance }] = await Promise.all([
+  { projectSectionDistance, sampleRoute }] = await Promise.all([
   load("client/src/multiplayer/server-events.ts"),
   load("client/src/multiplayer/room-validation.ts"),
   load("client/src/multiplayer/protocol.ts"),
@@ -304,6 +304,13 @@ function speedFactor(race, now) {
 function routeSource(race, walker) {
   let lastAt;
   return {
+    ahead(distance) {
+      try {
+        const sample = sampleRoute(walker.route.sections,
+          { section: walker.section, localDistance: walker.local }, distance);
+        if (sample.sampled) return sample;
+      } catch { /* open course: project forward */ }
+    },
     sample(now) {
       let speed = 0;
       if (race.startAt !== undefined && now > race.startAt && !walker.finished) {
@@ -392,12 +399,12 @@ function motionSample(race, now) {
 /* ---------- items ---------- */
 
 /** The racer to aim at: --target (nickname or playerId), else the first opponent. */
-function aimTarget(race) {
+function aimTarget(race, idx) {
   const roster = race.room.race.roster.filter(member => member.playerId !== state.playerId &&
-    (race.team === null || member.team !== race.team));
+    (race.team === null || member.team !== race.team || (idx === ITEM.magnet && options.target)));
   if (options.target) {
     const target = roster.find(member => member.playerId === options.target || member.name === options.target);
-    if (!target) log(`--target ${options.target} is not an opponent in this race; firing without a lock`);
+    if (!target) log(`--target ${options.target} is not an eligible target in this race, firing without a lock`);
     return target?.playerId;
   }
   return roster[0]?.playerId;
@@ -431,7 +438,7 @@ async function reportHit(race, used, shot) {
   }
 }
 
-/** Water bombs can hit teammates, while clouds and barricades spare them. */
+/** Water bombs and barricades affect all racers. Clouds only affect opponents. */
 function canBeHitBy(race, idx, userId) {
   const hit = ITEM_RULES[idx]?.hit;
   if (hit === "others" || hit === "opponents") {
@@ -461,6 +468,26 @@ function checkAreas(race, now) {
   }
 }
 
+function addPlacement(race, used, event) {
+  addArea(race, used, clientToThree(event.point));
+  for (const o of event.objects ?? []) addArea(race, { ...used, useId: o.useId }, clientToThree(o.point));
+}
+
+function placeBarricade(race, event) {
+  at(race, event.startAt + itemLife(itemData, ITEM.barricade, "StateUse"), async () => {
+    const sample = race.source.ahead?.(70);
+    const pose = race.pose ?? { position: { x: 0, y: 0, z: 0 }, forward: { x: 0, y: 0, z: -1 } };
+    const point = sample?.point ?? itemPoint(ITEM.barricade, pose);
+    const forward = sample?.direction ?? pose.forward;
+    const axis = { x: forward.z, y: 0, z: -forward.x };
+    const reply = await race.items.send("place", { useId: event.useId,
+      point: threeToClient(point), axis: threeToClient(axis) });
+    if (reply.type === "error") return log(`barricade place refused: ${reply.code}`);
+    info(`placed ${nameOf(event.playerId)}'s barricade 70 m ahead`);
+    addPlacement(race, event, reply);
+  });
+}
+
 /** Another racer's item event of this race. */
 function onItemEvent(race, event) {
   switch (event.action) {
@@ -476,27 +503,14 @@ function onItemEvent(race, event) {
           at(race, event.startAt + hitDelayMs(itemData, event) + delayMs, () => reportHit(race, event, shot));
         }
       }
-      if (event.itemId === ITEM.barricade && event.targets[0] === state.playerId) {
-        // The targeted leader works out where the barricade lands.
-        at(race, event.startAt + 200, async () => {
-          const point = itemPoint(ITEM.barricade, race.pose ?? { position: { x: 0, y: 0, z: 0 },
-            forward: { x: 0, y: 0, z: -1 } }, options.speed);
-          const reply = await race.items.send("place", { useId: event.useId, point: threeToClient(point) });
-          if (reply.type === "error") {
-            log(`barricade place refused: ${reply.code}`);
-            return;
-          }
-          info(`placed ${nameOf(event.playerId)}'s barricade 70 m ahead`);
-          addArea(race, event, clientToThree(reply.point));
-        });
-      }
+      if (event.itemId === ITEM.barricade && event.targets[0] === state.playerId) placeBarricade(race, event);
       if (event.point) addArea(race, event, clientToThree(event.point));
       return;
     }
     case "placed": {
       const used = race.uses.get(event.useId);
       info(`${nameOf(event.playerId)}'s ${itemName(event.itemId)} placed`);
-      if (used) addArea(race, used, clientToThree(event.point));
+      if (used) addPlacement(race, used, event);
       return;
     }
     case "hit": {
@@ -585,10 +599,13 @@ async function useItem(race, idx) {
   const pose = race.pose ?? { position: { x: 0, y: 0, z: 0 }, forward: { x: 0, y: 0, z: -1 } };
   const fields = { itemId: idx };
   if (rule.target === "aimed") {
-    const target = aimTarget(race);
+    const target = aimTarget(race, idx);
     if (target) fields.targetId = target;
   }
-  if (rule.point) fields.point = threeToClient(itemPoint(idx, pose, options.speed));
+  if (rule.point) {
+    const landing = idx === ITEM.waterBomb ? race.source.ahead?.(211)?.point : undefined;
+    fields.point = threeToClient(landing ?? itemPoint(idx, pose));
+  }
   const until = race.clock.now() + 5000;
   for (;;) {
     const reply = await race.items.send("use", fields);
@@ -596,6 +613,8 @@ async function useItem(race, idx) {
       log(`used ${itemName(idx)}` + (reply.targets.length ? ` → ${reply.targets.map(nameOf).join(", ")}` : "") +
         (reply.etaMs ? ` (eta ${reply.etaMs} ms)` : ""));
       race.uses.set(reply.useId, reply);
+      if (idx === ITEM.barricade && reply.targets[0] === state.playerId) placeBarricade(race, reply);
+      if (idx === ITEM.waterBomb) addPlacement(race, reply, reply);
       if (idx === ITEM.timeBomb) {
         // The user reports where its time bomb explodes, where it is then.
         at(race, reply.startAt + 3000, async () => {

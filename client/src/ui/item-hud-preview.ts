@@ -20,6 +20,7 @@ import { ClientUpdate, UPDATE_TABLES } from "../codecs/client-update";
 import { Rho5Reader } from "../codecs/rho5";
 import { T, d5, dn, dt, j2, l5, lt, p2, s2, y9 } from "../generated/formats.js";
 import { Iw, Rw, Sw, U1, fn } from "../generated/library.js";
+import { ROCKET5_IDX, ROCKET5_ROUNDS } from "../item/item-race-slots";
 import type { Rho5ArchiveIndex, RhoArchiveIndex } from "../resources/archive-index";
 import type { ArchiveSource } from "../resources/container-store";
 import { giantControllerDuration } from "./giant-boost-hud-model";
@@ -273,6 +274,11 @@ async function main(): Promise<void> {
   });
   add("迅开局道具", 1500, (state, _t, from) => { state.startItemFlash = from; state.slots = [8, -1, -1]; });
   add("特殊加速器图标", 4000, state => { state.slots = [31, 6, -1]; state.slotIcons = [241]; });
+  add("五发导弹", ROCKET5_ROUNDS * 1000, (state, t, from) => {
+    const shots = ROCKET5_ROUNDS - Math.floor((t - from) / 1000);
+    state.slots = [ROCKET5_IDX, ROCKET5_IDX, 9].slice(0, capacity);
+    state.slotRounds = [shots, 2, 0].slice(0, capacity);
+  });
 
   const frame = (now: number) => {
     if (!paused) clock += now - last;

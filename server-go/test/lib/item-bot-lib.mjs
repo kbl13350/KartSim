@@ -440,7 +440,7 @@ export function hitReport(idx, defend) {
 /**
  * How a hit holds up the route-driving bot: for `ms` it drives at
  * `factor` of its speed (spins, traps, launches and barriers stop it; the
- * UFO slows it to 40 %, the thunderbolt to 50 %; ITEM_MODE.md appendix B).
+ * UFO slows it to 40 %, lightning stops it; ITEM_MODE.md appendix B).
  * The devil, cloud and slot lock do not change its driving.
  */
 export function hitEffect(data, idx) {
@@ -453,7 +453,7 @@ export function hitEffect(data, idx) {
     case ITEM.waterMine: return { ms: affect(ITEM.waterBomb), factor: 0 };
     case ITEM.barricade: return { ms: itemLife(data, ITEM.barricade, "StateAffect"), factor: 0 };
     case ITEM.ufo: return { ms: affect(), factor: 0.4 };
-    case ITEM.thunderbolt: return { ms: affect(), factor: 0.5 };
+    case ITEM.thunderbolt: return { ms: affect(), factor: 0 };
     default: return undefined;
   }
 }
@@ -469,8 +469,9 @@ export const AREA_ITEMS = Object.freeze({
     until: data => itemLife(data, ITEM.waterBomb, "Use") + itemLife(data, ITEM.waterBomb, "Set") },
   [ITEM.timeBomb]: { radius: 15, from: data => itemLife(data, ITEM.timeBomb, "Use"),
     until: data => itemLife(data, ITEM.timeBomb, "Use") + itemLife(data, ITEM.timeBomb, "Set") },
-  [ITEM.barricade]: { radius: 4.3, from: data => itemLife(data, ITEM.barricade, "StateUse"),
-    until: data => itemLife(data, ITEM.barricade, "StateUse") + itemLife(data, ITEM.barricade, "StateActive") },
+  [ITEM.barricade]: { radius: 4.3, from: data => itemLife(data, ITEM.barricade, "StateUse") +
+    itemLife(data, ITEM.barricade, "StateSet"),
+    until: data => AREA_ITEMS[ITEM.barricade].from(data) + itemLife(data, ITEM.barricade, "StateActive") },
 });
 
 /**
@@ -486,14 +487,14 @@ export const distanceBetween = (a, b) => lengthOf(sub(a, b));
 /**
  * The point an item is thrown to or dropped at from a pose (three.js
  * coordinates; convert with threeToClient before sending): a banana 4 m behind the kart, a water bomb
- * where the kart will be in 1 s plus 20 m ahead, a barricade 70 m ahead of
+ * 211 m ahead along the course, a barricade 70 m ahead of
  * its target, a time bomb where the kart is (ITEM_MODE.md appendix B).
  */
-export function itemPoint(idx, pose, speed) {
+export function itemPoint(idx, pose) {
   const ahead = meters => add(pose.position, scale(pose.forward, meters));
   switch (idx) {
     case ITEM.banana: return ahead(-4);
-    case ITEM.waterBomb: return ahead(speed * 1 + 20);
+    case ITEM.waterBomb: return ahead(211);
     case ITEM.barricade: return ahead(70);
     default: return { ...pose.position };
   }

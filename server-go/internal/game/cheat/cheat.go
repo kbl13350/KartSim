@@ -56,6 +56,12 @@ const (
 	ItemEscape = "escape" // a trapped racer's early escape
 )
 
+// ItemObject is an independently breakable part of a row, created by the server.
+type ItemObject struct {
+	UseID int        `json:"useId"`
+	Point [3]float64 `json:"point"`
+}
+
 // ItemEvent is an item race event: what the node accepted, and the hit and
 // escape reports also when it refused them (Error is the refusal's code).
 // PlayerID is the racer who sent it: the user of a use or place, the victim
@@ -63,21 +69,22 @@ const (
 // coordinates (z up). States are the item's state lifetimes (ms) from the
 // item data.
 type ItemEvent struct {
-	Kind     string      `json:"kind"`
-	PlayerID string      `json:"playerId"`
-	UseID    int         `json:"useId"`
-	ItemID   int         `json:"itemId"`
-	At       int64       `json:"at"`
-	Targets  []string    `json:"targets,omitempty"`
-	StartAt  int64       `json:"startAt,omitempty"`
-	EtaMs    int         `json:"etaMs,omitempty"`
-	Count    int         `json:"count,omitempty"`
-	Point    *[3]float64 `json:"point,omitempty"`
-	Result   string      `json:"result,omitempty"`
-	By       string      `json:"by,omitempty"`
-	Variant  string      `json:"variant,omitempty"`
-	Shot     int         `json:"shot,omitempty"`
-	HazardID int         `json:"hazardId,omitempty"`
+	Kind     string       `json:"kind"`
+	PlayerID string       `json:"playerId"`
+	UseID    int          `json:"useId"`
+	ItemID   int          `json:"itemId"`
+	At       int64        `json:"at"`
+	Targets  []string     `json:"targets,omitempty"`
+	StartAt  int64        `json:"startAt,omitempty"`
+	EtaMs    int          `json:"etaMs,omitempty"`
+	Count    int          `json:"count,omitempty"`
+	Point    *[3]float64  `json:"point,omitempty"`
+	Objects  []ItemObject `json:"objects,omitempty"`
+	Result   string       `json:"result,omitempty"`
+	By       string       `json:"by,omitempty"`
+	Variant  string       `json:"variant,omitempty"`
+	Shot     int          `json:"shot,omitempty"`
+	HazardID int          `json:"hazardId,omitempty"`
 	// Repeat: a report the node had recorded already (it answers the first
 	// one again).
 	Repeat bool           `json:"repeat,omitempty"`

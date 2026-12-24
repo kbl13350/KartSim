@@ -252,7 +252,7 @@ func TestPhase3Data(t *testing.T) {
 
 // A shield blocks exactly the items whose variant has a Shield, StateShield
 // or RocketShield state, but the UFO (bonusStageProperty@tw.xml:53).
-func TestShieldBlocksFollowTheItemStates(t *testing.T) {
+func TestShieldBlocksIncludingGenericDefence(t *testing.T) {
 	d := defaultData(t)
 	for idx, rule := range rules {
 		if rule.hit == hitNone {
@@ -262,9 +262,10 @@ func TestShieldBlocksFollowTheItemStates(t *testing.T) {
 		_, s1 := item.States["Shield"]
 		_, s2 := item.States["StateShield"]
 		_, s3 := item.States["RocketShield"]
-		want := (s1 || s2 || s3) && idx != UFO
+		generic := idx == Thunderbolt || slices.Contains(waterBombFamily, idx)
+		want := generic || ((s1 || s2 || s3) && idx != UFO)
 		if got := slices.Contains(rule.blocks, ByShield); got != want {
-			t.Errorf("%s: shield blocks %v, its states say %v", item.Name, got, want)
+			t.Errorf("%s: shield blocks %v, want %v", item.Name, got, want)
 		}
 	}
 }
@@ -464,6 +465,9 @@ func TestEquipmentDefences(t *testing.T) {
 	if err := blocked(Rocket, useIDWhere(t, r, "v", RollRocket, below(20)), ByPet); err != nil {
 		t.Fatalf("pet rocket under 20: %v", err)
 	}
+	for _, idx := range goldRocketFamily {
+		wantErr(t, blocked(idx, useIDWhere(t, r, "v", RollRocket, below(20)), ByPet), ErrInvalidBy)
+	}
 	if err := blocked(GoldRocket, useIDWhere(t, r, "v", RollRocket, func(roll int) bool { return roll >= 20 && roll < 40 }), ByKart); err != nil {
 		t.Fatalf("kart rocket under 40 (gold rocket): %v", err)
 	}
@@ -582,13 +586,18 @@ func TestHitVariants(t *testing.T) {
 	}
 	_, err = report(r, GoldRocket, id+1000, VariantBalloon, "", ResultHit)
 	wantErr(t, err, ErrInvalidVariant)
-	// waterAngel leaves water traps at once.
+	// Only ordinary water items support the kart's automatic quick escape.
 	r = member(Equipment{Kart: 64})
-	if _, err := report(r, SnowBomb, 0, VariantQuick, "", ResultHit); err != nil {
-		t.Fatal(err)
+	for _, item := range []int{WaterBomb, WaterFly, WaterMine, CokeBomb, RollingBomb, RollingCokeBomb} {
+		if _, err := report(r, item, 0, VariantQuick, "", ResultHit); err != nil {
+			t.Fatalf("quick item %d: %v", item, err)
+		}
 	}
-	_, err = report(r, Rocket, 0, VariantQuick, "", ResultHit)
-	wantErr(t, err, ErrInvalidVariant)
+	for _, item := range []int{Rocket, SnowBomb, SnowWaterFly, TimeBomb, TimeSnowBomb, TimeCokeBomb, InfectedBomb,
+		InfectedWaterFly, WaterbombFly, PumpkinBomb, TimeInfectedBomb, RollingInfectedBomb, PrisonBomb} {
+		_, err = report(r, item, 0, VariantQuick, "", ResultHit)
+		wantErr(t, err, ErrInvalidVariant)
+	}
 	// The milder missile hit has no condition, but needs an AffectSmall state.
 	if _, err := report(member(Equipment{}), TigerRocket, 0, VariantSmall, "", ResultHit); err != nil {
 		t.Fatal(err)
@@ -636,6 +645,33 @@ func TestLucciIsCappedPerRace(t *testing.T) {
 	}
 }
 
+func TestEMPWhileUFOReportIsInFlight(t *testing.T) {
+	for _, delta := range []int64{-500, -100, 200} {
+		r := teamRace(t, &picks{})
+		standings := order("a1", "b1", "a2", "b2")
+		ufo := useAs(t, r, "b1", UFO, 0, "", standings)
+		landed := ufo.StartAt + 1500
+		pulse := func(at int64) []string {
+			t.Helper()
+			give(r, "a2", EMP)
+			result, err := r.UseItem(UseRequest{PlayerID: "a2", ItemID: EMP, Now: at, Standings: standings})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result.Use.Targets
+		}
+		if got := pulse(landed + delta); !slices.Equal(got, []string{"a1"}) {
+			t.Fatalf("delta %d targets %v", delta, got)
+		}
+		if _, _, err := r.Hit(HitRequest{VictimID: "a1", UseID: ufo.ID, ItemID: UFO, Result: ResultHit, Now: landed + 250}); err != nil {
+			t.Fatal(err)
+		}
+		if got := pulse(landed + 750); len(got) > 0 {
+			t.Fatalf("duplicate cure: %v", got)
+		}
+	}
+}
+
 // The EMP (a counter item, C.1) cures only teammates under a UFO slow when
 // it takes effect; otherwise it does nothing.
 func TestEMPCuresOnlyUFOSlowedTeammates(t *testing.T) {
@@ -654,8 +690,8 @@ func TestEMPCuresOnlyUFOSlowedTeammates(t *testing.T) {
 		}
 		return result.Use.Targets
 	}
-	if targets := emp("a2", landed); len(targets) != 0 {
-		t.Fatalf("EMP before the UFO hit report cured %v", targets)
+	if targets := emp("a2", landed-501); len(targets) != 0 {
+		t.Fatalf("EMP ended before the UFO landed but cured %v", targets)
 	}
 	if _, _, err := r.Hit(HitRequest{VictimID: "a1", UseID: ufo.ID, ItemID: UFO, Result: ResultHit, Now: landed}); err != nil {
 		t.Fatal(err)
@@ -719,6 +755,75 @@ func TestShieldsAngelsAndTheGoldShield(t *testing.T) {
 	}
 }
 
+func TestSlotLockUsesActualShieldWindow(t *testing.T) {
+	for _, tc := range []struct {
+		lockAt, shieldAt int64
+		locked           bool
+	}{
+		{1000, 2500, false}, // exactly 500 ms to raise the shield
+		{1000, 2501, true},  // still warming up at impact
+		{2000, 1000, true},  // expired, although late hit reports are still accepted
+	} {
+		r := soloRace(t, &picks{})
+		standings := order("p2", "p1")
+		use := func(user string, idx int, at int64) {
+			give(r, user, idx)
+			if _, err := r.UseItem(UseRequest{PlayerID: user, ItemID: idx, Now: at, Standings: standings}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if tc.lockAt < tc.shieldAt {
+			use("p1", SlotLock, tc.lockAt)
+			use("p2", GoldShield, tc.shieldAt)
+		} else {
+			use("p2", GoldShield, tc.shieldAt)
+			use("p1", SlotLock, tc.lockAt)
+		}
+		if got := r.Locked("p2", tc.lockAt+2000); got != tc.locked {
+			t.Errorf("lock at %d shield at %d: got locked=%t", tc.lockAt, tc.shieldAt, got)
+		}
+	}
+}
+
+func TestPoisonLockFollowsTheActualBubbleEnd(t *testing.T) {
+	for _, item := range []int{InfectedBomb, PumpkinBomb, TimeInfectedBomb, RollingInfectedBomb} {
+		for _, escapedAt := range []int64{2_200, 3_000, 3_500, 4_100} {
+			r := equippedRace(t, TableIndividual, &picks{}, "forest_I01", Member{ID: "u"}, Member{ID: "v"})
+			bomb := useAs(t, r, "u", item, 0, "", order("v", "u"))
+			if _, _, err := r.Hit(HitRequest{VictimID: "v", UseID: bomb.ID, ItemID: item,
+				Result: ResultHit, Now: 2_000}); err != nil {
+				t.Fatal(err)
+			}
+			if _, fresh, err := r.Escape("v", bomb.ID, 0, escapedAt); err != nil || !fresh {
+				t.Fatalf("item %d escape: %v", item, err)
+			}
+			until := min(max(escapedAt, 3_000), 4_000) + 5_000
+			if !r.Locked("v", until-1) || r.Locked("v", until) {
+				t.Fatalf("item %d: escape at %d should release key lock at %d", item, escapedAt, until)
+			}
+		}
+	}
+}
+
+func TestTalismanEscapeKeepsSimultaneousPoisonLock(t *testing.T) {
+	standings := order("v", "u")
+	r := equippedRace(t, TableIndividual, &picks{}, "forest_I01", Member{ID: "u"}, Member{ID: "v"})
+	talisman := useAs(t, r, "u", Talisman, 0, "", standings)
+	poison := useAs(t, r, "u", InfectedBomb, 0, "", standings)
+	for _, use := range []*Use{talisman, poison} {
+		if _, _, err := r.Hit(HitRequest{VictimID: "v", UseID: use.ID, ItemID: use.ItemID,
+			Result: ResultHit, Now: 2_000}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, fresh, err := r.Escape("v", talisman.ID, 0, 3_000); err != nil || !fresh {
+		t.Fatalf("escape: %v", err)
+	}
+	if !r.Locked("v", 8_999) || r.Locked("v", 9_000) {
+		t.Fatal("an unrelated poison lock ended with the talisman")
+	}
+}
+
 func TestHitLocks(t *testing.T) {
 	standings := order("v", "u")
 	r := equippedRace(t, TableIndividual, &picks{}, "forest_I01", Member{ID: "u"}, Member{ID: "v", Equipment: Equipment{Kart: 64}})
@@ -734,10 +839,10 @@ func TestHitLocks(t *testing.T) {
 	if !r.Locked("v", 16_999) || r.Locked("v", 17_000) {
 		t.Fatal("infected bomb lock")
 	}
-	// Left at once (waterAngel): 500 + 5000.
-	lockOf(PumpkinBomb, VariantQuick, 20_000)
-	if !r.Locked("v", 25_499) || r.Locked("v", 25_500) {
-		t.Fatal("quick infected bomb lock")
+	// Pumpkin uses the infected bomb's full lock even on a waterAngel kart.
+	lockOf(PumpkinBomb, "", 20_000)
+	if !r.Locked("v", 26_999) || r.Locked("v", 27_000) {
+		t.Fatal("pumpkin bomb lock")
 	}
 	// 毒性水苍蝇: 1000 + AfterBoost 2000.
 	lockOf(InfectedWaterFly, "", 30_000)
@@ -755,7 +860,8 @@ func TestHitLocks(t *testing.T) {
 	if !r.Locked("v", 41_000) {
 		t.Fatal("talisman lock")
 	}
-	if _, fresh, err := r.Escape("v", talisman.ID, 0, 41_000); err != nil || !fresh || r.Locked("v", 41_000) {
+	if _, fresh, err := r.Escape("v", talisman.ID, 0, 41_000); err != nil || !fresh ||
+		!r.Locked("v", 41_499) || r.Locked("v", 41_500) {
 		t.Fatalf("talisman escape %v %v", fresh, err)
 	}
 	// A blocked report locks nothing.
@@ -876,11 +982,11 @@ func TestChangerCards(t *testing.T) {
 	// Not under a slot lock (the swap still works).
 	r.racers["p2"].slots = NewSlots(2)
 	r.Cube("p2", 1, 0, standings)
-	r.racers["p2"].locks = []window{{0, 10_000}}
+	r.racers["p2"].slotLocks = []window{{0, 10_000}}
 	_, _, _, err = r.Change("p2", 0, standings)
 	wantErr(t, err, ErrLocked)
 	// The caps hold for redraws too.
-	r.racers["p2"].locks = nil
+	r.racers["p2"].slotLocks = nil
 	r.racers["p2"].obtained[Shield] = 0
 	team := equippedRace(t, TableTeam, &picks{values: []int{pickIn(t, TableTeamChanger, GroupMid, Angel)}}, "forest_I06",
 		Member{ID: "a1", Team: 1, Changers: Changers{Item: Infinite}}, Member{ID: "b1", Team: 2})

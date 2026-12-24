@@ -280,6 +280,7 @@ export function itemSlotInput(state: ItemHudState): {
       // One slotTimer: the time bomb is the more urgent countdown.
       countdownMs: bombMs !== undefined && bombMs > 0 ? bombMs : lockMs,
       ...(state.slotIcons ? { icons: state.slotIcons } : {}),
+      ...(state.slotRounds ? { rounds: state.slotRounds } : {}),
     },
     ...(state.reorderProgress !== undefined
       ? { slotReorderProgress: state.reorderProgress } : {}),

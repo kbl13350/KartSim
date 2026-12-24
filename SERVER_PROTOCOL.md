@@ -156,13 +156,17 @@
 | `action` | 字段 | 服务器处理 | 回复（只给发送者） | 广播（房间其他成员） |
 | --- | --- | --- | --- | --- |
 | `cube` | `cubeId` 1–4096（赛道道具箱 `instanceOrdinal`）、`capacity`（浏览器认为的道具槽数，0–255；槽数由服务器按开赛时冻结的车决定——导出数据 `threeSlotKarts` 里的车 3 个、其余含练习车 2 个，这个值只交给反作弊核对）；仅开发测试：`testItemId` | 同一道具箱 10 秒内再次吃到且中间没吃别的箱子：不给（`abusing`）；槽满：不给（`full`）；否则按名次组抽取并经过上述变换，放进第一个空槽。车有 `lucciItemCube` 时（非刷箱）按其概率得 10 金币（推送 `lucci`）。带 `testItemId`（任一道具赛道具，含特殊道具）时不抽取、不变换、直接给该道具（不受每局上限限制，但计入次数），只有游戏节点开了 `KART_ITEM_TEST_GRANTS=true` 才接受，否则 403 `ITEM_TEST_GRANTS_DISABLED`；不是道具赛道具 `INVALID_TESTITEMID`。浏览器从不发送它 | `{"action":"grant","sequence","cubeId","itemId":整数或 null,"iconId"?（特殊加速器图标）,"reason"?:"abusing"\|"full","slots","slotIcons"?,"changers"}` | 无（透视期间给透视方发 `scan`） |
-| `use` | `itemId`（必须等于槽 0）、瞄准类可带 `targetId`、投掷/放置类（香蕉、水炸弹及其变体、地雷类、水雷、废油弹、弹性陷阱）必须带 `point:{x,y,z}`（原版客户端 z 向上坐标，即 three.js 的 `(x, -z, y)`） | 槽 0 不是该道具 `ITEM_NOT_HELD`；被道具锁 `ITEM_LOCKED`（天使除外）；缺 `point` `INVALID_POINT`；瞄准的不是在赛对手 `INVALID_TARGET`。按下表决定 `targets`，分配 `useId`（本局从 1 递增），`startAt` 为服务器当前毫秒，追踪类按名次距离差算 `etaMs`；车有 `useTwoRocket`（导弹 7）或 `useTwoGoldRocket`（黄金导弹类 32/102/107/126）时 `count:2`（两枚，同一目标，第二枚晚 200 ms）；取走槽 0、其余前移，然后按使用者的车掷 `firing2Gain`（得到的道具放进第一个空槽，推送 `slots`，`reason:"gain"`）；磁铁/黄金磁铁的目标按其车掷 `fired2Gain`（被吸也算被击中） | 广播内容加 `sequence`、`slots`、`slotIcons`?、`changers` | `{"action":"used","playerId","useId","itemId","targets":[…],"startAt","etaMs","point"?,"count"?:2}` |
-| `place` | `useId`、`point` | 路障只接受其目标（被锁定的第一名）上报落点，定时水炸弹只接受使用者上报爆点；每个 `useId` 一次，否则 `INVALID_USE` | 广播内容加 `sequence` | `{"action":"placed","useId","itemId","playerId":使用者,"point"}` |
+| `use` | `itemId`（必须等于槽 0）、瞄准类可带 `targetId`、投掷/放置类（香蕉、水炸弹及其变体、地雷类、水雷、废油弹、弹性陷阱）必须带 `point:{x,y,z}`（原版客户端 z 向上坐标，即 three.js 的 `(x, -z, y)`） | 槽 0 不是该道具 `ITEM_NOT_HELD`；被道具锁 `ITEM_LOCKED`（天使除外）；缺 `point` `INVALID_POINT`；无效目标（磁铁可选队友） `INVALID_TARGET`。按下表决定 `targets`，分配 `useId`（本局从 1 递增），`startAt` 为服务器当前毫秒，追踪类按名次距离差算 `etaMs`；车有 `useTwoRocket`（导弹 7）或 `useTwoGoldRocket`（黄金导弹类 32/102/107/126）时 `count:2`（两枚，同一目标，第二枚晚 200 ms）；取走槽 0、其余前移，然后按使用者的车掷 `firing2Gain`（得到的道具放进第一个空槽，推送 `slots`，`reason:"gain"`）；磁铁/黄金磁铁的目标按其车掷 `fired2Gain`（被吸也算被击中） | 广播内容加 `sequence`、`slots`、`slotIcons`?、`changers` | `{"action":"used","playerId","useId","itemId","targets":[…],"startAt","etaMs","point"?,"count"?:2,"objects"?}` |
+| `place` | `useId`、`point`、`axis`? | 路障只接受其目标（被锁定的第一名）上报落点，定时水炸弹只接受使用者上报爆点；每个 `useId` 一次，否则 `INVALID_USE` | 广播内容加 `sequence` | `{"action":"placed","useId","itemId","playerId":使用者,"point","objects"?}` |
 | `hit` | `useId`（赛道预置危险物为 0，另带 `hazardId` 1–4096）、`itemId`、`result:"hit"\|"blocked"`、可选 `by:"shield"\|"angel"\|"escape"\|"kart"\|"pet"\|"eat"`、可选 `variant:"small"\|"headband"\|"bonus"\|"quick"\|"balloon"`、可选 `shot` 0/1（双发导弹的第几枚；赛道危险物不带） | 受害者自报：`useId` 须在 60 秒内且道具相符（`INVALID_USE`）；受害者须是该道具能打到的人（`INVALID_TARGET`，见下）；`shot` 须是这次使用发出的（`INVALID_SHOT`）；`by` 须能挡住该道具（`INVALID_BY`；`hit` 不能带 `by`；`emp` 不再是防御，一律 `INVALID_BY`）；`variant` 须成立（`INVALID_VARIANT`）——装备类的 `by`/`variant` 按受害者冻结的装备与共享掷骰校验（见下文“装备特性”）。同一受害者对同一 `useId`（双发导弹：同一 `shot`）只记一次，重复上报原样返回第一次的结果、不再广播；赛道危险物同一受害者 3 秒内只记一次。放置类陷阱（香蕉、巨型香蕉、地雷类、弹性陷阱、废油弹）在第一次上报时（命中、被挡下或被吃掉 `by:"eat"`）即移除（`removed:true`），之后再报 `INVALID_USE`。新的命中（`result:"hit"`，或被吃掉）按受害者的车掷 `fired2Gain`（推送 `slots`，`reason:"gain"`）；`variant` 是 `bonus`/`balloon` 时受害者得 10 金币（推送 `lucci`）；毒性水炸弹类、毒性水苍蝇、符咒命中后服务器给受害者加道具锁（见下表） | 广播内容加 `sequence` | `{"action":"hit","playerId":受害者,"useId","itemId","userId"?:使用者（赛道危险物没有使用者，省略该字段；前端校验不接受 null）,"result","by"?,"variant"?,"shot"?（只在 1 时出现）,"hazardId"?,"removed"?}` |
-| `escape` | `useId`（赛道预置水雷为 0，另带 `hazardId` 1–4096） | 被困车手连按左右提前脱出水泡时自报：须是本人报过 `result:"hit"` 的困住类命中——水炸弹类、水苍蝇类、定时水炸弹类、水雷（`useId` 60 秒内），或赛道水雷（该 `hazardId` 最近一次命中）；符咒的方向键 QTE 提前脱出也用它（同时结束符咒的道具锁）；否则 `INVALID_USE`。每次命中只记一次，重复发送原样回复、不再广播 | 广播内容加 `sequence` | `{"action":"escaped","playerId":被困者,"useId","itemId","hazardId"?}`：其他客户端此时结束该车的水泡并开始蓝盾 |
+| `escape` | `useId`（赛道预置水雷为 0，另带 `hazardId` 1–4096） | 被困车手连按左右提前脱出水泡时自报：须是本人报过 `result:"hit"` 的困住类命中——水炸弹类、水苍蝇类、定时水炸弹类、水雷（`useId` 60 秒内），或赛道水雷（该 `hazardId` 最近一次命中）；铁网水炸弹、毒性水苍蝇不允许提前挣脱。毒性水炸弹类在脱出时开始计算 5000 ms 的钥匙锁，最早按命中后 1000 ms 脱出计算，不延长原定锁定时间。符咒的方向键 QTE 成功后仅缩短本次符咒的锁定，保留至多 500 ms 的脱出时间；否则 `INVALID_USE`。每次命中只记一次，重复发送原样回复、不再广播 | 广播内容加 `sequence` | `{"action":"escaped","playerId":被困者,"useId","itemId","hazardId"?}`：其他客户端此时结束该车的水泡并开始蓝盾 |
 | `swap` | — | 道具换位卡（Alt，ITEM_MODE.md C.6）：没有卡也没有使用券 `ITEM_CHANGER_UNAVAILABLE`；槽 0、1 都有道具才交换（道具锁期间也可以），否则 `INVALID_USE`；扣 1 张卡（使用券不扣） | `{"action":"slots","sequence","slots","slotIcons"?,"changers"}` | 无 |
 | `slots` | — | 不改变任何状态；被拒绝的请求不带 `slots`，客户端可用它重新取得权威道具槽（浏览器在 `use`/`swap` 被拒绝、可能与服务器不一致时发送） | `{"action":"slots","sequence","slots","slotIcons"?,"changers"}` | 无 |
 | `change` | — | 道具变更卡（Z，ITEM_MODE.md C.6）：没有卡也没有使用券 `ITEM_CHANGER_UNAVAILABLE`；槽 0 为空 `INVALID_USE`；槽 0 的道具获得后已经变更过 `ITEM_CHANGER_USED`；被道具锁 `ITEM_LOCKED`。从变更表（个人 `itemProb_indiChanger@zz`、组队 `itemProb_teamChanger2@cn`）按当前名次组重抽槽 0（套每局上限，再经过同样的变换——`changerTuto01@cn`“一定几率出现特殊道具”），扣 1 张卡（使用券不扣），直到下一个新道具前不能再变更 | `{"action":"slots","sequence","slots","slotIcons"?,"changers"}` | 无 |
+
+- **五发导弹** 15 每次 `use` 消耗一发。仅在最后一发打出时移除该道具。带 `slots` 的本人回复及推送可带等长 `slotRounds` 数组，15 对应 1–5，其他道具和空槽对应 0。换位后随道具移动。没有五发导弹时省略该数组。
+- **成排障碍** 17、37 的 `use` 或 113 的 `place` 可在中央落点 `point` 之外提供横向方向 `axis:{x,y,z}`，同为原版客户端坐标。服务器归一化方向并决定数量及间距。地雷和路障各三处，水雷两处，夺旗地雷仅一处。未发送方向的旧客户端仍放置单个障碍。
+- `used` 或 `placed` 中的 `point` 是主物件位置，两枚水雷中取左侧为主物件。可选的 `objects:[{useId,point}]` 列出其余物件。每个物件沿用同一使用者和 `startAt`，以自己的 `useId` 上报 `hit`、`escape` 或接收移除事件。每组只扣一次道具、计一次使用。
 
 所有回复与事件都是 `{"type":"item","roomId","raceId","action",…}`；`slots` 每槽一个值，空槽为 -1。服务器另发（无请求，不带 `sequence`）：
 
@@ -176,60 +180,60 @@
 | 道具（idx） | `targets` | 谁可以报 `hit` | 可挡的 `by`（另可 `escape`） | 服务器时间线 |
 | --- | --- | --- | --- | --- |
 | booster 6、shield 10 | 自己 | 无 | — | — |
-| emp 12 | 本队（含自己）**此刻正处于飞碟减速**的在赛车手：生效时刻 `startAt`+`Use`（500）落在其已上报的飞碟命中窗口内（落地 `startAt`+`etaMs` 起 `Affect` 3000，头饰 `HeadBandAffect` 1500，奇奇 `BonusAffect` 3000；允许上报晚到 1 秒），这些命中随即视为解除；没有人中飞碟时 `targets:[]`，道具照样用掉、没有任何效果 | 无 | — | — |
+| emp 12 | 本队含自己，按 `startAt + 500` 检查飞碟是否已经着陆且仍有效。命中报告尚在途中时把可能受影响的车手也列为目标，由客户端在生效时确认实际减速 | 无 | — | 仅解除飞碟减速，不能抵挡随后到来的飞碟 |
 | angel 11、scanning 109 | 本队在赛车手（自己在前） | 无 | — | 从 `startAt`+`Use`（500）起生效；透视：`until`=`startAt`+500+8000 |
-| magnet 5 | `targetId`（无锁定则空） | 无 | — | — |
-| rocket 7 | `targetId`（无锁定则空=哑弹） | 目标 | shield、angel | `etaMs`=距离差/100 m/s，夹到 [300, 1500] |
-| guideRocket 33 | 第一名对手 | 目标 | shield、angel | 同导弹 |
+| magnet 5 | `targetId`（可以选在赛队友，不能选自己，无锁定则空） | 无 | — | — |
+| rocket 7、rocket5 15 | `targetId`（无锁定则空=哑弹） | 目标 | shield、angel | `etaMs`=距离差/100 m/s，夹到 [300, 1500] |
+| guideRocket 33 | 全场第一名且为对手 | 目标 | shield、angel | 同导弹 |
 | randomRocket 127 | 随机一名领先的对手 | 目标 | shield、angel | 同导弹 |
 | waterFly 4 | 正前方最近的对手（跳过队友） | 目标 | shield、angel | 距离差/60 m/s，夹到 [300, 2000] |
-| ufo 3 | 第一名对手 | 目标 | —（护盾、天使都不挡，`bonusStageProperty@tw.xml:53`；只有电磁波能解除） | 距离差/60 m/s，夹到 [300, 1500] |
-| barricade 113 | 第一名对手（由其 `place` 落点） | 使用者的对手 | shield、angel | — |
+| ufo 3 | 全场第一名且为对手 | 目标 | 普通盾和天使均无效 | `etaMs=0`，固定 +1500 着陆，减速 3000，头饰减免后 1500 |
+| barricade 113 | 全场第一名，由其 `place` 落点 | 任何人 | shield、angel | 每块独立碎裂 |
 | devil 2、slotLock 110 | 所有对手 | 目标 | —（都不挡） | 道具锁：`startAt`+2000 起锁 3000 ms，期间除天使外 `use` 返回 `ITEM_LOCKED` |
-| thunderbolt 111 | 所有领先的对手 | 目标 | angel | — |
-| cloud2 114 | 所有落后的对手 | 目标 | — | — |
+| thunderbolt 111 | 所有领先的对手 | 目标 | shield、angel | +2100 定住 1500 |
+| cloud2 114 | 无（`point` 放置） | 穿过云墙的对手 | — | — |
 | banana 8 | 无（`point` 放置） | 任何人（含自己和队友） | shield、angel | 首次命中后移除 |
-| waterBomb 9 | 无（`point` 落点） | 使用者的对手 | angel | — |
-| timeBomb 13 | 无（使用者 `place` 爆点） | 任何人（含自己和队友） | angel | — |
+| waterBomb 9 | 无（`point` 落点） | 任何人（含自己和队友） | shield、angel | — |
+| timeBomb 13 | 无（使用者 `place` 爆点） | 任何人（含自己和队友） | shield、angel | — |
 | 赛道预置 banana 8、mine 17、waterMine 37 | — | 任何人（`useId:0` + `hazardId`） | shield、angel | 同一受害者 3 秒内只记一次 |
 | 导弹换皮 30、32、102、107、126，致盲减速导弹 99、131、108、136，舞狮导弹 134 | `targetId`（同导弹） | 目标 | shield、angel | 同导弹，`etaMs` 取各自变体的 `Use` |
 | 电磁导弹 104、像素导弹 117 | `targetId` | 使用者的对手（目标与磁场范围内的对手） | shield、angel | 同导弹 |
 | 雪精灵 112 | `targetId` | 目标 | angel | 同导弹 |
-| 水炸弹变体 20、34、47、27、44 | 无（`point` 落点） | 使用者的对手 | angel | 27/44 命中后道具锁 `Affect`+`PostAffect`（2000+5000；`variant:"quick"` 时 500+5000） |
-| 定时水炸弹变体 21、35、28 | 无（使用者 `place`） | 任何人 | angel | 28 同上加锁 |
-| 水苍蝇变体 118、119，蜜蜂 132 | 正前方最近的对手 | 目标 | shield、angel | 119 命中后道具锁 `Affect`+`AfterBoost`（1000+2000） |
-| 定时水炸弹苍蝇 120 | 正前方最近的对手 | 使用者的对手（目标与爆炸范围内的对手） | shield、angel | — |
+| 水炸弹变体 19、20、22、27、29、34、44、47 | 无（`point` 落点） | 任何人 | shield、angel | 27、29、44 命中后道具锁 `Affect`+`PostAffect`（2000+5000），47 不允许方向键挣脱 |
+| 定时水炸弹变体 21、35、28 | 无（使用者 `place`） | 任何人 | shield、angel | 28 同上加锁 |
+| 水苍蝇变体 118、119，蜜蜂 132 | 正前方最近的对手 | 目标 | shield、angel | 119 不能用方向键挣脱，命中后道具锁 `Affect`+`AfterBoost`（1000+2000） |
+| 定时水炸弹苍蝇 120 | 前一名在赛车手，含队友 | 爆炸区域内所有人 | shield、angel | 附着后 +2000 引爆 |
 | 地雷类 17、45、82、83、129、130，巨型香蕉 85，弹性陷阱 25，废油弹 46 | 无（`point` 放置） | 任何人 | shield、angel | 第一次上报后移除 |
 | 水雷 37 | 无（`point` 放置） | 任何人（爆炸范围内都可报） | shield、angel | 可 `escape` |
-| 黄金盾牌 36、保护盾 81 | 自己 | 无 | — | 无敌窗口 `startAt` 起 `Use`+`Affect`（500+2500 / 500+4000，再加 1 秒上报余量）：期间该车对乌云类（114、115、1）以外的任何道具都可报 `by:"shield"`（含大魔王类、飞碟）；道具锁开始时在此窗口内的目标不被锁 |
-| 超级盾牌 18、黄金磁铁 103（同磁铁瞄准）、隐身 101、特殊加速器 31 | 自己（黄金磁铁：`targetId`） | 无 | — | — |
-| 警灯 24、防护警灯 106 | 自己 | 使用者的对手（被撞开的车自报） | angel | — |
-| 黑云 1、115 | 所有落后的对手 | 目标 | — | — |
+| 黄金盾牌 36、保护盾 81 | 自己 | 无 | — | +500 生效，持续 2500 或 4000。可防乌云类以外的攻击，含道具锁。1 秒上报余量仅供服务器接收延迟回报，不延长无敌时间 |
+| 超级盾牌 18、黄金磁铁 103（同磁铁瞄准）、隐身 101、特殊加速器 31 | 自己（黄金磁铁 `targetId` 可选队友，未锁定无护盾） | 无 | — | — |
+| 警灯 24、防护警灯 106 | 自己 | 使用者的对手（被撞开的车自报） | angel | 普通盾期间免受接触影响，不扣盾 |
+| 黑云 1、115 | 无（`point` 放置） | 穿过云墙的对手 | — | — |
 | R博士 23、恶魔阿哥 38 | 所有对手 | 目标 | — | — |
-| 龙卷风 135 | 第一名对手（由其 `place` 落点） | 使用者的对手 | shield、angel | — |
-| 符咒 137 | 第一名对手 | 目标 | shield、angel | 距离差/60 m/s，夹到 [300, 1500]；命中后道具锁 `Affect` 4000，`escape` 提前结束 |
+| 龙卷风 135 | 全场第一名且为对手（由其 `place` 落点） | 使用者的对手 | shield、angel | — |
+| 符咒 137 | 全场第一名且为对手 | 目标 | shield、angel | 距离差/60 m/s，夹到 [300, 1500]；命中后道具锁 `Affect` 4000，`escape` 仅缩短本次锁定至 `EscapeAffect` 500，不延长原有期限 |
 
-“对手”是另一队的车手（个人赛为其他所有人），且只算仍在比赛（未完赛、未退出）的车手；距离差用使用者与目标的当前路线距离。客户端在 `startAt` 之后按 `client/ITEM_MODE.md` 附录 B、C.4 的时间线表现效果。护盾能挡的道具 = 该变体 `item.bml` 有 `Shield`/`StateShield`/`RocketShield` 状态的道具（飞碟除外），`go test ./internal/game/itemmode` 按导出数据核对。
+“对手”是另一队的车手（个人赛为其他所有人），且只算仍在比赛（未完赛、未退出）的车手；距离差用使用者与目标的当前路线距离。客户端在 `startAt` 之后按 `client/ITEM_MODE.md` 附录 B、C.4 的时间线表现效果。带第一名限制的攻击在第一名为自己、队友或已完赛时无目标。普通路障按第一名的道路放置。能否用普通盾拦截见表格，水炸弹和闪电也支持通用护盾效果。
 
 **装备特性（ITEM_MODE.md C.2）。** 受害者按开赛时冻结的装备（`race.roster[i].equipment.itemIds`：车 `"3"`、角色 `"1"`、宠物 `"21"`、气球 `"9"`、头饰 `"11"`）自己判定，服务器用同一个确定性掷骰复核：`roll = fnv1a32("raceId|useId|hazardId|victimId|kind") % 100`（UTF-8 字节、32 位 FNV-1a，没有的 id 写 0），`roll < 概率` 即成立；概率取 `itemTable.kml` 叠加 `@cn` 的道具赛值（`"p"` 或 `"p道具赛,p对AI"` 取第一个数，-1 当 0）。同一个 `kind` 车和宠物共用一次掷骰（较大的概率决定），双发导弹的两枚也共用。向量见 `client/src/item/item-roll-vectors.json` 与 `itemmode/phase3_test.go`。
 
 | `by` / `variant` | 道具 | 需要（`kind`） |
 | --- | --- | --- |
-| `by:"kart"` / `"pet"` | 导弹 7、可乐导弹 30、黄金导弹类 32/102/107/126 | 车/宠物 `rocket`（`rocket`） |
+| `by:"kart"` / `"pet"` | 导弹 7、五发导弹 15、可乐导弹 30。黄金导弹类 32/102/107/126 只接受 `"kart"` | 车/宠物 `rocket`（`rocket`） |
 | `by:"kart"` / `"pet"` | 水苍蝇类 4/118/119/120 | 车/宠物 `waterfly`（`waterfly`）；车另可用 `onlyWaterBomb`（`waterBomb`），须有 `allflyToAllBomb`（全部苍蝇）或 `waterflyToWaterBomb`（只 4） |
 | `by:"kart"` | 水炸弹 9 | 车 `onlyWaterBomb`（`waterBomb`） |
-| `by:"pet"` | 水炸弹类 9/13/20/21/27/28/34/35/44/47；冰冻 34/35 | 宠物 `waterBomb`（`waterBomb`）；宠物 `snowBomb`（`snowBomb`） |
+| `by:"pet"` | 水炸弹类 9/13/19/20/21/22/27/28/29/34/35/44/47；冰冻 34/35 | 宠物 `waterBomb`（`waterBomb`）；宠物 `snowBomb`（`snowBomb`） |
 | `by:"kart"` / `"pet"` | 大魔王 2、R博士 23、恶魔阿哥 38 | 车/宠物 `devil`（`devil`） |
 | `by:"eat"` | 香蕉 8、巨型香蕉 85（含赛道预置） | 车 `banana`；`ice_` 开头的赛道再看 `iceBanana`（`banana`） |
 | `by:"kart"` / `"eat"` | 地雷 17、129、130；蛋蛋弹类 45/82/83 须车有 `mineWithEggMine` 或 `mineWithKindOfEgg`（含赛道预置） | 车 `mine`（`mine`）；`eat` 还须车有 `eatMine` |
 | `by:"kart"` / `"eat"` | 弹性陷阱 25 | 车 `forceZone`（`forceZone`）；`eat` 还须 `eatForceZone` |
 | `by:"kart"` | 水雷 37（含赛道预置） | 车 `waterMine`（`waterMine`） |
 | `by:"kart"` | 警灯 24、防护警灯 106 | 车 `siren`（`siren`） |
-| `variant:"quick"` | 水炸弹类、水苍蝇类、水雷（`result:"hit"`） | 车 `waterAngel`（`waterAngel`） |
+| `variant:"quick"` | 水炸弹 9/19/20/22、普通水苍蝇 4、水雷 37（`result:"hit"`） | 车 `waterAngel`（`waterAngel`） |
 | `variant:"headband"` | 飞碟 3 | 头饰 `probability`（`headband`） |
 | `variant:"bonus"` | 飞碟 3（`result:"hit"`，得 10 金币） | 角色 `lucciUfo`（`lucciUfo`） |
 | `variant:"bonus"` + `by:"eat"` | 被吃掉的地雷类 / 弹性陷阱（`result:"blocked"`，得 10 金币） | 上面的 `eat` 成立，且角色 `lucciMine`（`lucciMine`）/ `lucciForceZone`（`lucciForceZone`） |
-| `variant:"balloon"` | 导弹 7、追踪导弹 33、随机导弹 127、可乐导弹 30（黄金导弹类不行；`result:"hit"`，得 10 金币） | 气球 `prob`（`balloon`） |
+| `variant:"balloon"` | 导弹 7、五发导弹 15、追踪导弹 33、随机导弹 127、可乐导弹 30（黄金导弹类不行；`result:"hit"`，得 10 金币） | 气球 `prob`（`balloon`） |
 | `variant:"small"` | 有 `AffectSmall` 状态的道具，或电磁导弹/像素导弹磁场里被减速（`AffectSub`）的车（`result:"hit"`） | 无（较轻的命中） |
 
 赛后数据由游戏节点经本地发件箱异步提交给数据服务，按 `raceId` 幂等写入 MySQL，因此历史接口会在比赛结束后稍晚一点出现该局。可运行 `node server-special-smoke.mjs` 让真实前端校验器检查四种模式的双端协议、赛程、巨人广播、`race.rewards`、回房以及结算是否到达数据服务。脚本会注册五个测试账号（每个账号带自己的 `X-Forwarded-For`，数据服务须信任运行脚本的地址，见 `server-go/README.md`“测试”），并写入所连集群的 MySQL；请对测试部署运行。

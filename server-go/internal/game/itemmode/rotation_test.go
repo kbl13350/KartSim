@@ -75,14 +75,60 @@ func TestRocket5UsesAndSwap(t *testing.T) {
 		if err != nil || !slices.Equal(res.Use.Targets, []string{"p2"}) {
 			t.Fatal(err, res)
 		}
+		if i < 4 && !slices.Equal(r.Rounds("p1"), []int{4 - i, 0}) {
+			t.Fatalf("shot %d: rounds %v", i+1, r.Rounds("p1"))
+		}
 		if i == 2 {
 			s := &r.racers["p1"].slots
-			if !s.Swap() || !s.Swap() {
+			if !s.Swap() || !slices.Equal(s.Rounds(), []int{0, 2}) || !s.Swap() {
 				t.Fatal("swap")
 			}
 		}
 	}
+	if r.Rounds("p1") != nil {
+		t.Fatal("rounds should be absent after the fifth shot")
+	}
 	if id, ok := r.racers["p1"].slots.First(); !ok || id != Ghost {
 		t.Fatal("should have exhausted all five rounds")
+	}
+}
+
+func TestMineRowsByMode(t *testing.T) {
+	for _, tc := range []struct {
+		game        string
+		item, extra int
+	}{
+		{"", Mine, 2}, {"", WaterMine, 1}, {competition.FlagIndividual, Mine, 0},
+		{competition.FlagTeam, Mine, 0}, {"", Banana, 0},
+	} {
+		r, err := NewRace(defaultData(t), TableIndividual, []Member{{ID: "a"}, {ID: "b"}}, nil, Options{Gameplay: tc.game})
+		if err != nil {
+			t.Fatal(err)
+		}
+		give(r, "a", tc.item, Shield)
+		res, err := r.UseItem(UseRequest{PlayerID: "a", ItemID: tc.item, Point: &Point{10, 20, 30},
+			Axis: &Point{0, 2, 0}, Standings: order("a", "b")})
+		if err != nil || len(res.Use.Objects) != tc.extra {
+			t.Fatalf("item %d, mode %q: %v %+v", tc.item, tc.game, err, res.Use)
+		}
+		if len(r.uses) != 1+tc.extra || r.racers["a"].uses[tc.item] != 1 || !slices.Equal(res.Slots, []int{Shield, Empty}) {
+			t.Fatal("row must spend exactly one held item")
+		}
+		for i, part := range res.Use.Objects {
+			wantY := []float64{15, 25}[i]
+			if tc.item == WaterMine {
+				if *res.Use.Point != (Point{10, 17, 30}) {
+					t.Fatalf("left water mine: %+v", res.Use.Point)
+				}
+				wantY = 23
+			}
+			if *part.Point != (Point{10, wantY, 30}) {
+				t.Fatalf("object %d: %+v", i, part.Point)
+			}
+			hit, fresh, err := r.Hit(HitRequest{VictimID: "b", UseID: part.ID, ItemID: tc.item, Result: ResultHit, Now: 600})
+			if err != nil || !fresh || hit.Removed != (tc.item == Mine) {
+				t.Fatalf("independent object %d: %+v %v", part.ID, hit, err)
+			}
+		}
 	}
 }

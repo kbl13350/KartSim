@@ -103,6 +103,8 @@ export interface ItemHudState {
    * animal<iconId>.png) for a slot holding item 31; undefined keeps item<idx>.png.
    */
   slotIcons?: readonly (number | undefined)[];
+  /** Remaining shots for multi-use items. Other slots have zero. */
+  slotRounds?: readonly number[];
   /** HUD clock time the XUN start item reached slot 0 (12thEngineEffect flash). */
   startItemFlash?: number;
   /** The latest in-race lucci gain (the server's `lucci` event). */

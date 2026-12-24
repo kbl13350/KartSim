@@ -218,21 +218,25 @@ test("waterAngel: a water trap ends quickly (variant quick); infected bombs lock
   const f = equipped({ kart: { waterAngel: "100" } });
   serve(f);
   at(f, 0);
-  used(f, { useId: 40, itemId: ItemIdx.snowBomb, startAt: server(0), point: threeToClient({ x: 0, y: 0, z: 0 }) });
+  used(f, { useId: 40, itemId: ItemIdx.waterBomb, startAt: server(0), point: threeToClient({ x: 0, y: 0, z: 0 }) });
   at(f, 1000);
-  assert.deepEqual(f.connection.of("hit"), [{ useId: 40, itemId: 34, result: "hit", variant: "quick" }]);
+  assert.deepEqual(f.connection.of("hit"), [{ useId: 40, itemId: 9, result: "hit", variant: "quick" }]);
   const trap = f.physics.itemEffects.applied[0]!;
   assert.deepEqual([trap.kind, trap.durationMs, trap.options.quick, trap.options.escapeImmunityMs,
     trap.options.afterBoost], ["trap", 500, true, 2000, true]);
 
-  const g = controllerFixture();
+  used(f, { useId: 43, itemId: ItemIdx.snowBomb, startAt: server(4000), point: threeToClient({ x: 0, y: 0, z: 0 }) });
+  at(f, 5000);
+  assert.deepEqual(f.connection.of("hit").at(-1), { useId: 43, itemId: 34, result: "hit" });
+  assert.deepEqual(applied(f).at(-1), ["trap", 3000]);
+  const g = equipped({ kart: { waterAngel: "100" } });
   serve(g);
   at(g, 0);
   used(g, { useId: 41, itemId: ItemIdx.infectedBomb, startAt: server(0), point: threeToClient({ x: 0, y: 0, z: 0 }) });
   at(g, 1000);
   const bubble = g.physics.itemEffects.applied[0]!;
   assert.deepEqual([bubble.kind, bubble.durationMs, bubble.options.escapeImmunityMs, bubble.options.afterBoost],
-    ["trap", 2000, 0, false]);
+    ["trap", 2000, 0, "extended"]);
   assert.equal(g.controller.hudState(2999).lock, undefined);
   assert.deepEqual(g.controller.hudState(3000).lock, { remainingMs: 5000 });
   // Locked from the hit, as the game node counts it: a bubble left early by mashing still locks.
@@ -241,6 +245,7 @@ test("waterAngel: a water trap ends quickly (variant quick); infected bombs lock
   used(g, { useId: 42, itemId: ItemIdx.infectedWaterFly, targets: [SELF], startAt: server(10000), etaMs: 500 });
   at(g, 10500);
   assert.deepEqual(applied(g).at(-1), ["trap", 1000]);
+  assert.equal(g.physics.itemEffects.applied.at(-1)!.options.escapeMinimumMs, false);
   assert.deepEqual(g.controller.hudState(11500).lock, { remainingMs: 2000 });
 });
 
@@ -274,6 +279,52 @@ test("goggles thin and shorten the cloud; dark clouds cover with the ink variant
 });
 
 // ---- special items (C.4) ----------------------------------------------------
+
+test("EMP takes effect after a UFO landing in the same frame and never protects against future UFOs", () => {
+  for (const delta of [-1, 0, 1]) {
+    const f = controllerFixture({ teamRace: true });
+    serve(f);
+    at(f, 0);
+    used(f, { useId: 1, itemId: ItemIdx.ufo, targets: [SELF], startAt: server(0) });
+    used(f, { useId: 2, itemId: ItemIdx.emp, playerId: MATE, targets: [SELF], startAt: server(1000 + delta) });
+    at(f, 1600);
+    assert.equal(f.physics.itemEffects.active.has("slow"), delta < 0);
+    assert.equal(f.presenter.of("kartEffect").filter(call => call[1] === "emp").length, delta < 0 ? 0 : 1);
+  }
+});
+
+test("a late UFO report cannot put a cured teammate back under the saucer", () => {
+  const f = controllerFixture({ teamRace: true });
+  serve(f);
+  at(f, 0);
+  used(f, { useId: 1, itemId: ItemIdx.ufo, targets: [MATE], startAt: server(0) });
+  used(f, { useId: 2, itemId: ItemIdx.emp, playerId: SELF, targets: [MATE], startAt: server(1100) });
+  at(f, 1700);
+  assert.equal(f.presenter.of("kartEffect").filter(call => call[1] === "emp").length, 0);
+  f.connection.emit({ action: "hit", playerId: MATE, useId: 1, itemId: 3, userId: RIVAL, result: "hit" });
+  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [MATE, "emp", 1600, 1500]);
+  assert.equal(f.controller.remoteUfoSlows.has(MATE), false);
+});
+
+test("a delayed EMP cannot remove a newer UFO on a teammate", () => {
+  const f = controllerFixture({ teamRace: true });
+  serve(f);
+  at(f, 0);
+  for (const [useId, start] of [[1, 0], [2, 500]] as const) {
+    used(f, { useId, itemId: ItemIdx.ufo, targets: [MATE], startAt: server(start) });
+    f.state.now = start + 1500;
+    f.connection.emit({ action: "hit", playerId: MATE, useId, itemId: ItemIdx.ufo, userId: RIVAL, result: "hit" });
+  }
+  // Both reports precede the next render. The first pulse was between the two landings.
+  used(f, { useId: 3, itemId: ItemIdx.emp, playerId: SELF, targets: [MATE], startAt: server(1100) });
+  at(f, 2100);
+  assert.equal(f.controller.remoteUfoSlows.has(MATE), true);
+  assert.equal(f.presenter.of("endKartEffect").filter(call => call[1] === "slow").length, 0);
+  used(f, { useId: 4, itemId: ItemIdx.emp, playerId: SELF, targets: [MATE], startAt: server(2200) });
+  at(f, 2700);
+  assert.equal(f.controller.remoteUfoSlows.has(MATE), false);
+  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [MATE, "emp", 2700, 1500]);
+});
 
 test("EMP clears only a UFO slow that is running, for every teammate it covers (C.1)", async () => {
   const f = controllerFixture({ teamRace: true });
@@ -583,6 +634,19 @@ test("the talisman holds and locks me; its five arrows in order end it early", a
   assert.equal(f.controller.hudState(1300).lock, undefined);
 });
 
+test("early escape from a toxic bubble ends its remote visual without granting a blue shield", () => {
+  const f = controllerFixture();
+  serve(f);
+  at(f, 0);
+  f.connection.emit({ action: "hit", playerId: RIVAL, useId: 11, itemId: ItemIdx.infectedBomb,
+    userId: OTHER, result: "hit" });
+  at(f, 1010);
+  f.connection.emit({ action: "escaped", playerId: RIVAL, useId: 11, itemId: ItemIdx.infectedBomb });
+  assert.deepEqual(f.presenter.of("endKartEffect"), [[RIVAL, "trap"]]);
+  at(f, 2500);
+  assert.equal(f.presenter.of("kartEffect").some(call => call[1] === "escapeShield"), false);
+});
+
 test("someone else's talisman hold ends when they escape it early", () => {
   const f = controllerFixture();
   serve(f);
@@ -591,10 +655,10 @@ test("someone else's talisman hold ends when they escape it early", () => {
     playerId: OTHER });
   f.state.now = 500;
   f.connection.emit({ action: "hit", playerId: RIVAL, useId: 3, itemId: 137, userId: OTHER, result: "hit" });
-  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [RIVAL, "hold", 500, 4000, { itemId: 137 }]);
+  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [RIVAL, "hold", 500, 4000, { itemId: 137, holdUseId: 3 }]);
   f.state.now = 1500;
   f.connection.emit({ action: "escaped", playerId: RIVAL, useId: 3, itemId: 137 });
-  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [RIVAL, "hold", 500, 1500, { itemId: 137 }]);
+  assert.deepEqual(f.presenter.of("endKartEffect").at(-1), [RIVAL, "hold", { holdUseId: 3, atMs: 2000 }]);
   assert.equal(f.controller.remoteHolds.size, 0);
 });
 
@@ -669,19 +733,19 @@ test("remote hits show the variant's duration; a remote UFO is tracked for EMP",
   f.connection.emit({ action: "hit", playerId: MATE, useId: 7, itemId: 3, userId: RIVAL, result: "hit",
     variant: "headband" });
   assert.deepEqual(f.presenter.of("kartEffect").at(-1), [MATE, "slow", 1000, 1500]);
-  assert.equal(f.controller.remoteUfoSlows.get(MATE), 2500);
+  assert.deepEqual(f.controller.remoteUfoSlows.get(MATE), { from: 1000, until: 2500 });
   // A special item's effect names its item for the presenter (a snow bomb's ice, a lockdown hold).
   f.connection.emit({ action: "hit", playerId: OTHER, useId: 12, itemId: 34, userId: MATE, result: "hit" });
   assert.deepEqual(f.presenter.of("kartEffect").at(-1), [OTHER, "trap", 1000, 3000, { itemId: 34 }]);
   f.connection.emit({ action: "hit", playerId: OTHER, useId: 13, itemId: 104, userId: MATE, result: "hit" });
-  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [OTHER, "hold", 1000, 2000, { itemId: 104 }]);
+  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [OTHER, "hold", 1000, 2000, { itemId: 104, holdUseId: 13 }]);
   // A lockdown field victim is anyone but the use's target.
   used(f, { useId: 14, itemId: ItemIdx.blockRocket, playerId: MATE, targets: [RIVAL], startAt: server(0), etaMs: 500 });
   f.state.now = 1000;
   f.connection.emit({ action: "hit", playerId: OTHER, useId: 14, itemId: 117, userId: MATE, result: "hit" });
   assert.deepEqual(f.presenter.of("kartEffect").at(-1), [OTHER, "slow", 1000, 3000, { itemId: 117 }]);
   f.connection.emit({ action: "hit", playerId: RIVAL, useId: 14, itemId: 117, userId: MATE, result: "hit" });
-  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [RIVAL, "hold", 500, 2000, { itemId: 117 }]);
+  assert.deepEqual(f.presenter.of("kartEffect").at(-1), [RIVAL, "hold", 500, 2000, { itemId: 117, holdUseId: 14 }]);
   f.connection.emit({ action: "hit", playerId: MATE, useId: 8, itemId: 2, userId: RIVAL, result: "blocked", by: "kart" });
   assert.equal((f.presenter.of("hit").at(-1)![0] as Record<string, unknown>).by, "kart");
   used(f, { useId: 9, itemId: ItemIdx.emp, playerId: MATE, targets: [MATE, SELF], startAt: server(1000) });

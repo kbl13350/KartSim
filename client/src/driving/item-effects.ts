@@ -86,7 +86,7 @@ export const ITEM_EFFECT_TUNING = Object.freeze({
   launchHeight: 0,
   launchAirMs: 1000,
   launchTurns: 0,
-  /** UFO and thunderbolt scales (Appendix B). */
+  /** UFO and snowman scales (Appendix B). */
   slowDriveScale: 0.4,
   slowDragScale: 2,
   shrinkDriveScale: 0.5,
@@ -123,16 +123,14 @@ export interface ItemEffectOptions {
   escapeImmunityMs?: number;
   /** Trap: the waterAngel fast escape; the bubble lasts `quickTrapMs` (500 ms). */
   quick?: boolean;
-  /**
-   * Trap: whether the bubble is from the water-bomb / water-fly families, so
-   * its end opens the escape boost window on karts with UseExtendedAfterBooster
-   * (default true: every trap source is a water bubble).
-   */
-  afterBoost?: boolean;
+  /** Special bubbles require the useExtendedAfterBoosterMore ability for escape boost. */
+  afterBoost?: boolean | "extended";
+  /** Minimum time after a manual escape. False disables steering-key escape. */
+  escapeMinimumMs?: number | false;
   /** Reverse: the keys that are swapped (default "steering", the devil). */
   mode?: ItemReverseMode;
   /**
-   * Reverse, slow, shrink: the cause of this effect (for example the item idx).
+   * Reverse, slow, shrink: the item idx. Hold: the individual use ID.
    * Each source keeps its own end and `end(kind, source)` removes only that
    * one, so EMP lifts a UFO slow without ending a tiger rocket slow.
    */
@@ -210,6 +208,7 @@ interface ActiveEffect {
   airMs: number;
   escapeImmunityMs: number;
   escaped: boolean;
+  escapeMinimumMs: number | false;
   afterBoost: boolean;
   anchor: Vector3;
   basis: ItemEffectBasis;
@@ -217,7 +216,7 @@ interface ActiveEffect {
   acceleration: number;
   maximumSpeed: number;
   speed?: number;
-  /** Reverse, slow and shrink: every source's end; the effect lasts until the last. */
+  /** Timed effects and overlapping holds last until their final source ends. */
   sources: Map<string, TimedSource>;
 }
 
@@ -415,8 +414,8 @@ export class VehicleItemEffects {
   }
 
   /**
-   * End one effect early (EMP removing a UFO, a booster replacing a magnet
-   * pull). With a `source`, a reverse, slow or shrink loses only that cause and
+   * End one effect early (e.g. EMP removing a UFO). With a `source`,
+   * a reverse, slow or shrink loses only that cause and
    * keeps running while another one lasts; false when that source is not running.
    */
   end(kind: ItemEffectKind, source?: string | number): boolean {
@@ -446,8 +445,9 @@ export class VehicleItemEffects {
   /** A left or right press while trapped shortens the bubble. */
   escapePress(): boolean {
     const trap = this.effects.get("trap");
-    if (!trap) return false;
-    const minimumEnd = trap.startMs + ITEM_EFFECT_TUNING.escapeMinimumMs;
+    if (!trap || trap.escapeMinimumMs === false) return false;
+    const minimumEnd = trap.startMs + trap.escapeMinimumMs;
+    if (trap.endMs <= minimumEnd) return false;
     trap.endMs = Math.max(minimumEnd, trap.endMs - ITEM_EFFECT_TUNING.escapePressMs);
     trap.escaped = true;
     return true;
@@ -479,12 +479,22 @@ export class VehicleItemEffects {
    * (the original `EscapeAffect.life`, 500 ms, plays meanwhile), never later
    * than its own end, and reports `escaped`.
    */
-  escapeHold(delayMs = 0): boolean {
+  escapeHold(delayMs = 0, useId?: number): boolean {
     const hold = this.effects.get("hold");
     if (!hold) return false;
     const delay = Math.max(0, Math.trunc(finiteOr(delayMs, 0)));
-    hold.endMs = Math.min(hold.endMs, this.clockMs + delay);
-    hold.escaped = true;
+    const end = this.clockMs + delay;
+    if (useId !== undefined) {
+      const source = hold.sources.get(String(useId));
+      if (!source || source.endMs <= this.clockMs) return false;
+      source.endMs = Math.min(source.endMs, end);
+      hold.endMs = source.endMs;
+      for (const other of hold.sources.values()) hold.endMs = Math.max(hold.endMs, other.endMs);
+    } else {
+      for (const source of hold.sources.values()) source.endMs = Math.min(source.endMs, end);
+      hold.endMs = Math.min(hold.endMs, end);
+    }
+    hold.escaped = hold.endMs <= end;
     if (hold.endMs <= this.clockMs) this.finish("hold", "escaped");
     return true;
   }
@@ -528,7 +538,10 @@ export class VehicleItemEffects {
     const knockback = this.effects.get("knockback");
     if (knockback) this.applyKnockback(seconds);
     const pull = this.effects.get("pull");
-    if (pull) this.applyPull(pull, seconds);
+    if (pull) {
+      this.resumePullState();
+      this.applyPull(pull, seconds);
+    }
   }
 
   /** Replaces the physics substep while an effect holds the body. */
@@ -591,7 +604,10 @@ export class VehicleItemEffects {
       escapeImmunityMs: Math.max(0, Math.trunc(finiteOr(options.escapeImmunityMs,
         kind === "hold" ? 0 : tuning.escapeImmunityMs))),
       escaped: false,
-      afterBoost: kind === "trap" && options.afterBoost !== false,
+      escapeMinimumMs: options.escapeMinimumMs === false ? false :
+        Math.max(0, finiteOr(options.escapeMinimumMs, tuning.escapeMinimumMs)),
+      afterBoost: kind === "trap" && (options.afterBoost === "extended"
+        ? !!this.vehicle.tuning.useExtendedAfterBoosterMore : options.afterBoost !== false),
       anchor: copy(body.position),
       basis: basisOf(body),
       target: options.target,
@@ -599,7 +615,7 @@ export class VehicleItemEffects {
       maximumSpeed: Math.max(0, finiteOr(options.maximumSpeed, tuning.pullMaximumSpeed)),
       ...(options.speed !== undefined && Number.isFinite(options.speed)
         ? { speed: Math.max(0, options.speed) } : {}),
-      sources: TIMED_KINDS.has(kind)
+      sources: TIMED_KINDS.has(kind) || kind === "hold"
         ? new Map([[String(options.source ?? ""), { endMs, mode: options.mode ?? "steering" }]])
         : new Map(),
     };
@@ -644,7 +660,12 @@ export class VehicleItemEffects {
       if (previous.kind === "trap" || effect.kind === "barrier") return false;
       if (effect.kind === "hold" && previous.kind === "launch") return false;
       if (effect.kind === "hold" && previous.kind === "hold") {
-        // Two holds (a lockdown field and a talisman): the later end wins.
+        // A talisman escape may shorten its own hold, never a simultaneous strike.
+        for (const [key, source] of previous.sources)
+          if (source.endMs <= this.clockMs) previous.sources.delete(key);
+        for (const [key, source] of effect.sources) {
+          if ((previous.sources.get(key)?.endMs ?? -Infinity) < source.endMs) previous.sources.set(key, source);
+        }
         previous.endMs = Math.max(previous.endMs, effect.endMs);
         previous.escapeImmunityMs = Math.max(previous.escapeImmunityMs, effect.escapeImmunityMs);
         previous.escaped = false;
@@ -704,11 +725,19 @@ export class VehicleItemEffects {
     if (!this.canUseItem) return false;
     if (this.effects.has("pull")) this.finish("pull", "replaced");
     this.begin(effect);
-    const runtime = this.vehicle.runtime;
-    runtime.physicsState = MAGNET_STATE;
-    runtime.stateRemainingMs = Math.max(1, Math.ceil(effect.endMs - this.clockMs));
-    this.vehicle.state.boostTime = 0;
+    this.resumePullState();
     return true;
+  }
+
+  /** Boost uses the shared driving state while the magnet keeps applying its force. */
+  resumePullState(): void {
+    const runtime = this.vehicle.runtime;
+    if (runtime.physicsState !== 0) return;
+    const pull = this.effects.get("pull");
+    if (!pull) return;
+    runtime.physicsState = MAGNET_STATE;
+    runtime.stateRemainingMs = Math.max(1, Math.ceil(pull.endMs - this.clockMs));
+    this.vehicle.state.boostTime = 0;
   }
 
   private startTimed(effect: ActiveEffect): boolean {

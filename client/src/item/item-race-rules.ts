@@ -5,7 +5,7 @@
  * constant in ITEM_RACE_TUNING.
  */
 import type { ItemBehaviour, ItemEffectKind } from "./item-catalog";
-import { ItemIdx } from "./item-catalog";
+import { ITEM_RULES, ItemIdx } from "./item-catalog";
 import type { ItemRaceKartEffect } from "./item-race-p3-contract";
 import type { ItemPresenterPose, ItemPresenterVec3 } from "./item-race-presenter-contract";
 
@@ -39,6 +39,8 @@ export const ITEM_RACE_TUNING = Object.freeze({
   barricadeAheadM: 70,
   /** A place event that arrives after its blast window still checks once within this grace. */
   areaLateGraceMs: 500,
+  /** Beyond one blast plus its late grace, a paused tab has no reliable driving path. */
+  areaSweepMaxMs: 1500,
   /** The item description balloon shows this long after a new item reaches slot 0. */
   infoCardMs: 3000,
   /** The item box abuse message (multiplay_itemCubeAbusing) shows this long. */
@@ -112,6 +114,29 @@ export function sweptThrough(from: Vec3 | undefined, to: Vec3, point: Vec3, radi
   return segmentDistance(from, to, point) <= radius;
 }
 
+/** Interpolate a possible drive between two samples, clipping it to the armed portion of a frame. */
+export function positionAt(from: Vec3, to: Vec3, fraction: number): Vec3 {
+  if (fraction <= 0) return from;
+  if (fraction >= 1) return to;
+  return { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction,
+    z: from.z + (to.z - from.z) * fraction };
+}
+
+/** First contact on a clipped segment, as a fraction of that segment. */
+export function areaEntry(from: Vec3, to: Vec3, point: Vec3, radius: number): number | undefined {
+  const ax = from.x - point.x, ay = from.y - point.y, az = from.z - point.z;
+  const c = ax * ax + ay * ay + az * az - radius * radius;
+  if (c <= 0) return 0;
+  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  const b = ax * dx + ay * dy + az * dz;
+  if (b >= 0) return undefined;
+  const a = dx * dx + dy * dy + dz * dz;
+  const discriminant = b * b - a * c;
+  if (discriminant < 0) return undefined;
+  const fraction = c / (-b + Math.sqrt(discriminant));
+  return fraction <= 1 ? fraction : undefined;
+}
+
 /** A standing wall (the clouds): its foot, facing (level, unit) and up. */
 export interface WallArea { point: Vec3; normal: Vec3; up: Vec3; halfWidth: number; height: number; depth: number }
 
@@ -145,16 +170,27 @@ export function throughWall(from: Vec3 | undefined, to: Vec3, wall: WallArea): b
 const add = (a: Vec3, b: Vec3, scale = 1): Vec3 =>
   ({ x: a.x + b.x * scale, y: a.y + b.y * scale, z: a.z + b.z * scale });
 
+/** Horizontal axis across the road, keeping the banking of the route when available. */
+export function roadAxis(forward: Vec3, up: Vec3): Vec3 {
+  const axis = { x: up.y * forward.z - up.z * forward.y, y: up.z * forward.x - up.x * forward.z,
+    z: up.x * forward.y - up.y * forward.x };
+  return Math.hypot(axis.x, axis.y, axis.z) > 1e-6 ? levelAxis(axis, undefined) : { x: 1, y: 0, z: 0 };
+}
+
 /** Banana drop point: `bananaDropDistance` behind the kart (appendix B). */
 export function bananaPoint(pose: Pick<ItemPresenterPose, "position" | "forward">,
   behaviour: ItemBehaviour): Vec3 {
   return add(pose.position, pose.forward, -(behaviour.distance ?? 4));
 }
 
-/** Water bomb landing point: position + velocity × lead + forward × distance (appendix B). */
+/** Thrown bombs follow the course centre at a fixed range. Rolling balls follow the thrower's motion. */
 export function waterBombPoint(pose: Pick<ItemPresenterPose, "position" | "forward">,
-  velocity: Vec3, behaviour: ItemBehaviour, leadMs: number): Vec3 {
-  return add(add(pose.position, velocity, leadMs / 1000), pose.forward, behaviour.distance ?? 20);
+  velocity: Vec3, behaviour: ItemBehaviour, routePoint?: Vec3): Vec3 {
+  if (behaviour.rolling) return add(add(pose.position, velocity, behaviour.delayMs / 1000),
+    pose.forward, behaviour.distance ?? ITEM_RULES.rollingBombForwardDistance);
+  if (routePoint && [routePoint.x, routePoint.y, routePoint.z].every(Number.isFinite)) return routePoint;
+  const heading = levelAxis(pose.forward, { x: 0, y: 1, z: 0 });
+  return add(pose.position, heading, behaviour.distance ?? ITEM_RULES.waterBombForwardDistance);
 }
 
 /**

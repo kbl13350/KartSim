@@ -159,7 +159,7 @@ test("item behaviours reproduce ITEM_MODE.md Appendix B from the parsed duration
   row(ItemIdx.banana, { use: "drop", delayMs: 500, lifetimeMs: 30000, radius: 2, effect: "spin",
     effectMs: 2000, distance: 4, shieldBlocks: true, angelBlocks: true });
   row(ItemIdx.waterBomb, { use: "throw", target: "area", delayMs: 1000, radius: 10, lifetimeMs: 1000,
-    effect: "trap", effectMs: 2000, escapeShieldMs: 2000, shieldBlocks: false, angelBlocks: true });
+    effect: "trap", effectMs: 2000, escapeShieldMs: 2000, shieldBlocks: true, angelBlocks: true });
   row(ItemIdx.waterFly, { target: "ahead", maxEtaMs: 2000, speed: 60, effect: "trap", effectMs: 1000,
     escapeShieldMs: 2000, shieldBlocks: true, angelBlocks: true });
   for (const [idx, target, use] of [[ItemIdx.rocket, "locked", "aim"], [ItemIdx.guideRocket, "first", "instant"],
@@ -177,8 +177,8 @@ test("item behaviours reproduce ITEM_MODE.md Appendix B from the parsed duration
     factors: { drive: 0.4, drag: 2 }, shieldBlocks: false, angelBlocks: false });
   // EMP covers the team from the end of Use (C.1, C.5).
   row(ItemIdx.emp, { target: "team", delayMs: 500, effect: "emp", effectMs: 1500 });
-  row(ItemIdx.thunderbolt, { target: "all-ahead", delayMs: 500, warningMs: 1600, effect: "shrink",
-    effectMs: 1500, factors: { scale: 0.6, drive: 0.5 }, shieldBlocks: false, angelBlocks: true });
+  row(ItemIdx.thunderbolt, { target: "all-ahead", delayMs: 500, warningMs: 1600, effect: "hold",
+    effectMs: 1500, shieldBlocks: true, angelBlocks: true });
   row(ItemIdx.barricade, { target: "first", delayMs: 1000, distance: 70, riseMs: 266,
     lifetimeMs: 5000, radius: 4.3, effect: "barrier", effectMs: 500, shieldBlocks: true, angelBlocks: true });
   // Stands where it was used for Set.life; whoever drives through gets one 3 s cover (a 1500 ms HUD window).
@@ -189,12 +189,12 @@ test("item behaviours reproduce ITEM_MODE.md Appendix B from the parsed duration
     shieldBlocks: false, angelBlocks: false });
   row(ItemIdx.timeBomb, { use: "attach", target: "area", delayMs: 3000, radius: 15, lifetimeMs: 1000,
     effect: "trap", effectMs: 2000, escapeShieldMs: 2000, hitsTeammates: true,
-    shieldBlocks: false, angelBlocks: true });
+    shieldBlocks: true, angelBlocks: true });
   row(ItemIdx.mine, { use: "drop", delayMs: 500, effect: "launch", effectMs: 1500, radius: 2 });
   row(ItemIdx.waterMine, { effect: "trap", effectMs: 2000, radius: 10, triggerRadius: 2, escapeShieldMs: 2000 });
-  // Only the water and time bombs catch teammates.
+  // The timed bomb fly also catches teammates.
   assert.deepEqual(catalog.items.filter(item => item.behaviour.hitsTeammates).map(item => item.idx)
-    .sort((a, b) => a - b), [9, 13, 19, 20, 21, 22, 27, 28, 29, 34, 35, 44, 47]);
+    .sort((a, b) => a - b), [9, 13, 19, 20, 21, 22, 27, 28, 29, 34, 35, 44, 47, 120]);
   assert.throws(() => itemBehaviour("unknown", new Map()));
   assert.throws(() => itemBehaviour("banana", new Map()), /item.bml 缺少 \w+ 状态/);
 });
@@ -301,18 +301,19 @@ test("special item behaviours follow ITEM_MODE.md C.4 with each base's durations
   for (const [idx, trap, postLock] of [[34, 3000, undefined], [20, 2500, undefined], [47, 2000, undefined],
     [27, 2000, 5000], [44, 2000, 5000]] as const)
     row(idx, { family: "waterBomb", use: "throw", target: "area", effect: "trap", effectMs: trap,
-      postLockMs: postLock, radius: 10, shieldBlocks: false, angelBlocks: true, hitsTeammates: true });
-  // The infected bombs have no EscapeAffect (no blue shield) and no AfterBoost (no escape boost).
+      postLockMs: postLock, radius: 10, shieldBlocks: true, angelBlocks: true, hitsTeammates: true });
+  // Infected bombs lack an EscapeAffect. Special water items need the extended escape boost.
   row(22, { family: "waterBomb", radius: 15, effectMs: 2500, escapeShieldMs: 2000, afterBoost: true });
-  row(29, { family: "waterBomb", radius: 15, effectMs: 2000, escapeShieldMs: undefined, afterBoost: false, postLockMs: 5000 });
-  row(27, { escapeShieldMs: undefined, afterBoost: false });
-  row(34, { escapeShieldMs: 2000, afterBoost: true });
+  row(29, { family: "waterBomb", radius: 15, effectMs: 2000, escapeShieldMs: undefined, afterBoost: "extended", postLockMs: 5000 });
+  row(27, { escapeShieldMs: undefined, afterBoost: "extended" });
+  row(34, { escapeShieldMs: 2000, afterBoost: "extended" });
+  row(47, { escapeMinimumMs: false });
   for (const [idx, trap, postLock] of [[21, 2500, undefined], [35, 3000, undefined], [28, 2000, 5000]] as const)
     row(idx, { family: "timeBomb", use: "attach", delayMs: 3000, radius: 15, effectMs: trap,
-      postLockMs: postLock, hitsTeammates: true, shieldBlocks: false, angelBlocks: true });
+      postLockMs: postLock, hitsTeammates: true, shieldBlocks: true, angelBlocks: true });
   row(118, { family: "waterFly", target: "ahead", effectMs: 1500, escapeShieldMs: 2000, shieldBlocks: true });
-  row(119, { family: "waterFly", effectMs: 1000, postLockMs: 2000, shieldBlocks: true, afterBoost: false });
-  row(118, { afterBoost: true });
+  row(119, { family: "waterFly", effectMs: 1000, postLockMs: 2000, shieldBlocks: true, afterBoost: "extended", escapeMinimumMs: false });
+  row(118, { afterBoost: "extended" });
   row(120, { family: "waterbombFly", target: "ahead", maxEtaMs: 2000, effect: "trap", effectMs: 2000,
     escapeShieldMs: 1000, blast: { delayMs: 2000, radius: 15 }, shieldBlocks: true, angelBlocks: true });
   row(132, { family: "honeyBee", target: "ahead", effect: "slow", effectMs: 4000, overlay: "honey",

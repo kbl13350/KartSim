@@ -807,3 +807,32 @@ func TestItemTestGrants(t *testing.T) {
 	used := ir.send(p0, "use", map[string]any{"itemId": 7, "targetId": p1.playerID})
 	assertEqual(t, used["targets"], []any{p1.playerID})
 }
+
+func TestItemBarricadeRow(t *testing.T) {
+	h := newHarness(t)
+	players := h.connectN(3)
+	ir := h.startItemRace(players, "itemIndiCombine")
+	leader, other, caster := players[0], players[1], players[2]
+	for i, p := range players {
+		ir.at(p, float64(1000-100*i), 1)
+	}
+	ir.grant(caster, 1, itemmode.GroupMid, itemmode.Barricade)
+	ir.send(caster, "use", map[string]any{"itemId": itemmode.Barricade})
+	point := map[string]any{"x": 10, "y": 20, "z": 30}
+	axis := map[string]any{"x": 0, "y": 1, "z": 0}
+	placed := ir.send(leader, "place", map[string]any{"useId": 1, "point": point, "axis": axis})
+	assertEqual(t, placed["objects"], []map[string]any{
+		{"useId": 2, "point": map[string]any{"x": 10, "y": 10, "z": 30}},
+		{"useId": 3, "point": map[string]any{"x": 10, "y": 30, "z": 30}},
+	})
+	for _, peer := range []*Client{other, caster} {
+		events := itemEvents(t, h, peer)
+		assertEqual(t, events[len(events)-1], without(placed, "sequence"))
+	}
+	hit := func(id int) map[string]any { return map[string]any{"useId": id, "itemId": 113, "result": "hit"} }
+	for i, p := range players {
+		assertEqual(t, ir.send(p, "hit", hit(i+1))["removed"], true)
+		assertEqual(t, ir.reject(players[(i+1)%3], "hit", hit(i+1)), "INVALID_USE")
+	}
+	assertEqual(t, ir.reject(leader, "place", map[string]any{"useId": 2, "point": point, "axis": axis}), "INVALID_USE")
+}

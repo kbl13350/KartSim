@@ -116,7 +116,7 @@ func (r *Race) equipmentBlocks(h hitContext, by string) bool {
 		}
 	case ByPet:
 		switch {
-		case in(rocketFamily):
+		case in(rocketFamily) && !in(goldRocketFamily):
 			return r.roll(h, HolderPet, "rocket", RollRocket)
 		case in(flyFamily):
 			return r.roll(h, HolderPet, "waterfly", RollWaterFly)
@@ -186,7 +186,7 @@ func (r *Race) variantHolds(h hitContext, result, by, variant string) (ok bool, 
 	case VariantBonus:
 		return h.item == UFO && r.roll(h, HolderCharacter, "lucciUfo", RollLucciUFO), LucciUFO
 	case VariantQuick:
-		return in(waterTraps) && r.roll(h, HolderKart, "waterAngel", RollWaterAngel), ""
+		return in(quickTraps) && r.roll(h, HolderKart, "waterAngel", RollWaterAngel), ""
 	case VariantBalloon:
 		return in(balloonRockets) && r.roll(h, HolderBalloon, "prob", RollBalloon), LucciBalloon
 	}

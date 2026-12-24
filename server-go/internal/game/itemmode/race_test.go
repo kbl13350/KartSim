@@ -235,6 +235,18 @@ func TestCappedItemsAreRedrawn(t *testing.T) {
 	}
 }
 
+func TestTimedBombFlyCanAttachToTeammate(t *testing.T) {
+	r := teamRace(t, &picks{})
+	adjacent := order("b1", "a1", "a2", "b2")
+	for item, want := range map[int]string{WaterFly: "b1", WaterbombFly: "a1"} {
+		give(r, "a2", item)
+		result, err := r.UseItem(UseRequest{PlayerID: "a2", ItemID: item, Standings: adjacent})
+		if err != nil || !slices.Equal(result.Use.Targets, []string{want}) {
+			t.Errorf("item %d target expected %s, got %+v, %v", item, want, result.Use, err)
+		}
+	}
+}
+
 func TestUseTargets(t *testing.T) {
 	// Standings: b1, a1, b2, a2 (a = team 1).
 	standings := order("b1", "a1", "b2", "a2")
@@ -245,10 +257,13 @@ func TestUseTargets(t *testing.T) {
 		random []int
 		want   []string
 	}{
-		{"a2", WaterFly, "", nil, []string{"b2"}},          // directly ahead, teammate a1 skipped
-		{"b1", WaterFly, "", nil, []string{}},              // the leader has nobody ahead
-		{"a2", GuideRocket, "", nil, []string{"b1"}},       // leading opponent
-		{"b1", UFO, "", nil, []string{"a1"}},               // the leader's leading opponent
+		{"a2", WaterFly, "", nil, []string{"b2"}},    // directly ahead, teammate a1 skipped
+		{"b1", WaterFly, "", nil, []string{}},        // the leader has nobody ahead
+		{"a2", GuideRocket, "", nil, []string{"b1"}}, // leading opponent
+		{"b1", UFO, "", nil, []string{}},             // already leading
+		{"b2", UFO, "", nil, []string{}},             // teammate leads
+		{"b2", GuideRocket, "", nil, []string{}},     // no redirection to a1
+		{"b2", Talisman, "", nil, []string{}},
 		{"a2", Barricade, "", nil, []string{"b1"}},         //
 		{"a2", RandomRocket, "", []int{1}, []string{"b2"}}, // b1, b2 ahead
 		{"b1", RandomRocket, "", nil, []string{}},          //
@@ -263,10 +278,12 @@ func TestUseTargets(t *testing.T) {
 		{"a1", EMP, "", nil, []string{}},                   // nobody under a UFO: no effect
 		{"a1", Rocket, "b2", nil, []string{"b2"}},          // aimed
 		{"a1", Rocket, "", nil, []string{}},                // misfire
-		{"a1", Magnet, "b1", nil, []string{"b1"}},          //
-		{"a1", Banana, "", nil, []string{}},                // area
-		{"a1", WaterBomb, "", nil, []string{}},             //
-		{"a1", TimeBomb, "", nil, []string{}},              //
+		{"a1", Magnet, "b1", nil, []string{"b1"}},
+		{"a2", Magnet, "a1", nil, []string{"a1"}},
+		{"a2", SuperMagnet, "a1", nil, []string{"a1"}},
+		{"a1", Banana, "", nil, []string{}},    // area
+		{"a1", WaterBomb, "", nil, []string{}}, //
+		{"a1", TimeBomb, "", nil, []string{}},  //
 	}
 	for _, c := range cases {
 		r := teamRace(t, &picks{values: c.random})
@@ -279,6 +296,12 @@ func TestUseTargets(t *testing.T) {
 		if result.Use.Targets == nil || !slices.Equal(result.Use.Targets, c.want) {
 			t.Errorf("%s uses %d: targets %v, want %v", c.user, c.item, result.Use.Targets, c.want)
 		}
+	}
+	// A finished leader cannot be replaced by a lower-ranked opponent.
+	finished := order("b1", "b2", "a1", "a2")
+	finished[0].FinishOrder = 1
+	if targets, err := teamRace(t, nil).targets(TargetLeader, "a2", "", finished); err != nil || len(targets) != 0 {
+		t.Fatalf("finished leader redirected to %v (%v)", targets, err)
 	}
 	// Individual: everyone else is an opponent.
 	r := soloRace(t, nil)
@@ -521,12 +544,9 @@ func TestHitReports(t *testing.T) {
 		t.Fatalf("banana repeat %+v %v", repeat, err)
 	}
 
-	// A water bomb catches anyone but its user, teammates too
-	// (bonusStageProperty@cn.xml:103); barricades spare the user's team.
+	// A thrower who reaches the splash is just as vulnerable as a teammate.
 	waterBomb := use("a1", WaterBomb, "", 0)
-	_, _, err = hit("a1", waterBomb, ResultHit, "", 1_000)
-	wantErr(t, err, ErrInvalidTarget)
-	for _, victim := range []string{"a2", "b2"} {
+	for _, victim := range []string{"a1", "a2", "b2"} {
 		if _, _, err := hit(victim, waterBomb, ResultHit, "", 1_000); err != nil {
 			t.Fatal(victim, err)
 		}
@@ -562,8 +582,9 @@ func TestHitReports(t *testing.T) {
 			t.Fatalf("time bomb on %s: %v", victim, err)
 		}
 	}
-	_, _, err = hit("b2", timeBomb, ResultBlocked, ByShield, 3_000)
-	wantErr(t, err, ErrInvalidBy)
+	if _, fresh, err := hit("b2", timeBomb, ResultBlocked, ByShield, 3_000); err != nil || !fresh {
+		t.Fatalf("time bomb shield: %v", err)
+	}
 
 	// Items that affect only their user's side take no hits.
 	angel := use("a2", Angel, "", 0)
@@ -653,6 +674,12 @@ func TestEscapeFromATrap(t *testing.T) {
 			By: by, Now: 500}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	for _, item := range []int{InfectedWaterFly, PrisonBomb} {
+		bomb := use("a2", item)
+		hit("b2", bomb, ResultHit, "")
+		_, _, err := r.Escape("b2", bomb.ID, 0, 600)
+		wantErr(t, err, ErrInvalidUse)
 	}
 	fly := use("a2", WaterFly) // at b2, the opponent ahead
 	_, _, err := r.Escape("b2", fly.ID, 0, 600)

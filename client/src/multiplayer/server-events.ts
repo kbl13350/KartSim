@@ -1,3 +1,4 @@
+import { ROCKET5_IDX, ROCKET5_ROUNDS } from "../item/item-race-slots";
 import { validTierQueue } from "./tier-rules";
 import { CITY_EVENT_TYPES, CITY_REPLY_TYPES, parseCityEvent, parseCitySnapshot } from "../city/city-protocol";
 import { roomSlotCount } from "./lobby-brawl-mode";
@@ -189,6 +190,7 @@ const ITEM_TARGETS_MAX = 8;
 
 export type ItemSlots = number[];
 export interface ItemPoint { x: number; y: number; z: number }
+export interface ItemObject { useId: number; point: ItemPoint }
 /**
  * The racer's changer cards (ITEM_MODE.md C.6): `slot` 道具换位卡 and `item`
  * 道具变更卡 counts, -1 for a voucher (unlimited while it lasts); `itemArmed`
@@ -208,18 +210,22 @@ export interface ItemGrantEvent extends ItemEventBase {
   action: "grant"; cubeId: number; itemId: number | null;
   reason?: "full" | "abusing"; slots: ItemSlots; playerId?: string; changers?: ItemChangers;
   slotIcons?: ItemSlotIcons;
+  slotRounds?: number[];
 }
 /** A use: broadcast to the others, and the reply (with `slots`) to the user. */
 export interface ItemUsedEvent extends ItemEventBase {
   action: "used"; playerId: string; useId: number; itemId: number; targets: string[];
+  objects?: ItemObject[];
   startAt: number; etaMs: number; point?: ItemPoint; slots?: ItemSlots; changers?: ItemChangers;
   slotIcons?: ItemSlotIcons;
+  slotRounds?: number[];
   /** 2 when the user's kart fires two missiles (useTwoRocket / useTwoGoldRocket). */
   count?: number;
 }
 /** The landing point of a barricade or a time bomb. */
 export interface ItemPlacedEvent extends ItemEventBase {
   action: "placed"; playerId: string; useId: number; itemId: number; point: ItemPoint;
+  objects?: ItemObject[];
   slots?: ItemSlots;
 }
 /** A victim's own hit report; `useId` 0 is a hazard placed on the track. */
@@ -237,6 +243,7 @@ export interface ItemHitEvent extends ItemEventBase {
 export interface ItemSlotsEvent extends ItemEventBase {
   action: "slots"; slots: ItemSlots; playerId?: string; changers?: ItemChangers;
   slotIcons?: ItemSlotIcons;
+  slotRounds?: number[];
   reason?: "gain" | "start"; itemId?: number;
 }
 /** An opponent's slots while this team's 透视镜 lasts. */
@@ -282,6 +289,23 @@ function itemPoint(value: unknown): ItemPoint | undefined {
     ? { x: value.x as number, y: value.y as number, z: value.z as number } : undefined;
 }
 
+/** Only server-assigned mine and barricade rows have extra objects. */
+function itemObjects(event: Record<string, unknown>): ItemObject[] | undefined {
+  const max = event.action === "placed" ? (event.itemId === 113 ? 2 : 0)
+    : event.itemId === 17 ? 2 : event.itemId === 37 ? 1 : 0;
+  if (!event.point || !Array.isArray(event.objects) || event.objects.length < 1 || event.objects.length > max)
+    return undefined;
+  const objects: ItemObject[] = [];
+  for (const entry of event.objects) {
+    if (!record(entry) || !useId(entry.useId, 1) || entry.useId === event.useId ||
+        objects.some(o => o.useId === entry.useId)) return undefined;
+    const point = itemPoint(entry.point);
+    if (!point) return undefined;
+    objects.push({ useId: entry.useId as number, point });
+  }
+  return objects;
+}
+
 function itemTargets(value: unknown): string[] | undefined {
   return Array.isArray(value) && value.length <= ITEM_TARGETS_MAX &&
     value.every(id => text(id, 1, 64)) && new Set(value).size === value.length
@@ -318,7 +342,18 @@ function itemSlotIcons(value: unknown): ItemSlotIcons | undefined {
   return Array.isArray(value) && value.length >= 2 && value.length <= 3 &&
     value.every(icon => integer(icon, 0, 65535)) ? [...value] as number[] : undefined;
 }
-const optionalSlotIcons = (value: unknown) => optional(value, itemSlotIcons);
+function slotDetails(value: Record<string, unknown>, slots?: ItemSlots) {
+  const icons = optional(value.slotIcons, itemSlotIcons);
+  if (!icons.ok || (icons.value && icons.value.length !== slots?.length)) return undefined;
+  const rounds = value.slotRounds;
+  if (rounds !== undefined && (!slots || !Array.isArray(rounds) || rounds.length !== slots.length ||
+      !slots.every((idx, i) => idx === ROCKET5_IDX ? integer(rounds[i], 1, ROCKET5_ROUNDS) : rounds[i] === 0)))
+    return undefined;
+  return {
+    ...(icons.value ? { slotIcons: icons.value } : {}),
+    ...(rounds ? { slotRounds: [...rounds] as number[] } : {}),
+  };
+}
 
 
 /**
@@ -335,10 +370,10 @@ export function parseItemServerEvent(value: Record<string, unknown>): ItemServer
       const slots = itemSlots(value.slots);
       const playerId = optionalText(value.playerId);
       const changers = optionalChangers(value.changers);
-      const icons = optionalSlotIcons(value.slotIcons);
+      const details = slotDetails(value, slots);
       const granted = value.itemId !== null;
       if (!integer(value.cubeId, 1, ITEM_CUBE_ID_MAX) || !slots || !playerId.ok || !changers.ok ||
-          !icons.ok || (icons.value !== undefined && icons.value.length !== slots.length) ||
+          !details ||
           (granted ? !itemId(value.itemId) || value.reason !== undefined
             : value.reason !== undefined && value.reason !== "full" &&
               value.reason !== "abusing")) return undefined;
@@ -347,34 +382,37 @@ export function parseItemServerEvent(value: Record<string, unknown>): ItemServer
         ...(value.reason === undefined ? {} : { reason: value.reason as "full" | "abusing" }),
         slots, ...(playerId.value === undefined ? {} : { playerId: playerId.value }),
         ...(changers.value ? { changers: changers.value } : {}),
-        ...(icons.value ? { slotIcons: icons.value } : {}) };
+        ...details };
     }
     case "used": {
       const targets = itemTargets(value.targets);
       const point = optional(value.point, itemPoint);
       const slots = optionalSlots(value.slots);
       const changers = optionalChangers(value.changers);
-      const icons = optionalSlotIcons(value.slotIcons);
+      const details = slots.ok && slotDetails(value, slots.value);
+      const objects = optional(value.objects, () => itemObjects(value));
       if (!text(value.playerId, 1, 64) || !useId(value.useId, 1) || !itemId(value.itemId) ||
           !targets || !clock(value.startAt) || !integer(value.etaMs, 0, ITEM_ETA_MAX_MS) ||
-          !point.ok || !slots.ok || !changers.ok || !icons.ok ||
-          (icons.value !== undefined && icons.value.length !== slots.value?.length) ||
+          !point.ok || !slots.ok || !changers.ok || !details || !objects.ok ||
           (value.count !== undefined && value.count !== 2)) return undefined;
       return { ...base, action: "used", playerId: value.playerId, useId: value.useId as number,
         itemId: value.itemId, targets, startAt: value.startAt, etaMs: value.etaMs,
         ...(point.value ? { point: point.value } : {}),
+        ...(objects.value ? { objects: objects.value } : {}),
         ...(slots.value ? { slots: slots.value } : {}),
         ...(changers.value ? { changers: changers.value } : {}),
-        ...(icons.value ? { slotIcons: icons.value } : {}),
+        ...details,
         ...(value.count === 2 ? { count: 2 } : {}) };
     }
     case "placed": {
       const point = itemPoint(value.point);
+      const objects = optional(value.objects, () => itemObjects(value));
       const slots = optionalSlots(value.slots);
       if (!text(value.playerId, 1, 64) || !useId(value.useId, 1) || !itemId(value.itemId) ||
-          !point || !slots.ok) return undefined;
+          !point || !slots.ok || !objects.ok) return undefined;
       return { ...base, action: "placed", playerId: value.playerId,
         useId: value.useId as number, itemId: value.itemId, point,
+        ...(objects.value ? { objects: objects.value } : {}),
         ...(slots.value ? { slots: slots.value } : {}) };
     }
     case "hit": {
@@ -403,16 +441,15 @@ export function parseItemServerEvent(value: Record<string, unknown>): ItemServer
       const slots = itemSlots(value.slots);
       const playerId = optionalText(value.playerId);
       const changers = optionalChangers(value.changers);
-      const icons = optionalSlotIcons(value.slotIcons);
+      const details = slotDetails(value, slots);
       const gained = value.reason !== undefined;
-      if (!slots || !playerId.ok || !changers.ok || !icons.ok ||
-          (icons.value !== undefined && icons.value.length !== slots.length) ||
+      if (!slots || !playerId.ok || !changers.ok || !details ||
           (gained ? (value.reason !== "gain" && value.reason !== "start") || !itemId(value.itemId)
             : value.itemId !== undefined)) return undefined;
       return { ...base, action: "slots", slots,
         ...(playerId.value === undefined ? {} : { playerId: playerId.value }),
         ...(changers.value ? { changers: changers.value } : {}),
-        ...(icons.value ? { slotIcons: icons.value } : {}),
+        ...details,
         ...(gained ? { reason: value.reason as "gain" | "start", itemId: value.itemId as number } : {}) };
     }
     case "scan": {

@@ -1,3 +1,4 @@
+import { ROCKET5_IDX } from "./item-race-slots";
 import { raceItemDisplayName } from "../i18n/item-names";
 import { gameLocale, resourceText } from "../i18n/locale";
 import { decodeBinaryXml } from "../codecs/binary-xml";
@@ -33,7 +34,7 @@ export const ItemIdx = {
   emp: 12,
   timeBomb: 13,
   teamBooster: 14,
-  rocket5: 15,
+  rocket5: ROCKET5_IDX,
   ghost: 16,
   rollingBomb: 19,
   rollingCokeBomb: 22,
@@ -226,16 +227,15 @@ export const ITEM_RULES = {
   flyerSpeed: 60,
   /** Banana: dropped this far behind the kart. */
   bananaDropDistance: 4,
-  /** Water bomb: position + velocity × lead + forward × distance. */
-  waterBombLeadMs: 1000,
-  waterBombForwardDistance: 20,
+  /** C108: the centre of the red throwing zone (x≈581) is 211 units before target0. */
+  waterBombForwardDistance: 211,
+  /** Rolling balls project the current velocity through Use and roll this much further [还原]. */
+  rollingBombForwardDistance: 20,
   ufoDriveFactor: 0.4,
   ufoDragFactor: 2,
-  thunderboltScale: 0.6,
-  thunderboltDriveFactor: 0.5,
-  /** Trapped karts shorten the trap by this much per left/right press, down to the minimum. */
-  trapEscapePressMs: 120,
-  trapMinimumMs: 500,
+  snowmanScale: 0.6,
+  /** Manual escape from a water column is slower than a fly or the kart's automatic escape. */
+  waterBombMinimumMs: 1000,
   /** Re-eating the same cube within this window (no other cube between) grants nothing. */
   cubeAbuseWindowMs: 10_000,
   /** A track hazard re-arms for the same kart after this long. */
@@ -318,12 +318,10 @@ export interface ItemBehaviour {
   readonly effectMs: number;
   /** Blue shield after a trap (`EscapeAffect.life`); absent when the item has none. */
   readonly escapeShieldMs?: number;
-  /**
-   * The trap's end opens the escape boost of UseExtendedAfterBooster karts:
-   * the water-bomb / water-fly families that carry an `AfterBoost` state
-   * (the infected bombs have none).
-   */
-  readonly afterBoost?: boolean;
+  /** Special water attacks need the broader useExtendedAfterBoosterMore ability. */
+  readonly afterBoost?: boolean | "extended";
+  /** Minimum manual escape time. False disables manual escape. */
+  readonly escapeMinimumMs?: number | false;
   /** Trigger, blast or obstacle radius in track units. */
   readonly radius?: number;
   /** A dropped water mine triggers at its Set size (its `radius` is the blast). */
@@ -339,15 +337,13 @@ export interface ItemBehaviour {
   readonly riseMs?: number;
   /** Placement distance: barricade ahead of its target, banana behind, water bomb forward. */
   readonly distance?: number;
+  readonly rolling?: boolean;
   readonly factors?: { readonly drive?: number; readonly drag?: number; readonly scale?: number };
-  /** The shield blocks items whose item.bml has a Shield/StateShield/RocketShield state (not the UFO). */
+  /** Whether a one-hit shield stops this attack, even if its block uses the generic shield effect. */
   readonly shieldBlocks: boolean;
   /** The angel blocks every attack except the devil family, clouds, the slot lock and the UFO. */
   readonly angelBlocks: boolean;
-  /**
-   * The water and time bombs also catch teammates (`avoidItemTeamKill` covers
-   * the rest: missiles, UFO and water flies never do, bonusStageProperty@cn.xml).
-   */
+  /** Water bombs, timed bombs and the waterbombFly blast can also trap teammates. */
   readonly hitsTeammates: boolean;
   /** Booster physics of a self boost (booster, special booster, super shield). */
   readonly boosterKind?: ItemBoosterKind;
@@ -542,7 +538,8 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
   const attack = (shape: Shape): ItemBehaviour => ({
     warningMs: 0,
     ...shape,
-    shieldBlocks: !SHIELD_EXEMPT.has(name) && SHIELD_STATES.some(state => states.has(state)),
+    shieldBlocks: shape.family === "waterBomb" || shape.family === "timeBomb" ||
+      shape.family === "thunderbolt" || (!SHIELD_EXEMPT.has(name) && SHIELD_STATES.some(state => states.has(state))),
     angelBlocks: !ANGEL_EXEMPT.has(name),
     hitsTeammates: shape.hitsTeammates ?? false,
   });
@@ -558,7 +555,9 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
     family, use: family === "timeBomb" ? "attach" : "throw", target: "area", delayMs: life("Use"),
     effect: "trap", effectMs: life("Affect"), radius: size("Set"), lifetimeMs: life("Set"),
     ...(states.has("EscapeAffect") ? { escapeShieldMs: life("EscapeAffect") } : {}),
-    afterBoost: states.has("AfterBoost"),
+    afterBoost: family === "timeBomb" || name === "snowBomb" || name === "prisonBomb" ||
+      optionalLife("PostAffect") ? "extended" : states.has("AfterBoost"),
+    escapeMinimumMs: name === "prisonBomb" ? false : ITEM_RULES.waterBombMinimumMs,
     ...(optionalLife("PostAffect") ? { postLockMs: life("PostAffect") } : {}),
     // Both catch teammates (bonusStageProperty@cn.xml:103 水炸弹可以对自己队友使用？ true).
     hitsTeammates: true,
@@ -569,7 +568,8 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
     speed: ITEM_RULES.flyerSpeed, effect: "trap", effectMs: life("Affect"),
     // infectedWaterFly: its AfterBoost (녹색열쇠, `locked`) is the item lock after the bubble,
     // not the escape boost marker (life 0) of the others, like the infected bombs (none).
-    escapeShieldMs: life("EscapeAffect"), afterBoost: states.has("AfterBoost") && !optionalLife("AfterBoost"),
+    escapeShieldMs: life("EscapeAffect"), afterBoost: name === "waterFly" ? states.has("AfterBoost") : "extended",
+    ...(name === "infectedWaterFly" ? { escapeMinimumMs: false } : {}),
     ...(optionalLife("AfterBoost") ? { postLockMs: life("AfterBoost") } : {}),
   });
   const dropped = (family: ItemFamily, effect: Pick<ItemBehaviour, "effect" | "effectMs"> &
@@ -628,6 +628,7 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
     case "rollingBomb":
     case "rollingCokeBomb":
     case "rollingInfectedBomb":
+      return { ...throwBomb("waterBomb"), rolling: true, distance: ITEM_RULES.rollingBombForwardDistance };
     case "waterBomb":
     case "snowBomb":
     case "cokeBomb":
@@ -652,7 +653,8 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
       return attack({ family: "waterbombFly", use: "instant", target: "ahead", delayMs: 0,
         maxEtaMs: life("Use"), speed: ITEM_RULES.flyerSpeed, effect: "trap",
         effectMs: requireState("timeBomb", timeBomb, "Affect").lifeMs,
-        escapeShieldMs: life("EscapeAffect"), afterBoost: states.has("AfterBoost"),
+        escapeShieldMs: life("EscapeAffect"), afterBoost: "extended", escapeMinimumMs: ITEM_RULES.waterBombMinimumMs,
+        hitsTeammates: true,
         blast: { delayMs: life("CountDown"), radius: requireSize("timeBomb", timeBomb, "Set") } });
     }
     case "honeyBee":
@@ -688,7 +690,7 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
           effect: "slow", effectMs: life("AffectSub") } });
     case "snowman":
       return missile("snowman", "locked", "aim", { effect: "shrink", effectMs: life("Affect"),
-        factors: { scale: ITEM_RULES.thunderboltScale } });
+        factors: { scale: ITEM_RULES.snowmanScale } });
     case "magnet":
       return own({ family: "magnet", use: "aim", target: "locked", effect: "pull", effectMs: life("Use") });
     case "superMagnet":
@@ -719,8 +721,7 @@ export function itemBehaviour(name: string, states: ReadonlyMap<string, ItemStat
         effectMs: life("Affect") });
     case "thunderbolt":
       return attack({ family: "thunderbolt", use: "instant", target: "all-ahead", delayMs: life("Use"),
-        warningMs: life("Warning") + life("Preaffect"), effect: "shrink", effectMs: life("Affect"),
-        factors: { scale: ITEM_RULES.thunderboltScale, drive: ITEM_RULES.thunderboltDriveFactor } });
+        warningMs: life("Warning") + life("Preaffect"), effect: "hold", effectMs: life("Affect") });
     case "barricade":
     case "abyssBarricade":
       return barricade();

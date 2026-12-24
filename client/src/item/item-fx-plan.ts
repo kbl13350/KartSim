@@ -865,7 +865,7 @@ function buildOne(b: PlanBuilder, def: ItemDefinition, family: ItemFxFamily, com
       const after = b.model(def, "Escape", "fired");
       const afterSound = b.sound(def, "Escape", "firedFx");
       const look: KartVisual = { model: affect, sound: affectSound, after, afterSound };
-      if (warned) kart.shrink = look;
+      if (warned) kart.hold = look;
       else kart.reverse = look;
       return withKart({ ...common, kind: "curse",
         launch: need(b.model(def, "Use", "firing"), "Use firing"),

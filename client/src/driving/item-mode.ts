@@ -141,7 +141,6 @@ export function startVehicleItemBooster(vehicle: ItemModeVehicle, kind: ItemBoos
     ? (Number.isFinite(options.durationMs) ? Math.max(0, Math.trunc(options.durationMs)) : 0)
     : itemBoosterDurationMs(tuning, kind);
   if (duration === 0) return false;
-  vehicle.itemEffects?.end("pull");
   runtime.physicsState = ITEM_BOOSTER_STATE;
   runtime.stateRemainingMs = duration;
   runtime.dualActiveSpeedLocked = false;
@@ -164,5 +163,6 @@ export function cancelVehicleItemBooster(vehicle: ItemModeVehicle): boolean {
   runtime.stateRemainingMs = 0;
   state.boostTime = 0;
   runtime.resultBoosterCount = Math.max(0, runtime.resultBoosterCount - 1) >>> 0;
+  vehicle.itemEffects?.resumePullState();
   return true;
 }

@@ -105,8 +105,9 @@ interface ItemRequestBase { type: "item"; roomId: string; raceId: string; sequen
 export type ItemRequest = ItemRequestBase & (
   | { action: "cube"; cubeId: number; capacity: 2 | 3 }
   | { action: "use"; itemId: number; targetId?: string;
-    point?: { x: number; y: number; z: number } }
-  | { action: "place"; useId: number; point: { x: number; y: number; z: number } }
+    point?: { x: number; y: number; z: number }; axis?: { x: number; y: number; z: number } }
+  | { action: "place"; useId: number; point: { x: number; y: number; z: number };
+    axis?: { x: number; y: number; z: number } }
   | { action: "hit"; useId: number; itemId: number; result: "hit" | "blocked";
     by?: "shield" | "angel" | "emp" | "escape" | "kart" | "pet" | "eat"; hazardId?: number;
     /** How the hit differs from the plain effect (ITEM_MODE.md C.2, C.7). */
@@ -172,9 +173,11 @@ export function isValidItemRequest(value: unknown): value is ItemRequest {
     case "use":
       return item(value.itemId) &&
         (value.targetId === undefined || boundedString(value.targetId, 1, 64)) &&
-        (value.point === undefined || point(value.point));
+        (value.point === undefined || point(value.point)) &&
+        (value.axis === undefined || (value.point !== undefined && point(value.axis)));
     case "place":
-      return safeInteger(value.useId, 1, Number.MAX_SAFE_INTEGER) && point(value.point);
+      return safeInteger(value.useId, 1, Number.MAX_SAFE_INTEGER) && point(value.point) &&
+        (value.axis === undefined || point(value.axis));
     case "hit":
       return safeInteger(value.useId, 0, Number.MAX_SAFE_INTEGER) && item(value.itemId) &&
         validHitOutcome(value.result, value.by, value.variant, value.shot) &&

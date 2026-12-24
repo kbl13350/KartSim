@@ -227,15 +227,34 @@ test("a booster item is refused while the kart is locked, held or reset", () => 
   assert.equal(item.vehicle.startItemBooster(), false);
 });
 
-test("a booster item ends a magnet pull", () => {
-  const item = createItemDriver(373);
-  item.run(1000);
-  const target = { x: 0, y: 0, z: 500 };
-  assert.equal(item.vehicle.itemEffects.apply("pull", 3000, { target: () => target }), true);
-  assert.equal(item.vehicle.runtime.physicsState, 16);
-  assert.equal(item.vehicle.startItemBooster(), true);
-  assert.equal(item.vehicle.itemEffects.active.has("pull"), false);
-  assert.equal(item.vehicle.runtime.physicsState, 3);
+test("magnet and booster accelerate together in either order and keep independent timers", () => {
+  const boostOnly = createItemDriver(373);
+  boostOnly.run(1000);
+  boostOnly.vehicle.startItemBooster("item", { durationMs: 800 });
+  boostOnly.run(400, throttleInput, 8);
+  for (const boostFirst of [true, false]) {
+    const item = createItemDriver(373);
+    item.run(1000);
+    const kart = item.vehicle;
+    const pull = () => kart.itemEffects.apply("pull", 3000, { target: () => ({ x: 0, y: 0, z: 500 }) });
+    const boost = () => kart.startItemBooster("item", { durationMs: 800 });
+    assert.ok(boostFirst ? boost() : pull());
+    assert.ok(boostFirst ? pull() : boost());
+    item.run(400, throttleInput, 8);
+    assert.ok(item.horizontalSpeed > boostOnly.horizontalSpeed);
+    assert.equal(kart.runtime.physicsState, 3);
+    assert.equal(kart.runtime.stateRemainingMs, 400);
+    assert.ok(kart.itemEffects.active.has("pull"));
+    if (boostFirst) assert.equal(kart.cancelItemBooster(), true);
+    else item.run(400, throttleInput, 8);
+    assert.equal(kart.runtime.physicsState, 16);
+    assert.equal(kart.runtime.stateRemainingMs, boostFirst ? 2600 : 2200);
+    assert.equal(kart.state.boostTime, 0);
+    assert.ok(boost());
+    assert.ok(kart.itemEffects.end("pull"));
+    assert.equal(kart.runtime.physicsState, 3);
+    assert.equal(kart.runtime.stateRemainingMs, 800);
+  }
 });
 
 test("a booster item the server refused is cancelled", () => {

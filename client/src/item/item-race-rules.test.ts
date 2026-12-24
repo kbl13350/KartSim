@@ -24,11 +24,18 @@ test("protocol points are client z-up coordinates, the inverse of clientToThree"
   assert.ok(!Object.is(threeToClient({ x: 0, y: 0, z: 0 }).y, -0));
 });
 
-test("banana and water bomb points follow Appendix B", () => {
+test("water bombs land a fixed distance ahead and rolling bombs use their own travel time", () => {
   const pose = { position: { x: 1, y: 2, z: 3 }, forward: { x: 0, y: 0, z: 1 } };
   assert.deepEqual(bananaPoint(pose, behaviour(ItemIdx.banana)), { x: 1, y: 2, z: -1 });
-  assert.deepEqual(waterBombPoint(pose, { x: 10, y: 0, z: 0 }, behaviour(ItemIdx.waterBomb), 1000),
-    { x: 11, y: 2, z: 23 });
+  const velocity = { x: 10, y: 0, z: 0 };
+  const water = behaviour(ItemIdx.waterBomb);
+  const bend = { x: 100, y: 15, z: 60 };
+  assert.deepEqual(waterBombPoint(pose, velocity, water, bend), bend);
+  assert.deepEqual(waterBombPoint(pose, velocity, water), { x: 1, y: 2, z: 214 });
+  assert.deepEqual(waterBombPoint({ ...pose, forward: { x: 0, y: 0.6, z: 0.8 } }, velocity, water,
+    { ...bend, x: NaN }), { x: 1, y: 2, z: 214 });
+  for (const id of [19, 22, 29])
+    assert.deepEqual(waterBombPoint(pose, velocity, behaviour(id), bend), { x: 21, y: 2, z: 23 });
 });
 
 test("effects start after the projectile ETA or the delay, plus the warning", () => {
@@ -54,11 +61,11 @@ test("defences (C.2): escape, equipment, invincible, shield, angel, then partial
   assert.deepEqual(decide(ItemIdx.rocket, {}), { result: "hit" });
   assert.deepEqual(decide(ItemIdx.rocket, { immune: true, shield: true }), { result: "blocked", by: "escape" });
   assert.deepEqual(decide(ItemIdx.rocket, { shield: true, angel: true }), { result: "blocked", by: "shield" });
-  assert.deepEqual(decide(ItemIdx.waterBomb, { shield: true }), { result: "hit" });
+  assert.deepEqual(decide(ItemIdx.waterBomb, { shield: true }), { result: "blocked", by: "shield" });
   assert.deepEqual(decide(ItemIdx.waterBomb, { angel: true }), { result: "blocked", by: "angel" });
   assert.deepEqual(decide(ItemIdx.devil, { shield: true, angel: true }), { result: "hit" });
   assert.deepEqual(decide(ItemIdx.cloud2, { shield: true, angel: true }), { result: "hit" });
-  assert.deepEqual(decide(ItemIdx.thunderbolt, { shield: true }), { result: "hit" });
+  assert.deepEqual(decide(ItemIdx.thunderbolt, { shield: true }), { result: "blocked", by: "shield" });
   assert.deepEqual(decide(ItemIdx.barricade, { shield: true }), { result: "blocked", by: "shield" });
   assert.deepEqual(decide(ItemIdx.slotLock, { immune: true, angel: true, suspended: true }),
     { result: "hit" });
@@ -185,6 +192,27 @@ test("the slot mirror applies pending uses and swaps over the confirmed slots", 
   assert.equal(new ItemSlotMirror(0).capacity, 2);
   mirror.reset();
   assert.deepEqual(mirror.slots, [-1, -1, -1]);
+});
+
+test("multi-use items retain their own shots through swaps, pending uses, resync and rejection", () => {
+  const mirror = new ItemSlotMirror(3);
+  mirror.confirm([15, 15, 6], undefined, [2, 4, 0]);
+  const swap = mirror.begin("swap");
+  const use = mirror.begin("use");
+  assert.deepEqual(mirror.projected(), { slots: [15, 15, 6], rounds: [3, 2, 0] });
+  mirror.confirm([15, 15, 6], swap, [4, 2, 0]);
+  mirror.reject(use);
+  assert.deepEqual(mirror.projected().rounds, [4, 2, 0]);
+  mirror.confirm([15, 15, 6], undefined, [1, 3, 0]);
+  const last = mirror.begin("use");
+  const next = mirror.begin("use");
+  assert.deepEqual(mirror.projected(), { slots: [15, 6, -1], rounds: [2, 0, 0] });
+  mirror.confirm([15, 6, -1], last, [3, 0, 0]);
+  assert.deepEqual(mirror.projected().rounds, [2, 0, 0]);
+  mirror.confirm([15, 6, -1], next);
+  assert.deepEqual(mirror.projected().rounds, [2, 0, 0]);
+  mirror.reset();
+  assert.deepEqual(mirror.projected().rounds, [0, 0, 0]);
 });
 
 test("the test catalog behaves exactly like the original item.bml catalog", async () => {

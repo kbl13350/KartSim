@@ -84,7 +84,7 @@ func (s *Slots) ReplaceFirst(idx, icon int) bool {
 	return true
 }
 
-// TakeFirst removes the item in slot 0 and shifts the others forward.
+// TakeFirst consumes one shot. Only the last shot frees the slot.
 func (s *Slots) TakeFirst() (int, bool) {
 	if len(s.held) == 0 {
 		return 0, false
@@ -117,6 +117,22 @@ func (s *Slots) Values() []int {
 		}
 	}
 	return values
+}
+
+// Rounds returns the remaining shots of multi-use items in slot order.
+// Single-use items and empty slots are zero. Ordinary hands need no extra field.
+func (s *Slots) Rounds() []int {
+	var rounds []int
+	for i, item := range s.held {
+		if item.idx != Rocket5 {
+			continue
+		}
+		if rounds == nil {
+			rounds = make([]int, s.Capacity())
+		}
+		rounds[i] = item.rounds
+	}
+	return rounds
 }
 
 // Icons returns one slot icon override per slot (0: the item's own icon),

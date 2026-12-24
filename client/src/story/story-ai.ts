@@ -6,13 +6,13 @@ import { ItemIdx, ITEM_RULES, type ItemBehaviour, type ItemCatalog } from "../it
 import type { ItemCubeField } from "../item/item-cubes";
 import { drivenPose } from "../item/item-kart-motion";
 import type { ItemRacePresenter } from "../item/item-race-presenter-contract";
-import { chooseAimTarget, decideHit, distance, sweptThrough, threeToClient, waterBombPoint,
+import { chooseAimTarget, decideHit, distance, sweptThrough, threeToClient,
   type HitDecision, type Vec3 } from "../item/item-race-rules";
 import type { LicenseItemAuthority } from "../license/license-item-authority";
 import type { LicenseTarget } from "../license/license-item-targets";
 import type { LicenseMissionSpec } from "../license/license-mission";
 import { constrainRemotePose, type RemoteGroundTrack } from "../multiplayer/remote-pose-grounding";
-import { circuitIndices, scale } from "../world/route";
+import { circuitIndices } from "../world/route";
 import { requireRouteState, resetRouteState, updateRoute, type RouteWorldHost } from "../world/route-state";
 import type { StoryNode } from "./story-data";
 import { storySpeakerText } from "./story-dialogue-text";
@@ -258,6 +258,18 @@ export class StoryAiRace {
     return this.racers.every(r => elapsedMs < r.finishMs);
   }
 
+  /** The story opponent follows its recorded racing line, including bends and hills. */
+  private bombLanding(): Vec3 {
+    let remaining = this.offset + ITEM_RULES.waterBombForwardDistance;
+    for (let i = this.segment; i < this.finishIndex; i++) {
+      const from = this.path[i]!, to = this.path[i + 1]!;
+      const length = from.distanceTo(to);
+      if (length > 0 && remaining <= length) return from.clone().lerp(to, remaining / length);
+      remaining -= length;
+    }
+    return this.path[this.finishIndex]!;
+  }
+
   private pose() {
     const p = this.path;
     const i = this.segment;
@@ -400,9 +412,8 @@ export class StoryAiRace {
       else this.shieldUntil = elapsedMs + behaviour.effectMs;
       authority.attack(item, from, 0, { targets: [from] });
     } else if (item === ItemIdx.waterBomb) {
-      if (this.lead >= 0 || this.lead < -100) return;
-      const velocity = scale(this.target.pose.forward, this.velocity);
-      const landing = waterBombPoint(this.target.pose, velocity, behaviour, ITEM_RULES.waterBombLeadMs);
+      if (this.lead >= 0 || this.lead < -ITEM_RULES.waterBombForwardDistance) return;
+      const landing = this.bombLanding();
       authority.attack(item, from, 0, { targets: [], point: threeToClient(landing) });
     } else {
       if (this.lead >= 0 || (item === ItemIdx.rocket &&
@@ -459,7 +470,7 @@ export class StoryAiRace {
     const target = ahead.at(item === ItemIdx.ufo ? -1 : 0);
     if (!target) return;
     if (item === ItemIdx.waterBomb) {
-      const landing = waterBombPoint(this.target.pose, scale(this.target.pose.forward, this.velocity), behaviour, ITEM_RULES.waterBombLeadMs);
+      const landing = this.bombLanding();
       authority.attack(item, from, 0, {targets: [], point: threeToClient(landing)});
       return;
     }

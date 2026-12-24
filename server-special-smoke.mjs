@@ -53,7 +53,7 @@ import {
   waitUntilRaceCounts,
 } from "./server-go/test/lib/kart-client.mjs";
 import {
-  browserAccepts, browserEventValidation, expectedTargets, grantable, ITEM, ITEM_NAMES, ITEM_RULES, ItemChannel,
+  browserAccepts, browserEventValidation, expectedEmpTargets, expectedTargets, grantable, ITEM, ITEM_NAMES, ITEM_RULES, ItemChannel,
   itemLife, kartSample, loadItemData, MotionInbox, motionRace, MotionPump, othersMask, rankGroup, ServerClock, slotOf,
 } from "./server-go/test/lib/item-race.mjs";
 
@@ -387,11 +387,12 @@ async function useItem(race, racer, fields = {}) {
   assert.ok(Number.isSafeInteger(used.useId) && used.useId >= 1);
   assert.deepEqual(used.slots, [...before.slice(1), -1], `${racer.label}: slots after ${itemName(idx)}`);
   const expected = expectedTargets(idx, racer.id, race.standings, race.teams, fields.targetId);
+  if (idx === ITEM.ufo || idx === ITEM.emp) race.ufoUses.push(used);
   if (rule.target === "randomAhead") {
     assert.ok(expected.length === 0 ? used.targets.length === 0
       : used.targets.length === 1 && expected.includes(used.targets[0]),
     `${racer.label}: ${itemName(idx)} targets ${JSON.stringify(used.targets)}, expected one of ${expected}`);
-  } else {
+  } else if (rule.target !== "ufoSlowed") {
     assert.deepEqual(used.targets, expected, `${racer.label} (rank ${race.standings.indexOf(racer.id) + 1}): ` +
       `${itemName(idx)} targets`);
   }
@@ -528,7 +529,9 @@ async function individualItems(race) {
   const notLeader = race.racers.find(racer => racer !== first && racer !== builder);
   await notLeader.items.expectError("place", { useId: barricade.useId, point: ITEM_POINT }, "INVALID_USE");
   const landing = { x: -3.5, y: 1, z: -250.25 };
-  const placed = await first.items.request("place", { useId: barricade.useId, point: landing });
+  const placed = await first.items.request("place", { useId: barricade.useId, point: landing, axis: { x: 1, y: 0, z: 0 } });
+  assert.deepEqual(placed.objects.map(o => o.point), [-10, 10].map(dx => ({ ...landing, x: landing.x + dx })));
+  assert.equal(new Set([placed.useId, ...placed.objects.map(o => o.useId)]).size, 3);
   assert.deepEqual([placed.action, placed.useId, placed.itemId, placed.playerId, placed.point],
     ["placed", barricade.useId, ITEM.barricade, builder.id, landing]);
   assertBroadcastOf(await itemEventOn(builder, "placed", barricade.useId), placed);
@@ -536,7 +539,13 @@ async function individualItems(race) {
   const crash = await notLeader.items.request("hit", { useId: barricade.useId, itemId: ITEM.barricade,
     result: "hit" });
   assert.equal(crash.userId, builder.id);
-  console.log("  ✓ barricade placed by the leader it targets and hit by an opponent");
+  for (const [index, obstacle] of placed.objects.entries()) {
+    const side = await [builder, first][index].items.request("hit",
+      { useId: obstacle.useId, itemId: ITEM.barricade, result: "hit" });
+    assert.equal(side.removed, true);
+    assert.equal(side.userId, builder.id);
+  }
+  console.log("  ✓ leader placed three independent barriers, including one hit by the user");
 
   // A water fly goes to the racer directly ahead.
   const flyer = await obtain(race, [second, third], ITEM.waterFly);
@@ -628,25 +637,26 @@ async function teamItems(race) {
     ["escaped", mateOf(bomber).id, bomb.useId, ITEM.timeBomb]);
   assertBroadcastOf(await itemEventOn(bomber, "escaped", bomb.useId), escaped);
   const opponent = opponentsOf(bomber)[0];
-  await opponent.items.expectError("hit", { useId: bomb.useId, itemId: ITEM.timeBomb, result: "blocked",
-    by: "shield" }, "INVALID_BY");
-  await opponent.items.request("hit", { useId: bomb.useId, itemId: ITEM.timeBomb, result: "blocked", by: "angel" });
+  await opponent.items.request("hit", { useId: bomb.useId, itemId: ITEM.timeBomb, result: "blocked", by: "shield" });
+  await opponentsOf(bomber)[1].items.request("hit", { useId: bomb.useId, itemId: ITEM.timeBomb,
+    result: "blocked", by: "angel" });
   await opponent.items.expectError("escape", { useId: bomb.useId }, "INVALID_USE");
-  console.log("  ✓ time bomb placed by its user, trapping a teammate who escapes; only the angel blocks it");
+  console.log("  ✓ time bomb placed by its user, trapping a teammate who escapes, blocked by a shield and an angel");
 
-  // 水炸弹: CN allows teammate hits. The thrower cannot report their own hit.
+  // 水炸弹: All racers in range can be caught, including the thrower.
   const thrower = await obtain(race, [second, third], ITEM.waterBomb);
   const waterBomb = await useItem(race, thrower);
-  await thrower.items.expectError("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb,
-    result: "hit" }, "INVALID_TARGET");
+  const selfHit = await thrower.items.request("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb,
+    result: "hit" });
+  assert.equal(selfHit.playerId, thrower.id);
   const friendly = await mateOf(thrower).items.request("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb,
     result: "hit" });
   assert.equal(friendly.result, "hit");
   const wet = opponentsOf(thrower)[0];
-  await wet.items.expectError("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb, result: "blocked",
-    by: "shield" }, "INVALID_BY");
-  await wet.items.request("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb, result: "blocked", by: "angel" });
-  console.log("  ✓ water bomb hits teammates and opponents, not its user; only angel blocks it");
+  await wet.items.request("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb, result: "blocked", by: "shield" });
+  await opponentsOf(thrower)[1].items.request("hit", { useId: waterBomb.useId, itemId: ITEM.waterBomb,
+    result: "blocked", by: "angel" });
+  console.log("  ✓ water bomb catches its user and teammates, shield and angel both block");
 
   // 随机导弹: one of the opponents ahead.
   const launcher = await obtain(race, [second, third], ITEM.randomRocket);
@@ -754,7 +764,7 @@ async function itemRace(team) {
     const clock = await ServerClock.sync(host.control);
     const race = {
       label, table, roomId, raceId, startAt, clock, teams, racers, trackId: raceTrack,
-      standings: racers.map(racer => racer.id), draws: {}, used: new Set(), locks: [],
+      standings: racers.map(racer => racer.id), draws: {}, used: new Set(), locks: [], ufoUses: [],
       /** A racer's route distance at node time `at` (every racer moves at ITEM_RACE_SPEED). */
       distance(id, at = clock.now()) {
         const racer = racers.find(entry => entry.id === id);
@@ -822,6 +832,9 @@ async function itemRace(team) {
 
     if (team) await teamItems(race);
     else await individualItems(race);
+    const cures = expectedEmpTargets(itemData, race.ufoUses, race.standings, race.teams);
+    for (const use of race.ufoUses) if (use.itemId === ITEM.emp)
+      assert.deepEqual(use.targets, cures.get(use.useId), `${race.label}: EMP #${use.useId} targets`);
     for (const racer of racers) racer.pump.check();
 
     // Finish after the race counts for the rewards. In the team race the

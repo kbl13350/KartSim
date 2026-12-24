@@ -249,12 +249,14 @@ export function racerPassives(table: ItemPassiveTable | undefined, itemIds: unkn
 
 // ---- item groups the passives cover (ITEM_MODE.md C.2) ----
 
-/** rocket, cokeRocket, goldRocket and its reskins (enchantCatalog.xml:41-47). */
-export const ROCKET_DEFENCE_ITEMS: ReadonlySet<number> = new Set([7, 30, 32, 102, 107, 126]);
+/** rocket, rocket5, cokeRocket, goldRocket and its reskins (enchantCatalog.xml:41-47). */
+export const ROCKET_DEFENCE_ITEMS: ReadonlySet<number> = new Set([7, 15, 30, 32, 102, 107, 126]);
+/** Gold missiles bypass pet and balloon defences. Kart tuning still applies. */
+const GOLD_ROCKET_ITEMS: ReadonlySet<number> = new Set([32, 102, 107, 126]);
 /** waterFly and the fly variants. */
 export const WATER_FLY_ITEMS: ReadonlySet<number> = new Set([4, 118, 119, 120]);
 /** The water-bomb family, time bombs included (enchantCatalog.xml:48-62). */
-export const WATER_BOMB_ITEMS: ReadonlySet<number> = new Set([9, 13, 20, 21, 27, 28, 34, 35, 44, 47]);
+export const WATER_BOMB_ITEMS: ReadonlySet<number> = new Set([9, 13, 19, 20, 21, 22, 27, 28, 29, 34, 35, 44, 47]);
 /** devil, drrMine (Dr. R), newDevil (enchant.xml:220 fired='2;23;38'). */
 export const DEVIL_ITEMS: ReadonlySet<number> = new Set([2, 23, 38]);
 export const SNOW_BOMB_ITEMS: ReadonlySet<number> = new Set([34, 35]);
@@ -266,10 +268,10 @@ export const WATER_MINE_ITEMS: ReadonlySet<number> = new Set([37]);
 /** forceZone (弹性陷阱): the kart's forceZone / eatForceZone, like mine / eatMine (enchantCatalog.xml:21-25). */
 export const FORCE_ZONE_ITEMS: ReadonlySet<number> = new Set([25]);
 export const SIREN_ITEMS: ReadonlySet<number> = new Set([24, 106]);
-/** Traps a waterAngel kart leaves quickly: water bombs, flies and the water mine. */
-export const WATER_TRAP_ITEMS: ReadonlySet<number> = new Set([...WATER_BOMB_ITEMS, ...WATER_FLY_ITEMS, 37]);
+/** Automatic escape is narrower than the family of water defences. See quickTraps on the server. */
+export const QUICK_TRAP_ITEMS: ReadonlySet<number> = new Set([4, 9, 19, 20, 22, 37]);
 /** Missiles a balloon softens; the gold-rocket family cannot be (itemDescList.xml:350). */
-export const BALLOON_ITEMS: ReadonlySet<number> = new Set([7, 33, 127, 30]);
+export const BALLOON_ITEMS: ReadonlySet<number> = new Set([7, 15, 33, 127, 30]);
 export const UFO_ITEMS: ReadonlySet<number> = new Set([3]);
 export const CLOUD_ITEMS: ReadonlySet<number> = new Set([114, 115, 1]);
 
@@ -306,7 +308,7 @@ export function equipmentBlock(passives: RacerPassives, context: PassiveRollCont
     if (roll(context, kind, petPercent)) return { by: "pet", kind };
     return undefined;
   };
-  if (ROCKET_DEFENCE_ITEMS.has(item)) return pair("rocket", kart.rocket, pet.rocket);
+  if (ROCKET_DEFENCE_ITEMS.has(item)) return pair("rocket", kart.rocket, GOLD_ROCKET_ITEMS.has(item) ? 0 : pet.rocket);
   if (WATER_FLY_ITEMS.has(item)) {
     const block = pair("waterfly", kart.waterfly, pet.waterfly);
     if (block) return block;
@@ -360,7 +362,7 @@ export function partialVariant(passives: RacerPassives, context: PassiveRollCont
 
 /** waterAngel: a water trap lasts only the quick-escape time (variant "quick"). */
 export function quickEscape(passives: RacerPassives, context: PassiveRollContext): boolean {
-  return WATER_TRAP_ITEMS.has(context.itemId) && roll(context, "waterAngel", passives.kart.waterAngel);
+  return QUICK_TRAP_ITEMS.has(context.itemId) && roll(context, "waterAngel", passives.kart.waterAngel);
 }
 
 /** Cloud cover: opacity factor (1 − best see-through) and duration factor of the goggle. */

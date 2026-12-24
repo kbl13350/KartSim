@@ -135,6 +135,25 @@ test("道具赛槽位：任意道具图标、发行版几何与 2/3 槽", async 
   assert.deepEqual(itemSlotIconRect(definition, 2, 3), { left: 28, top: 28, right: 92, bottom: 92 });
 });
 
+test("火箭炮的剩余发数使用原版数字，跟随换位，倒计时优先", async () => {
+  const definition = await loadItemSlotDefinition(library, "normal", deps);
+  await definition.resources.prepare([15, 7]);
+  const commands = (progress: number, countdownMs?: number) =>
+    buildItemSlotCommands(definition, [15, 7], [], 0, 0, progress, { rounds: [4, 0], countdownMs });
+  for (const progress of [0, 0.5, 1]) {
+    const frames = commands(progress);
+    const icon = frames.find(cmd => cmd.textureName === "item15")!.worldRect;
+    const digit = frames.at(-1)!;
+    assert.equal(digit.textureName, "미사일숫자");
+    assert.equal(digit.uv.left, Math.fround(4 / 10));
+    assert.equal(digit.worldRect.right, Math.floor(icon.right));
+    assert.equal(digit.worldRect.bottom, Math.floor(icon.bottom));
+  }
+  const countdown = commands(1, 1900).filter(cmd => cmd.textureName === "미사일숫자");
+  assert.equal(countdown.length, 1);
+  assert.equal(countdown[0]!.uv.left, Math.fround(2 / 10));
+});
+
 test("道具赛 3 槽的换位动画、锁定遮罩与倒计时", async () => {
   const definition = await loadItemSlotDefinition(library, "normal", deps);
   await definition.resources.prepare([5, 7, 9]);

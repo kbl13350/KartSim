@@ -3,7 +3,7 @@
  * tests. The types are defined with the presenter in item-race-presenter.ts.
  */
 export type {
-  ItemHitVariant, ItemKartEffect, ItemKartEffectOptions, ItemKartPresentationState, ItemPresenterFrame,
+  ItemHitVariant, ItemKartEffect, ItemKartEffectOptions, ItemKartEndOptions, ItemKartPresentationState, ItemPresenterFrame,
   ItemPresenterHit, ItemPresenterPlacement, ItemPresenterPose, ItemPresenterTrackHazard, ItemPresenterUse,
   ItemPresenterVec3,
   ItemRacePresenter,

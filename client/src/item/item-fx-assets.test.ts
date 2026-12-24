@@ -174,7 +174,10 @@ test("every item model assembles with the real scene assembler and renders at it
         presenter.kartEffect("A", "reverse", 6500, 3000);
         presenter.kartEffect("B", "escapeShield", 6800, 2000);
       }],
-      [7100, () => presenter.kartEffect("B", "shrink", 7100, 1500)],
+      [7100, () => {
+        presenter.hit({ useId: 18, itemId: ItemIdx.thunderbolt, victimId: "B", result: "hit", atMs: 7100 });
+        presenter.kartEffect("B", "hold", 7100, 1500);
+      }],
       // Phase 3: EMP on a freed racer, a headband / a lucci UFO, eating, a passive devil block.
       [7200, () => {
         presenter.kartEffect("C", "emp", 7200, 1500);

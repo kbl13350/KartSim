@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  browserAccepts, browserEventValidation, expectedTargets, grantable, groupWeight, ITEM, ITEM_NAMES, ITEM_RULES, ItemChannel,
+  browserAccepts, browserEventValidation, expectedEmpTargets, expectedTargets, grantable, groupWeight, ITEM, ITEM_NAMES, ITEM_RULES, ItemChannel,
   itemLife, kartSample, loadItemData, motionRace, MotionPump, othersMask, rankGroup, repoRoot, ServerClock, slotOf,
   transformedOnTrack, wireVector,
 } from "./item-race.mjs";
@@ -42,12 +42,14 @@ test("expected targets follow the server's rules", () => {
   const teams = { a1: 1, a2: 1, b1: 2, b2: 2 };
   assert.deepEqual(expectedTargets(ITEM.waterFly, "a2", standings, teams), ["b2"]);
   assert.deepEqual(expectedTargets(ITEM.guideRocket, "a2", standings, teams), ["b1"]);
-  assert.deepEqual(expectedTargets(ITEM.guideRocket, "b1", standings, teams), ["a1"]);
+  assert.deepEqual(expectedTargets(ITEM.guideRocket, "b1", standings, teams), []);
+  assert.deepEqual(expectedTargets(ITEM.ufo, "b2", standings, teams), []);
+  assert.deepEqual(expectedTargets(ITEM.barricade, "b2", standings, teams), ["b1"]);
   assert.deepEqual(expectedTargets(ITEM.thunderbolt, "a2", standings, teams), ["b1", "b2"]);
   assert.deepEqual(expectedTargets(ITEM.cloud2, "a1", standings, teams), []);
   assert.equal(ITEM_RULES[ITEM.cloud2].point, true);
   assert.equal(ITEM_RULES[ITEM.cloud2].hit, "opponents");
-  assert.equal(ITEM_RULES[ITEM.waterBomb].hit, "others");
+  assert.equal(ITEM_RULES[ITEM.waterBomb].hit, "anyone");
   assert.deepEqual(expectedTargets(ITEM.devil, "a1", standings, teams), ["b1", "b2"]);
   assert.deepEqual(expectedTargets(ITEM.angel, "b2", standings, teams), ["b2", "b1"]);
   assert.deepEqual(expectedTargets(ITEM.shield, "b2", standings, teams), ["b2"]);
@@ -58,6 +60,20 @@ test("expected targets follow the server's rules", () => {
   const solo = { p1: 0, p2: 0, p3: 0 };
   assert.deepEqual(expectedTargets(ITEM.angel, "p2", ["p1", "p2", "p3"], solo), ["p2"]);
   assert.deepEqual(expectedTargets(ITEM.randomRocket, "p3", ["p1", "p2", "p3"], solo), ["p1", "p2"]);
+});
+
+test("EMP uses the server's UFO timeline, including pending hits and one-shot cures", () => {
+  const data = loadItemData();
+  const teams = { a: 1, b: 1, c: 2 };
+  const standings = Object.keys(teams);
+  const ufo = (useId, land) => ({ itemId: ITEM.ufo, useId, playerId: "c", targets: ["a"],
+    startAt: land - itemLife(data, ITEM.ufo, "Use") });
+  const pulse = (useId, at, playerId = "b") => ({ itemId: ITEM.emp, playerId, useId,
+    startAt: at - itemLife(data, ITEM.emp, "Use") });
+  const uses = [ufo(1, 5000), ufo(2, 5100), pulse(3, 4999), pulse(4, 5000, "c"),
+    pulse(5, 5100), pulse(6, 5101), ufo(7, 12000), pulse(8, 12000 + itemLife(data, ITEM.ufo, "Affect"))];
+  assert.deepEqual([...expectedEmpTargets(data, uses.reverse(), standings, teams)],
+    [[3, []], [4, []], [5, ["a"]], [6, []], [8, []]]);
 });
 
 test("phase 3: the UFO and EMP rules, special item names and the track transforms", () => {

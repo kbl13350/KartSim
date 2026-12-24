@@ -139,6 +139,15 @@ test("by default physics neither spins, lifts nor rolls a hit kart: the hit's ka
   }
 });
 
+test("manual escape respects the type of water trap and never lengthens automatic escape", () => {
+  for (const [minimum, quick, expected] of [[1000, false, 1000], [1000, true, 500], [false, false, 2000]] as const) {
+    const effects = cruising().vehicle.itemEffects;
+    effects.apply("trap", 2000, { escapeMinimumMs: minimum, quick });
+    for (let i = 0; i < 20; i++) effects.escapePress();
+    assert.equal(effects.remainingMs("trap"), expected);
+  }
+});
+
 test("an escaped bubble ends early and reports the escape", () => {
   const driver = cruising();
   const effects = driver.vehicle.itemEffects;
@@ -211,7 +220,7 @@ test("missile launch (an arc asked for): a visible roll in the air, back on the 
   assert.ok(driver.horizontalSpeed > 5, "drives away afterwards");
 });
 
-test("devil reverse, UFO slow and thunderbolt shrink follow their timelines", () => {
+test("devil reverse, UFO slow and snowman shrink follow their timelines", () => {
   const driver = cruising();
   const vehicle = driver.vehicle;
   const effects = vehicle.itemEffects;
@@ -418,7 +427,8 @@ test("original item.bml lives drive every victim timeline to the millisecond", (
     ["mine", "launch", "Affect"],
     ["devil", "reverse", "Affect"],
     ["ufo", "slow", "Affect"],
-    ["thunderbolt", "shrink", "Affect"],
+    ["thunderbolt", "hold", "Affect"],
+    ["snowman", "shrink", "Affect"],
     ["barricade", "barrier", "StateAffect"],
     ["magnet", "pull", "Use"],
   ];
@@ -726,6 +736,15 @@ test("escape boost: a forward press within 1000 ms of a bubble gives the drift i
   assert.equal(rehit.vehicle.itemEffects.escapeBoostReady, true);
   rehit.vehicle.itemEffects.apply("spin", 2000);
   assert.equal(rehit.vehicle.itemEffects.escapeBoostReady, false, "a new hit closes the window");
+});
+
+test("special bubbles require the broader escape boost tuning", () => {
+  for (const kart of [373, 1513]) {
+    const driver = cruisingKart(kart);
+    driver.vehicle.itemEffects.apply("trap", 1000, { afterBoost: "extended" });
+    driver.run(1100);
+    assert.equal(driver.vehicle.itemEffects.escapeBoostReady, kart === 1513);
+  }
 });
 
 test("escape boost on a 迅 item kart: driftBoostTick and driftBoostMulAccelFactor", () => {

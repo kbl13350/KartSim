@@ -8,26 +8,43 @@
  */
 
 export const EMPTY_SLOT = -1;
+export const ROCKET5_IDX = 15;
+export const ROCKET5_ROUNDS = 5;
+
+interface Hand {
+  slots: number[];
+  rounds: number[];
+}
 
 export type PendingSlotOperation = "use" | "swap";
 
 export class ItemSlotMirror {
   readonly capacity: number;
-  confirmed: number[];
+  private confirmed: Hand;
   readonly pending: Array<{ token: number; operation: PendingSlotOperation }> = [];
   private nextToken = 1;
 
   constructor(capacity: number) {
     // One slot only in a 驾照考试 step (itemSlotCnt 1).
     this.capacity = capacity >= 3 ? 3 : capacity === 1 ? 1 : 2;
-    this.confirmed = Array<number>(this.capacity).fill(EMPTY_SLOT);
+    this.confirmed = this.emptyHand();
   }
 
   /** Confirmed slots with the pending operations applied; exactly `capacity` entries. */
-  get slots(): number[] {
-    let slots = [...this.confirmed];
-    for (const { operation } of this.pending) slots = applyOperation(slots, operation);
-    return slots;
+  get slots(): number[] { return this.projected().slots; }
+
+  projected(): Hand {
+    const hand = this.copyHand();
+    for (const { operation } of this.pending) applyOperation(hand, operation);
+    return hand;
+  }
+
+  private emptyHand(): Hand {
+    return { slots: Array<number>(this.capacity).fill(EMPTY_SLOT), rounds: Array<number>(this.capacity).fill(0) };
+  }
+
+  private copyHand(): Hand {
+    return { slots: [...this.confirmed.slots], rounds: [...this.confirmed.rounds] };
   }
 
   /** Start an optimistic operation; returns the token of its reply. */
@@ -38,9 +55,20 @@ export class ItemSlotMirror {
   }
 
   /** The server's slots from any accepted reply (cube, use, swap). */
-  confirm(slots: readonly number[] | undefined, token?: number): void {
-    if (token !== undefined) this.drop(token);
-    if (slots) this.confirmed = normalizeSlots(slots, this.capacity);
+  confirm(slots: readonly number[] | undefined, token?: number, slotRounds?: readonly number[]): void {
+    const accepted = token === undefined ? undefined : this.drop(token);
+    if (!slots) return;
+    // Older nodes omit ammunition. Infer it only for the accepted operation,
+    // then replay later pending operations on top of the new base.
+    const previous = this.copyHand();
+    if (accepted) applyOperation(previous, accepted);
+    const normalized = normalizeSlots(slots, this.capacity);
+    const rounds = normalized.map((idx, i) => {
+      if (idx !== ROCKET5_IDX) return 0;
+      if (slotRounds?.[i]) return slotRounds[i];
+      return previous.slots[i] === idx ? previous.rounds[i]! : ROCKET5_ROUNDS;
+    });
+    this.confirmed = { slots: normalized, rounds };
   }
 
   /** A rejected or failed request: its optimistic change is undone. */
@@ -50,12 +78,12 @@ export class ItemSlotMirror {
 
   reset(): void {
     this.pending.length = 0;
-    this.confirmed = Array<number>(this.capacity).fill(EMPTY_SLOT);
+    this.confirmed = this.emptyHand();
   }
 
-  private drop(token: number): void {
+  private drop(token: number): PendingSlotOperation | undefined {
     const index = this.pending.findIndex(entry => entry.token === token);
-    if (index >= 0) this.pending.splice(index, 1);
+    return index < 0 ? undefined : this.pending.splice(index, 1)[0]!.operation;
   }
 }
 
@@ -69,10 +97,21 @@ export function normalizeSlots(slots: readonly number[], capacity: number): numb
   return result;
 }
 
-function applyOperation(slots: number[], operation: PendingSlotOperation): number[] {
-  if (operation === "use") return [...slots.slice(1), EMPTY_SLOT];
-  if (slots.length < 2 || slots[0] === EMPTY_SLOT || slots[1] === EMPTY_SLOT) return slots;
-  return [slots[1]!, slots[0]!, ...slots.slice(2)];
+function applyOperation({ slots, rounds }: Hand, operation: PendingSlotOperation): void {
+  if (operation === "use") {
+    if (rounds[0]! > 1) {
+      rounds[0] = rounds[0]! - 1;
+      return;
+    }
+    slots.shift();
+    slots.push(EMPTY_SLOT);
+    rounds.shift();
+    rounds.push(0);
+    return;
+  }
+  if (slots.length < 2 || slots[0] === EMPTY_SLOT || slots[1] === EMPTY_SLOT) return;
+  [slots[0], slots[1]] = [slots[1]!, slots[0]!];
+  [rounds[0], rounds[1]] = [rounds[1]!, rounds[0]!];
 }
 
 export function sameSlots(a: readonly number[], b: readonly number[]): boolean {

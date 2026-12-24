@@ -94,8 +94,12 @@ const (
 	TargetOwnTeam
 	// TargetAheadOne: the opponent directly ahead of the user.
 	TargetAheadOne
-	// TargetLeader: the leading opponent.
+	// A timed bomb fly attaches to the next racer, even a teammate.
+	TargetAheadRacer
+	// TargetLeader: first place only. Never redirect an attack to a lower rank.
 	TargetLeader
+	// TargetLeaderRoad: place a shared hazard in front of the leader, regardless of team.
+	TargetLeaderRoad
 	// TargetRandomAhead: a random opponent ahead of the user.
 	TargetRandomAhead
 	// TargetAllAhead: every opponent ahead of the user.
@@ -107,6 +111,8 @@ const (
 	// TargetAimed: the opponent the client locked on (targetId); no lock is
 	// a misfire with no target.
 	TargetAimed
+	// Magnets may pull the user towards a teammate as well as an opponent.
+	TargetMagnet
 	// TargetArea: a placed or area item, with no targets; who may report a
 	// hit is the item's hitRule.
 	TargetArea
@@ -128,11 +134,8 @@ const (
 	// the road, the time bomb that traps everyone around it).
 	hitAnyone
 	// hitOpponents: any opponent of the user (avoidItemTeamKill): area items,
-	// placed barricades, a lockdown field, a siren's touch.
+	// a tornado, a lockdown field, a siren's touch.
 	hitOpponents
-	// hitOthers: anyone but the user, teammates included (a thrown water
-	// bomb: bonusStageProperty@cn.xml:103 水炸弹可以对自己队友使用？ true).
-	hitOthers
 )
 
 // placeRule is who reports where an item is placed (place).
@@ -231,10 +234,8 @@ type rule struct {
 	noInvincible bool
 }
 
-// attack defences: a shield blocks the items whose item.bml variant has a
-// Shield, StateShield or RocketShield state (but not the UFO,
-// bonusStageProperty@tw.xml:53); an angel blocks every attack but the devil
-// family, the clouds, the slot lock and the UFO.
+// A dedicated shield animation is not required for a block. Water blasts
+// and lightning can use the generic shield. The UFO has its own defence (EMP).
 var (
 	shieldAndAngel = []string{ByShield, ByAngel}
 	angelOnly      = []string{ByAngel}
@@ -258,10 +259,10 @@ func init() {
 		return rule{target: TargetAheadOne, speed: flySpeed, etaState: "Use", hit: hit, blocks: shieldAndAngel, trap: trap}
 	}
 	thrown := func(lock *lockRule) rule {
-		return rule{target: TargetArea, point: true, hit: hitOthers, blocks: angelOnly, trap: true, lock: lock}
+		return rule{target: TargetArea, point: true, hit: hitAnyone, blocks: shieldAndAngel, trap: true, lock: lock}
 	}
 	timed := func(lock *lockRule) rule {
-		return rule{target: TargetArea, place: placeByUser, hit: hitAnyone, blocks: angelOnly, trap: true, lock: lock}
+		return rule{target: TargetArea, place: placeByUser, hit: hitAnyone, blocks: shieldAndAngel, trap: true, lock: lock}
 	}
 	dropped := func() rule {
 		return rule{target: TargetArea, point: true, hit: hitAnyone, blocks: shieldAndAngel, removed: true}
@@ -275,7 +276,7 @@ func init() {
 	// The first kart into a barricade breaks it (its StateEnd sound is
 	// 장애물 피격); a tornado stands its whole StateActive and goes on time
 	// (StateEnd 용오름_4_사라짐).
-	barricade := rule{target: TargetLeader, place: placeByTarget, hit: hitOpponents, blocks: shieldAndAngel, removed: true}
+	barricade := rule{target: TargetLeaderRoad, place: placeByTarget, hit: hitAnyone, blocks: shieldAndAngel, removed: true}
 	tornado := rule{target: TargetLeader, place: placeByTarget, hit: hitOpponents, blocks: shieldAndAngel}
 	siren := rule{target: TargetSelf, hit: hitOpponents, blocks: angelOnly}
 
@@ -289,13 +290,13 @@ func init() {
 		Rocket:       missile(0, shieldAndAngel),
 		GuideRocket:  {target: TargetLeader, speed: missileSpeed, etaState: "Use", etaItem: Rocket, hit: hitTargets, blocks: shieldAndAngel},
 		RandomRocket: {target: TargetRandomAhead, speed: missileSpeed, etaState: "Use", etaItem: Rocket, hit: hitTargets, blocks: shieldAndAngel},
-		Magnet:       {target: TargetAimed},
+		Magnet:       {target: TargetMagnet},
 		Shield:       self,
 		Angel:        {target: TargetOwnTeam},
 		Devil:        devil,
 		UFO:          {target: TargetLeader, hit: hitTargets}, // lands at Use.life, whatever the gap
 		EMP:          {target: TargetUFOSlowed},
-		Thunderbolt:  {target: TargetAllAhead, hit: hitTargets, blocks: angelOnly},
+		Thunderbolt:  {target: TargetAllAhead, hit: hitTargets, blocks: shieldAndAngel},
 		Barricade:    barricade,
 		Cloud:        cloud,
 		Scanning:     {target: TargetOwnTeam},
@@ -318,9 +319,8 @@ func init() {
 		TimeCokeBomb: timed(nil), TimeSnowBomb: timed(nil), TimeInfectedBomb: timed(postAffectLock),
 		SnowWaterFly:     fly(hitTargets, true),
 		InfectedWaterFly: {target: TargetAheadOne, speed: flySpeed, etaState: "Use", hit: hitTargets, blocks: shieldAndAngel, trap: true, lock: afterBoostLock},
-		// It bursts on its target and traps the opponents around it.
-		WaterbombFly: fly(hitOpponents, true),
-		HoneyBee:     fly(hitTargets, false),
+		WaterbombFly:     {target: TargetAheadRacer, speed: flySpeed, etaState: "Use", hit: hitAnyone, blocks: shieldAndAngel, trap: true},
+		HoneyBee:         fly(hitTargets, false),
 		// Placed traps.
 		Mine: dropped(), DuckMine: dropped(), EggMine: dropped(), GoldEggMine: dropped(),
 		SpringMine: dropped(), CogWheelMine: dropped(), BigBanana: dropped(), ForceZone: dropped(), Oil: dropped(),
@@ -329,7 +329,7 @@ func init() {
 		// Self items.
 		GoldShield: self, ProtectShield: self, SuperShield: self, AnimalBoost: self, TigerGhost: self,
 		Siren: siren, SirenShield: siren,
-		SuperMagnet: {target: TargetAimed},
+		SuperMagnet: {target: TargetMagnet},
 		// Clouds, devils, barricades, the talisman.
 		DarkCloud: cloud, DarkCloud2: cloud,
 		NewDevil: devil, DrrMine: devil,
@@ -392,8 +392,8 @@ var (
 	mineFamily  = []int{Mine, SpringMine, CogWheelMine}
 	eggMines    = []int{DuckMine, EggMine, GoldEggMine}
 	sirenFamily = []int{Siren, SirenShield}
-	// waterTraps: what a waterAngel kart escapes at once.
-	waterTraps = append(append([]int{WaterMine}, waterBombFamily...), flyFamily...)
+	// Quick escape is separate from water defence and escape boosting.
+	quickTraps = []int{WaterBomb, WaterFly, WaterMine, CokeBomb, RollingBomb, RollingCokeBomb}
 	// clouds: the cloud overlays (goggle and kart trans, no defence).
 	clouds = []int{Cloud, DarkCloud, DarkCloud2}
 )

@@ -234,7 +234,8 @@ test("items on the bot: arrival, report, hold-up and points", () => {
   assert.equal(hitDelayMs(data, { itemId: ITEM.cloud2, etaMs: 0 }), 666);
   assert.equal(hitDelayMs(data, { itemId: ITEM.slotLock, etaMs: 0 }), 2000);
   assert.deepEqual(hitReport(ITEM.rocket, "shield"), { result: "blocked", by: "shield" });
-  assert.deepEqual(hitReport(ITEM.waterBomb, "shield"), { result: "hit" }); // only the angel blocks it
+  assert.deepEqual(hitReport(ITEM.waterBomb, "shield"), { result: "blocked", by: "shield" });
+  assert.deepEqual(hitEffect(data, ITEM.thunderbolt), { ms: 1500, factor: 0 });
   assert.deepEqual(hitReport(ITEM.devil, "angel"), { result: "hit" });
   assert.deepEqual(hitReport(ITEM.ufo, "hit"), { result: "hit" });
   assert.deepEqual(hitEffect(data, ITEM.rocket), { ms: 1500, factor: 0 });
@@ -242,10 +243,10 @@ test("items on the bot: arrival, report, hold-up and points", () => {
   assert.deepEqual(hitEffect(data, ITEM.barricade), { ms: 500, factor: 0 });
   assert.equal(hitEffect(data, ITEM.devil), undefined);
   assert.deepEqual([AREA_ITEMS[ITEM.banana].from(data), AREA_ITEMS[ITEM.banana].until(data)], [500, 30_500]);
-  assert.deepEqual([AREA_ITEMS[ITEM.barricade].from(data), AREA_ITEMS[ITEM.barricade].until(data)], [1000, 6000]);
+  assert.deepEqual([AREA_ITEMS[ITEM.barricade].from(data), AREA_ITEMS[ITEM.barricade].until(data)], [1266, 6266]);
   const pose = { position: { x: 1, y: 2, z: 3 }, forward: { x: 0, y: 0, z: -1 } };
   assert.deepEqual(itemPoint(ITEM.banana, pose, 30), { x: 1, y: 2, z: 7 });
-  assert.deepEqual(itemPoint(ITEM.waterBomb, pose, 30), { x: 1, y: 2, z: -47 });
+  assert.deepEqual(itemPoint(ITEM.waterBomb, pose), { x: 1, y: 2, z: -208 });
   assert.deepEqual(itemPoint(ITEM.barricade, pose, 30), { x: 1, y: 2, z: -67 });
   assert.equal(distanceBetween({ x: 0, y: 0, z: 0 }, { x: 3, y: 4, z: 0 }), 5);
 });

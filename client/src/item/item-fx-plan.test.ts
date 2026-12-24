@@ -132,6 +132,8 @@ test("the table follows the base-0 item.bml states", async () => {
   assert.deepEqual([thunder.launch, thunder.warning, thunder.strike!, thunder.affect].map(model =>
     [model.path.split("/").at(-1), model.lifeMs]),
   [["벼락_던짐.1s", 500], ["벼락_예고.1s", 1000], ["벼락_피격.1s", 600], ["벼락_피격진행.1s", 1500]]);
+  assert.equal(thunder.kart.hold?.model, thunder.affect);
+  assert.equal(thunder.kart.shrink, undefined);
   assert.equal(thunder.block.model?.path, "item/thunderbolt/벼락_방어.1s");
 
   const devil = fx(items.get(ItemIdx.devil), "curse");

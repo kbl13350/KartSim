@@ -169,6 +169,8 @@ export interface ItemSlotOverlay {
   countdownMs?: number;
   /** Per slot, an animal booster icon id drawn instead of item<idx>.png (ITEM_MODE.md C.3). */
   icons?: ReadonlyArray<number | undefined>;
+  /** Remaining shots, drawn with the original 미사일숫자 atlas. */
+  rounds?: readonly number[];
 }
 
 const slotFolder = "item/slot";
@@ -396,6 +398,17 @@ export function buildItemSlotCommands(definition: ItemSlotDefinition,
   });
   const ordered = reorderProgress === undefined ? icons : [...icons].reverse();
   const commands = [...frames, ...ordered.filter(command => command !== undefined)];
+  const timer = definition.resources?.timer;
+  if (timer && overlay?.rounds) {
+    overlay.rounds.forEach((shots, index) => {
+      const icon = icons[index];
+      if (!shots || !icon || (index === 0 && countdownText(overlay.countdownMs))) return;
+      // Keep the number on its icon while the slots swap.
+      const { right, bottom } = icon.worldRect;
+      commands.push(...timerDigits(timer, String(shots), { right, bottom,
+        left: right - timer.glyphWidth, top: bottom - timer.glyphHeight }));
+    });
+  }
   if (overlay) commands.push(...slotOverlayCommands(definition, count, overlay));
   return commands;
 }

@@ -32,11 +32,11 @@ import {
   animalBoosterIcon, cloudFactors, equipmentBlock, NO_PASSIVES, partialVariant, quickEscape,
   racerPassives, type PassiveRollContext, type RacerPassives,
 } from "./item-passives";
-import type { ItemPresenterPose, ItemRacePresenter } from "./item-race-presenter-contract";
+import type { ItemKartEndOptions, ItemPresenterPose, ItemRacePresenter } from "./item-race-presenter-contract";
 import {
   ITEM_RACE_TUNING, bananaPoint, chooseAimTarget, clientToThreePoint, decideHit, distance, levelAxis,
-  effectStartOffsetMs, kartEffectOf, physicsEffect, projectToStage, sweepOrigin, sweptThrough,
-  teamColor, threeToClient, throughWall, victimsText, warningOf, waterBombPoint,
+  areaEntry, effectStartOffsetMs, kartEffectOf, physicsEffect, positionAt, projectToStage, sweepOrigin,
+  roadAxis, teamColor, threeToClient, throughWall, victimsText, warningOf, waterBombPoint,
   type EquipmentOutcome, type HitDecision, type ItemHitVariant, type PhysicsItemEffect,
   type ProjectionCamera, type Vec3,
 } from "./item-race-rules";
@@ -68,8 +68,9 @@ export interface ItemRaceEffectOptions {
   /** trap: the waterAngel quick escape (the bubble ends at 500 ms). */
   quick?: boolean;
   /** trap: its end opens the escape boost of UseExtendedAfterBooster karts. */
-  afterBoost?: boolean;
-  /** reverse, slow, shrink: the cause (item idx), so EMP can end only a UFO slow. */
+  afterBoost?: boolean | "extended";
+  escapeMinimumMs?: number | false;
+  /** Timed effects use the item idx. Holds use the use ID so a QTE releases only its talisman. */
   source?: string | number;
   /** pull: speed gained per second and its cap (else ITEM_EFFECT_TUNING). */
   acceleration?: number;
@@ -94,7 +95,7 @@ export interface ItemRaceEffects {
   hasSource?(kind: PhysicsItemEffect, source: string | number): boolean;
   /** Talisman QTE: arrow presses queued while held, and the early end of the hold. */
   consumeDirectionPresses?(): Array<{ direction: ItemDirection; atMs: number }>;
-  escapeHold?(delayMs?: number): boolean;
+  escapeHold?(delayMs?: number, useId?: number): boolean;
 }
 
 /** The item-race members of the local AL (driving/item-mode.ts). */
@@ -122,6 +123,8 @@ export interface ItemRaceLocal {
   suspended(): boolean;
   /** A route point this far ahead of the kart (three.js), if the route has one. */
   routePointAhead?(distanceM: number): Vec3 | undefined;
+  /** Orientation at the drop point, which can be on a bend. */
+  routeAxisAhead?(distanceM: number): Vec3 | undefined;
 }
 
 export interface ItemRaceRemotes {
@@ -262,6 +265,11 @@ interface OwnTimeBomb {
 }
 
 interface TimeWindow { from: number; until: number }
+interface ShieldWindow extends TimeWindow {
+  playerId: string;
+  itemId: number;
+  kind: "shield" | "invincible";
+}
 interface CloudWindow extends TimeWindow { variant: 0 | 1 }
 interface TaggedWindow extends TimeWindow {
   tag?: string;
@@ -271,7 +279,7 @@ interface TaggedWindow extends TimeWindow {
 interface OverlayWindow extends TimeWindow { kind: ItemOverlayKind; opacity: number }
 
 /** The trap holding the local kart (for the escape notice). */
-interface LocalTrap { useId: number; hazardId?: number }
+interface LocalTrap { useId: number; hazardId?: number; lock?: TaggedWindow }
 
 /** A remote racer's bubble: its blue shield starts at its end, or at its early escape. */
 interface RemoteTrap { useId: number; hazardId?: number; untilMs: number; escapeShieldMs: number }
@@ -336,9 +344,11 @@ export class ItemRaceController implements ItemCommandHandler {
   readonly bombs = new Map<number, OwnTimeBomb>();
   readonly remoteTraps = new Map<string, RemoteTrap>();
   /** Remote talisman holds, which a QTE may end early (escaped). */
-  readonly remoteHolds = new Map<string, { useId: number; startMs: number; untilMs: number; escapeMs: number }>();
-  /** Remote UFO slows (for EMP) and tigerGhost windows (aiming), by racer. */
-  readonly remoteUfoSlows = new Map<string, number>();
+  readonly remoteHolds = new Map<number, { playerId: string; untilMs: number; escapeMs: number }>();
+  /** Latest UFO landing and end of its slow on each remote kart. */
+  readonly remoteUfoSlows = new Map<string, TimeWindow>();
+  /** Latest EMP pulse per remote, to handle a delayed UFO hit report. */
+  private readonly remoteEmpAt = new Map<string, number>();
   readonly invisible = new Map<string, TimeWindow>();
   readonly notices: ItemHudNotice[] = [];
   readonly log: ItemHudLogEntry[] = [];
@@ -348,12 +358,15 @@ export class ItemRaceController implements ItemCommandHandler {
   readonly overlays: OverlayWindow[] = [];
   /** Things to do later on the presenter clock (EMP checks, a fly reaching its target). */
   readonly timed: Array<{ at: number; run: () => void }> = [];
-  shieldUntil = 0;
+  /** Each use has an independent lifetime, even for two shields pressed on the same frame. */
+  private readonly shields: ShieldWindow[] = [];
+  get shieldUntil(): number {
+    return this.shieldAt(this.playerId, "shield", this.nowMs)?.until ?? 0;
+  }
   angelUntil = 0;
-  /** My gold / protect shield. */
-  invincible: TimeWindow | undefined;
   /** When my UFO slow ends (EMP clears it while it runs). */
   localUfoSlowUntil = 0;
+  private localUfoSlowFrom = 0;
   aim: AimState | undefined;
   aimScreen: { x: number; y: number } | undefined;
   /** The camera of the last presented frame: aiming follows the view direction. */
@@ -500,7 +513,7 @@ export class ItemRaceController implements ItemCommandHandler {
   /** This frame's item HUD state (MultiplayerRaceHud.setItemState). */
   hudState(nowMs: number): ItemHudFeed {
     const capacity = this.slots.capacity as ItemHudFeed["capacity"];
-    const slots = this.slots.slots;
+    const { slots, rounds } = this.slots.projected();
     const locked = this.locked(nowMs);
     const changers = this.changers.hud(slots, locked, this.canAct() && !this.aim);
     const state: ItemHudFeed = {
@@ -524,7 +537,7 @@ export class ItemRaceController implements ItemCommandHandler {
     if (this.aim && this.aimScreen) {
       state.aim = { phase: this.aim.phase, ...this.aimScreen };
       if (this.aim.phase === "inrange")
-        state.aim.progress = Math.min(1, Math.max(0, (nowMs - this.aim.trackSince) / ITEM_RACE_TUNING.aimLockMs));
+        state.aim.progress = Math.min(1, Math.max(0, ((this.aim.lostAt ?? nowMs) - this.aim.trackSince) / ITEM_RACE_TUNING.aimLockMs));
     }
     const warning = this.currentWarning(nowMs);
     if (warning) state.warning = warning;
@@ -539,6 +552,7 @@ export class ItemRaceController implements ItemCommandHandler {
     if (scan.length) state.scan = scan;
     const icons = this.slotIcons(slots);
     if (icons) state.slotIcons = icons;
+    if (rounds.some(Boolean)) state.slotRounds = rounds;
     if (this.startItemFlashAt !== undefined &&
         nowMs - this.startItemFlashAt < ITEM_RACE_TUNING.startItemFlashKeepMs)
       state.startItemFlash = this.startItemFlashAt;
@@ -580,12 +594,12 @@ export class ItemRaceController implements ItemCommandHandler {
     this.lockWindows.length = 0;
     this.cloudWindows.length = 0;
     this.overlays.length = 0;
-    this.shieldUntil = 0;
+    this.shields.length = 0;
     this.angels.clear();
     this.angelUntil = 0;
-    this.invincible = undefined;
     this.localUfoSlowUntil = 0;
     this.remoteUfoSlows.clear();
+    this.remoteEmpAt.clear();
     this.remoteHolds.clear();
     this.invisible.clear();
     this.bombs.clear();
@@ -658,10 +672,11 @@ export class ItemRaceController implements ItemCommandHandler {
   }
 
   private releaseUse(nowMs: number): void {
+    // A key-up can arrive between the last render and the lock threshold.
+    this.updateAim(nowMs);
     const aim = this.aim;
     if (!aim) return;
     this.cancelAim();
-    if (!this.canAct() || this.slots.slots[0] !== aim.itemId || !this.usable(aim.itemId, nowMs)) return;
     const definition = this.options.catalog.get(aim.itemId);
     if (!definition) return;
     const targetId = aim.phase === "ontarget" ? aim.targetId : undefined;
@@ -691,7 +706,7 @@ export class ItemRaceController implements ItemCommandHandler {
         const event = reply as ItemSlotsEvent;
         this.changers.endSwap(event.changers);
         this.noteIcons(event.slots, event.slotIcons);
-        this.slots.confirm(event.slots, token);
+        this.slots.confirm(event.slots, token, event.slotRounds);
         this.applySlots(this.nowMs);
       }),
       error => {
@@ -718,7 +733,7 @@ export class ItemRaceController implements ItemCommandHandler {
         const event = reply as ItemSlotsEvent;
         this.changers.endChange(event.changers);
         this.noteIcons(event.slots, event.slotIcons);
-        this.slots.confirm(event.slots);
+        this.slots.confirm(event.slots, undefined, event.slotRounds);
         this.applySlots(this.nowMs);
       }),
       error => {
@@ -734,10 +749,20 @@ export class ItemRaceController implements ItemCommandHandler {
     const fields: Record<string, unknown> = { itemId };
     if (targetId) fields.targetId = targetId;
     const pose = this.localPose();
-    if (behaviour.use === "drop") fields.point = threeToClient(bananaPoint(pose, behaviour));
-    else if (behaviour.use === "throw") {
-      fields.point = threeToClient(waterBombPoint(pose, this.options.physics.body.linearVelocity,
-        behaviour, ITEM_RULES.waterBombLeadMs));
+    if (behaviour.use === "drop") {
+      const point = bananaPoint(pose, behaviour);
+      if (definition.idx === ItemIdx.mine || definition.idx === ItemIdx.waterMine) {
+        fields.axis = threeToClient(roadAxis(pose.forward, pose.up));
+      }
+      fields.point = threeToClient(point);
+    } else if (behaviour.use === "throw") {
+      let landing: Vec3 | undefined;
+      if (!behaviour.rolling) {
+        try {
+          landing = this.options.local.routePointAhead?.(behaviour.distance ?? ITEM_RULES.waterBombForwardDistance);
+        } catch (error) { this.warn("水炸弹落点路线采样失败", error); }
+      }
+      fields.point = threeToClient(waterBombPoint(pose, this.options.physics.body.linearVelocity, behaviour, landing));
     }
     const token = this.slots.begin("use");
     this.applySlots(nowMs);
@@ -751,7 +776,7 @@ export class ItemRaceController implements ItemCommandHandler {
         const used = reply as ItemUsedEvent;
         this.changers.confirm(used.changers);
         if (used.slots) this.noteIcons(used.slots, used.slotIcons);
-        this.slots.confirm(used.slots, token);
+        this.slots.confirm(used.slots, token, used.slotRounds);
         this.applySlots(this.nowMs);
         this.recordUse(used, true);
         // Each time bomb follows its own use's timeline.
@@ -795,19 +820,9 @@ export class ItemRaceController implements ItemCommandHandler {
         this.options.physics.cancelItemBooster?.();
       });
     };
-    const shield = (durationMs: number) => {
-      const previous = this.shieldUntil;
-      const until = nowMs + durationMs;
-      this.shieldUntil = Math.max(previous, until);
-      const own = this.shieldUntil;
-      this.kartEffect(this.playerId, "shield", nowMs, this.shieldUntil - nowMs,
-        causeOf(definition.idx, ItemIdx.shield));
-      undos.push(() => {
-        // Spent on a hit, or replaced by another shield: nothing to take back.
-        if (this.shieldUntil !== own) return;
-        this.shieldUntil = previous;
-        this.restoreOwnWindow("shield", previous);
-      });
+    const shield = (durationMs: number, kind: ShieldWindow["kind"] = "shield", from = nowMs) => {
+      const window = this.startShield(this.playerId, definition.idx, kind, from, durationMs);
+      undos.push(() => this.removeShield(window, this.nowMs));
     };
     switch (behaviour.effect) {
       case "boost":
@@ -817,20 +832,9 @@ export class ItemRaceController implements ItemCommandHandler {
         shield(behaviour.shieldMs ?? behaviour.effectMs);
         if (behaviour.boosterKind) boost(behaviour.boosterKind);
         break;
-      case "invincible": {
-        const window = { from: nowMs + behaviour.delayMs, until: nowMs + behaviour.delayMs + behaviour.effectMs };
-        const previous = this.invincible;
-        this.invincible = window;
-        this.kartEffect(this.playerId, "invincible", window.from, behaviour.effectMs, { itemId: definition.idx });
-        undos.push(() => {
-          if (this.invincible !== window) return;
-          this.invincible = previous;
-          if (previous && previous.until > this.nowMs)
-            this.kartEffect(this.playerId, "invincible", previous.from, previous.until - previous.from);
-          else this.endKartEffect(this.playerId, "invincible");
-        });
+      case "invincible":
+        shield(behaviour.effectMs, "invincible", nowMs + behaviour.delayMs);
         break;
-      }
       case "angel": {
         const key = `own:${token}`;
         const from = nowMs + behaviour.delayMs;
@@ -847,8 +851,9 @@ export class ItemRaceController implements ItemCommandHandler {
         break;
       }
       case "pull": {
+        if (!targetId) break;
         if (behaviour.shieldMs) shield(behaviour.shieldMs);
-        if (!targetId || !effects) break;
+        if (!effects) break;
         const pulled = effects.apply("pull", behaviour.effectMs, {
           target: () => {
             const pose = this.options.remotes.pose(targetId);
@@ -885,11 +890,37 @@ export class ItemRaceController implements ItemCommandHandler {
     return undos.length === 0 ? NO_UNDO : () => { for (const undo of undos) undo(); };
   }
 
-  /** After a refused shield: the visual ends, or goes back to the window still open. */
-  private restoreOwnWindow(kind: "shield", until: number): void {
-    const now = this.nowMs;
-    if (until > now) this.kartEffect(this.playerId, kind, now, until - now);
-    else this.endKartEffect(this.playerId, kind);
+  private startShield(playerId: string, itemId: number, kind: ShieldWindow["kind"], from: number,
+    durationMs: number): ShieldWindow {
+    const window = { playerId, itemId, kind, from, until: from + durationMs };
+    this.shields.push(window);
+    this.kartEffect(playerId, kind, from, durationMs, causeOf(itemId, ItemIdx.shield));
+    return window;
+  }
+
+  private shieldAt(playerId: string, kind: ShieldWindow["kind"], at: number, earliest = false): ShieldWindow | undefined {
+    let selected: ShieldWindow | undefined;
+    for (const window of this.shields) {
+      if (window.playerId !== playerId || window.kind !== kind || at < window.from || at >= window.until) continue;
+      if (!selected || (earliest ? window.until < selected.until : window.until > selected.until)) selected = window;
+    }
+    return selected;
+  }
+
+  /** A refusal rolls back only its own effect. A hit spends the first charge due to expire. */
+  private removeShield(window: ShieldWindow, now: number): void {
+    const index = this.shields.indexOf(window);
+    if (index < 0) return;
+    this.shields.splice(index, 1);
+    const { playerId, kind } = window;
+    const other = this.shieldAt(playerId, kind, now) ??
+      this.shields.find(w => w.playerId === playerId && w.kind === kind && w.from > now);
+    if (other && other.until >= window.until) return;
+    this.endKartEffect(playerId, kind);
+    if (other) {
+      const from = Math.max(now, other.from);
+      this.kartEffect(playerId, kind, from, other.until - from, causeOf(other.itemId, ItemIdx.shield));
+    }
   }
 
   private setAngel(key: string, from: number, until: number): void {
@@ -945,7 +976,7 @@ export class ItemRaceController implements ItemCommandHandler {
           const event = reply as ItemSlotsEvent;
           this.changers.confirm(event.changers);
           this.noteIcons(event.slots, event.slotIcons);
-          this.slots.confirm(event.slots);
+          this.slots.confirm(event.slots, undefined, event.slotRounds);
           this.applySlots(this.nowMs);
         });
       },
@@ -967,16 +998,19 @@ export class ItemRaceController implements ItemCommandHandler {
     const pose = this.localPose();
     // 驾照考试 asks for a longer range: the hold range grows with it.
     const range = this.options.aimRangeM ?? ITEM_RACE_TUNING.aimRangeM;
-    const candidate = chooseAimTarget(pose, this.aimCandidates(nowMs), {
+    const candidates = this.aimCandidates(nowMs, aim.itemId === ItemIdx.magnet || aim.itemId === ItemIdx.superMagnet);
+    const candidate = chooseAimTarget(pose, candidates, {
       axis: this.aimAxis(pose), currentId: aim.targetId,
       tuning: { ...ITEM_RACE_TUNING, aimRangeM: range,
         aimHoldRangeM: range * ITEM_RACE_TUNING.aimHoldRangeM / ITEM_RACE_TUNING.aimRangeM },
     });
     if (candidate && candidate.playerId === aim.targetId) {
+      if (aim.lostAt !== undefined) aim.trackSince += nowMs - aim.lostAt;
       aim.lostAt = undefined;
-    } else if (aim.targetId !== undefined &&
+    } else if (aim.targetId !== undefined && candidates.some(entry => entry.playerId === aim.targetId) &&
         nowMs - (aim.lostAt ??= nowMs) < ITEM_RACE_TUNING.aimLostGraceMs) {
-      // A bend or a jump: the reticle stays on the target (and keeps its lock) a moment.
+      // A bend can retain a lock, but cannot complete one. Hidden or departed racers lose it immediately.
+      return;
     } else if (candidate) {
       aim.targetId = candidate.playerId;
       aim.trackSince = nowMs;
@@ -1009,11 +1043,12 @@ export class ItemRaceController implements ItemCommandHandler {
   }
 
   /** Opponents still racing, except those a tigerGhost hides (隐身: cannot be locked on). */
-  private aimCandidates(nowMs: number): { playerId: string; position: Vec3 }[] {
+  private aimCandidates(nowMs: number, allowTeammates: boolean): { playerId: string; position: Vec3 }[] {
     const candidates: { playerId: string; position: Vec3 }[] = [];
     for (const entry of this.options.roster) {
-      if (entry.playerId === this.playerId || this.teammates(this.playerId, entry.playerId) ||
-          !this.options.remotes.racing(entry.playerId) || this.hidden(entry.playerId, nowMs)) continue;
+      if (entry.playerId === this.playerId || !this.options.remotes.racing(entry.playerId)) continue;
+      // Teammates stay visible to each other while using the ghost.
+      if (this.teammates(this.playerId, entry.playerId) ? !allowTeammates : this.hidden(entry.playerId, nowMs)) continue;
       const pose = this.options.remotes.pose(entry.playerId);
       if (pose) candidates.push({ playerId: entry.playerId, position: pose.position });
     }
@@ -1088,7 +1123,7 @@ export class ItemRaceController implements ItemCommandHandler {
     if (this.disposed) return;
     this.changers.confirm(reply.changers);
     this.noteIcons(reply.slots, reply.slotIcons);
-    this.slots.confirm(reply.slots);
+    this.slots.confirm(reply.slots, undefined, reply.slotRounds);
     this.applySlots(this.nowMs);
     if (reply.itemId === null && reply.reason === "abusing")
       this.abuseUntil = this.nowMs + ITEM_RACE_TUNING.abuseNoticeMs;
@@ -1104,7 +1139,7 @@ export class ItemRaceController implements ItemCommandHandler {
   private onSlotsPush(event: ItemSlotsEvent): void {
     this.changers.confirm(event.changers);
     this.noteIcons(event.slots, event.slotIcons);
-    if (this.slots.pending.length === 0) this.slots.confirm(event.slots);
+    if (this.slots.pending.length === 0) this.slots.confirm(event.slots, undefined, event.slotRounds);
     this.applySlots(this.nowMs);
     if (event.reason === "start") {
       const at = this.options.now();
@@ -1138,6 +1173,26 @@ export class ItemRaceController implements ItemCommandHandler {
     this.presentUseEffects(record, behaviour, own);
     if (this.ended) return;
     this.scheduleVictim(record, behaviour);
+    this.addObjects(record, event.objects);
+  }
+
+  /** One activation can leave several independently breakable objects on the road. */
+  private addObjects(parent: UseRecord, objects: ItemUsedEvent["objects"], facing?: Vec3): void {
+    if (!objects?.length || this.ended || this.disposed || this.uses.get(parent.useId) !== parent) return;
+    const behaviour = this.options.catalog.get(parent.itemId)?.behaviour;
+    if (!behaviour) return;
+    for (const object of objects) {
+      if (this.uses.has(object.useId)) continue;
+      const point = clientToThreePoint(object.point);
+      const record: UseRecord = { ...parent, useId: object.useId, point, victims: [] };
+      this.uses.set(record.useId, record);
+      this.p3(presenter => presenter.used({ useId: record.useId, itemId: parent.itemId, userId: parent.userId,
+        targets: parent.targets, startMs: parent.startMs, etaMs: 0, point, extraObject: true, ...(facing ? { facing } : {}) }));
+      if (behaviour.family === "barricade") {
+        const from = parent.startMs + behaviour.delayMs + (behaviour.riseMs ?? 0);
+        this.addArea(record, behaviour, point, from, from + (behaviour.lifetimeMs ?? 0));
+      } else this.scheduleVictim(record, behaviour);
+    }
   }
 
   /** Kart-attached effects every client shows for a use (shields, angel, EMP, bomb, magnet, ghost). */
@@ -1146,13 +1201,11 @@ export class ItemRaceController implements ItemCommandHandler {
     const me = this.playerId;
     switch (behaviour.effect) {
       case "shield":
-        if (!own) this.kartEffect(userId, "shield", startMs, behaviour.shieldMs ?? behaviour.effectMs,
-          causeOf(record.itemId, ItemIdx.shield));
+        if (!own) this.startShield(userId, record.itemId, "shield", startMs, behaviour.shieldMs ?? behaviour.effectMs);
         break;
       case "invincible":
         if (!own) {
-          this.kartEffect(userId, "invincible", startMs + behaviour.delayMs, behaviour.effectMs,
-            { itemId: record.itemId });
+          this.startShield(userId, record.itemId, "invincible", startMs + behaviour.delayMs, behaviour.effectMs);
         }
         break;
       case "angel": {
@@ -1171,15 +1224,16 @@ export class ItemRaceController implements ItemCommandHandler {
         this.at(startMs + behaviour.delayMs, () => this.resolveEmp(record, behaviour));
         break;
       case "pull":
-        if (!own && record.targets.length)
+        if (!record.targets.length) break;
+        if (!own)
           this.kartEffect(userId, "pull", startMs, behaviour.effectMs,
             { target: record.targets[0]!, ...causeOf(record.itemId, ItemIdx.magnet) });
         if (!own && behaviour.shieldMs)
-          this.kartEffect(userId, "shield", startMs, behaviour.shieldMs, { itemId: record.itemId });
+          this.startShield(userId, record.itemId, "shield", startMs, behaviour.shieldMs);
         break;
       case "siren":
         if (!own && behaviour.shieldMs)
-          this.kartEffect(userId, "shield", startMs, behaviour.shieldMs, { itemId: record.itemId });
+          this.startShield(userId, record.itemId, "shield", startMs, behaviour.shieldMs);
         break;
       case "invisible": {
         const from = startMs + behaviour.delayMs;
@@ -1226,23 +1280,23 @@ export class ItemRaceController implements ItemCommandHandler {
     }
     switch (behaviour.family) {
       case "barricade":
-        if (opponentOfUser) this.scheduleBarricade(record, behaviour);
+        if (record.targets.length && (record.itemId === ItemIdx.barricade || opponentOfUser))
+          this.scheduleBarricade(record, behaviour);
         return;
       case "waterBomb":
       case "timeBomb": {
         const activeFrom = record.startMs + behaviour.delayMs;
         const until = activeFrom + (behaviour.lifetimeMs ?? 0);
-        // Water bombs: anyone but their user at the thrown point, teammates too; time bombs:
-        // everyone, placed later.
+        // The blast catches anyone in reach, including a thrower who overtakes the bomb.
         if (behaviour.family === "timeBomb") this.addArea(record, behaviour, undefined, activeFrom, until);
-        else if (user !== me && record.point) this.addArea(record, behaviour, record.point, activeFrom, until);
+        else if (record.point) this.addArea(record, behaviour, record.point, activeFrom, until);
         return;
       }
       case "siren":
         if (opponentOfUser && behaviour.touch) this.scheduleSiren(record, behaviour);
         return;
       case "waterbombFly":
-        this.scheduleWaterbombFly(record, behaviour, opponentOfUser);
+        this.scheduleWaterbombFly(record, behaviour);
         return;
       default:
         break;
@@ -1271,14 +1325,22 @@ export class ItemRaceController implements ItemCommandHandler {
       if (this.ended || !this.options.local.racing() || !this.uses.has(record.useId)) return;
       const ahead = behaviour.distance ?? ITEM_RACE_TUNING.barricadeAheadM;
       let point: Vec3 | undefined;
-      try { point = this.options.local.routePointAhead?.(ahead); }
+      let axis: Vec3 | undefined;
+      try {
+        point = this.options.local.routePointAhead?.(ahead);
+        if (point && record.itemId === ItemIdx.barricade) axis = this.options.local.routeAxisAhead?.(ahead);
+      }
       catch (error) { this.warn("路障落点路线采样失败", error); }
       if (!point) {
         const pose = this.localPose();
         point = { x: pose.position.x + pose.forward.x * ahead, y: pose.position.y + pose.forward.y * ahead,
           z: pose.position.z + pose.forward.z * ahead };
       }
-      this.place(record, area, point);
+      if (!axis && record.itemId === ItemIdx.barricade) {
+        const pose = this.localPose();
+        axis = roadAxis(pose.forward, pose.up);
+      }
+      this.place(record, area, point, axis);
     });
   }
 
@@ -1295,10 +1357,10 @@ export class ItemRaceController implements ItemCommandHandler {
 
   /**
    * waterbombFly (C.4): it flies to the racer ahead, rides it for CountDown and
-   * bursts there; the target and the user's opponents within the burst radius
+   * bursts there; the target and all racers within the burst radius
    * are trapped. Every client shows the bomb riding the target.
    */
-  private scheduleWaterbombFly(record: UseRecord, behaviour: ItemBehaviour, opponentOfUser: boolean): void {
+  private scheduleWaterbombFly(record: UseRecord, behaviour: ItemBehaviour): void {
     const targetId = record.targets[0];
     const blast = behaviour.blast;
     if (!targetId || !blast) return;
@@ -1312,7 +1374,6 @@ export class ItemRaceController implements ItemCommandHandler {
       this.incoming.set(hitKey(record.useId, 0), { useId: record.useId, itemId: record.itemId,
         userId: record.userId, behaviour, effectAt: attachAt, warnOnly: true, ...(warning ? { warning } : {}) });
     }
-    if (targetId !== me && !opponentOfUser) return;
     this.proximity.set(`blast:${record.useId}`, { key: `blast:${record.useId}`, useId: record.useId,
       itemId: record.itemId, userId: record.userId, behaviour, from: blastAt, until: blastAt,
       radius: blast.radius, once: true,
@@ -1357,20 +1418,35 @@ export class ItemRaceController implements ItemCommandHandler {
   }
 
   /** Report where my barricade or time bomb lands, and show it at once. */
-  private place(record: UseRecord, area: AreaRecord | undefined, point: Vec3): void {
+  private place(record: UseRecord, area: AreaRecord | undefined, point: Vec3, axis?: Vec3): void {
     if (area) area.point = point;
+    const facing = axis ? this.barricadeFacing(axis) : undefined;
     this.presenterCall(presenter => presenter.placed({ useId: record.useId, itemId: record.itemId,
-      userId: record.userId, point, startMs: record.startMs }));
-    this.send("place", { useId: record.useId, point: threeToClient(point) }).catch(
+      userId: record.userId, point, startMs: record.startMs, ...(facing ? { facing } : {}) }));
+    this.send("place", { useId: record.useId, point: threeToClient(point),
+      ...(axis ? { axis: threeToClient(axis) } : {}) }).then(
+      reply => this.addObjects(record, (reply as ItemPlacedEvent).objects, facing),
       error => this.warn(`道具 ${record.itemId} 落点上报被拒绝`, error));
+  }
+
+  private barricadeFacing(axis: Vec3): Vec3 | undefined {
+    const length = Math.hypot(axis.x, axis.z);
+    return length > 1e-6 ? { x: -axis.z / length, y: 0, z: axis.x / length } : undefined;
   }
 
   private onPlaced(event: ItemPlacedEvent): void {
     const point = clientToThreePoint(event.point);
     const record = this.uses.get(event.useId);
+    // The server sends left then right. This recovers the same road heading
+    // on every peer even when the leader has already turned.
+    const [left, right] = event.objects ?? [];
+    const facing = left && right ? this.barricadeFacing(clientToThreePoint({
+      x: right.point.x - left.point.x, y: right.point.y - left.point.y, z: right.point.z - left.point.z,
+    })) : undefined;
+    if (record) this.addObjects(record, event.objects, facing);
     const now = this.options.now();
     this.presenterCall(presenter => presenter.placed({ useId: event.useId, itemId: event.itemId,
-      userId: event.playerId, point, startMs: record?.startMs ?? now }));
+      userId: event.playerId, point, startMs: record?.startMs ?? now, ...(facing ? { facing } : {}) }));
     const area = this.areas.get(event.useId);
     if (!area || area.point) return;
     area.point = point;
@@ -1412,8 +1488,12 @@ export class ItemRaceController implements ItemCommandHandler {
     this.p3(presenter => presenter.hit(hit));
     if (event.removed) this.removeObject(event.useId);
     else this.burstArea(event.useId, now);
-    if (event.result === "blocked" && event.by === "shield")
-      this.endKartEffect(event.playerId, "shield");
+    if (event.result === "blocked" && event.by === "shield" && event.playerId !== this.playerId &&
+        !this.shieldAt(event.playerId, "invincible", now)) {
+      const charge = this.shieldAt(event.playerId, "shield", now, true);
+      if (charge) this.removeShield(charge, now);
+      else this.endKartEffect(event.playerId, "shield");
+    }
     const record = this.uses.get(event.useId);
     if (record && event.result === "hit" && definition?.behaviour.field && event.playerId === record.targets[0])
       this.scheduleLockdownField(record, definition.behaviour, now);
@@ -1429,17 +1509,30 @@ export class ItemRaceController implements ItemCommandHandler {
         : fieldHit ? behaviour.field!.effectMs : this.variantEffectMs(definition, behaviour, event.variant);
       if (kind) {
         const start = fieldHit ? now : this.remoteEffectStart(record, behaviour, now, event);
-        this.kartEffect(event.playerId, kind, start, durationMs, causeOf(definition.idx, classicCause(kind)));
-        if (definition.idx === ItemIdx.ufo) this.remoteUfoSlows.set(event.playerId, start + durationMs);
+        const pulse = definition.idx === ItemIdx.ufo ? this.remoteEmpAt.get(event.playerId) : undefined;
+        if (pulse !== undefined && start <= pulse && pulse < start + durationMs) {
+          // The remote UFO landed before the pulse but its report arrived later.
+          this.kartEffect(event.playerId, "emp", pulse, this.options.catalog.get(ItemIdx.emp)!.behaviour.effectMs);
+        } else {
+          this.kartEffect(event.playerId, kind, start, durationMs, kind === "hold"
+            ? { itemId: event.itemId, holdUseId: event.useId } : causeOf(definition.idx, classicCause(kind)));
+          if (definition.idx === ItemIdx.ufo) {
+            const active = this.remoteUfoSlows.get(event.playerId);
+            this.remoteUfoSlows.set(event.playerId, {
+              from: Math.max(start, active?.from ?? start),
+              until: Math.max(start + durationMs, active?.until ?? 0),
+            });
+          }
+        }
         if (behaviour.family === "talisman" && effect === "hold") {
-          this.remoteHolds.set(event.playerId, { useId: event.useId, startMs: start, untilMs: start + durationMs,
+          this.remoteHolds.set(event.useId, { playerId: event.playerId, untilMs: start + durationMs,
             escapeMs: behaviour.escapeShieldMs ?? 0 });
         }
         // The blue shield follows the bubble's end, or the racer's early escape.
-        if (kind === "trap" && behaviour.escapeShieldMs) {
+        if (kind === "trap") {
           this.remoteTraps.set(event.playerId, { useId: event.useId,
             ...(event.hazardId !== undefined ? { hazardId: event.hazardId } : {}),
-            untilMs: start + durationMs, escapeShieldMs: behaviour.escapeShieldMs });
+            untilMs: start + durationMs, escapeShieldMs: behaviour.escapeShieldMs ?? 0 });
         }
       }
     }
@@ -1449,15 +1542,15 @@ export class ItemRaceController implements ItemCommandHandler {
       this.addGoodNotice(record, event.itemId, event.playerId, now);
   }
 
-  /** A remote racer mashed out of its bubble: it ends now and the blue shield starts. */
+  /** A remote racer escaped a talisman or bubble. Only some bubbles give a blue shield. */
   private onEscaped(event: ItemEscapedEvent): void {
     const now = this.options.now();
-    const hold = this.remoteHolds.get(event.playerId);
-    if (hold && hold.useId === event.useId && now < hold.untilMs) {
+    const hold = this.remoteHolds.get(event.useId);
+    if (hold && hold.playerId === event.playerId && now < hold.untilMs) {
       // A talisman's QTE succeeded: the hold ends after its EscapeAffect.
-      this.remoteHolds.delete(event.playerId);
-      this.kartEffect(event.playerId, "hold", hold.startMs, now + hold.escapeMs - hold.startMs,
-        { itemId: event.itemId });
+      this.remoteHolds.delete(event.useId);
+      this.endKartEffect(event.playerId, "hold",
+        { holdUseId: event.useId, atMs: Math.min(hold.untilMs, now + hold.escapeMs) });
       return;
     }
     const trap = this.remoteTraps.get(event.playerId);
@@ -1465,7 +1558,7 @@ export class ItemRaceController implements ItemCommandHandler {
         now >= trap.untilMs) return;
     this.remoteTraps.delete(event.playerId);
     this.endKartEffect(event.playerId, "trap");
-    this.kartEffect(event.playerId, "escapeShield", now, trap.escapeShieldMs);
+    if (trap.escapeShieldMs) this.kartEffect(event.playerId, "escapeShield", now, trap.escapeShieldMs);
   }
 
   /** Remote bubbles that ran their full time: the blue shield starts at their end. */
@@ -1473,7 +1566,7 @@ export class ItemRaceController implements ItemCommandHandler {
     for (const [playerId, trap] of this.remoteTraps) {
       if (nowMs < trap.untilMs) continue;
       this.remoteTraps.delete(playerId);
-      this.kartEffect(playerId, "escapeShield", trap.untilMs, trap.escapeShieldMs);
+      if (trap.escapeShieldMs) this.kartEffect(playerId, "escapeShield", trap.untilMs, trap.escapeShieldMs);
     }
   }
 
@@ -1533,7 +1626,10 @@ export class ItemRaceController implements ItemCommandHandler {
     const now = this.nowMs;
     for (const target of record.targets) {
       if (target === this.playerId) {
-        if (this.ended || !this.localUfoSlowActive(now)) continue;
+        if (this.ended || !this.options.local.racing()) continue;
+        // On a slow frame a UFO can land in the same tick as this pulse.
+        this.resolveIncoming(now, at);
+        if (this.localUfoSlowFrom > at || !this.localUfoSlowActive(now)) continue;
         const effects = this.options.physics.itemEffects;
         const ended = effects?.hasSource ? effects.end("slow", ItemIdx.ufo) : effects?.end("slow");
         if (effects && !ended) continue;
@@ -1542,8 +1638,9 @@ export class ItemRaceController implements ItemCommandHandler {
         this.kartEffect(target, "emp", at, behaviour.effectMs);
         continue;
       }
-      const until = this.remoteUfoSlows.get(target);
-      if (until === undefined || until <= now) continue;
+      this.remoteEmpAt.set(target, Math.max(at, this.remoteEmpAt.get(target) ?? at));
+      const slow = this.remoteUfoSlows.get(target);
+      if (!slow || slow.from > at || slow.until <= now) continue;
       this.remoteUfoSlows.delete(target);
       this.endKartEffect(target, "slow", { tail: false });
       this.kartEffect(target, "emp", at, behaviour.effectMs);
@@ -1559,9 +1656,10 @@ export class ItemRaceController implements ItemCommandHandler {
 
   // ---- hits on the local kart ---------------------------------------------
 
-  private resolveIncoming(nowMs: number): void {
-    for (const [key, hit] of this.incoming) {
-      if (nowMs < hit.effectAt) continue;
+  private resolveIncoming(nowMs: number, through = nowMs): void {
+    if (!this.incoming.size) return;
+    const due = [...this.incoming].filter(([, hit]) => hit.effectAt <= through);
+    for (const [key, hit] of due.sort((a, b) => a[1].effectAt - b[1].effectAt)) {
       this.incoming.delete(key);
       if (hit.warnOnly) continue;
       this.resolveHit({ useId: hit.useId, itemId: hit.itemId, userId: hit.userId, behaviour: hit.behaviour,
@@ -1578,23 +1676,43 @@ export class ItemRaceController implements ItemCommandHandler {
    */
   private checkAreas(nowMs: number): void {
     const position = { ...this.localPose().position };
+    if (this.options.local.suspended() || this.options.physics.itemEffects?.immune) {
+      this.areaSweep = undefined;
+      return;
+    }
     const previous = this.areaSweep;
     this.areaSweep = { position, atMs: nowMs };
-    if (this.options.local.suspended() || this.options.physics.itemEffects?.immune) return;
-    const from = previous ? sweepOrigin(previous.position, position, nowMs - previous.atMs) : undefined;
+    const elapsed = previous ? nowMs - previous.atMs : 0;
+    const origin = previous && elapsed > 0 && elapsed <= ITEM_RACE_TUNING.areaSweepMaxMs
+      ? sweepOrigin(previous.position, position, elapsed) : undefined;
     for (const area of this.areas.values()) {
       if (!area.point || this.reported.has(hitKey(area.useId, 0))) continue;
       const late = area.lateCheck === true;
       area.lateCheck = false;
-      if (!late && (nowMs < area.activeFrom || nowMs > area.activeUntil)) continue;
-      if (area.ownerGraceUntil !== undefined && nowMs < area.ownerGraceUntil) continue;
+      const armed = Math.max(area.activeFrom, area.ownerGraceUntil ?? area.activeFrom);
+      if (nowMs < armed || (!late && nowMs > area.activeUntil + ITEM_RACE_TUNING.areaLateGraceMs)) continue;
+      // A kart may have crossed before the burst, or crossed the entire blast
+      // between frames. A late placement or a warp gets just one point check.
+      const start = origin && !late ? Math.max(armed, nowMs - elapsed) : nowMs;
+      const end = late ? nowMs : Math.min(nowMs, area.activeUntil);
+      if (start > end) continue;
+      const from = origin ? positionAt(origin, position, 1 - (nowMs - start) / elapsed) : position;
+      const to = origin ? positionAt(origin, position, 1 - (nowMs - end) / elapsed) : position;
+      let effectAt = end;
       if (area.wall) {
-        if (!throughWall(from, position, { point: area.point, ...area.wall, halfWidth: ITEM_RULES.cloudWallHalfWidthM,
+        if (!throughWall(from, to, { point: area.point, ...area.wall, halfWidth: ITEM_RULES.cloudWallHalfWidthM,
           height: ITEM_RULES.cloudWallHeightM, depth: ITEM_RULES.cloudWallDepthM })) continue;
-      } else if (distance(position, area.point) > area.radius &&
-          !sweptThrough(from, position, area.point, area.radius)) continue;
+      } else {
+        const entry = areaEntry(from, to, area.point, area.radius);
+        if (entry === undefined) continue;
+        if (entry === 0 && from === origin) {
+          // Last frame already checked the start. Only retry a refused hit
+          // if we remain inside and are now able to take it.
+          if (distance(to, area.point) > area.radius) continue;
+        } else effectAt = start + entry * (end - start);
+      }
       this.resolveHit({ useId: area.useId, itemId: area.itemId, userId: area.userId,
-        behaviour: area.behaviour, effectAt: nowMs, position: area.point }, nowMs, "area");
+        behaviour: area.behaviour, effectAt, position: area.point }, nowMs, "area");
     }
   }
 
@@ -1616,6 +1734,8 @@ export class ItemRaceController implements ItemCommandHandler {
       }
       if (check.once) this.proximity.delete(key);
       else if (suspended || immune) continue;
+      // A siren is a continuous contact hazard. An active shield prevents contact without spending a charge.
+      if (check.behaviour.family === "siren" && this.shieldAt(this.playerId, "shield", nowMs)) continue;
       const center = check.center();
       if (!center || distance(position, center) > check.radius) continue;
       this.resolveHit({ useId: check.useId, itemId: check.itemId, userId: check.userId,
@@ -1669,11 +1789,12 @@ export class ItemRaceController implements ItemCommandHandler {
     const effects = this.options.physics.itemEffects;
     const passives = this.passives;
     const equipment = hit.field ? {} : this.equipmentOutcome(hit);
+    const charge = this.shieldAt(this.playerId, "shield", hit.effectAt, true);
     let decision: HitDecision = decideHit(hit.itemId, hit.behaviour, {
       immune: effects?.immune ?? false,
-      shield: nowMs < this.shieldUntil,
-      angel: this.angelActive(nowMs),
-      invincible: !!this.invincible && this.invincible.from <= nowMs && nowMs < this.invincible.until,
+      shield: !!charge,
+      angel: this.angelActive(hit.effectAt),
+      invincible: !!this.shieldAt(this.playerId, "invincible", hit.effectAt),
       suspended: this.options.local.suspended(),
     }, equipment);
     if (decision.result === "hit" && !decision.variant && hit.behaviour.effect === "trap" &&
@@ -1686,10 +1807,7 @@ export class ItemRaceController implements ItemCommandHandler {
     }
     if (hit.useId > 0) this.reported.add(key);
     if (decision.variant === "balloon") this.balloonSpent.add(hit.useId);
-    if (decision.by === "shield" && !decision.invincible) {
-      this.shieldUntil = 0;
-      this.endKartEffect(this.playerId, "shield");
-    }
+    if (decision.by === "shield" && !decision.invincible && charge) this.removeShield(charge, nowMs);
     const fields: Record<string, unknown> = { useId: hit.useId, itemId: hit.itemId,
       result: decision.result };
     if (decision.by) fields.by = decision.by;
@@ -1713,6 +1831,11 @@ export class ItemRaceController implements ItemCommandHandler {
       ...(hit.shot !== undefined ? { shot: hit.shot } : {}), atMs: nowMs,
       ...(hit.position ? { position: { ...hit.position } } : {}) };
     this.p3(presenter => presenter.hit(presented));
+    // Physics coalesces holds into one immobilization. Each hit still owns its visual.
+    if (decision.result === "hit" && hit.behaviour.effect === "hold") {
+      this.kartEffect(this.playerId, "hold", hit.effectAt, hit.behaviour.effectMs,
+        { itemId: hit.itemId, holdUseId: hit.useId });
+    }
     if (hit.useId === 0 || !hit.userId) return;
     this.addLog(hit.userId, this.playerId, hit.itemId, decision.result === "blocked", nowMs);
     if (decision.result === "hit") {
@@ -1732,11 +1855,13 @@ export class ItemRaceController implements ItemCommandHandler {
         const options: ItemRaceEffectOptions = { elapsedMs: Math.max(0, nowMs - effectAt) };
         if (kind === "trap") {
           options.escapeImmunityMs = behaviour.escapeShieldMs ?? 0;
-          options.afterBoost = behaviour.afterBoost !== false;
+          options.afterBoost = behaviour.afterBoost ?? true;
+          if (behaviour.escapeMinimumMs !== undefined) options.escapeMinimumMs = behaviour.escapeMinimumMs;
           if (variant === "quick") options.quick = true;
         }
         if (kind === "reverse" && behaviour.reverseMode) options.mode = behaviour.reverseMode;
         if (kind === "reverse" || kind === "slow" || kind === "shrink") options.source = hit.itemId;
+        if (kind === "hold") options.source = hit.useId;
         const applied = effects.apply(kind, durationMs, options);
         if (!applied) return false;
       }
@@ -1744,7 +1869,10 @@ export class ItemRaceController implements ItemCommandHandler {
         this.localTrap = { useId: hit.useId,
           ...(hit.useId === 0 && hit.hazardId !== undefined ? { hazardId: hit.hazardId } : {}) };
       }
-      if (hit.itemId === ItemIdx.ufo && kind === "slow") this.localUfoSlowUntil = effectAt + durationMs;
+      if (hit.itemId === ItemIdx.ufo && kind === "slow") {
+        this.localUfoSlowFrom = effectAt;
+        this.localUfoSlowUntil = Math.max(this.localUfoSlowUntil, effectAt + durationMs);
+      }
       if (behaviour.family === "talisman" && kind === "hold") this.startTalisman(hit, effectAt, durationMs);
     } else if (behaviour.effect === "cloud") {
       // The dark clouds share the cloud's cover (its ink variant), so another cover (a blind
@@ -1765,10 +1893,11 @@ export class ItemRaceController implements ItemCommandHandler {
     if (behaviour.lockMs)
       this.lockWindows.push({ from: effectAt, until: effectAt + behaviour.lockMs, tag: `talisman:${hit.useId}` });
     if (behaviour.postLockMs) {
-      // Locked from the hit, as the game node counts it (a bubble left early by mashing is
-      // still locked); the key lock shows from the bubble's end.
+      // The kart is locked throughout the bubble. Its visible timer starts on release.
       const shownFrom = effectAt + durationMs;
-      this.lockWindows.push({ from: effectAt, until: shownFrom + behaviour.postLockMs, shownFrom });
+      const lock = { from: effectAt, until: shownFrom + behaviour.postLockMs, shownFrom };
+      this.lockWindows.push(lock);
+      if (this.localTrap?.useId === hit.useId) this.localTrap.lock = lock;
     }
     if ((behaviour.lockMs || behaviour.postLockMs) && this.aim && this.aim.itemId !== ItemIdx.angel &&
         this.locked(nowMs)) this.cancelAim();
@@ -1807,7 +1936,9 @@ export class ItemRaceController implements ItemCommandHandler {
         talisman.progress += 1;
         this.presenterCall(presenter => presenter.sound(ItemIdx.talisman, "입력성공"));
         if (talisman.progress < talisman.sequence.length) continue;
-        effects.escapeHold?.(talisman.escapeMs);
+        effects.escapeHold?.(talisman.escapeMs, talisman.useId);
+        this.endKartEffect(this.playerId, "hold",
+          { holdUseId: talisman.useId, atMs: Math.min(talisman.untilMs, nowMs + talisman.escapeMs) });
         this.endTalismanLock(talisman.useId, nowMs + talisman.escapeMs);
         this.talisman = undefined;
         // The node ends its lock too, and the others end the hold (escape → escaped).
@@ -1836,10 +1967,12 @@ export class ItemRaceController implements ItemCommandHandler {
     if (!effects) return;
     for (const event of effects.consumeEvents()) {
       const kind = event.kind as ItemRaceKartEffect;
+      if (event.kind === "hold" && (event.phase === "start" || effects.effects?.has("hold"))) continue;
       if (event.phase === "end") {
         this.endKartEffect(this.playerId, kind);
-        if (event.kind === "trap") this.localTrapEnded(event.reason);
-        if (event.kind === "slow") this.localUfoSlowUntil = Math.min(this.localUfoSlowUntil, nowMs);
+        if (event.kind === "trap") this.localTrapEnded(event.reason, nowMs);
+        // EMP may have removed one UFO just before a second landed in this frame.
+        if (event.kind === "slow" && !this.localUfoSlowActive(nowMs)) this.localUfoSlowUntil = 0;
         if (event.kind === "hold" && this.talisman) {
           if (event.reason === "escaped") this.endTalismanLock(this.talisman.useId, nowMs);
           this.talisman = undefined;
@@ -1866,10 +1999,15 @@ export class ItemRaceController implements ItemCommandHandler {
   }
 
   /** My bubble ended: an early escape (left/right mashing) tells the others to end it too. */
-  private localTrapEnded(reason: string | undefined): void {
+  private localTrapEnded(reason: string | undefined, nowMs: number): void {
     const trap = this.localTrap;
     this.localTrap = undefined;
     if (!trap || reason !== "escaped" || this.ended) return;
+    const lock = trap.lock;
+    if (lock?.shownFrom !== undefined && nowMs < lock.shownFrom) {
+      lock.until -= lock.shownFrom - nowMs;
+      lock.shownFrom = nowMs;
+    }
     const fields: Record<string, unknown> = { useId: trap.useId };
     if (trap.useId === 0) {
       if (trap.hazardId === undefined) return;
@@ -1884,7 +2022,7 @@ export class ItemRaceController implements ItemCommandHandler {
       : presenter.kartEffect(playerId, kind, startMs, durationMs));
   }
 
-  private endKartEffect(playerId: string, kind: ItemRaceKartEffect, options?: { tail?: boolean }): void {
+  private endKartEffect(playerId: string, kind: ItemRaceKartEffect, options?: ItemKartEndOptions): void {
     this.p3(presenter => options ? presenter.endKartEffect(playerId, kind, options)
       : presenter.endKartEffect(playerId, kind));
   }
@@ -2048,12 +2186,12 @@ export class ItemRaceController implements ItemCommandHandler {
     this.overlays.length = 0;
     if (this.shieldUntil > this.nowMs) this.endKartEffect(this.playerId, "shield");
     if (this.angelUntil > this.nowMs) this.endKartEffect(this.playerId, "angel");
-    if (this.invincible && this.invincible.until > this.nowMs) this.endKartEffect(this.playerId, "invincible");
+    if (this.shields.some(w => w.playerId === this.playerId && w.kind === "invincible" && w.until > this.nowMs))
+      this.endKartEffect(this.playerId, "invincible");
     if (this.bombs.size) this.endKartEffect(this.playerId, "timeBomb");
-    this.shieldUntil = 0;
+    this.shields.length = 0;
     this.angels.clear();
     this.angelUntil = 0;
-    this.invincible = undefined;
     this.localUfoSlowUntil = 0;
     this.bombs.clear();
     this.localTrap = undefined;
@@ -2083,8 +2221,8 @@ export class ItemRaceController implements ItemCommandHandler {
       }
     }
     for (const [playerId, scan] of this.scans) if (nowMs >= scan.until) this.scans.delete(playerId);
-    for (const [playerId, until] of this.remoteUfoSlows) if (until <= nowMs) this.remoteUfoSlows.delete(playerId);
-    for (const [playerId, hold] of this.remoteHolds) if (hold.untilMs <= nowMs) this.remoteHolds.delete(playerId);
+    for (const [playerId, slow] of this.remoteUfoSlows) if (slow.until <= nowMs) this.remoteUfoSlows.delete(playerId);
+    for (const [useId, hold] of this.remoteHolds) if (hold.untilMs <= nowMs) this.remoteHolds.delete(useId);
     for (const [playerId, window] of this.invisible) if (window.until <= nowMs) this.invisible.delete(playerId);
     let angelsExpired = false;
     for (const [key, window] of this.angels) {
@@ -2093,7 +2231,7 @@ export class ItemRaceController implements ItemCommandHandler {
       angelsExpired = true;
     }
     if (angelsExpired) this.refreshAngel();
-    if (this.invincible && this.invincible.until <= nowMs) this.invincible = undefined;
+    keep(this.shields);
     while (this.notices.length && nowMs - this.notices[0]!.at > ITEM_RACE_TUNING.noticeKeepMs)
       this.notices.shift();
     while (this.log.length && nowMs - this.log[0]!.at > ITEM_RACE_TUNING.logKeepMs) this.log.shift();
@@ -2152,7 +2290,7 @@ function classicCause(kind: ItemRaceKartEffect): readonly number[] {
     case "launch": return [ItemIdx.rocket, ItemIdx.guideRocket, ItemIdx.randomRocket, ItemIdx.mine];
     case "reverse": return [ItemIdx.devil];
     case "slow": return [ItemIdx.ufo];
-    case "shrink": return [ItemIdx.thunderbolt];
+    case "shrink": return [ItemIdx.snowman];
     case "barrier": return [ItemIdx.barricade];
     default: return [];
   }

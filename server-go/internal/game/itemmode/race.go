@@ -49,6 +49,8 @@ var (
 const (
 	// UseLifetimeMs is how long a use accepts place and hit reports.
 	UseLifetimeMs = 60_000
+	// Earliest manual water bomb escape, matching ITEM_RULES.waterBombMinimumMs.
+	waterBombMinimumMs = 1_000
 	// CubeAbuseWindowMs: eating the same cube again within this, with no
 	// other cube in between, grants nothing (ItemCubeAbusingCheck).
 	CubeAbuseWindowMs = 10_000
@@ -57,10 +59,7 @@ const (
 	HazardCooldownMs = 3_000
 	// MaxCubeID bounds the cube IDs (the instanceOrdinal of a track's cubes).
 	MaxCubeID = 4096
-	// quickEscapeMs is how long a waterAngel kart stays trapped (C.2).
-	quickEscapeMs = 500
-	// reportSlackMs widens the windows a report is checked against (a gold
-	// shield, a UFO slow) for the time the report takes to arrive.
+	// reportSlackMs allows for a delayed shield or water-mine report.
 	reportSlackMs = 1_000
 )
 
@@ -169,9 +168,14 @@ type Use struct {
 	// bomb); Placed the point reported by place (barricade, time bomb).
 	Point  *Point
 	Placed *Point
+	// Extra objects from the same activation (a row of mines or barricades).
+	// They share the timing and user, but each has its own hit history.
+	Objects []*Use
 
 	hits    map[shotKey]Hit
 	removed bool
+	// An EMP may be activated before this UFO's hit report arrives.
+	ufoCured bool
 	// burstAt is when a dropped water mine went off (its first report), 0
 	// before.
 	burstAt int64
@@ -202,9 +206,7 @@ type Hit struct {
 	Lucci *LucciNotice
 
 	// escaped: the victim left the trap of this hit early (Escape);
-	// cured: an EMP ended this UFO slow.
 	escaped bool
-	cured   bool
 }
 
 // ScanNotice is a scanned opponent's slots for a racer whose team scans.
@@ -216,6 +218,12 @@ type ScanNotice struct {
 }
 
 type window struct{ from, until int64 }
+
+// Distinct hits can land in the same millisecond. An escape only clears its own lock.
+type hitLock struct {
+	window
+	useID int
+}
 
 func (w window) covers(at int64) bool { return w.from <= at && at < w.until }
 
@@ -231,7 +239,8 @@ type racer struct {
 	obtained              map[int]int
 	lastCube              int
 	lastCubeAt            int64
-	locks                 []window
+	locks                 []hitLock
+	slotLocks             []window // a delayed slot-lock attack can still be countered
 	equipment             Equipment
 	// Changer cards left (Infinite: voucher), those used, and whether the
 	// item changer may act on slot 0.
@@ -258,7 +267,9 @@ func (p *racer) count(drawn, got int) {
 }
 
 func (p *racer) locked(now int64) bool {
-	return slices.ContainsFunc(p.locks, func(w window) bool { return w.covers(now) })
+	active := func(w window) bool { return w.covers(now) }
+	return slices.ContainsFunc(p.locks, func(lock hitLock) bool { return lock.covers(now) }) ||
+		slices.ContainsFunc(p.slotLocks, active)
 }
 
 func (p *racer) invincibleAt(at int64) bool {
@@ -345,6 +356,14 @@ func (r *Race) Slots(playerID string) []int {
 func (r *Race) Icons(playerID string) []int {
 	if p := r.racers[playerID]; p != nil {
 		return p.slots.Icons()
+	}
+	return nil
+}
+
+// Rounds returns the private shot counts of multi-use items, if any.
+func (r *Race) Rounds(playerID string) []int {
+	if p := r.racers[playerID]; p != nil {
+		return p.slots.Rounds()
 	}
 	return nil
 }
@@ -566,8 +585,10 @@ type UseRequest struct {
 	ItemID   int
 	// TargetID is the aimed target of a rocket or magnet ("" for none: a
 	// misfire); ignored for other items.
-	TargetID  string
-	Point     *Point
+	TargetID string
+	Point    *Point
+	// Axis is the direction across the road at a mine drop.
+	Axis      *Point
 	Now       int64
 	Standings []Racer
 }
@@ -594,7 +615,7 @@ type UseResult struct {
 // Use.life + Affect.life; an EMP cures the user's team members under a UFO
 // slow when it takes effect (Use.life after the start), and does nothing
 // when none is; a gold or protect shield makes the user invincible for
-// Use.life + Affect.life. Then the user's kart may gain an item
+// Affect.life after Use.life. Then the user's kart may gain an item
 // (firing2Gain), and a magnet's target one (fired2Gain).
 func (r *Race) UseItem(req UseRequest) (UseResult, error) {
 	p := r.racing(req.PlayerID, req.Standings)
@@ -647,6 +668,16 @@ func (r *Race) UseItem(req UseRequest) (UseResult, error) {
 	r.lastUse++
 	use.ID = r.lastUse
 	r.uses[use.ID] = use
+	if req.Axis != nil && use.Point != nil {
+		switch req.ItemID {
+		case Mine:
+			if r.table != rotation.Tables["flag"] {
+				r.addObjects(use, *use.Point, *req.Axis, -mineSpacing, mineSpacing)
+			}
+		case WaterMine:
+			r.addObjects(use, *use.Point, *req.Axis, -waterMineSpacing/2, waterMineSpacing/2)
+		}
+	}
 	result := UseResult{Use: use}
 	switch req.ItemID {
 	case SlotLock:
@@ -657,7 +688,7 @@ func (r *Race) UseItem(req UseRequest) (UseResult, error) {
 			if victim == nil || victim.invincibleAt(from) {
 				continue
 			}
-			victim.locks = append(slices.DeleteFunc(victim.locks, func(w window) bool {
+			victim.slotLocks = append(slices.DeleteFunc(victim.slotLocks, func(w window) bool {
 				return w.until <= req.Now
 			}), lock)
 		}
@@ -675,8 +706,16 @@ func (r *Race) UseItem(req UseRequest) (UseResult, error) {
 			}
 		}
 	case GoldShield, ProtectShield:
-		p.invincible = append(p.invincible, window{from: req.Now,
-			until: req.Now + int64(item.Life("Use")+item.Life("Affect")) + reportSlackMs})
+		start := req.Now + int64(item.Life("Use"))
+		protection := window{from: start, until: start + int64(item.Life("Affect"))}
+		p.invincible = append(slices.DeleteFunc(p.invincible, func(w window) bool {
+			return w.until+reportSlackMs <= req.Now
+		}), protection)
+		// A shield used during the warning can still intercept a pending
+		// lock. It cannot remove a lock that already took effect.
+		p.slotLocks = slices.DeleteFunc(p.slotLocks, func(w window) bool {
+			return protection.covers(w.from)
+		})
 	case Magnet, SuperMagnet:
 		// Being pulled counts as being hit by the magnet (fired2Gain:
 		// firedItemIdx="magnet").
@@ -706,10 +745,10 @@ func (r *Race) fieldOpen(use *Use) bool {
 	return ok && primary.Result == ResultHit
 }
 
-// cureUFO is an EMP of user taking effect at: the user's team members
-// still racing whose reported UFO hit slows them then (Affect, or
-// HeadBandAffect / BonusAffect for those variants) are cured; nobody when
-// no one is.
+// Evaluate EMP on its activation timeline. A UFO may land during EMP.Use,
+// before a hit can be reported. In that case include its intended target;
+// the victim confirms an actual slow locally at activation. Never protect
+// against a UFO scheduled to arrive after the pulse.
 func (r *Race) cureUFO(user string, at int64, standings []Racer) []string {
 	ufo, _ := r.data.Item(UFO)
 	cured := []string{}
@@ -719,12 +758,11 @@ func (r *Race) cureUFO(user string, at int64, standings []Racer) []string {
 		}
 		healed := false
 		for _, use := range r.uses {
-			if use.ItemID != UFO {
+			if use.ItemID != UFO || use.ufoCured || !slices.Contains(use.Targets, s.ID) {
 				continue
 			}
-			key := shotKey{s.ID, 0}
-			hit, ok := use.hits[key]
-			if !ok || hit.Result != ResultHit || hit.cured {
+			hit, ok := use.hits[shotKey{s.ID, 0}]
+			if ok && hit.Result != ResultHit {
 				continue
 			}
 			life := ufo.Life("Affect")
@@ -735,9 +773,8 @@ func (r *Race) cureUFO(user string, at int64, standings []Racer) []string {
 				life = ufo.Life("BonusAffect")
 			}
 			landed := use.StartAt + int64(ufo.Life("Use"))
-			if (window{from: landed - reportSlackMs, until: landed + int64(life)}).covers(at) {
-				hit.cured = true
-				use.hits[key] = hit
+			if (window{from: landed, until: landed + int64(life)}).covers(at) {
+				use.ufoCured = true
 				healed = true
 			}
 		}
@@ -771,16 +808,30 @@ func (r *Race) targets(rule TargetRule, user, aimed string, standings []Racer) (
 			}
 		}
 		return ids, nil
+	case TargetAheadRacer:
+		for i := position - 1; i >= 0; i-- {
+			if standings[i].Racing() {
+				return []string{standings[i].ID}, nil
+			}
+		}
+		return []string{}, nil
 	case TargetAheadOne:
 		if ahead := opponents(0, position); len(ahead) > 0 {
 			return ahead[len(ahead)-1:], nil
 		}
 		return []string{}, nil
-	case TargetLeader:
-		if all := opponents(0, len(standings)); len(all) > 0 {
-			return all[:1], nil
+	case TargetLeaderRoad:
+		if len(standings) == 0 || !standings[0].Racing() {
+			return []string{}, nil
 		}
-		return []string{}, nil
+		return []string{standings[0].ID}, nil
+	case TargetLeader:
+		// Check the rank before filtering racers. A teammate, the user or
+		// a finisher in first place leaves no valid target.
+		if len(standings) == 0 {
+			return []string{}, nil
+		}
+		return orEmpty(opponents(0, 1)), nil
 	case TargetRandomAhead:
 		if ahead := opponents(0, position); len(ahead) > 0 {
 			return []string{ahead[r.random.IntN(len(ahead))]}, nil
@@ -792,11 +843,15 @@ func (r *Race) targets(rule TargetRule, user, aimed string, standings []Racer) (
 		return orEmpty(opponents(position+1, len(standings))), nil
 	case TargetAllOpponents:
 		return orEmpty(opponents(0, len(standings))), nil
-	case TargetAimed:
+	case TargetAimed, TargetMagnet:
 		if aimed == "" {
 			return []string{}, nil
 		}
-		if !slices.Contains(opponents(0, len(standings)), aimed) {
+		if rule == TargetMagnet {
+			if aimed == user || r.racing(aimed, standings) == nil {
+				return nil, ErrInvalidTarget
+			}
+		} else if !slices.Contains(opponents(0, len(standings)), aimed) {
 			return nil, ErrInvalidTarget
 		}
 		return []string{aimed}, nil
@@ -839,6 +894,12 @@ func (r *Race) liveUse(id int, now int64) *Use {
 // Place records where a barricade lands (reported by its target, the
 // leader) or where a time bomb explodes (reported by its user), once.
 func (r *Race) Place(playerID string, useID int, point Point, now int64) (*Use, error) {
+	return r.PlaceRow(playerID, useID, point, nil, now)
+}
+
+// PlaceRow receives the leader's road direction together with the centre
+// point. Older clients send no direction and get a single object.
+func (r *Race) PlaceRow(playerID string, useID int, point Point, axis *Point, now int64) (*Use, error) {
 	use := r.liveUse(useID, now)
 	if use == nil || use.Placed != nil {
 		return nil, ErrInvalidUse
@@ -856,6 +917,9 @@ func (r *Race) Place(playerID string, useID int, point Point, now int64) (*Use, 
 		return nil, ErrInvalidUse
 	}
 	use.Placed = &point
+	if use.ItemID == Barricade && axis != nil {
+		r.addObjects(use, point, *axis, -barricadeSpacing, barricadeSpacing)
+	}
 	return use, nil
 }
 
@@ -877,9 +941,9 @@ type HitRequest struct {
 // Hit records a hit report. A victim reports each use (each shot of a
 // double rocket) once: a repeat returns the first report with fresh false
 // (and a hazard repeats its report within HazardCooldownMs). Only the
-// targets of a targeted item may report; anyone for a placed trap or a
-// time bomb; opponents of the user for a water bomb, a barricade, a
-// lockdown field or a siren. by must be a defence of the item: shield and
+// targets of a targeted item may report. Traps, barricades and water blasts
+// can catch anyone. Clouds, tornadoes, lockdown fields and sirens only catch
+// opponents. The defence must apply to this item: shield and
 // angel as the item allows (shield for anything but a cloud during the
 // victim's own gold or protect shield), escape, or an equipment defence
 // (kart, pet, eat) that the victim's frozen equipment and the shared roll
@@ -936,8 +1000,8 @@ func (r *Race) Hit(req HitRequest) (hit Hit, fresh bool, err error) {
 		if rule.field && !slices.Contains(use.Targets, req.VictimID) && !r.fieldOpen(use) {
 			return Hit{}, false, ErrInvalidTarget // no field: the missile missed or was blocked
 		}
-	case hitOthers:
-		if req.VictimID == use.PlayerID {
+	case hitAnyone:
+		if (use.ItemID == WaterbombFly || use.ItemID == Barricade) && len(use.Targets) == 0 {
 			return Hit{}, false, ErrInvalidTarget
 		}
 	}
@@ -990,7 +1054,10 @@ func (r *Race) checkReport(req HitRequest, h hitContext, victim *racer, rule rul
 		case "", ByEscape:
 		case ByShield:
 			if !slices.Contains(rule.blocks, ByShield) &&
-				(rule.noInvincible || !victim.invincibleAt(req.Now)) {
+				(rule.noInvincible || !slices.ContainsFunc(victim.invincible, func(w window) bool {
+					// Network tolerance applies only to delayed reports, never to gameplay.
+					return w.from <= req.Now && req.Now < w.until+reportSlackMs
+				})) {
 				return "", ErrInvalidBy
 			}
 		case ByAngel:
@@ -1042,13 +1109,12 @@ func (r *Race) landed(hit *Hit, victim *racer, use *Use, lucci string) {
 			if lock := rules[use.ItemID].lock; lock != nil {
 				item, _ := r.data.Item(use.ItemID)
 				trapped := item.Life("Affect")
-				if hit.Variant == VariantQuick {
-					trapped = quickEscapeMs
-				}
 				if !lock.during {
 					trapped += item.Life(lock.state)
 				}
-				victim.locks = append(victim.locks, window{from: hit.At, until: hit.At + int64(trapped)})
+				victim.locks = append(slices.DeleteFunc(victim.locks, func(lock hitLock) bool {
+					return lock.until <= hit.At
+				}), hitLock{window{from: hit.At, until: hit.At + int64(trapped)}, hit.UseID})
 			}
 		}
 	}
@@ -1064,8 +1130,8 @@ func (r *Race) landed(hit *Hit, victim *racer, use *Use, lucci string) {
 // pressing left/right (ITEM_MODE.md 6), or a talisman's QTE early: the
 // victim's own notice after a hit it reported on a trapping or escapable
 // use or, with useID 0, on a water mine hazard (hazardID), so the others
-// end the bubble and start the blue shield then. A talisman's slot lock
-// ends with it. It returns the hit. Each hit escapes once: a repeat returns
+// end the bubble and start its shield or key lock then. A talisman's slot
+// lock ends after EscapeAffect. Each hit escapes once: a repeat returns
 // the hit again with fresh false.
 func (r *Race) Escape(playerID string, useID, hazardID int, now int64) (Hit, bool, error) {
 	p := r.racers[playerID]
@@ -1086,7 +1152,8 @@ func (r *Race) Escape(playerID string, useID, hazardID int, now int64) (Hit, boo
 		return hit, true, nil
 	}
 	use := r.liveUse(useID, now)
-	if use == nil || (!rules[use.ItemID].trap && !rules[use.ItemID].escapable) {
+	if use == nil || use.ItemID == InfectedWaterFly || use.ItemID == PrisonBomb ||
+		(!rules[use.ItemID].trap && !rules[use.ItemID].escapable) {
 		return Hit{}, false, ErrInvalidUse
 	}
 	key := shotKey{playerID, 0}
@@ -1099,11 +1166,16 @@ func (r *Race) Escape(playerID string, useID, hazardID int, now int64) (Hit, boo
 	}
 	hit.escaped = true
 	use.hits[key] = hit
-	if rules[use.ItemID].escapable {
-		// The talisman's lock ends with the escape.
+	if lock := rules[use.ItemID].lock; lock != nil {
+		item, _ := r.data.Item(use.ItemID)
+		end := now + int64(item.Life("EscapeAffect"))
+		if !lock.during {
+			// A toxic bubble's PostAffect starts on release, even if mashed out.
+			end = max(now, hit.At+waterBombMinimumMs) + int64(item.Life(lock.state))
+		}
 		for i, w := range p.locks {
-			if w.from == hit.At && w.until > now {
-				p.locks[i].until = now
+			if w.useID == useID {
+				p.locks[i].until = min(w.until, end)
 			}
 		}
 	}

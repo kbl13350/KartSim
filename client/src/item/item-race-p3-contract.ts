@@ -9,21 +9,14 @@
 import type { ItemHudState } from "../ui/item-hud-state";
 import type { ItemOverlayKind } from "./item-catalog";
 import type {
-  ItemKartEffect, ItemPresenterHit, ItemPresenterUse, ItemRacePresenter,
+  ItemKartEffect, ItemKartEffectOptions, ItemKartEndOptions, ItemPresenterHit, ItemPresenterUse, ItemRacePresenter,
 } from "./item-race-presenter-contract";
 import type { ItemHitBy, ItemHitVariant } from "./item-race-rules";
 
 /** Kart effects with the phase-3 kinds: gold/protect shield, tigerGhost, lockdown/talisman, forceZone. */
 export type ItemRaceKartEffect = ItemKartEffect | "invincible" | "invisible" | "hold" | "knockback";
 
-export interface ItemRaceKartEffectOptions {
-  /** pull: the racer the magnet pulls toward. */
-  target?: string;
-  /** invisible: the local racer sees this kart (itself or a teammate), translucent. */
-  visibleToMe?: boolean;
-  /** The item causing the effect (gold vs protect shield, super shield, the bomb a fly carries). */
-  itemId?: number;
-}
+export type ItemRaceKartEffectOptions = ItemKartEffectOptions;
 
 export interface ItemRaceUse extends ItemPresenterUse {
   /** 2 when two missiles fly (useTwoRocket / useTwoGoldRocket). */
@@ -44,7 +37,7 @@ export interface ItemRacePresenterP3 extends Omit<ItemRacePresenter, "kartEffect
   kartEffect(playerId: string, kind: ItemRaceKartEffect, startMs: number, durationMs: number,
     options?: ItemRaceKartEffectOptions): void;
   /** `tail: false`: no closing tail (an EMP blows the UFO away instead of letting it leave). */
-  endKartEffect(playerId: string, kind: ItemRaceKartEffect, options?: { tail?: boolean }): void;
+  endKartEffect(playerId: string, kind: ItemRaceKartEffect, options?: ItemKartEndOptions): void;
   /** The 迅 start item reached the slots (the charger sound). */
   startItemFlash?(atMs: number): void;
 }

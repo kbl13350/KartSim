@@ -339,8 +339,11 @@ async function main(): Promise<void> {
     ] },
     barricade: { label: "路障", steps: [
       [0, (p, t) => p.used({ useId: 0, itemId: ItemIdx.barricade, userId: "A", targets: ["C"], startMs: t, etaMs: 0 })],
-      [200, (p, t) => p.placed({ useId: 0, itemId: ItemIdx.barricade, userId: "C", point: at("C", 25),
-        startMs: t - 200 })],
+      [1000, (p, t) => {
+        p.placed({ useId: 0, itemId: ItemIdx.barricade, userId: "A", point: at("C", 25), startMs: t - 1000 });
+        for (const side of [-1, 1]) p.used({ useId: side < 0 ? 1 : 2, itemId: ItemIdx.barricade,
+          userId: "A", targets: ["C"], point: at("C", 25, 10 * side), startMs: t - 1000, etaMs: 0, extraObject: true });
+      }],
       [4000, (p, t) => {
         p.hit({ useId: 0, itemId: ItemIdx.barricade, victimId: "C", result: "hit", atMs: t });
         p.kartEffect("C", "barrier", t, 500);
@@ -354,7 +357,7 @@ async function main(): Promise<void> {
       [2100, (p, t) => {
         for (const victim of ["B", "C"]) {
           p.hit({ useId: 0, itemId: ItemIdx.thunderbolt, victimId: victim, result: "hit", atMs: t });
-          p.kartEffect(victim, "shrink", t, 1500);
+          p.kartEffect(victim, "hold", t, 1500, { itemId: ItemIdx.thunderbolt });
         }
       }],
     ] },

@@ -194,7 +194,7 @@ export class FakeEffects {
     this.directionPresses = [];
     return presses;
   }
-  escapeHold(delayMs = 0): boolean {
+  escapeHold(delayMs = 0, _useId?: number): boolean {
     this.escapedHolds.push(delayMs);
     return this.active.has("hold");
   }
@@ -246,8 +246,8 @@ export class FakePresenter implements ItemRacePresenter {
     options?: unknown): void {
     this.calls.push(["kartEffect", playerId, kind, startMs, durationMs, ...(options ? [options] : [])]);
   }
-  endKartEffect(playerId: string, kind: ItemKartEffect): void {
-    this.calls.push(["endKartEffect", playerId, kind]);
+  endKartEffect(playerId: string, kind: ItemKartEffect, options?: unknown): void {
+    this.calls.push(["endKartEffect", playerId, kind, ...(options ? [options] : [])]);
   }
   sound(itemId: number, stem: string, options?: unknown): void {
     this.calls.push(["sound", itemId, stem, options]);
