@@ -174,6 +174,12 @@ export async function openMultiplayerLobby(host: LobbyOpenHost,
     onUnavailable: (title: string, message: string) => {
       void host.openDialog(() => deps.notice(host.dialogOptions(), title, message));
     },
+    onRotationInfo: (gameplay: string) => {
+      void host.openDialog(async () => {
+        const { showRoomModeInfo } = await import("./rotation-window");
+        return showRoomModeInfo(host.dialogOptions() as Record<string, unknown>, gameplay);
+      });
+    },
     onGarage: () => {
       void (host as unknown as { openListGarage(): Promise<void> }).openListGarage();
     },

@@ -1,4 +1,5 @@
-import { specialMode, type SpecialGameplay } from "../multiplayer/rotation-rules";
+import { listFilters, visibleRooms, type Privacy } from "./multiplay-list";
+import { specialMode, specialModes, type SpecialGameplay } from "../multiplayer/rotation-rules";
 import { tierFromChannel } from "../multiplayer/tier-rules";
 import { tr } from "../i18n/locale";
 /**
@@ -8,7 +9,7 @@ import { tr } from "../i18n/locale";
  * categories and filter boxes narrow that page by room mode and speed.
  */
 
-import { rpModeForChannel, seasonRP } from "../multiplayer/season-rp";
+import { rpModeForChannel } from "../multiplayer/season-rp";
 import { isItemChannel } from "../multiplayer/lobby-item-mode";
 
 export type LobbyGameplay = SpecialGameplay | "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
@@ -17,6 +18,7 @@ export type LobbyGameplay = SpecialGameplay | "ordinary" | "grip" | "shadow" | "
 /** Room summary fields the list shows; the server sends these per room. */
 export interface LobbyListRoom {
   roomId?: string;
+  channelName?: string;
   name?: string;
   mode?: string;
   speed?: number;
@@ -71,25 +73,25 @@ export const LOBBY_TABS: readonly LobbyTab[] = [
       channel: "speedTeamCombine", channels: ["speedTeamCombine"], filter: ["team"] },
     { id: "speedCustom", title: "竞速自订", subtitle: "一般/无限", gameplay: "ordinary",
       channel: "speedIndiCombine", channels: ORDINARY, custom: true },
+    { id: "speedInfinit", title: "无限加速赛", subtitle: "个人赛/团体赛", gameplay: "ordinary",
+      channel: "speedIndiInfinit", channels: ["speedIndiInfinit", "speedTeamInfinit"],
+      filter: ["indiInfinit", "teamInfinit"] },
     { id: "tierSpeed", title: "个人竞速等级赛", subtitle: "8 人匹配 · 赛季排名", gameplay: "tierSpeed",
       channel: "tierMatching_speedIndi", channels: ["tierMatching_speedIndi"] },
     { id: "rpSpeed", title: "个人 RP 竞速", subtitle: "随机赛车和飞宠 · 13 张图", gameplay: "rpSpeed",
       channel: "bokbulbokSpeedIndi", channels:["bokbulbokSpeedIndi"],filter:["indi"] },
-    { id: "speedInfinit", title: "无限加速赛", subtitle: "个人赛/团体赛", gameplay: "ordinary",
-      channel: "speedIndiInfinit", channels: ["speedIndiInfinit", "speedTeamInfinit"],
-      filter: ["indiInfinit", "teamInfinit"] },
   ] },
   // The original 아이템카테고리 page: cn_아개_통합_0 / cn_아팀_통합_0 (mq_window@cn).
   { id: "item", title: "道具赛", art: "rpRace", picture: "tab-item.webp", p3553Only: true,
     categories: [
       { id: "itemIndi", title: "个人道具赛", subtitle: "个人", gameplay: "item",
         channel: "itemIndiCombine", channels: ["itemIndiCombine"], filter: ["indi"] },
+      { id: "itemTeam", title: "组队道具赛", subtitle: "团体", gameplay: "item",
+        channel: "itemTeamCombine", channels: ["itemTeamCombine"], filter: ["team"] },
       { id: "tierItem", title: "个人道具等级赛", subtitle: "8 人匹配 · 赛季排名", gameplay: "tierItem",
         channel: "tierMatching_itemNewItemIndi", channels: ["tierMatching_itemNewItemIndi"] },
       { id: "rpItem", title: "个人 RP 道具", subtitle: "随机赛车和装备 · 10 张图", gameplay:"rpItem",
         channel:"bokbulbokItemNewItemIndi",channels:["bokbulbokItemNewItemIndi"],filter:["indi"] },
-      { id: "itemTeam", title: "组队道具赛", subtitle: "团体", gameplay: "item",
-        channel: "itemTeamCombine", channels: ["itemTeamCombine"], filter: ["team"] },
     ] },
   { id: "etc", title: "ETC", art: "giantRace", picture: "tab-etc.webp", p3553Only: true, categories: [
     { id: "grip", title: "抓地模式", subtitle: "个人/团体", gameplay: "grip",
@@ -115,6 +117,26 @@ export const LOBBY_TABS: readonly LobbyTab[] = [
   ] },
 ];
 
+// Keep the nine original ETC entries in place. Rotation games and flag teams
+// use the same category rows and room list on the next page.
+export const EVENT_CATEGORIES: readonly LobbyCategory[] = specialModes.map(mode => ({
+  id: mode.gameplay, title: mode.name, gameplay: mode.gameplay,
+  channel: mode.channel, channels: [mode.channel],
+  subtitle: mode.channel === "flagTeam" ? "团体" :
+    tr("轮换模式") + " · " + mode.days.map(day => tr(["周日", "周一", "周二", "周三", "周四", "周五", "周六"][day]!)).join(" / "),
+}));
+
+export const SIDEBAR_LINKS = {
+  speed: [{ id: "clubRace_speed", title: "俱乐部竞速赛", subtitle: "俱乐部" }],
+  item: [{ id: "clubRace_item", title: "俱乐部道具赛", subtitle: "俱乐部" }],
+  etc: [{ id: "battle", title: "挑战赛", subtitle: "个人 / 团体" }],
+};
+
+export function lobbySidebar(tab: LobbyTab, page: number) {
+  if (tab.id === "etc" && page === 0) return tab.categories;
+  return [...(tab.id === "etc" ? EVENT_CATEGORIES : tab.categories), ...SIDEBAR_LINKS[tab.id]];
+}
+
 /** The room list opens on 竞速自订, which shows every ordinary room. */
 export const DEFAULT_LOBBY_CATEGORY = "speedCustom";
 
@@ -128,6 +150,8 @@ export const LOBBY_FILTERS: ReadonlyArray<{ key: LobbyFilterKey; label: string }
 export interface LobbyListUiState {
   tab: LobbyTab["id"];
   category: string;
+  categoryPage: number;
+  privacy: Privacy;
   filters: Record<LobbyFilterKey, boolean>;
   /** The first list request was sent by the view. */
   requested: boolean;
@@ -139,7 +163,7 @@ export interface LobbyListUiState {
 }
 
 export function createLobbyListUiState(): LobbyListUiState {
-  return { tab: "speed", category: DEFAULT_LOBBY_CATEGORY, requested: false,
+  return { tab: "speed", category: DEFAULT_LOBBY_CATEGORY, categoryPage: 0, privacy: "", requested: false,
     loading: false, loadingSince: 0, listing: false,
     filters: { indi: true, team: true, indiInfinit: true, teamInfinit: true } };
 }
@@ -164,6 +188,8 @@ export function lobbyListLoading(state: LobbyListUiState, now = Date.now()): boo
 }
 
 export function lobbyCategory(id: string): { tab: LobbyTab; category: LobbyCategory } | undefined {
+  const event = EVENT_CATEGORIES.find(entry => entry.id === id);
+  if (event) return { tab: lobbyTab("etc")!, category: event };
   for (const tab of LOBBY_TABS) {
     const category = tab.categories.find(candidate => candidate.id === id);
     if (category) return { tab, category };
@@ -187,6 +213,8 @@ export function categoryForChannel(channel: string | undefined,
   const rp = rpModeForChannel(channel) ?? tierFromChannel(channel);
   if (rp) gameplay=rp;
   else if (isItemChannel(channel)) gameplay = "item";
+  const event = EVENT_CATEGORIES.find(entry => entry.gameplay === gameplay);
+  if (event) return event;
   const all = LOBBY_TABS.flatMap(tab => tab.categories)
     .filter(category => category.gameplay === gameplay);
   if (gameplay === "ordinary" && !channel) return lobbyCategory(DEFAULT_LOBBY_CATEGORY)?.category;
@@ -216,14 +244,29 @@ export function reconcileLobbyCategory(state: LobbyListUiState,
   const next = categoryForChannel(channel, gameplay);
   const found = next && lobbyCategory(next.id);
   if (!found) return;
-  state.category = found.category.id;
+  selectLobbyCategory(state, found.category.id);
+}
+
+export function selectLobbyCategory(state: LobbyListUiState, id: string): void {
+  const found = lobbyCategory(id);
+  if (!found) return;
+  state.category = id;
   state.tab = found.tab.id;
+  state.categoryPage = EVENT_CATEGORIES.includes(found.category) ? 1 : 0;
 }
 
 export function roomFilterKey(room: LobbyListRoom): LobbyFilterKey {
   const team = room.mode === "team";
   if (room.speed === 4) return team ? "teamInfinit" : "indiInfinit";
   return team ? "team" : "indi";
+}
+
+/** Only single-channel categories narrow the server result before paging. */
+export function lobbyListFilters(state: LobbyListUiState, channel: string, gameplay: string) {
+  const selected = lobbyCategory(state.category)?.category;
+  const category = selected?.gameplay === gameplay && selected.channels.includes(channel)
+    ? selected : categoryForChannel(channel, gameplay);
+  return listFilters(category?.channels.length === 1 ? channel : "", gameplay, state.privacy);
 }
 
 /** Indexes into `rooms` of the rows the current category and filters show. */
@@ -233,9 +276,9 @@ export function visibleLobbyRooms(state: LobbyListUiState,
   const allowed = category?.custom
     ? new Set(LOBBY_FILTERS.filter(filter => state.filters[filter.key]).map(filter => filter.key))
     : category?.filter ? new Set(category.filter) : undefined;
-  return rooms.flatMap((room, index) =>
-    (seasonRP(room.gameplay) || seasonRP(category?.gameplay)) && room.gameplay !== category?.gameplay
-      ? [] : !allowed || allowed.has(roomFilterKey(room)) ? [index] : []);
+  const channel = category?.channels.length === 1 ? category.channel : "";
+  return visibleRooms(rooms, channel, category?.gameplay ?? "ordinary", state.privacy)
+    .filter(index => !allowed || allowed.has(roomFilterKey(rooms[index]!)));
 }
 
 const GAMEPLAY_NAMES: Record<string, string> = {

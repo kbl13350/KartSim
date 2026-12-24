@@ -1,3 +1,5 @@
+import { activeBrowserSession } from "../account/account-runtime";
+import { specialMode, specialOpen } from "../multiplayer/rotation-rules";
 import { gameLocale, tr } from "../i18n/locale";
 import type { LobbyDrawHost, LobbyLayoutNode, LobbyRect,
   LobbyRoomSummary } from "./lobby-list-draw";
@@ -10,7 +12,7 @@ import {
   LOBBY_FILTERS, LOBBY_LAYOUT, LOBBY_LOADING_MS, LOBBY_TABS, categoryForChannel,
   createLobbyListUiState, lobbyCategory, lobbyListLoading, lobbyRoomJoinable,
   lobbyRoomModeLabel, lobbyRowRect, lobbyRowsHeight,
-  reconcileLobbyCategory, requestLobbyList, trackThemeName, visibleLobbyRooms,
+  lobbyListFilters, lobbySidebar, selectLobbyCategory, reconcileLobbyCategory, requestLobbyList, trackThemeName, visibleLobbyRooms,
   type LobbyListRoom, type LobbyListUiState, type LobbyTab,
 } from "./lobby-list-layout";
 
@@ -35,6 +37,7 @@ export interface LobbyListRenderHost extends LobbyDrawHost {
   options: {
     root: HTMLElement;
     onHover?(): void;
+    onLobbyExit?(): void;
     onMode?(channel: string, page: number, gameplay: string): void;
     version?: string;
     /** Channel and gameplay the lobby was opened for (a home quick entry). */
@@ -53,6 +56,9 @@ export interface LobbyListRenderHost extends LobbyDrawHost {
   setRooms?(...args: unknown[]): void;
   render?(): void;
   visibleRoomIndexes?(): number[];
+  listFilters?(channel: string, gameplay: string): Record<string, string>;
+  canQuickJoin?(): boolean;
+  selectCategory?(id: string): void;
 }
 
 export interface LobbyListRenderDependencies {
@@ -89,7 +95,12 @@ function findNode(node: LobbyLayoutNode, name: string): LobbyLayoutNode | undefi
   return undefined;
 }
 
-function tabArt(host: LobbyListRenderHost, tab: LobbyTab): Texture | undefined {
+export type LobbyChrome = Pick<LobbyListRenderHost, "context" | "hovered" | "pressed" | "enabled" | "disposed" | "render"> &
+  Partial<Pick<LobbyListRenderHost, "assets">>;
+export type LobbyHit = (name: string, rect: LobbyRect, label: string, disabled?: boolean) => void;
+
+function tabArt(host: LobbyChrome, tab: LobbyTab): Texture | undefined {
+  if (!host.assets) return;
   const node = findNode(host.assets.definition, tab.art);
   return node ? host.assets.textures.get(node)?.[0] : undefined;
 }
@@ -99,7 +110,7 @@ function font(size: number, weight = 700): string {
   return weight >= 600 ? `400 ${size}px ${BOLD_FONT}` : `${weight} ${size}px ${PLAIN_FONT}`;
 }
 
-function text(context: CanvasRenderingContext2D, value: string, x: number, y: number,
+export function text(context: CanvasRenderingContext2D, value: string, x: number, y: number,
   size: number, color: string, options: { weight?: number; align?: CanvasTextAlign;
     maxWidth?: number; shadow?: boolean } = {}): number {
   context.save();
@@ -257,7 +268,13 @@ function tabArtLayer(art: Texture, height: number): HTMLCanvasElement | undefine
   return layer;
 }
 
-function drawTabs(host: LobbyListRenderHost, state: LobbyListUiState,
+export function drawLobbyNavigation(host: LobbyChrome, state: LobbyListUiState, hit: LobbyHit) {
+  drawBackdrop(host.context);
+  drawTabs(host, state, hit);
+  drawCategories(host, state, hit);
+}
+
+function drawTabs(host: LobbyChrome, state: LobbyListUiState,
   hit: (name: string, rect: LobbyRect, label: string, disabled?: boolean) => void): void {
   const context = host.context;
   const area = LOBBY_LAYOUT.tabs;
@@ -292,7 +309,7 @@ function drawTabs(host: LobbyListRenderHost, state: LobbyListUiState,
     context.restore();
     text(context, tr(tab.title), rect.x + 30, rect.y + rect.height / 2, 26,
       selected ? "#ffffff" : hovered ? "#d6e4ff" : "#8fa9d6", { shadow: selected });
-    hit(key, rect, tr(tab.title));
+    hit(key, rect, tr(tab.title), !host.enabled);
   });
 }
 
@@ -325,15 +342,27 @@ function drawFlagIcon(context: CanvasRenderingContext2D, x: number, y: number,
   context.restore();
 }
 
-function drawCategories(host: LobbyListRenderHost, state: LobbyListUiState,
+function drawCategories(host: LobbyChrome, state: LobbyListUiState,
   hit: (name: string, rect: LobbyRect, label: string, disabled?: boolean) => void): void {
   const context = host.context;
   const tab = LOBBY_TABS.find(candidate => candidate.id === state.tab) ?? LOBBY_TABS[0]!;
   const area = LOBBY_LAYOUT.categories;
-  tab.categories.forEach((category, index) => {
+  if (tab.id === "etc") {
+    const next = state.categoryPage === 0;
+    const key = next ? "categories:next" : "categories:previous";
+    const label = next ? tr("轮换模式") + " / " + tr("挑战赛") : tr("其他玩法");
+    const rect = { x: area.x, y: 803, width: area.width, height: 30 };
+    text(context, `${next ? "1/2" : "2/2"}  ${label} »`, rect.x + rect.width / 2, rect.y + 15, 16,
+      host.hovered === key ? "#fff" : "#cce6ff", { align: "center", maxWidth: rect.width - 24 });
+    hit(key, rect, label, !host.enabled);
+  }
+  const now = activeBrowserSession()?.serverNow() ?? Date.now();
+  lobbySidebar(tab, state.categoryPage).forEach((category, index) => {
     const rect = { x: area.x, y: area.y + index * (area.itemHeight + area.gap),
       width: area.width, height: area.itemHeight };
-    const key = `cat:${category.id}`;
+    const key = ("gameplay" in category ? "cat:" : "special:") + category.id;
+    const mode = specialMode(category.id);
+    const open = !mode || specialOpen(mode, now);
     const selected = state.category === category.id;
     const hovered = host.hovered === key && host.enabled;
     if (selected || hovered) {
@@ -365,8 +394,9 @@ function drawCategories(host: LobbyListRenderHost, state: LobbyListUiState,
     }
     text(context, tr(category.title), rect.x + 82, rect.y + rect.height / 2 - 11, 22, color,
       { shadow: selected, maxWidth: rect.width - 100 });
-    text(context, tr(category.subtitle), rect.x + 82, rect.y + rect.height / 2 + 15, 14,
-      selected ? "rgba(235,243,255,.9)" : "rgba(170,190,224,.72)", { weight: 500 });
+    const subtitle = tr(category.subtitle) + (mode?.channel === "RotationMode" && open ? " · " + tr("开放中") : "");
+    text(context, subtitle, rect.x + 82, rect.y + rect.height / 2 + 15, 14,
+      selected ? "rgba(235,243,255,.9)" : "rgba(170,190,224,.72)", { weight: 500, maxWidth: rect.width - 104 });
     if (selected) text(context, "»", rect.x + rect.width - 34, rect.y + rect.height / 2 - 2,
       34, "#ffffff", { weight: 400, align: "center" });
     hit(key, rect, tr("{title}（{subtitle}）", { title: tr(category.title), subtitle: tr(category.subtitle) }), !host.enabled);
@@ -425,6 +455,12 @@ function drawTitle(host: LobbyListRenderHost, state: LobbyListUiState,
       host.hovered === key ? "#ffffff" : "#cce6ff");
     hit(key, rect, tr("死斗模式玩法说明"), !host.enabled);
   }
+  if (category?.channel === "RotationMode") {
+    const rect = { x: area.x + area.width - 214, y: area.y + 3, width: 198, height: 42 };
+    text(context, tr("模式信息") + " »", rect.x + rect.width, rect.y + 21, 17,
+      host.hovered === "rotationInfo" ? "#fff" : "#cce6ff", { align: "right" });
+    hit("rotationInfo", rect, tr("模式信息"), !host.enabled);
+  }
   if (!category?.custom) return;
   let right = area.x + area.width - 16;
   for (const filter of [...LOBBY_FILTERS].reverse()) {
@@ -445,13 +481,28 @@ function drawTitle(host: LobbyListRenderHost, state: LobbyListUiState,
   }
 }
 
-function drawHeader(context: CanvasRenderingContext2D): void {
+function drawPrivacy(host: LobbyListRenderHost, state: LobbyListUiState, hit: LobbyHit) {
+  let x = LOBBY_LAYOUT.create.x + LOBBY_LAYOUT.create.width + 38;
+  const y = LOBBY_LAYOUT.create.y + LOBBY_LAYOUT.create.height / 2;
+  for (const [value, title] of [["", "全部"], ["open", "公开"], ["locked", "加密"]] as const) {
+    const key = "privacy:" + value;
+    const active = state.privacy === value;
+    drawCheckbox(host.context, x, y - 11, active, host.hovered === key);
+    const width = text(host.context, tr(title), x + 30, y, 17, active ? "#fff" : "#ccdff9",
+      { shadow: active, maxWidth: 140 });
+    hit(key, { x: x - 4, y: y - 18, width: 38 + width, height: 36 }, tr(title), !host.enabled);
+    x += width + 64;
+  }
+}
+
+export function drawHeader(context: CanvasRenderingContext2D,
+  custom?: ReadonlyArray<readonly [string, number, number]>): void {
   const { header, columns } = LOBBY_LAYOUT;
   context.save();
   context.fillStyle = "rgba(12,32,82,.72)";
   context.fillRect(header.x, header.y, header.width, header.height);
   context.restore();
-  const labels: Array<[string, number, number]> = [
+  const labels = custom ?? [
     [tr("模式"), header.x, columns.mode],
     [tr("房间名称"), header.x + columns.mode, columns.title],
     [tr("赛道名称"), header.x + columns.mode + columns.title, columns.track],
@@ -522,6 +573,17 @@ function trackTitle(host: LobbyListRenderHost, room: LobbyListRoom,
   return tr("未选择赛道");
 }
 
+/** The same translucent rows and spacing are used for season information. */
+export function drawLobbyBand(context: CanvasRenderingContext2D, first: number, count = 1) {
+  const row = lobbyRowRect(first);
+  const height = row.height + (count - 1) * (row.height + LOBBY_LAYOUT.rows.gap);
+  context.save();
+  context.fillStyle = "rgba(255,255,255,.07)";
+  context.fillRect(row.x, row.y, row.width, height);
+  context.restore();
+  return { ...row, height };
+}
+
 function drawRows(host: LobbyListRenderHost, state: LobbyListUiState,
   visible: number[], dependencies: LobbyListRenderDependencies,
   hit: (name: string, rect: LobbyRect, label: string, disabled?: boolean) => void): void {
@@ -533,13 +595,11 @@ function drawRows(host: LobbyListRenderHost, state: LobbyListUiState,
     const rect = lobbyRowRect(slot);
     const index = visible[slot];
     const room = index === undefined ? undefined : rooms[index];
-    context.save();
     if (!room) {
-      context.fillStyle = "rgba(255,255,255,.07)";
-      context.fillRect(rect.x, rect.y, rect.width, rect.height);
-      context.restore();
+      drawLobbyBand(context, slot);
       continue;
     }
+    context.save();
     const key = `room${index}`;
     const joinable = host.enabled && lobbyRoomJoinable(room);
     const hovered = host.hovered === key && joinable;
@@ -637,13 +697,12 @@ function drawScrollbar(host: LobbyListRenderHost,
       height: bar.y + height - thumbY - thumbHeight }, tr("下一页"), !enabled);
 }
 
-function drawCreateButton(host: LobbyListRenderHost,
-  hit: (name: string, rect: LobbyRect, label: string, disabled?: boolean) => void): void {
+export function drawLobbyButton(host: LobbyChrome, hit: LobbyHit, key: string, label: string,
+  rect: LobbyRect = LOBBY_LAYOUT.create) {
   const context = host.context;
-  const rect = LOBBY_LAYOUT.create;
   const enabled = host.enabled;
-  const hovered = enabled && host.hovered === "createRoom";
-  const pressed = enabled && host.pressed === "createRoom";
+  const hovered = enabled && host.hovered === key;
+  const pressed = enabled && host.pressed === key;
   context.save();
   roundRect(context, rect, 4);
   context.fillStyle = pressed ? "#dfe8f6" : hovered ? "#ffffff" : "rgba(246,249,253,.95)";
@@ -656,6 +715,13 @@ function drawCreateButton(host: LobbyListRenderHost,
   context.lineWidth = 3.5;
   context.lineCap = "round";
   const cx = rect.x + rect.width / 2;
+  if (key !== "createRoom") {
+    context.restore();
+    text(context, label, cx, rect.y + rect.height / 2, 18, enabled ? "#3b4a66" : "rgba(59,74,102,.5)",
+      { align: "center", maxWidth: rect.width - 10 });
+    hit(key, rect, label, !enabled);
+    return;
+  }
   const cy = rect.y + 28;
   context.beginPath();
   context.moveTo(cx - 13, cy);
@@ -664,18 +730,18 @@ function drawCreateButton(host: LobbyListRenderHost,
   context.lineTo(cx, cy + 13);
   context.stroke();
   context.restore();
-  text(context, tr("创建房间"), cx, rect.y + rect.height - 17, 15,
+  text(context, label, cx, rect.y + rect.height - 17, 15,
     enabled ? "#3b4a66" : "rgba(59,74,102,.5)", { align: "center", weight: 500 });
-  hit("createRoom", rect, tr("创建房间"), !enabled);
+  hit(key, rect, label, !enabled);
 }
 
-function drawQuickStartButton(host: LobbyListRenderHost,
-  hit: (name: string, rect: LobbyRect, label: string, disabled?: boolean) => void): void {
+export function drawQuickStartButton(host: LobbyChrome, hit: LobbyHit, label = tr("快速开始"), shortcut = "F5",
+  action = "quickJoin"): void {
   const context = host.context;
   const rect = LOBBY_LAYOUT.quickStart;
   const enabled = host.enabled;
-  const hovered = enabled && host.hovered === "quickJoin";
-  const pressed = enabled && host.pressed === "quickJoin";
+  const hovered = enabled && host.hovered === action;
+  const pressed = enabled && host.pressed === action;
   context.save();
   roundRect(context, rect, 4);
   const fill = context.createLinearGradient(0, rect.y, 0, rect.y + rect.height);
@@ -700,8 +766,11 @@ function drawQuickStartButton(host: LobbyListRenderHost,
   context.fillRect(x + 23, y - 13, 5, 26);
   context.fillRect(x + 32, y - 13, 5, 26);
   context.restore();
-  text(context, tr("快速开始"), rect.x + 86, y, 28, enabled ? "#ffffff" : "rgba(255,255,255,.7)",
-    { shadow: true });
+  context.save();
+  context.font = font(28);
+  const size = Math.min(28, (rect.width - 160) * 28 / Math.max(1, context.measureText(label).width));
+  context.restore();
+  text(context, label, rect.x + 86, y, size, enabled ? "#ffffff" : "rgba(255,255,255,.7)", { shadow: true });
   const chip = { x: rect.x + rect.width - 70, y: y - 16, width: 48, height: 32 };
   context.save();
   roundRect(context, chip, 4);
@@ -709,8 +778,8 @@ function drawQuickStartButton(host: LobbyListRenderHost,
   context.lineWidth = 1.5;
   context.stroke();
   context.restore();
-  text(context, "F5", chip.x + chip.width / 2, y + 1, 17, "#ffffff", { align: "center" });
-  hit("quickJoin", rect, tr("快速开始（F5）"), !enabled);
+  text(context, shortcut, chip.x + chip.width / 2, y + 1, 17, "#ffffff", { align: "center" });
+  hit(action, rect, action === "quickJoin" ? tr("快速开始（F5）") : `${label}（${shortcut}）`, !enabled);
 }
 
 /** First list for the lobby: the home entry's channel, else 竞速自订. */
@@ -721,9 +790,7 @@ function requestInitialList(host: LobbyListRenderHost, state: LobbyListUiState):
   if (gameplay === "tierSpeed" || gameplay === "tierItem") return;
   const category = categoryForChannel(host.options.lobbyChannel, gameplay);
   if (!category) return;
-  const found = lobbyCategory(category.id)!;
-  state.category = category.id;
-  state.tab = found.tab.id;
+  selectLobbyCategory(state, category.id);
   const channel = host.options.lobbyChannel && category.channels.includes(host.options.lobbyChannel)
     ? host.options.lobbyChannel : category.channel;
   queueMicrotask(() => {
@@ -750,9 +817,30 @@ function bindLobbyInput(host: LobbyListRenderHost): void {
   if (setRooms) host.setRooms = (...args: unknown[]) => {
     const state = lobbyListState(host);
     if (!state.listing) state.loading = false;
+    const [channel, , , , gameplay = "ordinary"] = args;
+    if (typeof channel === "string" && typeof gameplay === "string") {
+      reconcileLobbyCategory(state, channel, gameplay);
+    }
     return setRooms.apply(host, args);
   };
-  let last = 0;
+  host.visibleRoomIndexes = () => visibleLobbyRooms(lobbyListState(host), host.rooms as LobbyListRoom[]);
+  host.listFilters = (channel, gameplay) => lobbyListFilters(lobbyListState(host), channel, gameplay);
+  host.selectCategory = id => selectLobbyCategory(lobbyListState(host), id);
+  host.canQuickJoin = () => {
+    if (!host.enabled || host.disposed || host.element?.hidden || host.element?.inert) return false;
+    const mode = specialMode(host.gameplay);
+    return !mode || specialOpen(mode, activeBrowserSession()?.serverNow() ?? Date.now());
+  };
+  host.element?.addEventListener("keydown", event => {
+    if (host.disposed || !host.enabled || host.element?.hidden || host.element?.inert || event.defaultPrevented) return;
+    if (event.key === "Escape") host.options.onLobbyExit?.();
+    else if (event.key === "PageDown" || event.key === "ArrowRight") host.activate("roomRight");
+    else if (event.key === "PageUp" || event.key === "ArrowLeft") host.activate("roomLeft");
+    else return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  let last = -Infinity;
   host.canvas.addEventListener("wheel", event => {
     if (host.disposed || !host.enabled || !event.deltaY) return;
     const bounds = host.canvas.getBoundingClientRect();
@@ -760,6 +848,14 @@ function bindLobbyInput(host: LobbyListRenderHost): void {
     const x = (event.clientX - bounds.left) / bounds.width * LOBBY_LAYOUT.width;
     const y = (event.clientY - bounds.top) / bounds.height * LOBBY_LAYOUT.height;
     const rows = LOBBY_LAYOUT.rows;
+    if (x < LOBBY_LAYOUT.categories.width && y >= LOBBY_LAYOUT.categories.y && lobbyListState(host).tab === "etc") {
+      event.preventDefault();
+      if (performance.now() - last >= WHEEL_PAGE_MS) {
+        last = performance.now();
+        host.activate(event.deltaY > 0 ? "categories:next" : "categories:previous");
+      }
+      return;
+    }
     if (x < rows.x || x > LOBBY_LAYOUT.scrollbar.x + 20 || y < LOBBY_LAYOUT.header.y ||
         y > rows.y + lobbyRowsHeight()) return;
     event.preventDefault();
@@ -779,11 +875,11 @@ export function renderLobbyList(
 ): void {
   if (host.disposed) return;
   const state = lobbyListState(host);
-  reconcileLobbyCategory(state, host.channelName, host.gameplay);
+  // A click redraws before its list arrives. Only reconcile an initial or newly
+  // received list, so the previous channel cannot undo the rider's selection.
+  if (!host.lobbyUiBound) reconcileLobbyCategory(state, host.channelName, host.gameplay);
   requestInitialList(host, state);
   bindLobbyInput(host);
-  host.visibleRoomIndexes = () => visibleLobbyRooms(lobbyListState(host), host.rooms as LobbyListRoom[]);
-
   const bounds = host.options.root.getBoundingClientRect();
   const viewport = dependencies.viewport(bounds.width, bounds.height,
     window.devicePixelRatio, LOBBY_LAYOUT.width, LOBBY_LAYOUT.height);
@@ -800,15 +896,14 @@ export function renderLobbyList(
     regions.push({ key: name, rect, label, disabled });
   };
 
-  drawBackdrop(host.context);
-  drawTabs(host, state, hit);
-  drawCategories(host, state, hit);
+  drawLobbyNavigation(host, state, hit);
   drawTitle(host, state, hit);
   drawHeader(host.context);
   drawRows(host, state, visibleLobbyRooms(state, host.rooms as LobbyListRoom[]),
     dependencies, hit);
   drawScrollbar(host, hit);
-  drawCreateButton(host, hit);
+  drawLobbyButton(host, hit, "createRoom", tr("创建房间"));
+  drawPrivacy(host, state, hit);
   drawQuickStartButton(host, hit);
 
   host.buttons.update(regions.map(region => ({

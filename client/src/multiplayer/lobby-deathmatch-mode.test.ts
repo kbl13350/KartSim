@@ -24,7 +24,7 @@ test("DeathMatchTeam 58 is available in ETC with a fixed team channel and a rule
   const notices: unknown[] = [];
   activateLobbyListEntry({ hits: [{ name: "cat:deathmatch" }, { name: "deathmatchInfo" }], rooms: [],
     page: 0, gameplay: "deathmatch", options: { onMode() {}, onUnavailable: (...args) => notices.push(args) },
-    lobbyUi: { tab: "etc", category: "deathmatch", filters: { indi: true, team: true, indiInfinit: true, teamInfinit: true },
+    lobbyUi: { tab: "etc", category: "deathmatch", categoryPage: 0, privacy: "", filters: { indi: true, team: true, indiInfinit: true, teamInfinit: true },
       requested: false, loading: false, loadingSince: 0, listing: false } }, "deathmatchInfo", () => undefined, () => false);
   assert.deepEqual(notices, [[tr(DEATHMATCH_LABEL), tr(DEATHMATCH_RULES_HINT)]]);
 });

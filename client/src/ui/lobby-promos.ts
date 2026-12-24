@@ -2,7 +2,7 @@
  * 大厅宣传 (server-go/ADMIN.md 10): the lobby home's carousel pictures and
  * its two promotion boards as the admin console sets them, each with an
  * optional link. Without settings (or without the data service) the lobby
- * keeps its built-in pictures and COMING SOON boards.
+ * keeps its built-in pictures and default board actions.
  */
 import type { LobbyImage } from "./lobby-home-view";
 import { gameLocale, type GameLocale } from "../i18n/locale";

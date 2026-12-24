@@ -40,10 +40,10 @@ export function tierSeason(mode: TierMode, at: number) {
   );
 }
 export function tierLabel(grade: number) {
-  if (grade === 1) return "王者";
-  if (grade < 2 || grade > 26) return "定级中";
+  if (grade === 1) return tr("王者");
+  if (grade < 2 || grade > 26) return tr("定级中");
   return (
-    ["钻石", "铂金", "黄金", "白银", "黄铜"][Math.floor((grade - 2) / 5)] + " " + (((grade - 2) % 5) + 1)
+    tr(["钻石", "铂金", "黄金", "白银", "黄铜"][Math.floor((grade - 2) / 5)]!) + " " + (((grade - 2) % 5) + 1)
   );
 }
 export function tierGrade(mp: number) {

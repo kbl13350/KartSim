@@ -1861,8 +1861,8 @@
     },
     {
       "file": "library.js",
-      "bytes": 223553,
-      "sha256": "38ca31e8a81a91bf8d1d6f0468517013cc15ebe4298f1e6073caec60e1fd256b",
+      "bytes": 223791,
+      "sha256": "cfa90b87be04c69bd154b8f3e2cf8d1d97ef3ab9650ccc4ff8c601e40ef7e4f1",
       "imports": 128,
       "exports": 156
     },
@@ -1910,8 +1910,8 @@
     },
     {
       "file": "multiplayer.js",
-      "bytes": 38035,
-      "sha256": "eb03756b04a40581f5f59e7b8069ec62249d26992673731576f1a5610d62f337",
+      "bytes": 37915,
+      "sha256": "733dab3679ecdfeab6dddf7d808f40de99bed35f997f2325166f872a2f3bb9b6",
       "imports": 98,
       "exports": 19
     },

@@ -89,15 +89,19 @@ export async function allMenu(o: Options) {
           );
         });
       }
-      column(
-        0,
-        u.string("tray", "goToMenu") || "菜单",
-        templates.map((node) => {
-          const key = nodeName(node);
-          const tag = attr(node, "text")?.match(/^#sb\(([^)]+)\)$/)?.[1] ?? "";
-          return { node, key, label: u.string("tray", tag) || key, go: o.action(key) };
-        }),
-      );
+      const items = templates.map((node) => {
+        const key = nodeName(node);
+        const tag = attr(node, "text")?.match(/^#sb\(([^)]+)\)$/)?.[1] ?? "";
+        return { node, key, label: u.string("tray", tag) || key, go: o.action(key) };
+      });
+      const pass = o.action("goKartPass");
+      if (pass && !items.some(item => item.key === "goKartPass")) {
+        const settings = items.findIndex(item => item.key === "설정" || item.key === "endUpButton");
+        items.splice(settings < 0 ? items.length : settings, 0, {
+          node: named(start, "선물함"), key: "goKartPass", label: tr("跑跑通行证"), go: pass,
+        });
+      }
+      column(0, u.string("tray", "goToMenu") || "菜单", items);
       const q = o.shortcuts;
       if (q) {
         const rows = q.entries.map((entry) => ({

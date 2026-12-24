@@ -1,10 +1,12 @@
+import { activeBrowserSession } from "../account/account-runtime";
+import { specialMode, specialOpen } from "../multiplayer/rotation-rules";
 import { tr } from "../i18n/locale";
 import { isItemChannel } from "../multiplayer/lobby-item-mode";
 import { DEATHMATCH_LABEL, DEATHMATCH_RULES_HINT } from "../multiplayer/lobby-deathmatch-mode";
 import type { LobbyRoomSummary } from "./lobby-list-draw";
 import {
   createLobbyListUiState, lobbyCategory, lobbyTab, lobbyTabAvailable, requestLobbyList,
-  type LobbyFilterKey, type LobbyListUiState,
+  selectLobbyCategory, type LobbyFilterKey, type LobbyListUiState,
 } from "./lobby-list-layout";
 
 export interface LobbyListActionHost {
@@ -24,6 +26,8 @@ export interface LobbyListActionHost {
     onQuickJoin?(): void;
     /** 卡丁城: the city card opens the open-world city instead of a room list. */
     onCity?(): void;
+    onRotationInfo?(gameplay: string): void;
+    tierSpecial?(action: string): void;
     onJoin?(room: LobbyRoomSummary): void;
     onUnavailable?(title: string, message: string): void;
   };
@@ -40,6 +44,29 @@ export function activateLobbyListEntry(
   host.options.onActivate?.();
   const state = host.lobbyUi ??= createLobbyListUiState();
 
+  if (name === "categories:next" || name === "categories:previous") {
+    state.categoryPage = name === "categories:next" ? 1 : 0;
+    host.render?.();
+    return;
+  }
+  if (name.startsWith("special:")) {
+    host.options.tierSpecial?.(name.slice(8));
+    return;
+  }
+  if (name === "rotationInfo") {
+    host.options.onRotationInfo?.(state.category);
+    return;
+  }
+  if (name.startsWith("privacy:")) {
+    const privacy = name.slice(8);
+    if (privacy !== "" && privacy !== "locked" && privacy !== "open") return;
+    if (state.privacy === privacy) return;
+    state.privacy = privacy;
+    if (host.channelName) requestLobbyList(state, () => host.options.onMode(host.channelName!, 0, host.gameplay));
+    host.render?.();
+    return;
+  }
+
   if (name === "deathmatchInfo" && state.category === "deathmatch") {
     host.options.onUnavailable?.(tr(DEATHMATCH_LABEL), tr(DEATHMATCH_RULES_HINT));
     return;
@@ -55,8 +82,7 @@ export function activateLobbyListEntry(
     }
     if (tab.id === state.tab) return;
     const category = tab.categories[0]!;
-    state.tab = tab.id;
-    state.category = category.id;
+    selectLobbyCategory(state, category.id);
     host.render?.();
     if (host.enabled !== false) requestLobbyList(state, () =>
       host.options.onMode(category.channel, 0, category.gameplay));
@@ -70,11 +96,16 @@ export function activateLobbyListEntry(
       return;
     }
     if (found.category.gameplay === "city") { host.options.onCity?.(); return; }
-    state.tab = found.tab.id;
-    state.category = found.category.id;
+    const special = specialMode(found.category.gameplay);
+    if (special && !specialOpen(special, activeBrowserSession()?.serverNow() ?? Date.now())) {
+      host.options.onRotationInfo?.(special.gameplay);
+      return;
+    }
+    const previous = state.category;
+    selectLobbyCategory(state, found.category.id);
     host.render?.();
-    // A category of the same list keeps its page; the room list is per gameplay.
-    const sameList = found.category.gameplay === host.gameplay &&
+    // A narrower server filter must start at page zero.
+    const sameList = previous === found.category.id && found.category.gameplay === host.gameplay &&
       host.channelName !== undefined && found.category.channels.includes(host.channelName);
     requestLobbyList(state, () =>
       host.options.onMode(sameList ? host.channelName! : found.category.channel,

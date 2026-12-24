@@ -124,3 +124,59 @@ test("道具赛在 P3553 以外不开放，模式卡从道具列表回到竞速�
   assert.deepEqual(events, [["mode", "speedTeamCombine", 0, "grip"],
     ["mode", "speedTeamCombine", 0, "ordinary"]]);
 });
+
+test("隐私筛选从第一页读取，ETC 翻页与挑战赛不会切错房间", () => {
+  const events: unknown[][] = [];
+  const host: LobbyListActionHost = {
+    hits: ["privacy:locked", "categories:next", "special:battle", "privacy:bad"].map(name => ({ name })),
+    rooms: [], channelName: "speedIndiCombine", page: 3, gameplay: "grip",
+    options: {
+      onMode: (...args) => events.push(args),
+      tierSpecial: key => events.push([key]),
+    },
+  };
+  const click = (name: string) => activateLobbyListEntry(host, name, () => undefined, () => false);
+  click("privacy:locked");
+  click("privacy:locked");
+  click("privacy:bad");
+  assert.equal(host.lobbyUi?.privacy, "locked");
+  click("categories:next");
+  assert.equal(host.lobbyUi?.categoryPage, 1);
+  click("special:battle");
+  assert.deepEqual(events, [["speedIndiCombine", 0, "grip"], ["battle"]]);
+});
+
+test("大厅在返回列表、关闭弹窗或离房结束时恢复键盘焦点，隐藏时不抢焦点", async () => {
+  const source = await readFile(new URL("../generated/library.js", import.meta.url), "utf8");
+  const start = source.indexOf("class Ew {");
+  const end = source.indexOf("\nfunction U1(", start);
+  assert.ok(start >= 0 && end > start);
+  const view = new Function(`${source.slice(start, end)}\nreturn Ew.prototype;`)() as {
+    show(): void;
+    setInert(inert: boolean): void;
+  };
+  let focus = 0;
+  const host = {
+    element: { hidden: true, inert: true },
+    canvas: { focus: () => { focus++; } },
+    options: { root: { append() {} } },
+    buttons: { reset() {} },
+    enabled: true,
+    render() {},
+  };
+  view.show.call(host);
+  assert.equal(focus, 0);
+  view.setInert.call(host, false);
+  assert.equal(focus, 1);
+  view.setInert.call(host, false);
+  assert.equal(focus, 1);
+  view.setInert.call(host, true);
+  view.setInert.call(host, false);
+  assert.equal(focus, 2);
+  host.element.hidden = true;
+  view.setInert.call(host, true);
+  view.setInert.call(host, false);
+  assert.equal(focus, 2);
+  view.show.call(host);
+  assert.equal(focus, 3);
+});

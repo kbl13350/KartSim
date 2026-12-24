@@ -658,9 +658,10 @@ class Ew {
     }
   }
   show() {
-    ((this.element.hidden = !1),
-      this.render(),
-      this.options.root.append(this.element));
+    this.element.hidden = false;
+    this.render();
+    this.options.root.append(this.element);
+    if (!this.element.inert) this.canvas.focus({ preventScroll: true });
   }
   hide() {
     ((this.element.hidden = !0), this.buttons.reset());
@@ -668,8 +669,11 @@ class Ew {
   setEnabled(e) {
     ((this.enabled = e), this.render());
   }
-  setInert(e) {
-    ((this.element.inert = e), e && this.buttons.reset());
+  setInert(inert) {
+    const restore = this.element.inert && !inert && !this.element.hidden;
+    this.element.inert = inert;
+    if (inert) this.buttons.reset();
+    else if (restore && this.enabled) this.canvas.focus({ preventScroll: true });
   }
   setRooms(e, t, i, r, s = "ordinary") {
     this.disposed ||

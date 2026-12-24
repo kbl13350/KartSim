@@ -3,7 +3,8 @@ import { seasonError } from "../season/api";
 import { Original } from "../season/original";
 import { popupLayer, type PopupLayer, showGameMessage, trapPopupKeys } from "../ui/game-popups";
 import type { BmlLibrary } from "../ui/bml-kit";
-import { drawCategories, originalCategory, showLobbyTaskbar, type Category } from "../ui/multiplay-categories";
+import { showLobbyTaskbar } from "../ui/multiplay-categories";
+import { lobbyCategory, lobbyTab } from "../ui/lobby-list-layout";
 import { formatMultiplayerError } from "./errors";
 import {
   currentEquipmentField,
@@ -13,10 +14,8 @@ import {
 } from "./lobby-actions";
 import type { GarageView, GarageChoice, GarageViewOptions, LobbyGarageHost } from "./lobby-garage";
 import {
-  tierName,
+  isTier,
   nextTierChange,
-  tierChannel,
-  tierFromChannel,
   tierSeason,
   tiers,
   type TierMode,
@@ -24,6 +23,7 @@ import {
 } from "./tier-rules";
 import {
   drawInfo,
+  drawTierNavigation,
   drawQueue,
   drawPrizes,
   drawResult,
@@ -36,7 +36,7 @@ import {
 } from "./tier-windows";
 type MatchState = Extract<TierQueue, { waiting: true }>;
 export type TierDestination =
-  { channel: string; gameplay: Gameplay } | { practice: string; mode: TierMode } | { special: string };
+  { category: string; channel: string; gameplay: Gameplay } | { practice: string; mode: TierMode } | { special: string };
 export function mountTier(
   root: HTMLElement,
   host: LobbyControllerHost,
@@ -63,7 +63,6 @@ export function mountTier(
     recovering = false,
     epoch = 0;
   let ui: Original | undefined, rank: RankList | undefined, pool: TrackPool | undefined;
-  let category: Category = mode === "tierSpeed" ? "스피드카테고리" : "아이템카테고리";
   let overlay: { dispose(): void } | undefined, layer: PopupLayer | undefined;
   let unlock: (() => void) | undefined;
   function draw() {
@@ -144,18 +143,22 @@ export function mountTier(
   function change(m: TierMode) {
     if (busy || waiting) return;
     mode = m;
-    category = m === "tierSpeed" ? "스피드카테고리" : "아이템카테고리";
     pool = undefined;
     rank?.clear();
     season = tierSeason(mode, serverNow);
     void read();
   }
   function choose(key: string) {
-    const next = tierFromChannel(key);
-    if (next) return change(next);
-    const { channel, gameplay } = originalCategory(key);
-    if (gameplay && gameplay !== "city") return dispose({ channel, gameplay });
-    dispose({ special: key });
+    if (key.startsWith("special:")) return dispose({ special: key.slice(8) });
+    const tab = key.startsWith("tab:") ? lobbyTab(key.slice(4)) : undefined;
+    if (tab?.id === (mode === "tierSpeed" ? "speed" : "item")) return;
+    const entry = tab?.categories[0] ?? lobbyCategory(key.slice(4))?.category;
+    if (!entry || entry.gameplay === "city") return;
+    if (isTier(entry.gameplay)) {
+      if (mode !== entry.gameplay) change(entry.gameplay);
+      return;
+    }
+    dispose({ category: entry.id, channel: entry.channel, gameplay: entry.gameplay });
   }
   async function garage() {
     if (busy || waiting || overlay || !opts.garage) return;
@@ -239,29 +242,13 @@ export function mountTier(
   }
   function paint(u: Original) {
     if (disposed) return;
-    if (state && (waiting || recovering))
-      return drawQueue(
-        u,
-        state,
-        mode,
-        waiting?.count ?? 0,
-        Math.floor((waiting?.elapsedMs ?? 0) / 1000),
-        cancel,
-        busy,
-      );
-    const right = drawCategories(
-      u,
-      category,
-      tierName(mode),
-      tierChannel(mode),
-      choose,
-      (k) => {
-        category = k;
-        draw();
-      },
-      back,
-      busy,
-    );
+    const matching = !!waiting || recovering;
+    drawTierNavigation(u, mode, choose, busy || matching || page !== "home" || !!overlay);
+    if (state && matching) {
+      drawQueue(u, state, mode, waiting?.count ?? 0, Math.floor((waiting?.elapsedMs ?? 0) / 1000),
+        cancel, busy, recovering);
+      return;
+    }
     if (!state) return;
     // Leave the old season visible until the new board has arrived.
     const data = state;
@@ -270,10 +257,8 @@ export function mountTier(
       u,
       data,
       visibleSeason,
-      right,
       {
         join,
-        cancel,
         garage,
         claim,
         previous() {
@@ -485,8 +470,9 @@ export function mountTier(
     key: (e) => {
       if (e.key === "F5") {
         e.preventDefault();
-        if (waiting || recovering || busy || overlay) return;
-        if (page === "home" && state?.board.open) void join();
+        if (waiting || recovering || busy || overlay || pool || page !== "home") return;
+        if (state?.board.eligible) void claim();
+        else if (state?.board.open) void join();
         else void read();
       }
     },

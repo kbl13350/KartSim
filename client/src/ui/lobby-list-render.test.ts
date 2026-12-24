@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { selectLobbyCategory } from "./lobby-list-layout";
 import { renderLobbyList, type LobbyListRenderHost } from "./lobby-list-render";
 import { tr } from "../i18n/locale";
 
@@ -77,6 +78,27 @@ test("首页快速进入的频道决定打开的分类", () => withWindow(async 
   assert.deepEqual(view.modes, [["speedIndiInfinit", 0, "ordinary"]]);
   assert.equal(view.host.lobbyUi?.category, "speedInfinit");
   assert.ok(!view.buttons().some(button => button.key.startsWith("filter:")));
+}));
+
+test("切换分类时，旧频道的重绘不会覆盖自订或无限加速选择", () => withWindow(() => {
+  const view = lobby({ channelName: "itemTeamCombine", gameplay: "item", setRooms() {} });
+  const { host } = view;
+  view.render();
+  const state = host.lobbyUi!;
+  assert.equal(state.category, "itemTeam");
+  selectLobbyCategory(state, "speedCustom");
+  view.render();
+  assert.equal(state.category, "speedCustom");
+  host.setRooms!("speedIndiCombine", 0, 0, [], "ordinary");
+  assert.equal(state.category, "speedCustom");
+  assert.deepEqual(host.listFilters!("speedIndiCombine", "ordinary"), {});
+  selectLobbyCategory(state, "speedInfinit");
+  view.render();
+  assert.equal(state.category, "speedInfinit");
+  host.setRooms!("speedTeamInfinit", 0, 0, [], "ordinary");
+  assert.equal(state.category, "speedInfinit");
+  host.setRooms!("itemIndiCombine", 0, 0, [], "item");
+  assert.equal(state.category, "itemIndi");
 }));
 
 test("random pool captions follow the language while player track titles stay intact", () => withWindow(() => {

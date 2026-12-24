@@ -78,12 +78,11 @@ export class MultiplayerLobbyController {
         this.#tierPanel = undefined;
         if (host.disposed || host.state.room || !host.connected) return;
         if (next && "channel" in next) {
+          host.lobby?.selectCategory?.(next.category);
           host.gameplay = next.gameplay;
           void host.list(next.channel, 0, true, next.gameplay);
           return;
         }
-        if (next && "special" in next && next.special==="RotationMode" && host.lobby?.openRotation)
-          return host.lobby.openRotation();
         if (next) {
           const options = host.options as typeof host.options & {
             tierPractice?(track: string, mode: TierMode): void;

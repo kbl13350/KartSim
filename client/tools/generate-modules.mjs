@@ -204,6 +204,21 @@ const raceHudBoostMethodOverrides = new Map([
   ["teamBoostFrame", "  teamBoostFrame(timeMs, ratio) { return teamBoostFrame(this, timeMs, ratio, Ro); }"],
 ]);
 const lobbyListDrawMethodOverrides = new Map([
+  // Escape and page keys are scoped to the lobby. Restore its focus after a
+  // room or the ranked panel releases the keyboard, without scrolling the page.
+  ["show", `show() {
+    this.element.hidden = false;
+    this.render();
+    this.options.root.append(this.element);
+    if (!this.element.inert) this.canvas.focus({ preventScroll: true });
+  }`],
+  // When leaving a room the list is shown while the leave request still owns input.
+  ["setInert", `setInert(inert) {
+    const restore = this.element.inert && !inert && !this.element.hidden;
+    this.element.inert = inert;
+    if (inert) this.buttons.reset();
+    else if (restore && this.enabled) this.canvas.focus({ preventScroll: true });
+  }`],
   ["draw", "  draw(node, parent, room, titleRight) { return drawLobbyListNode(this, node, parent, room, titleRight, lobbyListDrawDependencies); }"],
   ["activate", "  activate(name) { return activateLobbyListEntry(this, name, Zc, $6); }"],
   ["render", "  render() { return renderLobbyList(this, lobbyListRenderDependencies); }"],
@@ -875,9 +890,7 @@ const lobbyActionMethodOverrides = new Map([
     showAccountProgress: vl0,
     loadAccount: yl0,
     chooseNickname: PT,
-    loadLobby: options => options.version === "p3553"
-      ? import("../ui/multiplay-list.ts").then(m => m.ClientRoomList.load(options))
-      : Ew.load(options),
+    loadLobby: options => Ew.load(options),
     notice: (options, title, message) => b1.notice(options, title, message),
     sessionToken: url => multiplayerSessionToken(ay(url), xF),
     rememberNickname: EF,
@@ -5588,9 +5601,7 @@ function awardPodiumLoadDependencies() { return {
     get protocolVersion() { return PROTOCOL_VERSION; }, pageUrl: () => window.location.href,
     endpoint: Ko, fetchHealth: (url, signal) => fetch(url, { cache: "no-store", signal }),
     showAccountProgress: vl0, loadAccount: () => multiplayerAccountFromSession(currentAccountSession()),
-    loadLobby: options => options.version === "p3553"
-      ? import("../ui/multiplay-list.ts").then(m => m.ClientRoomList.load(options))
-      : Ew.load(options),
+    loadLobby: options => Ew.load(options),
     notice: (options, title, message) => b1.notice(options, title, message),
     chooseGameServer: (root, signal, failed) =>
       chooseGameServer(gameServerDependencies, root, signal, failed),

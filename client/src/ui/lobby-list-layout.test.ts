@@ -3,7 +3,7 @@ import test from "node:test";
 
 import {
   DEFAULT_LOBBY_CATEGORY, LOBBY_LOADING_MS, LOBBY_TABS, categoryForChannel,
-  createLobbyListUiState, lobbyListLoading, lobbyRoomModeLabel, lobbyTabAvailable,
+  createLobbyListUiState, lobbyListFilters, lobbySidebar, selectLobbyCategory, lobbyListLoading, lobbyRoomModeLabel, lobbyTabAvailable,
   quickStartRoom, reconcileLobbyCategory, requestLobbyList, roomFilterKey,
   trackThemeName, visibleLobbyRooms, type LobbyListRoom,
 } from "./lobby-list-layout";
@@ -81,9 +81,9 @@ test("道具赛标签保留个人和组队并隔离个人 RP 道具赛", () => {
   assert.deepEqual(item.categories.map(category => [category.id, category.title,
     category.gameplay, category.channel, category.channels, category.filter]), [
     ["itemIndi", "个人道具赛", "item", "itemIndiCombine", ["itemIndiCombine"], ["indi"]],
+    ["itemTeam", "组队道具赛", "item", "itemTeamCombine", ["itemTeamCombine"], ["team"]],
     ["tierItem", "个人道具等级赛", "tierItem", "tierMatching_itemNewItemIndi", ["tierMatching_itemNewItemIndi"], undefined],
     ["rpItem", "个人 RP 道具", "rpItem", "bokbulbokItemNewItemIndi", ["bokbulbokItemNewItemIndi"], ["indi"]],
-    ["itemTeam", "组队道具赛", "item", "itemTeamCombine", ["itemTeamCombine"], ["team"]],
   ]);
   assert.equal(categoryForChannel("itemIndiCombine", "item")?.id, "itemIndi");
   assert.equal(categoryForChannel("itemTeamCombine", "item")?.id, "itemTeam");
@@ -132,4 +132,45 @@ test("请求同步清空旧行不算返回；超时后不再显示读取中", ()
   assert.equal(lobbyListLoading(state, 1000 + LOBBY_LOADING_MS), false);
   state.loading = false;
   assert.equal(lobbyListLoading(state, 1001), false);
+});
+
+test("原频道排在等级赛和 RP 前，轮换玩法放在 ETC 第二页", () => {
+  const [speed, item, etc] = LOBBY_TABS;
+  assert.deepEqual(speed!.categories.map(c => c.id),
+    ["speedIndi", "speedTeam", "speedCustom", "speedInfinit", "tierSpeed", "rpSpeed"]);
+  assert.deepEqual(item!.categories.map(c => c.id), ["itemIndi", "itemTeam", "tierItem", "rpItem"]);
+  assert.deepEqual(lobbySidebar(etc!, 0).map(c => c.id),
+    ["grip", "shadow", "brave", "deathmatch", "roadblock", "giant", "rp", "brawl", "city"]);
+  const state = createLobbyListUiState();
+  const events = lobbySidebar(etc!, 1);
+  assert.ok(events.some(c => c.id === "battle"));
+  for (const game of ["speedDuo", "itemDuo", "miniGround", "miniBoost", "flagIndi", "flagTeam"]) {
+    reconcileLobbyCategory(state, game === "flagTeam" ? game : "RotationMode", game);
+    assert.deepEqual([state.tab, state.categoryPage, state.category], ["etc", 1, game]);
+    assert.ok(events.some(c => c.id === game));
+  }
+  selectLobbyCategory(state, "speedCustom");
+  assert.deepEqual([state.tab, state.categoryPage, state.category], ["speed", 0, "speedCustom"]);
+});
+
+test("自订与无限加速保留跨频道列表，单频道、密码和 F5 使用同一组条件", () => {
+  const state = createLobbyListUiState();
+  const solo = "speedIndiCombine", team = "speedTeamCombine";
+  const list = [
+    room("team", 7, { channelName: team, locked: true, gameplay: "ordinary" }),
+    room("individual", 7, { channelName: solo, gameplay: "ordinary" }),
+    room("team", 7, { channelName: team, gameplay: "ordinary" }),
+    room("individual", 7, { channelName: solo, gameplay: "grip" }),
+  ];
+  assert.deepEqual(lobbyListFilters(state, solo, "ordinary"), {});
+  assert.deepEqual(visibleLobbyRooms(state, list), [0, 1, 2]);
+  selectLobbyCategory(state, "speedTeam");
+  state.privacy = "open";
+  assert.deepEqual(lobbyListFilters(state, team, "ordinary"), { channelName: team, privacy: "open" });
+  assert.equal(quickStartRoom(list, visibleLobbyRooms(state, list)), 2);
+  state.privacy = "locked";
+  assert.deepEqual(visibleLobbyRooms(state, list), [0]);
+  assert.equal(quickStartRoom(list, visibleLobbyRooms(state, list)), undefined);
+  selectLobbyCategory(state, "speedInfinit");
+  assert.deepEqual(lobbyListFilters(state, "speedTeamInfinit", "ordinary"), { privacy: "locked" });
 });

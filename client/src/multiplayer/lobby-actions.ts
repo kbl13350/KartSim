@@ -55,7 +55,11 @@ export interface LobbyControllerHost {
   };
   client: { request(message: Record<string, unknown>): Promise<unknown>; dispose(): void };
   state: { room?: LobbyRoom; allowJoin(roomId: string): void };
-  lobby?: { canQuickJoin?():boolean; openRotation?(): void; listFilters?(channel: string, gameplay: Gameplay): Record<string, string>; setRooms(channel: string, page: number, total: number,
+  lobby?: {
+    canQuickJoin?(): boolean;
+    selectCategory?(id: string): void;
+    listFilters?(channel: string, gameplay: Gameplay): Record<string, string>;
+    setRooms(channel: string, page: number, total: number,
     rooms: RoomSummary[], gameplay: Gameplay): void };
   connected: boolean;
   disposed: boolean;

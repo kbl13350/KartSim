@@ -1,5 +1,5 @@
-import type { ClientHome } from "./lobby-client";
-import { gameLocale, tr } from "../i18n/locale";
+import type { LobbySeason, LobbySeasonOptions, LobbyStatus } from "./lobby-season";
+import { gameLocale, showLanguagePicker, tr } from "../i18n/locale";
 import { setLobbyHomeBackdrop, setLobbyShopBackdrop } from "./lobby-home-backdrop";
 import { LobbyTopBar, type LobbyAccountInfo, type LobbyExperience,
   type LobbyWallet } from "./lobby-top-bar";
@@ -15,6 +15,7 @@ import {
   MyRoomSceneView, myRoomShowcasePose, type MyRoomSceneLibrary,
   type MyRoomSceneSubject,
 } from "./my-room-scene";
+import { lobbyChannelName } from "./multiplay-list";
 import { isLocalDeployment } from "./local-deployment";
 
 /**
@@ -30,7 +31,7 @@ export type { LobbyBanner, LobbyBoard, LobbyPromos } from "./lobby-promos";
 
 export interface LobbyImage { image: CanvasImageSource; width: number; height: number }
 
-export type QuickEntryKind = "multiplayer" | "timeAttack" | "editor" | "aiRanking" | "aiTraining" | "duel" | "unavailable";
+export type QuickEntryKind = "multiplayer" | "timeAttack" | "editor" | "aiRanking" | "aiTraining" | "duel" | "competitive" | "unavailable";
 
 export interface QuickEntry {
   id: string;
@@ -55,6 +56,7 @@ export const QUICK_ENTRIES: readonly QuickEntry[] = [
   { id: "timeAttack", title: "计时挑战赛", kind: "timeAttack" },
   // 地图工坊 (client/editor.html): build a track from the official tracks' pieces.
   { id: "mapEditor", title: "地图工坊", kind: "editor" },
+  { id: "competitive", title: "竞争排位赛", kind: "competitive" },
   { id: "trackDuel", title: "赛道对决", kind: "duel" },
   { id: "speedTeam", title: "竞速组队赛", kind: "multiplayer", channel: "speedTeamCombine" },
   { id: "speedTeamInfinit", title: "无限加速组队赛", kind: "multiplayer",
@@ -154,6 +156,20 @@ export function loadQuickEntries(storage = browserStorage(), local = isLocalDepl
   const offered = offeredQuickEntries(local).map(entry => entry.id);
   try {
     const value: unknown = JSON.parse(storage?.getItem(QUICK_ENTRY_KEY) ?? "null");
+    if (value === null) {
+      // A rider may have saved just the two favourite channels in the seasonal menu.
+      const favorites: unknown = JSON.parse(storage?.getItem("kartsim.favoriteChannel") ?? "null");
+      if (Array.isArray(favorites) && favorites.length === 2) {
+        const ids = favorites.flatMap(name => {
+          if (typeof name !== "string") return [];
+          const channel = lobbyChannelName(name);
+          // Ordinary channels also host ETC modes. Prefer the original unqualified entry.
+          const entry = offeredQuickEntries(local).find(e => e.channel === channel && e.gameplay !== "city");
+          return entry ? [entry.id] : [];
+        });
+        return [...new Set([...ids, ...defaultQuickEntries(local)])].slice(0, MAX_QUICK_ENTRIES);
+      }
+    }
     if (Array.isArray(value)) {
       const saved = [...new Set(value.filter((id): id is string => typeof id === "string" && offered.includes(id)))];
       if (saved.length) {
@@ -188,6 +204,7 @@ export interface LobbyHomeOptions {
   /** The account level; Lv.1 before one is known. */
   level?: number;
   wallet?: Partial<LobbyWallet>;
+  batteryHint?: string;
   experience?: LobbyExperience;
   /** Clicking the rider glove, level or name (the account panel). */
   onAccount?(): void;
@@ -204,7 +221,7 @@ export interface LobbyHomeOptions {
   events?: ReadonlyArray<LobbyEvent>;
   onEvent?(id: string): void;
   onCompetitive?(): void;
-  client?: {stage?: HTMLElement; bannerNames?: string[]; library: import("./bml-kit").BmlLibrary; session?: import("../account/browser-session").BrowserAccountSession};
+  season?: LobbySeasonOptions;
   onEntry(entry: QuickEntry): void;
   onHover?(): void;
   onActivate?(): void;
@@ -216,6 +233,7 @@ interface PromoBoard {
   text: HTMLSpanElement;
   picture: HTMLCanvasElement;
   promo: LobbyBoard;
+  fallback?: { title: string; open(): void };
 }
 
 const BANNER_INTERVAL_MS = 5_000;
@@ -229,7 +247,9 @@ const STYLES = `
 .ks-lobby{position:absolute;inset:0 0 7.333333%;z-index:2;overflow:hidden;container-type:size;
   user-select:none;color:#fff;font-family:var(--ks-lobby-font,"PingFang SC"),"PingFang SC","Microsoft YaHei",sans-serif;
   background:#0b1426}
-.ks-lobby[hidden],.ks-lobby .ks-lobby-top[hidden]{display:none}
+.ks-lobby[hidden]{display:none}
+body:has(.ks-lobby:not([hidden])):has([data-ui-layer="popup"]:not([hidden])) .ks-language-picker,
+body:has(.ks-lobby:not([hidden]) ~ [data-ui-layer="dialog"]:not([hidden])) .ks-language-picker{display:none}
 :where(.ks-lobby button){font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
 :where(.ks-lobby button):focus-visible{outline:.3cqh solid #ffe66b;outline-offset:.2cqh}
 .ks-lobby-scene,.ks-lobby-scene>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -281,13 +301,24 @@ const STYLES = `
 .ks-lobby-board canvas{position:absolute;right:0;top:0;height:100%}
 .ks-lobby-board canvas.ks-lobby-board-picture{inset:0;width:100%}
 .ks-lobby-board span{position:relative}
+.ks-lobby[data-locale=en] .ks-lobby-board span{display:inline-block;max-width:73%;font-size:1.92cqh;line-height:1.12}
+.ks-lobby[data-locale=en] .ks-lobby-board.ks-picture span{display:none}
 .ks-lobby-board.ks-picture span,.ks-lobby-board.ks-picture canvas:not(.ks-lobby-board-picture){display:none}
 .ks-lobby-board:hover{filter:brightness(1.08)}
 .ks-lobby-events{margin-top:.6cqh;border-radius:.5cqh;background:rgba(10,22,44,.72);box-shadow:0 .3cqh .9cqh rgba(0,0,0,.3);
   padding:0 0 1cqh}
 .ks-lobby-events h2{margin:0;padding:.7cqh 1.4cqh;font-size:2cqh;font-weight:700;border-bottom:.15cqh solid rgba(255,255,255,.25);
   text-shadow:0 .15cqh .3cqh rgba(0,0,0,.5)}
-.ks-lobby-event-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.8cqh;padding:1cqh 1cqh 0}
+.ks-lobby-events h2{display:flex;align-items:center;gap:1cqh}
+.ks-lobby-events h2 button{padding:0 .8cqh;line-height:1}
+.ks-lobby-events h2 button:first-of-type{margin-left:auto}
+.ks-lobby-events h2 span{font-size:1.65cqh}
+.ks-lobby-event-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8cqh;padding:1cqh 1cqh 0}
+.ks-lobby-event[hidden]{display:none}
+.ks-lobby-event span{max-width:100%;line-height:1.9cqh}
+.ks-lobby-event.ks-claimable,.ks-lobby-board.ks-claimable{position:relative}
+.ks-lobby .ks-claimable::after{position:absolute;right:6%;top:2%;content:"";width:1.2cqh;height:1.2cqh;
+  border-radius:50%;background:#ff4242;border:.15cqh solid white}
 .ks-lobby-event{display:flex;flex-direction:column;align-items:center;gap:.3cqh;font-size:1.55cqh;
   text-shadow:0 .12cqh .2cqh #000,0 0 .3cqh #000}
 .ks-lobby-event canvas{width:8.4cqh;height:8.2cqh;display:block}
@@ -337,10 +368,12 @@ export class LobbyHomeView {
   private readonly observer?: ResizeObserver;
   /** The status bar across the top. */
   readonly topBar: LobbyTopBar;
-  private clientHome?: ClientHome;
-  private accountInfo?: LobbyAccountInfo;
-  private art?: LobbyTopBarArt;
-  private ads?: LobbyPromos;
+  private season?: LobbySeason;
+  private configuredBanners = false;
+  private readonly events = new Map<string, HTMLButtonElement>();
+  private eventPage = 0;
+  private eventCounter?: HTMLSpanElement;
+  private returnEvent?: string;
   private scene?: MyRoomSceneView;
   /** The shop is open over the lobby (enterShop): the rider and kart step aside. */
   private shopVisits = 0;
@@ -360,7 +393,7 @@ export class LobbyHomeView {
 
   constructor(readonly root: HTMLElement, readonly options: LobbyHomeOptions) {
     installStyles();
-    this.banners = options.banners;
+    this.banners = [...options.banners, ...(options.season?.scheduled ?? [])];
     this.entries = loadQuickEntries();
     const node = this.element;
     node.dataset.uiLayer = "stage";
@@ -374,6 +407,7 @@ export class LobbyHomeView {
       riderName: options.riderName,
       ...(options.level !== undefined ? { level: options.level } : {}),
       ...(options.wallet ? { wallet: options.wallet } : {}),
+      batteryHint: options.batteryHint,
       ...(options.experience ? { experience: options.experience } : {}),
       ...(options.onAccount ? { onAccount: options.onAccount } : {}),
       onNotice: message => this.showNotice(message),
@@ -382,58 +416,44 @@ export class LobbyHomeView {
     });
     if (options.topBarExtra)
       (this.topBar.element.querySelector(".ks-lobby-wallet") ?? this.topBar.element).append(options.topBarExtra);
-    node.append(this.sceneRoot);
-    if (options.client) {
-      const stage = element("div");
-      Object.assign(stage.style, { position:"absolute", inset:"0 0 -7.913669%", clipPath:"inset(0 0 7.333333% 0)" });
-      stage.className="ks-lobby-release";
-      this.topBar.element.hidden=true;
-      node.append(stage,this.topBar.element);
-      if(options.topBarExtra){
-        Object.assign(options.topBarExtra.style,{position:"absolute",right:"34%",top:"1.55%",zIndex:"4"});
-        node.append(options.topBarExtra);
-      }
-      void this.mountClient(stage, options.client);
-    } else {
-      node.append(element("div", "ks-lobby-shade"), this.topBar.element,
-        this.buildQuickEntries(), this.buildPromo());
-    }
+    node.append(this.sceneRoot, element("div", "ks-lobby-shade"), this.topBar.element,
+      this.buildQuickEntries(), this.buildPromo());
     node.addEventListener("keydown", this.onKeyDown);
     root.append(node);
+    const season = options.season;
+    if (season) {
+      showLanguagePicker(root.ownerDocument, true);
+      void import("./lobby-season").then(({ LobbySeason }) => {
+        if (this.disposed) return;
+        this.season = new LobbySeason({
+          ...season, root: node, stage: root,
+          visible: () => !node.hidden && !this.shopVisits && !this.settings,
+          onActivate: options.onActivate,
+          onStatus: status => this.updateEvents(status),
+          setBanners: banners => {
+            if (!this.configuredBanners) this.replaceBanners([...options.banners, ...banners]);
+          },
+        });
+        this.paintCarousel();
+      }).catch(error => console.warn("大厅活动加载失败", error));
+    }
     if (typeof ResizeObserver !== "undefined") {
       this.observer = new ResizeObserver(() => this.paint());
       this.observer.observe(node);
     }
-    if(!this.options.client)this.restartCarousel();
+    this.restartCarousel();
     this.paint();
-  }
-
-  private async mountClient(root:HTMLElement, client:NonNullable<LobbyHomeOptions["client"]>) {
-    try {
-      const { ClientHome }=await import("./lobby-client");
-      if(this.disposed)return;
-      this.clientHome=new ClientHome({...this.options,...client,root,
-        quick:offeredQuickEntries(),
-        onEntry:entry=>this.activate(entry)});
-      if(this.shopVisits)this.clientHome.setShop(true);
-      if(this.accountInfo)this.clientHome.setAccount(this.accountInfo);
-      if(this.art)this.clientHome.setGlove(this.art.level?.image);
-      if(this.ads)this.clientHome.setPromos(this.ads);
-      await this.clientHome.load();
-    } catch(error) {
-      if(!this.disposed){
-        console.warn("原版大厅读取失败",error);
-        this.showNotice(String(error));
-      }
-    }
   }
 
   get hidden(): boolean { return this.element.hidden === true; }
 
   set hidden(value: boolean) {
     this.element.hidden = value;
-    if (value) { this.closeSettings(false); this.clientHome?.dismiss(); }
-    else this.paint();
+    if (this.options.season) showLanguagePicker(this.root.ownerDocument, !value && !this.shopVisits);
+    if (value) {
+      this.closeSettings(false);
+      this.season?.dismiss();
+    } else this.paint();
   }
 
   /** Show the room scene with the rider and kart; failures keep the still backdrop. */
@@ -463,14 +483,14 @@ export class LobbyHomeView {
 
   /** Swap the drawn status bar icons for the release level glove, currency and "+" art. */
   setTopBarArt(art: LobbyTopBarArt): void {
-    this.art=art;this.clientHome?.setGlove(art.level?.image);
     if (!this.disposed) this.topBar.setTopBarArt(art);
   }
 
   /** Update the rider name, level, glove, experience bar and wallet in place. */
   setAccount(account: LobbyAccountInfo): void {
-    this.accountInfo=account;this.clientHome?.setAccount(account);
-    if (!this.disposed) this.topBar.setAccount(account);
+    if (this.disposed) return;
+    this.topBar.setAccount(account);
+    void this.season?.refresh();
   }
 
   /**
@@ -482,7 +502,8 @@ export class LobbyHomeView {
   enterShop(): () => void {
     if (this.disposed) return () => {};
     this.shopVisits++;
-    this.clientHome?.setShop(true);
+    this.season?.dismiss();
+    if (this.options.season) showLanguagePicker(this.root.ownerDocument, false);
     this.element.classList.add("ks-lobby-shop");
     this.closeSettings(false);
     this.setSubjectVisible(false);
@@ -492,8 +513,8 @@ export class LobbyHomeView {
       restored = true;
       this.shopVisits = Math.max(0, this.shopVisits - 1);
       if (this.disposed || this.shopVisits) return;
-      this.clientHome?.setShop(false);
       this.element.classList.remove("ks-lobby-shop");
+      if (this.options.season) showLanguagePicker(this.root.ownerDocument, !this.hidden);
       this.setSubjectVisible(true);
     };
   }
@@ -546,13 +567,10 @@ export class LobbyHomeView {
    */
   setPromos(promos: LobbyPromos): void {
     if (this.disposed) return;
-    if(this.options.client){this.ads=promos;this.clientHome?.setPromos(promos);return}
     if (promos.banners.length) {
-      this.banners = promos.banners;
+      this.configuredBanners = true;
       this.bannerInterval = promos.intervalMs;
-      this.banner = 0;
-      this.buildDots();
-      this.restartCarousel();
+      this.replaceBanners(promos.banners);
     }
     promos.boards.forEach((promo, index) => {
       const board = this.boards[index];
@@ -561,8 +579,19 @@ export class LobbyHomeView {
     this.paint();
   }
 
+  private replaceBanners(banners: readonly LobbyBanner[]): void {
+    this.banners = banners;
+    this.banner = 0;
+    this.buildDots();
+    this.restartCarousel();
+    this.paintCarousel();
+  }
+
   dispose(): void {
     if (this.disposed) return;
+    this.season?.dispose();
+    this.closeSettings(false);
+    if (this.options.season) showLanguagePicker(this.root.ownerDocument, false);
     this.captureBackdrop();
     this.disposed = true;
     window.clearInterval(this.bannerTimer);
@@ -570,7 +599,6 @@ export class LobbyHomeView {
     cancelAnimationFrame(this.readyFrame);
     this.observer?.disconnect();
     this.element.removeEventListener("keydown", this.onKeyDown);
-    this.clientHome?.dispose();this.closeSettings(false);
     this.scene?.dispose();
     this.scene = undefined;
     this.element.remove();
@@ -656,9 +684,9 @@ export class LobbyHomeView {
   /** The saved web shortcuts appear beside the release StartButton menu. */
   shortcuts(): import("./all-menu").Shortcuts {
     return {
-      entries:this.entries.flatMap(id=>quickEntry(id)??[]),
-      activate:entry=>this.activate(entry),
-      customize:()=>this.openSettings(),
+      entries: this.entries.flatMap(id => quickEntry(id) ?? []),
+      activate: entry => this.activate(entry),
+      customize: () => this.openSettings(),
     };
   }
 
@@ -760,8 +788,11 @@ export class LobbyHomeView {
       this.openBanner();
     });
     this.buildDots();
-    promo.append(carousel, this.board("ks-blue", this.options.boardArt?.[0]),
-      this.board("ks-purple", this.options.boardArt?.[1]));
+    const { boardArt, onCompetitive, onEvent } = this.options;
+    promo.append(carousel,
+      this.board("ks-blue", boardArt?.[0], onCompetitive && { title: "竞争排位赛", open: onCompetitive }),
+      this.board("ks-purple", boardArt?.[1], onEvent && this.options.season &&
+        { title: "跑跑通行证", open: () => onEvent("pass") }));
     const events = this.options.events ?? [];
     if (events.length > 0) promo.append(this.buildEvents(events));
     return promo;
@@ -775,7 +806,10 @@ export class LobbyHomeView {
     for (const event of events) {
       const button = element("button", "ks-lobby-event");
       button.type = "button";
-      button.dataset.event = event.id;
+      const seasonal = ["promise", "wish", "wishReady"].includes(event.id);
+      button.hidden = seasonal;
+      button.dataset.event = seasonal ? "return" : event.id;
+      this.events.set(event.id, button);
       button.setAttribute("aria-label", tr(event.label));
       const canvas = element("canvas");
       canvas.setAttribute("aria-hidden", "true");
@@ -793,13 +827,59 @@ export class LobbyHomeView {
       button.addEventListener("pointerup", () => draw(1));
       button.addEventListener("click", () => {
         this.options.onActivate?.();
-        this.options.onEvent?.(event.id);
+        this.options.onEvent?.(seasonal ? "return" : event.id);
       });
       button.append(canvas, element("span", undefined, tr(event.label)));
       grid.append(button);
     }
-    panel.append(element("h2", undefined, tr("活动")), grid);
+    const heading = element("h2", undefined, tr("活动"));
+    if (events.length > 3) {
+      const turn = (step: number) => {
+        const button = element("button", undefined, step < 0 ? "‹" : "›");
+        button.type = "button";
+        button.setAttribute("aria-label", tr(step < 0 ? "上一页" : "下一页"));
+        this.bindSound(button);
+        button.addEventListener("click", () => {
+          this.options.onActivate?.();
+          this.showEventPage(this.eventPage + step);
+        });
+        return button;
+      };
+      this.eventCounter = element("span");
+      heading.append(turn(-1), this.eventCounter, turn(1));
+      let lastWheel = -Infinity;
+      panel.addEventListener("wheel", event => {
+        if (!event.deltaY) return;
+        event.preventDefault();
+        if (performance.now() - lastWheel < 260) return;
+        lastWheel = performance.now();
+        this.showEventPage(this.eventPage + Math.sign(event.deltaY));
+      }, { passive: false });
+      this.showEventPage(0);
+    }
+    panel.append(heading, grid);
     return panel;
+  }
+
+  private showEventPage(index: number): void {
+    const entries = [...this.events].filter(([id, button]) => button.dataset.event !== "return" || id === this.returnEvent);
+    const pages = Math.max(1, Math.ceil(entries.length / 3));
+    this.eventPage = (index + pages) % pages;
+    if (this.eventCounter) this.eventCounter.textContent = `${this.eventPage + 1}/${pages}`;
+    const visible = new Set(entries.slice(this.eventPage * 3, this.eventPage * 3 + 3).map(([, button]) => button));
+    for (const button of this.events.values()) button.hidden = !visible.has(button);
+  }
+
+  private updateEvents(status: LobbyStatus): void {
+    this.returnEvent = status.returnEvent;
+    this.showEventPage(this.eventPage);
+    for (const [id, button] of this.events) {
+      if (id === "online") button.title = status.onlineHint ?? "";
+      button.classList.toggle("ks-claimable", status.claimable.has(button.dataset.event!));
+    }
+    const pass = this.boards[1];
+    if (pass?.fallback && !pass.promo.title && !pass.promo.link && !pass.promo.image)
+      pass.element.classList.toggle("ks-claimable", status.claimable.has("pass"));
   }
 
   private buildDots(): void {
@@ -822,17 +902,29 @@ export class LobbyHomeView {
     window.clearInterval(this.bannerTimer);
     this.bannerTimer = 0;
     if (this.banners.length > 1)
-      this.bannerTimer = window.setInterval(() => this.showBanner(this.banner + 1), this.bannerInterval);
+      this.bannerTimer = window.setInterval(() => {
+        if (!this.season?.busy && !this.hidden && !this.shopVisits && !this.settings) this.showBanner(this.banner + 1);
+      }, this.bannerInterval);
+  }
+
+  private get hasIntro(): boolean {
+    const count = this.options.banners.length;
+    return !this.configuredBanners && !!this.season?.hasIntro(this.banner - count, this.banners.length - count);
   }
 
   private openBanner(): void {
+    if (this.hasIntro) {
+      this.options.onActivate?.();
+      void this.season?.replayPromotion();
+      return;
+    }
     const link = this.banners[this.banner]?.link;
     if (!link) return;
     this.options.onActivate?.();
     openLobbyLink(link);
   }
 
-  private board(tone: string, art: string | undefined): HTMLElement {
+  private board(tone: string, art: string | undefined, fallback?: PromoBoard["fallback"]): HTMLElement {
     const board = element("button", `ks-lobby-board ${tone}`);
     board.type = "button";
     const text = element("span", undefined, gameLocale() === "zh-CN" ? "COMING SOON" : tr("即将推出"));
@@ -840,13 +932,15 @@ export class LobbyHomeView {
     picture.setAttribute("aria-hidden", "true");
     picture.hidden = true;
     board.append(text, picture);
-    const entry: PromoBoard = { element: board, text, picture, promo: {} };
+    const entry: PromoBoard = { element: board, text, picture, promo: {}, fallback };
     this.boards.push(entry);
     this.setBoard(entry, {});
     this.bindSound(board);
     board.addEventListener("click", () => {
       this.options.onActivate?.();
-      if (!openLobbyLink(entry.promo.link)) this.showNotice(tr("敬请期待"));
+      const { image, title, link } = entry.promo;
+      if (!image && !title && !link && fallback) return fallback.open();
+      if (!openLobbyLink(link)) this.showNotice(tr("敬请期待"));
     });
     if (art) {
       const image = new Image();
@@ -864,9 +958,11 @@ export class LobbyHomeView {
   /** A board shows its picture, or the drawn board with its title (COMING SOON without one). */
   private setBoard(board: PromoBoard, promo: LobbyBoard): void {
     board.promo = promo;
-    board.text.textContent = promo.title ? tr(promo.title) : gameLocale() === "zh-CN" ? "COMING SOON" : tr("即将推出");
-    board.element.setAttribute("aria-label", tr(promo.title ?? (promo.link ? "宣传" : "即将推出")));
-    if (promo.title) board.element.title = tr(promo.title);
+    const title = promo.title || (!promo.link && !promo.image ? board.fallback?.title : undefined);
+    if (promo.image || promo.link || promo.title) board.element.classList.remove("ks-claimable");
+    board.text.textContent = title ? tr(title) : gameLocale() === "zh-CN" ? "COMING SOON" : tr("即将推出");
+    board.element.setAttribute("aria-label", tr(title ?? (promo.link ? "宣传" : "即将推出")));
+    if (title) board.element.title = tr(title);
     else board.element.removeAttribute("title");
     board.element.classList.toggle("ks-picture", !!promo.image);
     board.picture.hidden = !promo.image;
@@ -879,7 +975,6 @@ export class LobbyHomeView {
   private paint(): void {
     if (this.disposed || this.element.hidden) return;
     this.paintFallback();
-    if(this.options.client)return;
     this.paintCarousel();
     for (const board of this.boards) this.paintBoard(board);
   }
@@ -923,9 +1018,9 @@ export class LobbyHomeView {
     const canvas = this.carousel;
     const banner = this.banners[this.banner];
     // A picture with a link is clickable (Enter too).
-    const link = !!banner?.link;
+    const link = !!banner?.link || this.hasIntro;
     canvas.parentElement?.classList.toggle("ks-link", link);
-    canvas.setAttribute("role", link ? "link" : "img");
+    canvas.setAttribute("role", this.hasIntro ? "button" : link ? "link" : "img");
     canvas.setAttribute("aria-label", tr(banner?.title ?? "活动宣传图"));
     if (link) canvas.tabIndex = 0;
     else canvas.removeAttribute("tabindex");
@@ -946,8 +1041,21 @@ export class LobbyHomeView {
     if (banner) {
       context.imageSmoothingQuality = "high";
       const crop = coverCrop(banner, canvas);
-      context.drawImage(banner.image, crop.x, crop.y, crop.width, crop.height,
-        0, 0, canvas.width, canvas.height);
+      if (!this.configuredBanners && this.banner >= this.options.banners.length &&
+          banner.width / banner.height > canvas.width / canvas.height) {
+        // The season strips include text at both edges. Preserve the complete
+        // strip and keep the original lobby picture frame and aspect ratio.
+        context.save();
+        context.filter = `blur(${canvas.height * .06}px) brightness(.62)`;
+        context.drawImage(banner.image, crop.x, crop.y, crop.width, crop.height,
+          -.1 * canvas.width, -.1 * canvas.height, canvas.width * 1.2, canvas.height * 1.2);
+        context.restore();
+        const height = canvas.width * banner.height / banner.width;
+        context.drawImage(banner.image, 0, (canvas.height - height) / 2, canvas.width, height);
+      } else {
+        context.drawImage(banner.image, crop.x, crop.y, crop.width, crop.height,
+          0, 0, canvas.width, canvas.height);
+      }
     }
   }
 

@@ -1,3 +1,4 @@
+import { batteryTip } from "../shop/batteries";
 import { tr } from "../i18n/locale";
 import type { AccountSession, AccountSummary } from "../account/account-session";
 import { loadLevelGloveArt, loadLobbyTopBarArt, type LobbyTopBarArt, type TopBarArtLibrary } from "./lobby-top-bar-assets";
@@ -26,6 +27,7 @@ export interface LobbyExperience {
 /** The signed-in account shown in the status bar (ECONOMY.md 7.5). */
 export interface LobbyAccountInfo {
   riderName: string;
+  batteryHint?: string;
   level: number;
   /** The level glove (DataPack1 etc_/level/<glove>.png) and its name, e.g. 黄色手套5. */
   glove?: { image: string; name: string };
@@ -35,6 +37,7 @@ export interface LobbyAccountInfo {
 
 export interface LobbyTopBarOptions {
   riderName: string;
+  batteryHint?: string;
   /** The account level; Lv.1 before one is known. */
   level?: number;
   wallet?: Partial<LobbyWallet>;
@@ -169,6 +172,7 @@ export class LobbyTopBar {
     this.renderExperience(account.experience);
     for (const [currency, coin] of this.coins) {
       const amount = formatAmount(account.wallet[currency]);
+      if (currency === "coupon") coin.entry.title = account.batteryHint ?? "";
       coin.value.textContent = amount;
       coin.entry.setAttribute("aria-label", `${coin.label} ${amount}`);
     }
@@ -231,6 +235,7 @@ export class LobbyTopBar {
     const coin = (slot: "cash" | "lucci" | "koin", currency: keyof LobbyWallet, markup: string,
       label: string, value: number | undefined): HTMLElement => {
       const entry = element("div", "ks-lobby-coin");
+      if (currency === "coupon") entry.title = this.options.batteryHint ?? "";
       entry.setAttribute("aria-label", `${label} ${formatAmount(value)}`);
       const amount = element("span", undefined, formatAmount(value));
       entry.append(icon(slot, markup), amount);
@@ -255,6 +260,7 @@ export function lobbyAccountInfo(summary: AccountSummary,
     experience: { exp: summary.progress.exp, levelExp: summary.progress.levelExp,
       nextLevelExp: summary.progress.nextLevelExp },
     wallet: { ...summary.wallet },
+    ...(summary.batteries ? { batteryHint: batteryTip(summary.batteries) } : {}),
     ...(glove ? { glove } : {}),
   };
 }

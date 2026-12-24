@@ -36,6 +36,8 @@ export interface MainMenuAssets {
   strings: Map<string, string>;
   channels: Array<{ channel: string; states: Texture[] }>;
   banners: Texture[];
+  /** Original 16:9 lobby illustrations, separate from the wide seasonal strips. */
+  lobbyBanners?: Texture[];
   bannerNames?: string[];
   backdrop?: Texture;
   font: FontFace;
@@ -95,20 +97,23 @@ export interface ReplayBrowseHeader {
 }
 
 export type LobbyEventId = "treasureHunt" | "gacha" | "bingo" | "exchange" | "pixel" |
-  "online" | "jackpot" | "attendance" | "mix" | "duel";
+  "online" | "jackpot" | "attendance" | "mix" | "duel" | "promise" | "wish" | "wishReady";
 
-// zeta_/cn/content/eventMenu.xml, ordered as in the local client.
+// Keep the original three lobby buttons first. Further events share the same grid.
 const LOBBY_EVENTS: ReadonlyArray<{ id: LobbyEventId; label: string; image: string }> = [
+  { id: "treasureHunt", label: "寻宝活动", image: "event_thg_0" },
+  { id: "gacha", label: "精品道具", image: "limitedGacha_0" },
+  { id: "bingo", label: "BINGO2", image: "bingoGacha_0" },
   { id: "online", label: "在线有礼", image: "event_time_0" },
   { id: "jackpot", label: "天降财神", image: "event_lucky_0" },
-  { id: "bingo", label: "BINGO", image: "bingoGacha_0" },
-  { id: "gacha", label: "精品道具", image: "limitedGacha_0" },
+  { id: "duel", label: "赛道对决", image: "event_trackVS_" },
   { id: "mix", label: "合成", image: "합성유도_@zz" },
   { id: "pixel", label: "像素娃娃机", image: "main_blockcatch_0" },
-  { id: "duel", label: "赛道对决", image: "event_trackVS_" },
-  { id: "treasureHunt", label: "寻宝活动", image: "event_thg_0" },
   { id: "exchange", label: "繁荣兑换所", image: "event_exchange_0" },
   { id: "attendance", label: "签到任务", image: "event_missioncheck_0" },
+  { id: "promise", label: "约定", image: "lobbybtn_dizniPromise_@zz" },
+  { id: "wish", label: "心愿", image: "lobbybtn_dizniWish1_@zz" },
+  { id: "wishReady", label: "心愿", image: "lobbybtn_dizniWish2_@zz" },
 ];
 
 export type MainMenuPage = "home" | "single";
@@ -403,8 +408,10 @@ export async function loadMainMenuAssets(library: MainMenuLibrary): Promise<Main
     const now = Date.now();
     const names = lobbyIllustrations(now);
     const scheduled = names.length > 0;
-    const banners = (await Promise.all((scheduled ? names : BANNERS).map(name =>
-      texture([scheduled ? "zeta_/cn/promote" : "zeta_/cn/loading"], name)))).filter((item): item is Texture => !!item);
+    const lobbyBanners = (await Promise.all(BANNERS.map(name =>
+      texture(["zeta_/cn/loading"], name)))).filter((item): item is Texture => !!item);
+    const banners = scheduled ? (await Promise.all(names.map(name =>
+      texture(["zeta_/cn/promote"], name)))).filter((item): item is Texture => !!item) : lobbyBanners;
     const backdrop = await texture(["zeta_/cn/loading"], loadingArt(now));
     sharedBackdrop = backdrop ?? sharedBackdrop;
     const frames = () => s2Promise(find(["gui_/monocoque"], "frame", ".bml"));
@@ -423,10 +430,10 @@ export async function loadMainMenuAssets(library: MainMenuLibrary): Promise<Main
     const textButton = await loadTextButtonArt(texture, frames).catch(() => undefined);
     const events = (await Promise.all(LOBBY_EVENTS.map(async entry => ({
       id: entry.id, label: entry.label,
-      states: await Promise.all([1, 2, 3, 4].map(index => texture(ROOTS, entry.image.replace(/(@zz)?$/, `${index}$1`)))),
+      states: await Promise.all([1, 2, 3, 4].map(index => texture([...ROOTS, "gui_/window/menu"], entry.image.replace(/(@zz)?$/, `${index}$1`)))),
     })))).filter((entry): entry is { id: LobbyEventId; label: string; states: Texture[] } =>
       entry.states.every(Boolean));
-    return { root, textures, strings, channels, banners, bannerNames: names, backdrop, font, story, events, riderSchool, training, replay,
+    return { root, textures, strings, channels, banners, lobbyBanners, bannerNames: names, backdrop, font, story, events, riderSchool, training, replay,
       textButton };
   } catch (error) {
     G1(font);

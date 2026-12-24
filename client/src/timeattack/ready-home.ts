@@ -12,7 +12,7 @@ import { followAccountTopBar, lobbyAccountInfo } from "../ui/lobby-top-bar";
 import { loadLobbyTopBarArt, type TopBarArtLibrary } from "../ui/lobby-top-bar-assets";
 import { MAIN_MENU_FONT_FAMILY, MainMenuView, loadMainMenuAssets, type MainMenuAssets, type ReplayTab,
   type MainMenuLibrary, type MainMenuPage } from "../ui/main-menu-view";
-import type { LocalProfile } from "../ui/local-profile";
+import { defaultMyRoomProfile, type LocalProfile } from "../ui/local-profile";
 import { loadMyRoomCatalog } from "../ui/my-room-catalog";
 import type { ReadyFlowController } from "./ready-flow";
 import { currentRoomSubject, localRiderName, type ReadyHouseController,
@@ -308,9 +308,11 @@ export async function openReadyHome(controller: ReadyHomeController,
           // The rider opens the account panel.
           onAccount: () => openHomeAccountPanel(controller),
         } : {}),
-        banners: assets.banners,
+        banners: assets.lobbyBanners ?? assets.banners,
         backdrop: assets.backdrop,
-        client: { library, session: account, stage: host.root, bannerNames: assets.bannerNames },
+        boardArt: ["/ui/multiplayer/ordinary-race.png", "/ui/multiplayer/giant-mode.png"],
+        season: { library, session: account, bannerNames: assets.bannerNames,
+          scheduled: assets.bannerNames?.length ? assets.banners : [] },
         onCompetitive: () => view.single.options.onCompetitive?.(),
         fontFamily: MAIN_MENU_FONT_FAMILY,
         ...(assets.events?.length ? {
@@ -415,7 +417,8 @@ function showDuel(controller:ReadyHomeController) {
 }
 
 function openQuickEntry(controller: ReadyHomeController, entry: QuickEntry): void {
-  if(entry.kind==="duel")return showDuel(controller);
+  if (entry.kind === "duel") return showDuel(controller);
+  if (entry.kind === "competitive") return controller.activeHome?.single.options.onCompetitive?.();
   if (entry.kind === "aiTraining") {
     // AI 训练室: the training panel of kart-train/ on this computer (the entry exists in a local deployment only).
     window.open(AI_TRAINING_ROOM_URL, "kartsim-ai-training");
@@ -455,7 +458,7 @@ async function attachLobbyScene(controller: ReadyHomeController, view: HomeScree
     // The rider's own room, as My Room opens it.
     const profile = controller.host.getProfile() as Partial<LocalProfile> | undefined;
     const environment = environments.find(room =>
-      room.id === profile?.myRoom?.environmentId) ?? environments.find(room => room.isDefault);
+      room.id === (profile?.myRoom?.environmentId ?? defaultMyRoomProfile().environmentId)) ?? environments.find(room => room.isDefault);
     if (!environment) return;
     view.lobby.attachScene(library as ReadyHouseLibrary, environment,
       currentRoomSubject(controller as unknown as ReadyHouseController, catalog));

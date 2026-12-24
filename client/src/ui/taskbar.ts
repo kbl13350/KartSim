@@ -146,6 +146,7 @@ export class Taskbar {
         shortcuts:o.shortcuts?.(), close:()=>this.closeMenu(),
         action:name => {
           if(name==="riderGuide")return o.onRiderGuide;
+          if(name==="goKartPass")return o.onKartPass;
           if(name==="선물함")return o.onGiftBox;
           if(name==="endUpButton")return o.onQuit;
           const button = Array.from(this.element.querySelectorAll<HTMLButtonElement>("button"))
