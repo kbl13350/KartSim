@@ -145,7 +145,8 @@ export const ITEM_FX_FAMILY: ReadonlyMap<number, ItemFxFamily> = new Map<number,
   // Dropped behind the kart (banana, giant banana, mines, water mine, force zone, oil).
   ...[8, 85, 17, 45, 82, 83, 129, 130, 37, 25, 46].map(idx => [idx, "drop"] as const),
   // Thrown ahead (water bomb and its variants).
-  ...[9, 19, 34, 20, 47, 27, 44].map(idx => [idx, "throw"] as const),
+  ...[9, ItemIdx.rollingBomb, ItemIdx.rollingCokeBomb, ItemIdx.rollingInfectedBomb,
+    34, 20, 47, 27, 44].map(idx => [idx, "throw"] as const),
   ...[13, 21, 35, 28].map(idx => [idx, "timeBomb"] as const),
   [113, "barricade"], [135, "barricade"],
   [114, "cloud"], [1, "cloud"], [115, "cloud"],

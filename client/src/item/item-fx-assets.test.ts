@@ -199,6 +199,18 @@ test("every item model assembles with the real scene assembler and renders at it
         presenter.hit({ useId: 40, itemId: ItemIdx.ufo, victimId: "B", result: "hit", variant: "headband", atMs: 7800 });
         presenter.kartEffect("B", "slow", 7800, 1500);
       }],
+      [8500, () => {
+        presenter.used({ useId: 45, itemId: ItemIdx.rollingCokeBomb, userId: "A", targets: [],
+          startMs: 8500, etaMs: 2000, point: { x: 100, y: 10, z: 160 } });
+        presenter.used({ useId: 46, itemId: ItemIdx.rollingInfectedBomb, userId: "B", targets: [],
+          startMs: 8500, etaMs: 2000, point: { x: 120, y: 10, z: 200 } });
+      }],
+      [10500, () => {
+        presenter.hit({ useId: 45, itemId: ItemIdx.rollingCokeBomb, victimId: "B", result: "hit", atMs: 10500 });
+        presenter.kartEffect("B", "trap", 10500, 2500, { itemId: ItemIdx.rollingCokeBomb });
+        presenter.hit({ useId: 46, itemId: ItemIdx.rollingInfectedBomb, victimId: "C", result: "hit", atMs: 10500 });
+        presenter.kartEffect("C", "trap", 10500, 2000, { itemId: ItemIdx.rollingInfectedBomb });
+      }],
     ]);
     // Until the cloud (Use 666 + Set 10000 from 5000) has gone.
     for (let now = 5000; now <= 16_000; now += 50) {
