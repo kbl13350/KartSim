@@ -13,7 +13,7 @@ import { loadSettingsWindowAssets, parseOfficialBgmChoices } from "../ui/setting
 import { ScrollbarController as b6, scrollbarGeometry as uT, dragScrollPosition as qa0, stepScrollPosition as nf, scrollPosition as qv, pointInRectangle as bc } from "../ui/scrollbar.ts";
 import { GarageLivePanels } from "../ui/garage-live-panels.ts";
 import { garageEquipmentCardKey, normalizedGarageKartPath } from "../ui/garage-live-panel-assets.ts";
-import { createGarageSelectionViewClass } from "../ui/garage-selection-view.ts";
+import { createGarageSelectionViewClass, garageWindowResource } from "../ui/garage-selection-view.ts";
 import { TouchPageSwipe as WP } from "../ui/touch-swipe.ts";
 import { CoatingPreviewSession as xa0 } from "../ui/coating-preview.ts";
 import { RandomTrackSession as Tc0 } from "../ui/random-track-session.ts";
@@ -1468,7 +1468,7 @@ async function d80(n) {
     i = R1(n, Ja0, Za0),
     r = (D0, E0) => R1(n, D0, E0).bytes().then(s2),
     [s, o, a, c, l, u, h] = await Promise.all([
-      r(`${In}/myGarageDialog@zz.bml`, G3),
+      garageWindowResource(n).bytes().then(s2),
       r(`${R3}/garageCard@cn.bml`, B3),
       r(`${In}/tabTemplate.bml`, G3),
       r(`${In}/subTabTemplate.bml`, G3),

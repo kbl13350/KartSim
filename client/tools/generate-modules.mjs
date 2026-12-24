@@ -5010,7 +5010,7 @@ function renderModule(name) {
     lines.push('import { ScrollbarController as b6, scrollbarGeometry as uT, dragScrollPosition as qa0, stepScrollPosition as nf, scrollPosition as qv, pointInRectangle as bc } from "../ui/scrollbar.ts";');
     lines.push('import { GarageLivePanels } from "../ui/garage-live-panels.ts";');
     lines.push('import { garageEquipmentCardKey, normalizedGarageKartPath } from "../ui/garage-live-panel-assets.ts";');
-    lines.push('import { createGarageSelectionViewClass } from "../ui/garage-selection-view.ts";');
+    lines.push('import { createGarageSelectionViewClass, garageWindowResource } from "../ui/garage-selection-view.ts";');
     lines.push('import { TouchPageSwipe as WP } from "../ui/touch-swipe.ts";');
     lines.push('import { CoatingPreviewSession as xa0 } from "../ui/coating-preview.ts";');
     lines.push('import { RandomTrackSession as Tc0 } from "../ui/random-track-session.ts";');
@@ -5928,6 +5928,9 @@ async function writeIfChanged(filename, contents) {
       "经典仪表包未安装或读取失败，请在设置里关闭经典码表与圣诞节码表后重试。");
   }
   if (filename === "ui.js") {
+    const garageWindow = 'r(`${In}/myGarageDialog@zz.bml`, G3)';
+    assert(contents.includes(garageWindow), "Garage window loader changed");
+    contents = contents.replace(garageWindow, "garageWindowResource(n).bytes().then(s2)");
     contents = contents.replace("loadTrackPickerWindowAssets, loadTrackCard }",
       "loadTrackPickerWindowAssets, loadTrackCard, loadSelectableTrackCard, trackPickerImageOwner }")
       .replace("K5(O80(n, e))", "loadSelectableTrackCard(n, e, { decodePng: p2 })")

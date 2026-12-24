@@ -7,6 +7,21 @@ export const GARAGE_WIDTH = 1600;
 export const GARAGE_HEIGHT = 900;
 export const GARAGE_FONT = "P3528 Source Han Sans CN Garage";
 
+/** The season overlay replaces this layout only. Other garage assets keep their original owners. */
+export function garageWindowResource<T extends { sourceKind: string; sourceName: string }>(
+  library: { canonicalCandidates(path: string): T[] },
+): T {
+  const path = "dialog/garageDialog/myGarageDialog@zz.bml";
+  const candidates = library.canonicalCandidates(path);
+  if (candidates.length !== 1)
+    throw new Error(`${path} source 数量必须为 1，实际 ${candidates.length}。`);
+  const file = candidates[0]!;
+  const name = file.sourceName.toLowerCase();
+  if (file.sourceKind !== "rho" || (name !== "dialog.rho" && name !== "season_catalog.rho"))
+    throw new Error(`${path} 必须来自 dialog.rho 或 season_catalog.rho。`);
+  return file;
+}
+
 export interface GarageTopTab { key: string; category?: string }
 
 /** dialog.rho/garageDialog top tabs as released; 锁定, 网吧 and 使用 had no category. */
