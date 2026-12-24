@@ -1,19 +1,19 @@
-# 单人计时赛：练习目标、赛道对决、排位计时赛与录像观看
+# 单人计时赛、赛道对决、排位计时赛、竞争排位赛与录像观看
 
-本文是单人游戏 计时赛 三个入口在数据服务一侧的约定，补充 `ECONOMY.md` 2.2（计时赛结算）。前端在 `client/src/timeattack/`（`timeattack-api.ts`、`ready-ranking.ts`、`ready-duel.ts`、`ready-replay.ts`、`replay-session.ts`）与 `client/src/ui/`（`ready-missions.ts`、`ranking-ready-window.ts`、`replay-console.ts`）。
+本文是单人游戏和大厅计时赛入口在数据服务一侧的约定，补充 `ECONOMY.md` 2.2（计时赛结算）。前端在 `client/src/timeattack/`（`timeattack-api.ts`、`ready-ranking.ts`、`ready-duel.ts`、`ready-replay.ts`、`replay-session.ts`）与 `client/src/ui/`（`ready-missions.ts`、`ranking-ready-window.ts`、`replay-console.ts`）。
 
 | 入口（原版资源） | 说明 |
 | --- | --- |
 | 练习计时赛 `stage_timeAttackReady`（标签页 赛道对决 / 练习目标） | 第 1、2 节 |
 | 排位计时赛 `stage_rankingTimeAttackReady` | 第 3 节 |
 | 录像观看 `stage_replay`（OB 视角） | 第 4 节 |
-| 竞争排位赛 | 未实现，入口提示"暂未开放" |
+| 竞争排位赛 | 从大厅或单人游戏进入，独立计算周榜、赛季榜和奖励。见[竞争排位赛](SEASON.md#竞争排位赛) |
 
-原版网页版只实现了练习计时赛，赛道对决、练习目标、排位榜和回放舞台只有布局资源；这里的规则是按这些布局与原版数据自定的。所有记录以**数据服务**为准；浏览器本地的影子记录（IndexedDB）只用于"我的幻影"。
+练习、对决、排位计时赛和竞争排位赛分别结算。数据服务记录账号成绩，浏览器同时保留本机「我的幻影」录像。
 
 ## 1. 练习目标（training goals）
 
-- 数据来自原版 `zeta_/cn/content/timeAttack/timeAttackMission.xml` 的 `trainingMissionListSet`，由 `client/tools/export-timeattack-missions.mjs` 导出为 `internal/data/timeattack/missions.json`（`go:embed`）；334 条赛道各有 4 组目标（未在镜像中的赛道 `village_R07` 跳过）：
+- 数据来自原版 `zeta_/cn/content/timeAttack/timeAttackMission.xml` 的 `trainingMissionListSet`，由 `client/tools/export-timeattack-missions.mjs` 导出为 `internal/data/timeattack/missions.json`（`go:embed`）。原始目标覆盖 340 条赛道，包括使用别名目录的 `village_R07`。网页版另给 `panda_S01` 添加 5 个完赛目标，供要求三条熊猫赛道的成就 1362 使用，共 341 条。目标类型如下。
 
 | 类型 | 原版 type | 统计 |
 | --- | --- | --- |
@@ -28,8 +28,8 @@
 
 ## 2. 赛道对决（duel）
 
-- 同一数据文件的 `duelMissionList`：按期间举办的活动，每期一条赛道、三个 NPC 阶段（名字、人物、车、喷漆、染色、对白、难度表、胜利奖励）。导出时保留两期（`tomb_R05` 2026-09-24~10-08、`tomb_I09` 2026-10-08~10-22，北京时间）；`GET /api/timeattack/missions` 返回当前进行中的一期（没有则 `duel: null`）。
-- 每个阶段的 NPC 是原版录像 `zeta_/cn/content/timeAttack/ksv/<ksv>.ksv`（DataPack4，属于必需的"首页"资源组）：比赛里浏览器把它当对手影子播放（`client/src/timeattack/ready-duel.ts`），和其他 .ksv 一样从倒计时开始计时（第 7 秒 GO），保留录制时的起跑槽位，人物、车、喷漆、染色按任务的 `npcId` / `itemOn` 换装。阶段目标时间 `targetMs` = 该录像的最好成绩（导出时写进 `missions.json` 的 `npcTimeMs`，例如 `tomb_I09` 小乖 / 黑妞 / 皮蛋 = 1:58.04 / 1:54.76 / 1:51.29）。
+- `duelMissionList` 同时保留两个历史墓地活动和两场熊猫对决。2026 年 12 月 17 日 06:00 至 12 月 31 日 05:59:59（北京时间），在耀竹城秘密之门（`panda_I01`）挑战威、宝宝、美宝，在耀竹高速（`panda_R02`）挑战筱、皮蛋、跑宝。`GET /api/timeattack/missions` 的 `duels` 返回当前所有对决，`duel` 保留单场选择，供旧客户端使用。
+- 每个阶段的 NPC 是原版录像 `zeta_/cn/content/timeAttack/ksv/<ksv>.ksv`（旧录像在 DataPack4，新增 6 份录像由赛季资源包提供）：比赛里浏览器把它当对手影子播放（`client/src/timeattack/ready-duel.ts`），和其他 .ksv 一样从倒计时开始计时（第 7 秒 GO），保留录制时的起跑槽位，人物、车、喷漆、染色按任务的 `npcId` / `itemOn` 换装。阶段目标时间 `targetMs` = 该录像的最好成绩（导出时写进 `missions.json` 的 `npcTimeMs`，例如 `tomb_I09` 小乖 / 黑妞 / 皮蛋 = 1:58.04 / 1:54.76 / 1:51.29）。
 - 胜负由数据服务判定：完成且 `elapsedMs < targetMs + 难度让步`。难度设定（原版 difficulty）：在一个阶段每累计落败 3 次（原版 point）解锁一级，NPC 晚 1 / 3 / 5 秒出发；解锁后一直可选。第一次赢得阶段发放原版胜利奖励，在某难度等级下第一次获胜另发该等级的特别奖励；都进奖励箱。
 - 阶段依次开放（`DUEL_STAGE_LOCKED`）；对决比赛不计练习记录、不计计时赛奖励。
 - 行：`duel:<赛道>@<开始时间>:<阶段>`（value = 落败次数，cleared_at = 首胜）、`duelbonus:…:<难度>`。

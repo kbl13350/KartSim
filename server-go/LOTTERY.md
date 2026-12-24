@@ -16,12 +16,12 @@
 
 由 `client/tools/export-lottery-data.mjs` 从 mirror/p3553 导出（`--check` 校验是否过期；`go test ./internal/data/lottery` 校验版本号，**不要手改**）：
 
-- `lotteries`：`zeta_/cn/lottery/lottery.xml` 中每个以 24 类道具为 id 的抽奖（210 个）。`sets` 为 rewardList 引用的奖池，**每次使用从每个奖池各抽一件**（原版“可获得共6种道具”的礼盒即 6 个奖池）。`key` 为 `needOther`：每次使用另外消耗 1 个的钥匙道具（幸运车胎、变形齿轮）；`clientNeedOther` 只是客户端显示用的道具，不消耗。`start`/`end` 是原版期限，只作参考。
+- `lotteries`：`zeta_/cn/lottery/lottery.xml` 中每个以 24 类道具为 id 的抽奖（220 个）。`sets` 为 rewardList 引用的奖池，**每次使用从每个奖池各抽一件**（原版“可获得共6种道具”的礼盒即 6 个奖池）。`key` 为 `needOther`：每次使用另外消耗 1 个的钥匙道具（幸运车胎、变形齿轮）；`clientNeedOther` 只是客户端显示用的道具，不消耗。单奖池在精品道具场沿用管理员时段。多奖池按原版时间选择当前奖池，我的物品开箱还会检查道具有效期。
 - `rewardSets`：奖池，`weight` 为原版 `prob`（0 永不抽中），`notice` 为原版 `needToNotice`（精品道具），`summary` 为“可获得道具”列表的顺序。
-- `mileage`：`lotteryMileage.xml` 中类型为 lottery 的保底（目前只有启程加速箱 24:1233：500 次必得）。`eventItemId` 是不累计保底的 [活动] 版本。
+- `mileage`：`lotteryMileage.xml` 中类型为 lottery 的保底（启程加速箱 24:1233 为 500 次，稀有重聚箱 24:1256 为 1000 和 1800 次）。`eventItemId` 是不累计保底的 [活动] 版本。
 - `bingo`：`bingoGacha.xml`、`bingoGachaSet.xml` 与 `lotteryMileage.xml` 的当前 `bingoSet` 活动；保留 event、普通/活动宝石、25 项概率表、5 套最终奖励、两级连线奖池及各套积分门槛。号码变更表只保留数据，不开启已过期的旧道具功能（见第 10 节）。
 - `treasureHunts`：`treasureHunt.xml` 的寻宝表（夏日主题，174 项）。`summary` 1–9 为九个格子，`acquireCount` 为保底次数（750/450/150/50）。材料：`material` 海洋寻宝放大镜（34:883）、`eventMaterial` [活动]海洋寻宝放大镜（34:884）、`otherMaterial` 幸运藏宝图（34:834）。
-- `packs`：stock.kml 中正在出售、含抽奖道具或寻宝材料、或只含钥匙道具的原版礼包（465 个；规则同商店报价，但允许多物品礼包；含 `setEventTemp` 钩子、一天一次、特殊限制的除外）。
+- `packs`：stock.kml 中正在出售、含抽奖道具或寻宝材料、或只含钥匙道具的原版礼包（493 个；规则同商店报价，但允许多物品礼包；含 `setEventTemp` 钩子、一天一次、特殊限制的除外）。
 - `stocks`：上面引用的全部 stock 及其物品（数量、天数，0 为永久）。
 - `items`：商店目录以外的道具名称（item.kml 中非商店分类的全部道具与被引用的道具），`count` 为可叠加（isAdditional），抽奖道具与材料带 `effect`（原版说明）。56:1 酷币记入 K币，62:1 电池记入点券，其余进库存。
 
@@ -39,6 +39,8 @@
 - 每次使用消耗 1 个抽奖道具和 1 个钥匙道具（若有），从每个奖池各抽一件；一次请求最多 10 次。有保底的抽奖每次使用 +1 积分，积分到达某个奖励即发放，到达最后一个后从 0 重新开始。
 - 道具发放：可叠加道具累加数量（上限 1,000,000）；租用道具从 max(现在, 到期) 起续期；永久道具让租用变为永久。抽到的任一非叠加道具已永久拥有时，本次使用不消耗任何东西，请求停止（`stopped.code = ALREADY_OWNED`）。礼包购买时已永久拥有的道具跳过（`owned:true`），不退款。
 - 每日免费（每个北京日、每个活动一次，打开界面时自动领取）：寻宝默认 [活动]海洋寻宝放大镜 ×5 + 幸运藏宝图 ×5；精品道具场默认 [活动]光明骑士幸运宝石 ×5 + 幸运车胎 ×5。
+
+圣诞礼物包裹 24:1255 有 15 个时段，其中 7 个提供限量奖励。`lottery_quota` 按抽奖编号、开始时间和奖品编号累计发放量。抽中限量品且有库存时替换常规奖品。未中、库存耗尽或已永久持有时继续抽普通奖池。库存和扣费在同一事务中提交。
 
 ## 5. 活动开关（`lottery_activities`）
 

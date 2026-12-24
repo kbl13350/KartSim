@@ -2,11 +2,11 @@
 
 ## 熊猫、墓地与迅系列增量包
 
-`src/codecs/client-update.ts` 列出 19 个增量包。它们采用完整的虚拟路径，直接挂载到根目录。原版 `aaa.pk` 和基础分包保持原样。`client_update.rho` 和 `scenario_panda.rho` 内的合并表优先于旧表，其余分包保留原有的重名检查。修改增量包后需同步更新 `mirror/__p3553/resources` 与 `mirror/__p3553/archive-index`。
+`src/codecs/client-update.ts` 列出 26 个增量包。它们采用完整的虚拟路径，直接挂载到根目录。原版 `aaa.pk` 和基础分包保持原样。`SEASON_ARCHIVES` 中的 7 个赛季包先挂载，同路径的旧文件会被覆盖。其次挂载 `client_update.rho` 和 `scenario_panda.rho` 内的合并表。其他分包保留原有的重名检查。修改增量包后需同步更新 `mirror/__p3553/resources` 与 `mirror/__p3553/archive-index`。
 
 熊猫道具箱与原有道具、墓地新纹理与原有墓地主题、青月幽灵村反向赛道与正向赛道分别共享纹理查找范围。下载时仍按实际分包读取。威、筱、美宝、跑宝各自使用独立的 `character_*.rho`，便于按车手查找模型、服装和语音。
 
-`manual-tracks.ts` 补充可手选的剧情、训练、反向和旧赛道。计时赛和普通多人选图共有 803 个选项，道具赛有 258 个。两张熊猫特殊图均可手选，其中 `panda_S01` 有道具箱，也可用于道具赛。`track_cards.rho` 补充 27 张路线预览和 20 张小地图。随机池继续按常规目录生成。部分没有完整路线的场景可供自由探索，详见下方说明。
+`manual-tracks.ts` 补充可手选的剧情、训练、反向和旧赛道。计时赛和普通多人选图共有 803 个选项，道具赛有 267 个，包括 9 张疯狂模式赛道。两张熊猫特殊图均可手选，其中 `panda_S01` 有道具箱，也可用于道具赛。`track_cards.rho` 补充 27 张路线预览和 20 张小地图。随机池继续按常规目录生成。部分没有完整路线的场景可供自由探索，详见下方说明。
 
 在「单人游戏 → 故事模式」打开《未知的尖端城市》（`chapter_panda`）。新章节有 20 关和 259 句对白。关卡使用原版指定的车手、赛车、地图和圈数。追击赛首次进入规定距离后才开始检查掉队。逐圈淘汰赛每圈淘汰最后一名，名次赛以第一名冲线为目标。道具对手沿客户端的 KAP 路线行驶，由本地逻辑决定道具使用时机。登录后，服务端按账号保存关卡、分支、最佳时间和多人目标。首次通关发放奖励，道具在礼物盒中领取。第 20 关发耀竹城徽章（8881），活动 2192 开放期间还可获得熊猫脚印徽章（8880）。离线进度仅供本机练习，不计入账号。
 
@@ -15,6 +15,8 @@
 ```sh
 node --import ./src/physics/node-raw-test-hook.mjs --import tsx --test src/resources/resources.test.mjs src/resources/resource-manager.test.ts src/resources/item-track-catalog.test.ts src/physics/imported-karts.test.ts tests/panda-story.test.mjs src/story/*.test.ts src/timeattack/ready-story.test.ts
 ```
+
+`season_home.rho` 提供大厅轮播、公告、加载图和原版 XML，`season_intro.rho` 提供 `bgIntro.1s` 的镜头、动画和 54 张纹理。挂载前的加载页直接用同一张 1600 版插图。`client/tools/season/check-ui.mjs` 逐文件验证原始目录和游戏挂载结果。验证范围、导出命令和网页版行为见[赛季说明](../../../server-go/SEASON.md)。
 
 ## 基础资源与原版对照
 
@@ -38,7 +40,7 @@ node --import ./src/physics/node-raw-test-hook.mjs --import tsx --test src/resou
 
 ## 资源分类与按需下载
 
-`resource-groups.ts` 根据清单文件名和 rho5 分包路径把 1949 个容器分为 15 类，分别为首页、比赛通用、卡丁城、赛道、车辆、角色、宠物、小屋、商城与饰品、车库、多人游戏、剧情与驾照、活动与抽奖、俱乐部和其他。每个容器至少属于一类。首页资源约 414 MiB，进入首页后在后台下载。赛道分为 36 个主题，每个主题包括 `track_<主题>_*`、`theme_<主题>`、`sound_bgm_<主题>*` 及包含该主题赛道的 DataPack3 分包。
+`resource-groups.ts` 根据清单文件名和 rho5 分包路径把 1956 个容器分为 15 类，分别为首页、比赛通用、卡丁城、赛道、车辆、角色、宠物、小屋、商城与饰品、车库、多人游戏、剧情与驾照、活动与抽奖、俱乐部和其他。每个容器至少属于一类。首页资源约 440 MiB，进入首页后在后台下载。赛道分为 36 个主题，每个主题包括 `track_<主题>_*`、`theme_<主题>`、`sound_bgm_<主题>*` 及包含该主题赛道的 DataPack3 分包。
 
 `resource-manager.ts` 在容器仓库之上维护一个共享下载队列：同时下载 3 个容器，高优先级先下载，同一容器只下载一次；低优先级（后台）容器最多同时占 1 个名额，页面和比赛要下载时总有空位；比赛载入时（`holdBackground`）后台下载暂停：在途的容器中止，已下载的字节留在 OPFS（比清单短，不算已缓存），回到队列，载入完后用 `Range: bytes=<已有>-` 续传（服务器不支持 Range 时从头下载）；任务可暂停（未开始的容器离开队列），失败不影响页面——页面读取时仓库仍会按需读取。`ContainerStore` 为此新增 `cachedNames()`（OPFS 中长度正确的容器）、`remove(name)`、`addProgressListener()`、`ensure(name, { background })`（后台下载的进度带 `background`，启动页与加载徽标不显示，请求带 `priority: "low"`）和 `pauseBackground()`（中止只有后台在等的下载，抛 `DownloadPausedError`）。
 

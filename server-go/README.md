@@ -7,6 +7,8 @@
 
 玩家必须登录：默认开放注册、没有游客模式；新账号领取新手礼包后才能进入联机。账号经济见下文[“账号经济”](#账号经济)。权威设计约定见 [`DESIGN.md`](DESIGN.md) 与 [`ECONOMY.md`](ECONOMY.md)；浏览器协议见仓库根的 [`SERVER_PROTOCOL.md`](../SERVER_PROTOCOL.md)。
 
+[赛季功能与验证](SEASON.md)列出耀竹城版本的玩法入口、开放日期、活动结算、数据库迁移和与客户端的差异。
+
 ## 架构
 
 ```
@@ -120,7 +122,7 @@
 
 ### 经济数据（商店目录与等级表）
 
-`internal/data/economy/catalog.json`、`levels.json` 与计时赛赛道表 `tracks.json`（368 条，`POST /api/timeattack/settle` 只接受其中的 `trackId`）由导出工具从 `mirror/p3553` 的原版资源生成，并以 `go:embed` 编入 kart-data，**不要手改**：
+`internal/data/economy/catalog.json`、`levels.json` 与计时赛赛道表 `tracks.json`（928 条，`POST /api/timeattack/settle` 只接受其中的 `trackId`）由导出工具从 `mirror/p3553` 的原版资源生成，并以 `go:embed` 编入 kart-data，**不要手改**：
 
 ```sh
 cd client
