@@ -1,4 +1,4 @@
-import { tr } from "../i18n/locale";
+import { showLanguagePicker, tr } from "../i18n/locale";
 /**
  * The application side of the account (server-go/ECONOMY.md 7): the startup
  * login gate, equipment fallback for unowned or expired items, the account
@@ -24,7 +24,7 @@ import { saveLocalRiderNickname, type BrowserStorage } from "../multiplayer/acco
 import type {
   RiderCatalog, RiderProfile, RiderRegistrationDependencies, StartupHost, StartupLibrary,
 } from "./startup-resources";
-import { tellPlayer } from "../ui/game-popups";
+import { gameWindowLibrary, tellPlayer } from "../ui/game-popups";
 
 /** Application fields the account code reads and updates. */
 export interface AccountStartupHost {
@@ -73,6 +73,18 @@ export const PROFILE_NOT_SAVED_MESSAGE =
  */
 export async function ensureStartupAccount(host: AccountStartupHost): Promise<void> {
   if (activeBrowserSession()) return;
+  const library = gameWindowLibrary();
+  if (library) {
+    try {
+      const { playSeasonIntro } = await import("../ui/season-intro");
+      showLanguagePicker(host.root.ownerDocument, false);
+      await playSeasonIntro(library, host.root);
+    } catch (error) {
+      console.warn("未能载入片头", error);
+    } finally {
+      showLanguagePicker(host.root.ownerDocument, true);
+    }
+  }
   const session = await ensureAccountSession(browserLoginGateDependencies(host.root));
   attachAccountSession(host, session);
 }
@@ -81,6 +93,7 @@ export async function ensureStartupAccount(host: AccountStartupHost): Promise<vo
 export function attachAccountSession(host: AccountStartupHost,
   session: BrowserAccountSession): void {
   installAccountSession(session);
+  showLanguagePicker(host.root.ownerDocument, false);
   attachedHost = host;
   const username = session.summary()?.account.username;
   const storage = browserLocalStorage();
@@ -131,6 +144,7 @@ export function attachAccountSession(host: AccountStartupHost,
 export async function returnToLogin(root: HTMLElement, message?: string): Promise<void> {
   stopMessenger();
   clearAccountSession();
+  showLanguagePicker(root.ownerDocument, true);
   if (expiryTimer !== undefined) clearInterval(expiryTimer);
   expiryTimer = undefined;
   setEquipmentRepairHandler(undefined);

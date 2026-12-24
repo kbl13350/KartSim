@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gameLocale, resourceLocale, tr } from "./locale";
+import { gameLocale, resourceLocale, showLanguagePicker, tr } from "./locale";
 import { readMainMenuStrings, type MainMenuNode } from "../ui/main-menu-view";
 import { readStringBag } from "../ui/item-hud-assets";
 import { formatDownloadTitle } from "../ui/startup-loading-skin";
@@ -72,5 +72,19 @@ test("native us values and empty resource rows use the selected language", () =>
   withSavedLocale("ko", () => {
     assert.equal(resourceLocale(), "kr");
     assert.equal(readMainMenuStrings(bag).get("empty"), "설정");
+  });
+});
+
+test("登录前保留语言切换，游戏内由原版开始菜单接管，注销后可再次切换", () => {
+  const picker = { hidden: false };
+  const doc = { querySelector: (s: string) => s === ".ks-language-picker" ? picker : null } as unknown as Document;
+  showLanguagePicker(doc, false);
+  assert.equal(picker.hidden, true);
+  showLanguagePicker(doc, true);
+  assert.equal(picker.hidden, false);
+  assert.doesNotThrow(() => showLanguagePicker(undefined, false));
+  for (const locale of ["ko", "en"]) withSavedLocale(locale, () => {
+    for (const label of ["在线有礼", "繁荣兑换所", "切换语言后将重新加载游戏。", "游戏即将开始，稍等一下哦~。"])
+      assert.notEqual(tr(label), label);
   });
 });

@@ -48,6 +48,13 @@ const translations: Record<string, readonly [string, string]> = {
   ...editorTranslations,
   ...cityTranslations,
   ...singlePlayerTranslations,
+  "在线有礼": ["Playtime Rewards", "접속 보상"],
+  "繁荣兑换所": ["Boomhill Exchange", "붐힐 교환소"],
+  "游戏即将开始，稍等一下哦~。": ["The race will start shortly.", "잠시 후 게임이 시작됩니다."],
+  "累计在线活动": ["Playtime", "접속 시간"],
+  "熊猫主题": ["Panda theme", "판다 테마"],
+  "活动公告": ["Event Notice", "이벤트 안내"],
+  "切换语言后将重新加载游戏。": ["The game will reload after changing language.", "언어를 변경하면 게임이 다시 로드됩니다."],
   "语言": ["Language", "언어"], "中文": ["Chinese", "중국어"],
   "英文": ["English", "영어"], "韩文": ["Korean", "한국어"],
   "跑跑卡丁车 · 账号登录": ["KartRider · Sign in", "카트라이더 · 로그인"],
@@ -158,7 +165,13 @@ export function resourceText<T>(entries: readonly T[], attribute: (entry: T, nam
   return undefined;
 }
 
-/** Keep the switch available on the loading and login screens as well as in game. */
+/** The game's Start menu takes over once the player is signed in. */
+export function showLanguagePicker(doc: Document | undefined, visible: boolean): void {
+  const picker = doc?.querySelector?.<HTMLElement>(".ks-language-picker");
+  if (picker) picker.hidden = !visible;
+}
+
+/** Startup, sign-in and the standalone track editor have no in-game tray. */
 export function installLanguagePicker(doc: Document = document): void {
   doc.documentElement.lang = gameLocale();
   doc.title = tr("KartSim 开发版");

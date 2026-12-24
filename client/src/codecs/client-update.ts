@@ -5,7 +5,7 @@ export const PANDA_STORY = "scenario_panda.rho";
 export const UPDATE_TRACKS = ["panda_I01", "panda_R02", "panda_S01", "panda_S02",
   "tomb_I11", "tomb_R08", "tomb_R06_rvs"];
 export const SEASON_ARCHIVES = ["season_catalog.rho", "season_room.rho", "pet_season.rho",
-  "season_style.rho", "season_costumes.rho"] as const;
+  "season_style.rho", "season_costumes.rho", "season_home.rho", "season_intro.rho"] as const;
 const seasonal = new Set<string>(SEASON_ARCHIVES);
 
 export const CLIENT_UPDATE_CONTAINERS = [

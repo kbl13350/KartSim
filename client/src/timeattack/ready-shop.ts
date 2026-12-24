@@ -22,7 +22,7 @@ import { activeBrowserSession } from "../account/account-runtime";
 import type { InventoryItem } from "../account/account-session";
 import type { ShopBackdrop, ShopOpenOptions, ShopPreviewRenderer, ShopTab } from "../shop/shop-view";
 import { lobbyHomeBackdrop, lobbyShopBackdrop } from "../ui/lobby-home-backdrop";
-import { mountLobbyTopBar } from "../ui/lobby-top-bar";
+import { followAccountTopBar, mountLobbyTopBar } from "../ui/lobby-top-bar";
 import { isTopBarLibrary } from "../ui/lobby-top-bar-assets";
 import { MAIN_MENU_FONT_FAMILY } from "../ui/main-menu-view";
 import type { ReadyOptions, ReadySelection } from "./ready-flow";
@@ -266,10 +266,42 @@ export async function openReadyShop(controller: ReadyShopController, initialTab?
     } else {
       try { backdrop = lobbyShopBackdrop() ?? lobbyHomeBackdrop(); } catch { backdrop = undefined; }
     }
-    const topBar: ShopOpenOptions["topBar"] = host => mountLobbyTopBar(host, {
-      session, fontFamily: MAIN_MENU_FONT_FAMILY,
-      ...(isTopBarLibrary(library) ? { library } : {}),
-    });
+    const topBar: ShopOpenOptions["topBar"] = host => {
+      const fallback = () => mountLobbyTopBar(host, {
+        session, fontFamily: MAIN_MENU_FONT_FAMILY,
+        ...(isTopBarLibrary(library) ? { library } : {}),
+      });
+      if (!isTopBarLibrary(library) || !library.canonicalCandidates("gui_/window/menu/menu@cn.bml").length)
+        return fallback();
+      const layer = document.createElement("div");
+      Object.assign(layer.style, { position: "absolute", inset: "0 0 -7.913669%" });
+      host.append(layer);
+      let disposed = false;
+      let bar: { dispose(): void } | undefined;
+      let release: (() => void) | undefined;
+      void import("../ui/lobby-client").then(async ({ ClientHome }) => {
+        if (disposed) return;
+        const view = new ClientHome({
+          root: layer, library, session, riderName: "", quick: [], banners: [], onEntry: () => {},
+        });
+        bar = view;
+        release = followAccountTopBar(session, library, v => view.setAccount(v));
+        await view.loadShopBar();
+      }).catch(() => {
+        if (disposed) return;
+        release?.();
+        release = undefined;
+        bar?.dispose();
+        layer.remove();
+        bar = fallback();
+      });
+      return { dispose() {
+        disposed = true;
+        release?.();
+        bar?.dispose();
+        layer.remove();
+      } };
+    };
     const opened = await open({
       root: controller.host.root, library, session,
       ...(initialTab ? { initialTab } : {}),

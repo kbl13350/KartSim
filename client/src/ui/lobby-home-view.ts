@@ -204,7 +204,7 @@ export interface LobbyHomeOptions {
   events?: ReadonlyArray<LobbyEvent>;
   onEvent?(id: string): void;
   onCompetitive?(): void;
-  client?: {library: import("./bml-kit").BmlLibrary; session?: import("../account/browser-session").BrowserAccountSession};
+  client?: {stage?: HTMLElement; bannerNames?: string[]; library: import("./bml-kit").BmlLibrary; session?: import("../account/browser-session").BrowserAccountSession};
   onEntry(entry: QuickEntry): void;
   onHover?(): void;
   onActivate?(): void;
@@ -229,7 +229,7 @@ const STYLES = `
 .ks-lobby{position:absolute;inset:0 0 7.333333%;z-index:2;overflow:hidden;container-type:size;
   user-select:none;color:#fff;font-family:var(--ks-lobby-font,"PingFang SC"),"PingFang SC","Microsoft YaHei",sans-serif;
   background:#0b1426}
-.ks-lobby[hidden],.ks-lobby .ks-lobby-top[hidden],.ks-lobby-shop .ks-lobby-release{display:none}
+.ks-lobby[hidden],.ks-lobby .ks-lobby-top[hidden]{display:none}
 :where(.ks-lobby button){font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
 :where(.ks-lobby button):focus-visible{outline:.3cqh solid #ffe66b;outline-offset:.2cqh}
 .ks-lobby-scene,.ks-lobby-scene>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -415,6 +415,7 @@ export class LobbyHomeView {
       this.clientHome=new ClientHome({...this.options,...client,root,
         quick:offeredQuickEntries(),
         onEntry:entry=>this.activate(entry)});
+      if(this.shopVisits)this.clientHome.setShop(true);
       if(this.accountInfo)this.clientHome.setAccount(this.accountInfo);
       if(this.art)this.clientHome.setGlove(this.art.level?.image);
       if(this.ads)this.clientHome.setPromos(this.ads);
@@ -481,7 +482,7 @@ export class LobbyHomeView {
   enterShop(): () => void {
     if (this.disposed) return () => {};
     this.shopVisits++;
-    if(this.options.client)this.topBar.element.hidden=false;
+    this.clientHome?.setShop(true);
     this.element.classList.add("ks-lobby-shop");
     this.closeSettings(false);
     this.setSubjectVisible(false);
@@ -491,7 +492,7 @@ export class LobbyHomeView {
       restored = true;
       this.shopVisits = Math.max(0, this.shopVisits - 1);
       if (this.disposed || this.shopVisits) return;
-      if(this.options.client)this.topBar.element.hidden=true;
+      this.clientHome?.setShop(false);
       this.element.classList.remove("ks-lobby-shop");
       this.setSubjectVisible(true);
     };

@@ -38,7 +38,7 @@ export const SHOP_STYLES = `
 /* MqShopStage scene: the lobby world behind, the rider and kart on the left. */
 .ks-shop-scene{position:absolute;left:0;top:0;width:100%;height:calc(1080px - var(--ks-shop-taskbar,0px));
   overflow:hidden;pointer-events:auto;background:linear-gradient(180deg,#7fb7e2 0%,#a9d1ef 46%,#cfd8de 47%,#9aa7b2 100%)}
-.ks-shop-scene[data-backdrop=lobby]{background:none}
+.ks-shop-scene[data-backdrop=lobby]{background:none;pointer-events:none}
 .ks-shop-scene[data-backdrop=still]{background:#0b1426}
 .ks-shop-backdrop{position:absolute;left:0;top:0;width:100%}
 .ks-shop-rider{position:absolute;overflow:visible;pointer-events:auto;touch-action:none;cursor:grab}

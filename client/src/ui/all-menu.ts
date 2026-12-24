@@ -1,6 +1,7 @@
 import { attr, named, nodeName, offset, Original, STAGE, type Node } from "../season/original";
 import type { BmlLibrary } from "./bml-kit";
-import { tr } from "../i18n/locale";
+import { gameLocale, setGameLocale, tr, type GameLocale } from "../i18n/locale";
+import { confirmGame } from "./game-popups";
 import type { QuickEntry } from "./lobby-home-view";
 
 export interface Shortcuts {
@@ -22,6 +23,18 @@ interface Options {
 // shortcuts in the second column are local to the web client.
 export async function allMenu(o: Options) {
   const menu = "gui_/window/menu";
+  let languages = false;
+  async function changeLanguage(locale: GameLocale) {
+    if (gameLocale() === locale) return;
+    if (
+      !(await confirmGame(tr("语言"), tr("切换语言后将重新加载游戏。"), tr("确定"), tr("取消"), {
+        root: o.root,
+      }))
+    )
+      return;
+    setGameLocale(locale);
+    if (gameLocale() === locale) window.location.reload();
+  }
   const u = await Original.load({
     title: "菜单",
     root: o.root,
@@ -68,7 +81,7 @@ export async function allMenu(o: Options) {
             rect,
             label,
             () => {
-              o.close();
+              if (key !== "languages") o.close();
               o.play?.();
               go?.();
             },
@@ -99,7 +112,33 @@ export async function allMenu(o: Options) {
           label: tr("快速进入设置"),
           go: () => q.customize(),
         });
+        rows.push({
+          node: named(start, "설정"),
+          key: "languages",
+          label: tr("语言"),
+          go: () => {
+            languages = !languages;
+            u.render();
+          },
+        });
         column(1, tr("快速进入"), rows);
+        if (languages) {
+          const choices = [
+            ["zh-CN", "中文"],
+            ["en", "English"],
+            ["ko", "한국어"],
+          ] as const;
+          column(
+            2,
+            tr("语言"),
+            choices.map(([locale, label]) => ({
+              node: named(start, "설정"),
+              key: "lang." + locale,
+              label,
+              go: locale === gameLocale() ? undefined : () => void changeLanguage(locale),
+            })),
+          );
+        }
       }
     },
   });

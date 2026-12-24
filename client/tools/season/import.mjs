@@ -24,7 +24,7 @@ const index = decodeIndexJson(fs.readFileSync(indexFile)), manifest = JSON.parse
 const original = index.rho5.find(a => a.name.toLowerCase()==="datapack4");
 const pack = new Rho5Reader(original, original.parts.map(r => diskSource(path.join(data,r.name))));
 const archives = new Map(SEASON_ARCHIVES.map(name => [name, new Map()]));
-const [catalog,rooms,pets,style,costumes] = SEASON_ARCHIVES;
+const [catalog,rooms,pets,style,costumes,home,intro] = SEASON_ARCHIVES;
 const text = bytes => new TextDecoder("utf-16le",{fatal:true}).decode(bytes);
 function add(name, target, bytes) {
   if (archives.get(name).has(target)) throw Error("Duplicate "+target);
@@ -74,6 +74,15 @@ for(const key of ["quest/QuestAutomation","quest/kartPassQuestAutomation","quest
   "TierMatching/TierMatching","TierMatching/TierMatchingRewardList"]) {
   add(catalog,"zeta_/cn/"+key+".bml",load("zeta/cn/"+key+".xml"));
 }
+// DataPack4 keeps these definitions as XML. Do not rename them to BML.
+for (const table of [
+  "promote/eventPopup", "promote/promote", "loading/loading", "loading/loading_stringBag",
+  "loading/loading_window", "loading/loading_window800", "loading/loading_window1024", "loading/tip",
+  ...["poko", "poko/original", "poko/worldcup", "stamp"].map(dir => `loginEvent/${dir}/loginEvent_stringBag`),
+]) {
+  const key = `zeta_/cn/${table}.xml`;
+  add(home, key, load(key));
+}
 // Keep updated windows and time-stamped lobby artwork in the priority overlay.
 // The base mirror contains previous seasons under the very same virtual paths.
 for(const key of [
@@ -81,6 +90,17 @@ for(const key of [
   "stage/mainMenu/mq_window@cn","dialog2/selectTrackEx/config@cn","dialog2/buyItem/mqBuyItem@cn","dialog2/buyItem/buyItem_stringBag",
   "dialog2/giveGift/giveGift@zz","dialog2/giveGift/giveGift_stringBag",
 ]) add(catalog,key.replace("/", "_/")+".bml", load(key+".xml"));
+for (const key of [
+  "dialog/garageDialog/myGarageDialog@zz", "dialog/kartLevelUp/kartLevelUp@zz",
+  "dialog/racingExpeditionDialog/stringBag", "dialog/racingExpeditionSelectCrewDialog/mq_dialog@zz",
+  "dialog/racingExpeditionSelectCrewDialog/stringBag", "stage/kartune/stage_stringBag",
+  "zeta/cn/ppl/ppl",
+]) add(catalog, key.replace(/^(stage|zeta)\//, "$1_/") + ".bml", load(key + ".xml"));
+for (const key of [
+  "dialog/fishBasket/fish_fishSmall_38.png", "dialog/fishing/fish38.png", "dialog/fishingRank/fish_fishSmall_38.png",
+  "stage/snItemAttackGame/pd_b_fence_N01.dds", "stage/snItemAttackGame/pd_ob_L02.dds",
+  "stage/snItemAttackGame/target_panda.1s",
+]) add(style, key.replace(/^stage\//, "stage_/"), load(key));
 // These four templates live in dialog.rho, which would otherwise block
 // startup on all dialogs in the game. Read them from the home overlay.
 for (const name of ["favoriteChannelOption@zz","favoriteChannelSlot@zz","favoriteChannelButtonTemplate@zz","favoriteChannel_stringBag"]) {
@@ -116,6 +136,19 @@ function walk(dir) {
   }
   return files;
 }
+// Only the dated illustrated loading pages and promotions, the season's intro
+// scene and its textures, and the track signs. Audio remains in its original packs.
+for (const [archive, dir, pattern] of [
+  [home, "zeta_/cn/loading", /\/2026판다_로딩페이지_\d+\.png$/],
+  [home, "zeta_/cn/promote", /\/[^/]+\.png$/],
+  [style, "zeta_/cn/loading", /\/2026판다_티징_\d+\.png$/],
+  [intro, "zeta/cn/logo/intro", /\.(png|1s)$/i],
+  [style, "zeta/cn/ppl/ingame/panda", /\.png$/i],
+]) {
+  for (const file of walk(dir)) {
+    if (pattern.test(file)) add(archive, file.replace(/^zeta\//, "zeta_/"), load(file));
+  }
+}
 const assets = [
   [catalog,"etc_/emblem",/\/(887[4-9]|888[0-4])_/],
   [catalog,"etc_/clubMark",/\/(?:clubMark_)?(?:51\d|52\d)(?:[_.])/],
@@ -145,6 +178,10 @@ for(const [dir,archive] of basePaths) {
   }
 }
 const outputs = new Map();
+// Startup displays this before the archive loader and account session exist.
+const early = path.join(root, "ui/loading/panda-1600.png");
+const loading = load("zeta_/cn/loading/2026판다_로딩페이지_1600.png");
+if (!fs.existsSync(early) || !fs.readFileSync(early).equals(loading)) outputs.set(early, loading);
 for(const [name,files] of archives) {
   const list = [...files].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([path,bytes])=>({path,bytes}));
   if(!list.length)throw Error("Empty archive "+name);

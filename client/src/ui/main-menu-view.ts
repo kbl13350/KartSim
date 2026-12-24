@@ -1,3 +1,4 @@
+import { lobbyIllustrations, loadingArt } from "./season-art";
 import { CanvasHitController, type CanvasHitRegion } from "./canvas-hit-controller";
 import { C9, E9, Ft, G1, T, V0, ct, f5, m9, p2, s2, st } from "../generated/formats.js";
 import { U1 } from "../generated/library.js";
@@ -11,10 +12,8 @@ import { AI_TRAINING_ROOM_URL, isLocalDeployment } from "./local-deployment";
 
 /**
  * The release MainMenuStage home, stage_mainMenu.rho/mq_window@cn.bml
- * (container "mainmenu"), drawn with its own textures and strings. Panels the
- * release filled from server data are filled from local release art: the
- * promotion carousel shows the race loading illustrations, the kart pass shows
- * its "coming soon" boards and the event list keeps only its title bar.
+ * (container "mainmenu"), drawn with its own textures and strings. The
+ * current home view binds this art to live account, pass and event data.
  *
  * The same view also draws the release 单人游戏 page, the "singleplay_pop"
  * tab of that layout: category tabs on the left with their mode cards, and
@@ -37,6 +36,7 @@ export interface MainMenuAssets {
   strings: Map<string, string>;
   channels: Array<{ channel: string; states: Texture[] }>;
   banners: Texture[];
+  bannerNames?: string[];
   backdrop?: Texture;
   font: FontFace;
   story?: StoryTabArt;
@@ -256,12 +256,7 @@ const FAVORITE_CHANNELS = [
   { channel: "speedIndiCombine", image: "cn_스개_통합_0" },
   { channel: "speedTeamCombine", image: "cn_스팀_통합_0" },
 ];
-/**
- * The release lobby draws img_mainSideBG (a black edge vignette) over a 3D
- * lobby scene the Web build does not have; one release loading illustration
- * stands in as the backdrop and the other four rotate as promotion banners.
- */
-const BACKDROP = "백기사_신_로딩페이지_1600";
+/** Off-season fallback art for clients without a promotion schedule. */
 const BANNERS = ["블랙샤크 신 로딩페이지_1600", "스토커 신 로딩페이지_1600",
   "웨이브 신 로딩페이지_1600", "공동묘지페리_로딩페이지_1600"];
 /** Keys the cn string bag lacks. */
@@ -349,7 +344,7 @@ export function coverCrop(source: { width: number; height: number },
   return { x: (source.width - width) / 2, y: (source.height - height) / 2, width, height };
 }
 
-async function decode(file: ResourceFile): Promise<Texture> {
+export async function decodeMenuArt(file: ResourceFile): Promise<Texture> {
   const image = await p2(await file.bytes()) as
     { width: number; height: number; pixels: ArrayLike<number> };
   const canvas = document.createElement("canvas");
@@ -374,7 +369,7 @@ export async function loadMainMenuAssets(library: MainMenuLibrary): Promise<Main
     let pending = cache.get(key);
     if (!pending) {
       // Art the release fetched from its servers may be missing locally; skip it.
-      pending = Promise.resolve().then(() => decode(find(roots, name))).catch(() => undefined);
+      pending = Promise.resolve().then(() => decodeMenuArt(find(roots, name))).catch(() => undefined);
       cache.set(key, pending);
     }
     return pending;
@@ -405,9 +400,12 @@ export async function loadMainMenuAssets(library: MainMenuLibrary): Promise<Main
         texture(CHANNEL_ROOTS, `${entry.image}${index}`))),
     })))).filter((entry): entry is { channel: string; states: Texture[] } =>
       entry.states.every(Boolean));
-    const banners = (await Promise.all(BANNERS.map(name =>
-      texture(["zeta_/cn/loading"], name)))).filter((item): item is Texture => !!item);
-    const backdrop = await texture(["zeta_/cn/loading"], BACKDROP);
+    const now = Date.now();
+    const names = lobbyIllustrations(now);
+    const scheduled = names.length > 0;
+    const banners = (await Promise.all((scheduled ? names : BANNERS).map(name =>
+      texture([scheduled ? "zeta_/cn/promote" : "zeta_/cn/loading"], name)))).filter((item): item is Texture => !!item);
+    const backdrop = await texture(["zeta_/cn/loading"], loadingArt(now));
     sharedBackdrop = backdrop ?? sharedBackdrop;
     const frames = () => s2Promise(find(["gui_/monocoque"], "frame", ".bml"));
     const story = await loadStoryTabArt(root, texture, frames);
@@ -428,7 +426,7 @@ export async function loadMainMenuAssets(library: MainMenuLibrary): Promise<Main
       states: await Promise.all([1, 2, 3, 4].map(index => texture(ROOTS, entry.image.replace(/(@zz)?$/, `${index}$1`)))),
     })))).filter((entry): entry is { id: LobbyEventId; label: string; states: Texture[] } =>
       entry.states.every(Boolean));
-    return { root, textures, strings, channels, banners, backdrop, font, story, events, riderSchool, training, replay,
+    return { root, textures, strings, channels, banners, bannerNames: names, backdrop, font, story, events, riderSchool, training, replay,
       textButton };
   } catch (error) {
     G1(font);

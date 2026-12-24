@@ -9,6 +9,9 @@ import test from "node:test";
 
 import { parseResourceManifest } from "../resources/manifest.ts";
 import { ArchiveCatalog, decodeArchiveIndex } from "../resources/archive-index.ts";
+import { Rho5Reader } from "./rho5.ts";
+import { RhoReader } from "./rho.ts";
+import { exportXml } from "./binary-xml.ts";
 import { md5 } from "./md5.ts";
 import { readMountManifest } from "./mount-manifest.ts";
 import { openVirtualFileLibrary } from "./virtual-files.ts";
@@ -68,12 +71,36 @@ test("真实 aaa.pk 挂载与 Rho/Rho5 解码结果匹配已导出的 XML", asyn
   const library = await openVirtualFileLibrary(catalog);
   assert.ok(library.files.length > 20_000);
 
+  // The original Rho is still mounted by aaa.pk, but its in-game ad list
+  // is replaced in the virtual library by this season's single active list.
+  const legacy = catalog.rho("zeta_cn_ppl.rho");
+  const mount = mounts.find(m => m.fileName.toLowerCase() === legacy.index.name.toLowerCase());
+  assert.equal(mount.mountPath, "zeta_/cn/ppl");
+  const oldBytes = await new RhoReader(legacy.source, legacy.index).read("ppl.bml");
+  assert.equal(exportXml(oldBytes, "ppl.bml"),
+    await readFile(path.join(fixtures, "zeta_cn_ppl.rho/ppl.bml.xml"), "utf8"));
+  const ads = library.canonicalCandidates("zeta_/cn/ppl/ppl.bml");
+  assert.deepEqual(ads.map(entry => entry.sourceName), ["season_catalog.rho"]);
+  assert.match(await ads[0].readXml(), /folderName="panda"/);
+  assert.equal((await ads[0].readBytes()).length, ads[0].size);
+  assert.equal(library.files.filter(file =>
+    file.canonicalPath.startsWith("zeta_/cn/ppl/ingame/panda/") && file.canonicalPath.toLowerCase().endsWith(".png")).length, 29);
+
+  const tipsPath = "zeta_/cn/loading/tip.xml";
+  const pack = catalog.rho5("DataPack4");
+  const oldTips = await new Rho5Reader(pack.index, pack.parts).read(tipsPath);
+  assert.equal(exportXml(oldTips, tipsPath),
+    await readFile(path.join(fixtures, "DataPack4", tipsPath), "utf8"));
+  const tips = library.canonicalCandidates(tipsPath);
+  assert.deepEqual(tips.map(entry => entry.sourceName), ["season_home.rho"]);
+  const liveTips = (await tips[0].readXml()).replace(/<!--[\s\S]*?-->/g, "");
+  assert.equal(liveTips.match(/<Tip\s/g)?.length, 109);
+  assert.equal((await tips[0].readBytes()).length, tips[0].size);
+
   const cases = [
     { container: "stage_.rho", path: "stageClassNameList.bml" },
-    { container: "zeta_cn_ppl.rho", path: "ppl.bml" },
     { container: "DataPack1", path: "etc_/defaultMacroChat@cn.xml" },
     { container: "DataPack2", path: "kart_/bike57/param.xml" },
-    { container: "DataPack4", path: "zeta_/cn/loading/tip.xml" },
   ];
   for (const { container, path: resourcePath } of cases) {
     const file = library.files.find(item =>

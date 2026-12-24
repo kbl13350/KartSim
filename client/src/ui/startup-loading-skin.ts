@@ -1,13 +1,15 @@
 /**
  * Web startup loading screen: the release race loading illustration
- * (DataPack4 zeta_/cn/loading/백기사_신_로딩페이지_1600.png, copied to
+ * (the scheduled zeta_/cn/loading image, available before mounting archives in
  * mirror/ui/loading) with the overall progress bar and a current download
  * progress bar beneath it showing the downloading asset name and progress.
  */
+import { startupIllustration } from "./season-art";
 import { tr } from "../i18n/locale";
 
 const STYLE = `
 .startup-loading{background:#000 url("/ui/loading/race-loading-1600.png") center/cover no-repeat}
+.startup-loading.has-race-window .startup-loading-copy,.startup-loading.has-race-window::after{display:none}
 .startup-loading::after{content:"";position:absolute;inset:auto 0 0;height:42%;background:linear-gradient(to top,rgba(6,16,34,.92),rgba(6,16,34,0));pointer-events:none}
 .startup-loading .startup-loading-copy{z-index:1;left:50%;right:auto;bottom:max(7vh,28px);transform:translateX(-50%);width:min(720px,calc(100vw - 48px));max-width:none;align-items:stretch;gap:10px}
 .startup-loading .startup-loading-label,.startup-loading .startup-frontend-version{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);animation:none}
@@ -63,7 +65,7 @@ function element(doc: Document, tag: string, className: string, text = ""): HTML
 /** Overall progress and current download progress bars for startup. */
 export function installStartupLoadingSkin(doc: Document = document): void {
   const style = doc.createElement("style");
-  style.textContent = STYLE;
+  style.textContent = STYLE.replace("/ui/loading/race-loading-1600.png", startupIllustration(Date.now()));
   doc.head.append(style);
   const attach = (): boolean => {
     const view = doc.querySelector(".startup-loading") as HTMLElement | null;

@@ -310,7 +310,7 @@ export async function openReadyHome(controller: ReadyHomeController,
         } : {}),
         banners: assets.banners,
         backdrop: assets.backdrop,
-        client: { library, session: account },
+        client: { library, session: account, stage: host.root, bannerNames: assets.bannerNames },
         onCompetitive: () => view.single.options.onCompetitive?.(),
         fontFamily: MAIN_MENU_FONT_FAMILY,
         ...(assets.events?.length ? {

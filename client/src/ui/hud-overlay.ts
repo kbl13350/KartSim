@@ -140,6 +140,8 @@ export class HudOverlay {
   loadingFabRing: HTMLElement;
   loadingProgress = new Map<unknown, { loaded: number; total: number }>();
   startupLoading = false;
+  private loadingGeneration = 0;
+  private raceWindow?: HTMLCanvasElement;
   performanceCounter: PerformanceCounter;
   debugVisible = false;
   nextDebugRefreshMs = 0;
@@ -258,6 +260,7 @@ export class HudOverlay {
   }
 
   dispose(): void {
+    this.clearRaceWindow();
     window.removeEventListener("keydown", this.onDebugKeyDown);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.copyPerformanceButton?.removeEventListener("click", this.onCopyPerformance);
@@ -342,7 +345,27 @@ export class HudOverlay {
     window.setTimeout(() => line.remove(), kind === "error" ? 6_000 : 3_500);
   }
 
-  beginLoading(): void {
+  private clearRaceWindow() {
+    this.loadingGeneration++;
+    this.raceWindow?.remove();
+    this.raceWindow = undefined;
+    this.loadingView.classList.remove("has-race-window");
+  }
+
+  beginLoading(startup = false): void {
+    this.clearRaceWindow();
+    if (!startup) {
+      const library = gameWindowLibrary();
+      const id = this.loadingGeneration;
+      if (library) void import("./race-loading-window")
+        .then(m => m.singleRaceWindow(library, this.loadingView))
+        .then(canvas => {
+          if (id !== this.loadingGeneration || !canvas) return;
+          this.raceWindow = canvas;
+          this.loadingView.prepend(canvas);
+          this.loadingView.classList.add("has-race-window");
+        }).catch(() => { /* Keep download progress if this release lacks a loading window. */ });
+    }
     this.startupLoading = false;
     this.loadingProgress.clear();
     clearProgress(this.loadingLabel);
@@ -356,7 +379,7 @@ export class HudOverlay {
   }
 
   beginStartupLoading(): void {
-    this.beginLoading();
+    this.beginLoading(true);
     this.startupLoading = true;
     delete this.loadingView.dataset.downloadItem;
     delete this.loadingView.dataset.downloadPercent;
@@ -377,6 +400,12 @@ export class HudOverlay {
   }
 
   finishLoading(): void {
+    // Keep the art visible during the release's fade. A subsequent begin
+    // immediately invalidates this callback, including on a rapid retry.
+    const generation = ++this.loadingGeneration;
+    if (this.raceWindow) window.setTimeout(() => {
+      if (generation === this.loadingGeneration) this.clearRaceWindow();
+    }, 500);
     if (this.startupLoading) {
       setProgress(this.loadingLabel, 100);
       this.loadingLabel.setAttribute("aria-valuetext", tr("加载完成"));
@@ -434,6 +463,7 @@ export class HudOverlay {
   }
 
   showLoadingError(message: string): void {
+    this.clearRaceWindow();
     this.loadingError.textContent = message;
     this.loadingError.hidden = false;
     this.loadingView.classList.add("has-error");

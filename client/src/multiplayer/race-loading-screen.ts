@@ -1,3 +1,4 @@
+import { loadingArt } from "../ui/season-art";
 import { tr } from "../i18n/locale";
 /** The loading board shown while a multiplayer race is being prepared. */
 
@@ -19,6 +20,7 @@ export class RaceLoadingScreen {
   readonly context: CanvasRenderingContext2D;
   readonly observer: ResizeObserver;
   disposed = false;
+  private windowPaint?: (context: CanvasRenderingContext2D, progress?: string) => void;
 
   constructor(readonly root: HTMLElement, readonly background: HTMLCanvasElement) {
     this.element.className = "multiplayer-loading";
@@ -52,8 +54,12 @@ export class RaceLoadingScreen {
     this: new (root: HTMLElement, background: HTMLCanvasElement) => T,
     library: unknown, root: HTMLElement, assets: RaceLoadingAssets,
   ): Promise<T> {
+    const folder = "zeta_/cn/loading";
+    const candidate = loadingArt(Date.now(), root.clientWidth || 1600);
+    const available = (library as { canonicalCandidates?: (key: string) => unknown[] })
+      ?.canonicalCandidates?.(`${folder}/${candidate}.png`)?.length;
     const image = await assets.decodeImage(await assets.imageBytes(
-      library, ["zeta_/cn/loading"], "백기사_신_로딩페이지_1600",
+      library, [folder], available ? candidate : "백기사_신_로딩페이지_1600",
     ));
     const background = document.createElement("canvas");
     background.className = "multiplayer-loading-board";
@@ -62,7 +68,14 @@ export class RaceLoadingScreen {
     background.getContext("2d")!.putImageData(new ImageData(
       new Uint8ClampedArray(image.pixels), image.width, image.height,
     ), 0, 0);
-    return new this(root, background);
+    const view = new this(root, background);
+    if (available) {
+      try {
+        const { raceWindow } = await import("../ui/race-loading-window");
+        view.windowPaint = await raceWindow(library as import("../ui/bml-kit").BmlLibrary);
+      } catch { /* An older mirror can still show the race and player count. */ }
+    }
+    return view;
   }
 
   show(loaded: number, total: number): void {
@@ -80,6 +93,7 @@ export class RaceLoadingScreen {
     const height = this.board.height;
     context.clearRect(0, 0, width, height);
     context.drawImage(this.background, 0, 0);
+    if (this.windowPaint) return this.windowPaint(context, message);
 
     const bounds = this.root.getBoundingClientRect();
     const scale = height / Math.max(1, bounds.height);

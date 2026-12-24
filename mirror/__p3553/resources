@@ -1,6 +1,6 @@
 {
   "version": "p3553",
-  "revision": "51dc8260b06d0436d9a5263fd392d5bc86158370010293b1de563b61b2594522",
+  "revision": "30167bef63543fd208f0d60b3092a607705e2244c5d6ff5a8be8a7029200f6c4",
   "files": [
     {
       "name": "aaa.pk",
@@ -11698,9 +11698,9 @@
     },
     {
       "name": "season_catalog.rho",
-      "size": 3951872,
-      "sha256": "636ec4bbcffb4d43ed5c9dd26bc8c42ffaa9dc4a4730ad387faa696ef288f338",
-      "mtimeMs": 1798072914920
+      "size": 3970816,
+      "sha256": "fe1b618cf06b67e92c7580357ff5d1002dd366bf1057ce1d000f816adecf2b2d",
+      "mtimeMs": 1798073892272
     },
     {
       "name": "season_room.rho",
@@ -11716,15 +11716,27 @@
     },
     {
       "name": "season_style.rho",
-      "size": 8762880,
-      "sha256": "6e2a9e95de20bee006901035440c33ebee59a10c18c37466060f1b0f8c3341d8",
-      "mtimeMs": 1798052044470
+      "size": 13149440,
+      "sha256": "3c3950f31cd0a11016bc1a907e364416f10c3b5d165c9b882614811663de7051",
+      "mtimeMs": 1798073893059
     },
     {
       "name": "season_costumes.rho",
       "size": 4029952,
       "sha256": "b6dea30d6ef2b29400c5305864021f15654f77fdf69acabf4e759773f55a0e8b",
       "mtimeMs": 1798052044646
+    },
+    {
+      "name": "season_home.rho",
+      "size": 11686912,
+      "sha256": "988d5ffcdf1d5d7b3e86d616c0c548d067c7749e9058b90e7adced81802b7837",
+      "mtimeMs": 1798073893472
+    },
+    {
+      "name": "season_intro.rho",
+      "size": 8779264,
+      "sha256": "12c13f4425d0133902c762613fbd85422367f2ae7b8a9881ed8a3e27c0644027",
+      "mtimeMs": 1798073893711
     }
   ]
 }

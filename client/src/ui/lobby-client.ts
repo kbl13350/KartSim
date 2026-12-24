@@ -2,7 +2,7 @@ import { attr, btn, named, nodeName, offset, inside, Original, STAGE, type Rect 
 import { batteryTip } from "../shop/batteries";
 import { withAttributes } from "./bml-kit";
 import { SeasonApi, isOpen, type SeasonView } from "../season/api";
-import { tr } from "../i18n/locale";
+import { gameLocale, tr } from "../i18n/locale";
 import { popupLayer, trapPopupKeys } from "./game-popups";
 import {
   type LobbyAccountInfo,
@@ -13,7 +13,8 @@ import {
   type QuickEntry,
 } from "./lobby-home-view";
 import { openLobbyLink } from "./lobby-promos";
-import { coverCrop } from "./main-menu-view";
+import { lobbyAnnouncement, lobbyIllustrations } from "./season-art";
+import { coverCrop, decodeMenuArt } from "./main-menu-view";
 
 const main = "stage_/mainMenu",
   zeta = "zeta_/cn/stage/mainMenu",
@@ -38,6 +39,20 @@ const sections = new Set([
   "promotionRadioBg",
   "kartPassInfo",
 ]);
+// The menu template reserves 84 pixels for an outlined caption. The hover
+// label and accessible button name always keep the full localized name.
+const shortEventNames: Record<string, [string, string]> = {
+  online: ["Playtime", "접속 보상"],
+  jackpot: ["Jackpot", "럭키팡"],
+  bingo: ["BINGO", "BINGO"],
+  gacha: ["Items", "추천 아이템"],
+  mix: ["Mix", "합성"],
+  pixel: ["Catch", "블록캐치"],
+  duel: ["Duel", "트랙 대결"],
+  treasureHunt: ["Treasure", "보물찾기"],
+  exchange: ["Trade", "교환소"],
+  attendance: ["Check-in", "출석체크"],
+};
 const favoriteKey = "kartsim.favoriteChannel";
 type Connection = NonNullable<LobbyHomeOptions["client"]>;
 type ClientOptions = LobbyHomeOptions & Connection & { root: HTMLElement; quick: readonly QuickEntry[] };
@@ -105,11 +120,18 @@ export class ClientHome {
   private glove?: HTMLImageElement;
   private gloveURL?: string;
   private disposed = false;
+  private inShop = false;
   private settings?: Choice[];
   private releaseKeys?: () => void;
   private selected: Choice[] = [];
   private source?: Settings;
   private activeBanner = 0;
+  private configured?: LobbyPromos;
+  private scheduled: readonly LobbyBanner[];
+  private schedule = "";
+  private announcement?: Original;
+  private announcing = false;
+  private shown = "";
   private banners: readonly LobbyBanner[];
   private interval = 5000;
   private timer?: number;
@@ -121,7 +143,27 @@ export class ClientHome {
 
   constructor(private o: ClientOptions) {
     this.account = { riderName: o.riderName, level: o.level, experience: o.experience };
-    this.banners = o.banners;
+    this.banners = this.scheduled = o.banners;
+    this.schedule = (o.bannerNames ?? []).join("|");
+  }
+  async loadShopBar() {
+    this.inShop = true;
+    const { root, library, session } = this.o;
+    void this.refresh();
+    const u = await Original.load({
+      root,
+      library,
+      session,
+      title: "车手信息",
+      embedded: true,
+      windows: { menu: baseWindows.menu, shop: baseWindows.shop },
+      folders: [menu, "stage_/mqShop"],
+      cancel: () => {},
+      paint: (view) => this.drawTop(view),
+    });
+    if (this.disposed) return u.dispose();
+    this.ui = u;
+    u.render();
   }
   async load() {
     const o = this.o;
@@ -155,10 +197,12 @@ export class ClientHome {
     }
     this.ui = u;
     u.render();
+    this.syncArt();
     this.timer = window.setInterval(() => {
-      if (o.root.hidden || !o.root.clientWidth || this.disposed) return;
+      if (o.root.hidden || !o.root.clientWidth || this.disposed || this.inShop) return;
       const now = performance.now();
-      if (now - this.lastBanner >= this.interval && !this.settings) {
+      this.syncArt();
+      if (now - this.lastBanner >= this.interval && !this.settings && !this.announcement) {
         this.lastBanner = now;
         this.showBanner(this.activeBanner + 1);
       }
@@ -174,6 +218,7 @@ export class ClientHome {
       if (!this.disposed) {
         this.data = next;
         this.observed = performance.now();
+        this.syncArt();
         this.ui?.queue();
       }
     } catch {
@@ -200,15 +245,166 @@ export class ClientHome {
     };
     image.src = url;
   }
+  setShop(visible: boolean) {
+    this.inShop = visible;
+    this.eventsRect = undefined;
+    if (visible) this.dismiss();
+    else this.syncArt();
+    this.ui?.render();
+  }
+  private syncArt() {
+    if (
+      !this.ui ||
+      this.disposed ||
+      this.inShop ||
+      !this.o.root.clientWidth ||
+      (this.o.session && !this.data)
+    )
+      return;
+    const now = this.now;
+    const names = lobbyIllustrations(now),
+      key = names.join("|");
+    if (this.schedule !== key && !this.configured?.banners.length) {
+      this.schedule = key;
+      const load = async (name: string) => {
+        const art = this.o.library.canonicalCandidates(`zeta_/cn/promote/${name}.png`)[0];
+        return art && decodeMenuArt(art);
+      };
+      void Promise.all(names.map(load))
+        .then((images) => {
+          if (this.disposed || this.schedule !== key) return;
+          this.scheduled = images.filter((i): i is LobbyBanner => !!i);
+          this.updateBanners();
+        })
+        .catch((error) => {
+          if (!this.disposed) console.warn("宣传图加载失败", error);
+        });
+    }
+    const announcement = lobbyAnnouncement(now);
+    if (!announcement) {
+      this.closeAnnouncement();
+      return;
+    }
+    const account = this.o.session?.summary();
+    if (!this.o.stage || !account?.onboarded || this.settings || this.announcement || this.announcing) return;
+    const seen = `kartsim.promotion.${announcement.from}.${account.account.username}`;
+    if (this.shown === seen) return;
+    try {
+      if (localStorage.getItem(seen)) {
+        this.shown = seen;
+        return;
+      }
+    } catch {
+      /* A private browser can still acknowledge the announcement. */
+    }
+    if (this.o.root.ownerDocument.querySelector('[data-ui-layer="popup"]')) return;
+    void this.showAnnouncement(announcement.name, seen, this.o.stage);
+  }
+  private async replayPromotion() {
+    const root = this.o.stage;
+    const announcement = lobbyAnnouncement(this.now);
+    const account = this.o.session?.summary();
+    if (!root || !announcement || !account || this.announcing || this.announcement) return;
+    this.announcing = true;
+    try {
+      const { playSeasonIntro } = await import("./season-intro");
+      if (this.disposed || this.inShop || !this.o.root.clientWidth) return;
+      await playSeasonIntro(this.o.library, root, true);
+      if (
+        this.disposed ||
+        this.inShop ||
+        !this.o.root.clientWidth ||
+        root.ownerDocument.querySelector('[data-ui-layer="popup"]')
+      )
+        return;
+      const seen = `kartsim.promotion.${announcement.from}.${account.account.username}`;
+      await this.showAnnouncement(announcement.name, seen, root);
+    } catch (error) {
+      console.warn("熊猫主题片头播放失败", error);
+    } finally {
+      this.announcing = false;
+    }
+  }
+  private async showAnnouncement(texture: string, seen: string, root: HTMLElement) {
+    this.announcing = true;
+    const close = () => {
+      this.shown = seen;
+      try {
+        localStorage.setItem(seen, "1");
+      } catch {
+        /* See syncArt. */
+      }
+      this.closeAnnouncement();
+    };
+    try {
+      const popup = await Original.load({
+        root,
+        session: this.o.session,
+        library: this.o.library,
+        title: "活动公告",
+        windows: { event: main + "/eventPopup@zz" },
+        folders: [main, "zeta_/cn/promote"],
+        cancel: close,
+        play: this.o.onActivate,
+        key: (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            close();
+          }
+        },
+        paint: (ui) => {
+          ui.draw("event", {
+            draw: (node, key, r) => {
+              if (key !== "eventMain") return;
+              // leftTopTex reserves the frame's original margin. The content
+              // has no size in the template until the scheduled image is set.
+              const art = ui.c.texture(texture);
+              if (art) ui.ctx.drawImage(art, r.x, r.y);
+              return true;
+            },
+            button: (_node, key) => (key === "okButton" ? btn("确定", close) : undefined),
+          });
+        },
+      });
+      if (
+        this.disposed ||
+        this.inShop ||
+        !this.o.root.clientWidth ||
+        this.settings ||
+        lobbyAnnouncement(this.now)?.name !== texture
+      ) {
+        popup.dispose();
+        return;
+      }
+      this.announcement = popup;
+      popup.render();
+    } catch (error) {
+      this.shown = seen;
+      this.closeAnnouncement();
+      console.warn("活动公告载入失败", error);
+    } finally {
+      this.announcing = false;
+    }
+  }
+  private closeAnnouncement() {
+    this.announcement?.dispose();
+    this.announcement = undefined;
+  }
   setPromos(p: LobbyPromos) {
-    const banners = [...(p.banners.length ? p.banners : this.o.banners)];
-    for (const [i,b] of p.boards.entries()) {
-      const art=b.image ?? (b.title||b.link ? this.o.banners[i] ?? this.o.banners[0] : undefined);
+    this.configured = p;
+    this.interval = p.intervalMs;
+    this.updateBanners();
+  }
+  private updateBanners() {
+    const p = this.configured;
+    const banners = [...(p?.banners.length ? p.banners : this.scheduled)];
+    for (const [i, b] of (p?.boards ?? []).entries()) {
+      const art = b.image ?? (b.title || b.link ? (this.scheduled[i] ?? this.scheduled[0]) : undefined);
       if (art) banners.push({ ...art, title: b.title, link: b.link });
     }
     this.banners = banners;
     this.activeBanner = 0;
-    this.interval = p.intervalMs;
+    this.lastBanner = performance.now();
     this.ui?.queue();
   }
   showBanner(index: number) {
@@ -218,6 +414,7 @@ export class ClientHome {
     this.ui?.queue();
   }
   dismiss() {
+    this.closeAnnouncement();
     this.settings = undefined;
     this.releaseKeys?.();
     this.releaseKeys = undefined;
@@ -327,6 +524,11 @@ export class ClientHome {
       .entries()) {
       const box = offset(r, (i % columns) * stepX, Math.floor(i / columns) * stepY);
       const id = "event." + item.id;
+      const locale = gameLocale();
+      const title = tr(item.label);
+      const caption =
+        locale === "zh-CN" ? title : (shortEventNames[item.id]?.[locale === "en" ? 0 : 1] ?? title);
+      if (caption !== title) u.tooltip({ ...box, width: size.width, height: size.height }, title);
       u.draw(
         "event",
         {
@@ -340,7 +542,7 @@ export class ClientHome {
             if (k !== "buttonText") return;
             u.label(
               withAttributes(node, { textAlign: "center" }),
-              tr(item.label),
+              caption,
               offset(box, 0, size.height / 2 + 29 - 10, size.width, 20),
             );
             return true;
@@ -456,7 +658,7 @@ export class ClientHome {
           button: (_n, k) => {
             if (k === "myInfo" || k === "myInfoButton")
               return o.onAccount ? btn("车手信息", o.onAccount) : undefined;
-            if (k === "addTimeNormalUI" || k === "addTimeInfoBtn")
+            if ((k === "addTimeNormalUI" || k === "addTimeInfoBtn") && o.onEvent)
               return btn("在线有礼", () => this.event("online"));
             if (k === "koinCharge") return btn("账户", () => o.onAccount?.(), !o.onAccount);
           },
@@ -481,6 +683,7 @@ export class ClientHome {
     );
   }
   private paint(u: Original) {
+    if (this.inShop) return this.drawTop(u);
     const o = this.o,
       active = this.data && isOpen(this.data.catalog.pass, this.now),
       s = this.data?.account.state;
@@ -500,6 +703,15 @@ export class ClientHome {
         );
       });
     const banner = this.banners[this.activeBanner];
+    const names = this.schedule.split("|");
+    const hasIntro =
+      this.o.stage &&
+      this.o.session &&
+      !this.configured?.banners.length &&
+      this.scheduled[this.activeBanner] === banner &&
+      this.scheduled.length === names.length &&
+      names[this.activeBanner] === "판다 테마 업데이트 프로모션" &&
+      lobbyAnnouncement(this.now);
     for (const root of u.root("home").children) {
       const name = nodeName(root);
       if (name && !sections.has(name)) continue;
@@ -513,6 +725,7 @@ export class ClientHome {
             if (k === "kartPassComingsoonBoard0") return !active;
           },
           label: (n, k) => {
+            if (k === "favoriteChannelOption" && gameLocale() === "en") return "Quick Start";
             if (k === "kartPassLabel") return u.string("home", "kartPass") || "跑跑通行证";
             if (attr(n, "text") === "#sb(event)") return u.string("home", "event") || "活动";
           },
@@ -579,9 +792,10 @@ export class ClientHome {
                 r.width,
                 r.height,
               );
-              if (banner.title) u.tooltip(r,banner.title);
+              if (banner.title) u.tooltip(r, banner.title);
               if (banner.link)
                 u.c.addButton("promo", r, banner.title ?? "宣传", () => openLobbyLink(banner.link));
+              else if (hasIntro) u.c.addButton("season", r, "熊猫主题", () => void this.replayPromotion());
               return true;
             }
           },
