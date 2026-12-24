@@ -41,7 +41,7 @@
   "src/world/static-track-surface.ts": "d64f75042e55b69b69c8039012a3d072932186f8ff765cf8c89406de1db238cb",
   "src/world/obstacle-surface.ts": "6da028c890cf79b3f1be952a4ed9da42f9a534eab9b740b30cc61f9bce388458",
   "src/world/collision-routing.ts": "59ded0c3ec34474402d24acc11d642b79cc93fe5e726f372fc30df4c4df022a3",
-  "src/world/route.ts": "f6c7c93c6b8ca1d671b79df54e9f40aca1fe7f9744c6ca9e7fd7aa7213dbefcc",
+  "src/world/route.ts": "77aa9c3e5e0f60642e8d2cfdb3e4877e68f8d735316a6f75e210f545067ad5d2",
   "src/world/gates.ts": "e39a1bdb0aaa47e6fdfdde2ca5e12e979ff78a99adac9b679e239ba8316b163a",
   "src/world/route-state.ts": "8f06f8be2b4a3c916ef5432c86389627fad27c8b38553223b56e63983f4d1c1c",
   "src/world/route-tag.ts": "d4fa33a6a4779f17e8af457680f8f19813ecb3962bac45fe75e091d9679fad07",
