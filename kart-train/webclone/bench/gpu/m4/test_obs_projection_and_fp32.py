@@ -1,4 +1,5 @@
 from pathlib import Path
+import importlib.util
 import json
 import math
 import inspect
@@ -16,16 +17,23 @@ for _path in (M4_DIR, M4_DIR.parent, M4_DIR.parent.parent, M4_DIR.parent / "m2",
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-import k_obs_rl
-from k_obs_rl import GpuRayGrid
-from k_obs import V22CenterlineTable, _project_polyline_xz
-from macro_toggle_adapter import V22ToggleEnvAdapter
+# The imports under this guard pull in triton, which has no macOS wheel. Without it the tests are skipped
+# instead of failing at import; with it installed nothing changes.
+_HAS_TRITON = importlib.util.find_spec("triton") is not None
+_SKIP_NO_TRITON = (
+    "缺少 triton 包（PyPI 上只有 Linux 版，没有 macOS 版）；这里的测试要导入 Triton 内核模块，请在装有 triton 的机器上运行"
+)
+if _HAS_TRITON:
+    import k_obs_rl
+    from k_obs_rl import GpuRayGrid
+    from k_obs import V22CenterlineTable, _project_polyline_xz
+    from macro_toggle_adapter import V22ToggleEnvAdapter
 
 REPORTS = WEBCLONE_DIR / "local" / "reports"
 META_PATH = WEBCLONE_DIR.parent / ".cache" / "gpu-assets" / "village_R01_k1636_s7_t8ms_fc203c412fc3" / "meta.json"
 
 
-def village_centerline() -> V22CenterlineTable:
+def village_centerline() -> "V22CenterlineTable":
     with np.load(REPORTS / "village_R01_raceline_1p6m_wc75.npz") as data:
         ring_xz = data["center_xz"].astype(np.float64)
     closed = np.vstack((ring_xz, ring_xz[0]))
@@ -49,6 +57,7 @@ def village_centerline() -> V22CenterlineTable:
     )
 
 
+@unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
 class ObsProjectionTests(unittest.TestCase):
     def test_probe_kernels_declare_fp32_toggle(self):
         for kernel in (k_obs_rl._query_cell_box, k_obs_rl.ground_probe_kernel, k_obs_rl.lidar_march_kernel):

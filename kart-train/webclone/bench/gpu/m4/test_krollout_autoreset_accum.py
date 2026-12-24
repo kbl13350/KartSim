@@ -17,6 +17,7 @@ AND Native CUDA `CudaNativeEngine.{rollout_want_keys, rollout_macro}` (`bench/gp
 """
 from __future__ import annotations
 
+import importlib.util
 import sys
 import types
 import unittest
@@ -32,6 +33,13 @@ CUDA_NATIVE_DIR = WEBCLONE_DIR / "bench" / "gpu" / "cuda_native"
 for _d in (str(M4_DIR), str(CUDA_NATIVE_DIR)):
     if _d not in sys.path:
         sys.path.insert(0, _d)
+
+# Every test below imports loader.py or gpu_vec_env.py, which pull in triton (no macOS wheel). Without it the
+# tests are skipped instead of failing at import; with it installed nothing changes.
+_HAS_TRITON = importlib.util.find_spec("triton") is not None
+_SKIP_NO_TRITON = (
+    "缺少 triton 包（PyPI 上只有 Linux 版，没有 macOS 版）；这里的测试要导入 Triton 内核模块，请在装有 triton 的机器上运行"
+)
 
 
 def _cpu_post_tick_accum(
@@ -158,6 +166,7 @@ def _make_mock_vec_env(B: int = 2, *, auto_reset: bool = True):
     return env
 
 
+@unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
 class TestKRolloutAutoResetAccumOrder(unittest.TestCase):
     def test_1_triton_k_tick_after_wk_accum_before_auto_reset(self) -> None:
         """Real `GpuVecEnv._k_tick_after_wk`: post-tick accum reads PRE-RESET terminal state on BOTH fast/full paths."""

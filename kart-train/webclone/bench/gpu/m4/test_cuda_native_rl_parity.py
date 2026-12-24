@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import inspect
 import json
 import os
@@ -55,6 +56,13 @@ CUDA_NATIVE_DIR = GPU_DIR / "cuda_native"
 for _d in (str(M4_DIR), str(CUDA_NATIVE_DIR), str(GPU_DIR / "m3"), str(GPU_DIR / "m2"), str(GPU_DIR)):
     if _d not in sys.path:
         sys.path.insert(0, _d)
+
+# Every test below imports loader.py or gpu_vec_env.py, which pull in triton (no macOS wheel). Without it the
+# tests are skipped instead of failing at import; with it installed nothing changes.
+_HAS_TRITON = importlib.util.find_spec("triton") is not None
+_SKIP_NO_TRITON = (
+    "缺少 triton 包（PyPI 上只有 Linux 版，没有 macOS 版）；这里的测试要导入 Triton 内核模块，请在装有 triton 的机器上运行"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -553,6 +561,7 @@ def _make_fake_ext_module():
 # ---------------------------------------------------------------------------
 # 1. Pure-CPU Unit Tests (`CUDA_VISIBLE_DEVICES=""`)
 # ---------------------------------------------------------------------------
+@unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
 class TestCudaNativeRlParityCPU(unittest.TestCase):
     def test_1_attach_cuda_native_in_place_contract_and_idempotency(self) -> None:
         """`attach_cuda_native(env)` binds in-place, syncs `dual_boost_auto`, is idempotent, and cleans up on `close()`."""

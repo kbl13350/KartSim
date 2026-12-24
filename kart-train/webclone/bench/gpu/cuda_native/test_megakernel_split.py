@@ -17,6 +17,7 @@ Verifies:
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import sys
@@ -36,7 +37,14 @@ for _p in (CUDA_NATIVE_DIR, M4_DIR):
     if _sp not in sys.path:
         sys.path.insert(0, _sp)
 
-import loader as cuda_loader  # noqa: E402
+# The imports under this guard pull in triton, which has no macOS wheel. Without it the tests are skipped
+# instead of failing at import; with it installed nothing changes.
+_HAS_TRITON = importlib.util.find_spec("triton") is not None
+_SKIP_NO_TRITON = (
+    "缺少 triton 包（PyPI 上只有 Linux 版，没有 macOS 版）；这里的测试要导入 Triton 内核模块，请在装有 triton 的机器上运行"
+)
+if _HAS_TRITON:
+    import loader as cuda_loader  # noqa: E402
 
 SPLIT_KERNEL_HEADERS: tuple[str, ...] = (
     "ieee_math.cuh",
@@ -276,6 +284,7 @@ def _function_body(src: str, signature: str) -> str:
     raise AssertionError(f"unclosed function body: {signature}")
 
 
+@unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
 class TestMegakernelSplit(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

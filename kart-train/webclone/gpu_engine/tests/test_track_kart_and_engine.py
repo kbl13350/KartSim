@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import importlib
+import importlib.util
 import math
 import os
 import py_compile
@@ -236,6 +237,12 @@ _SKIP_NO_KART_PROFILES = (
 _SKIP_NO_TRACK_PACKS = (
     "缺少游戏赛道资源包（site/p3553）、esbuild 或 kart-profiles.json；请先运行 python kart-train/webclone/setup_env.py 准备运行环境"
 )
+# bench/gpu/cuda_native/__init__.py and bench/gpu/m4/gpu_vec_env.py import triton, which has no macOS wheel.
+# Without it the dynamic-obstacle pack reports "obstacles_pack_not_installed" and GpuVecEnv cannot be imported.
+_HAS_TRITON = importlib.util.find_spec("triton") is not None
+_SKIP_NO_TRITON = (
+    "缺少 triton 包（PyPI 上只有 Linux 版，没有 macOS 版）；动态障碍打包模块和 GpuVecEnv 都要导入它，请在装有 triton 的机器上运行"
+)
 
 
 class TestHygieneAndTrackKartResolver(unittest.TestCase):
@@ -314,7 +321,7 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         t_rail = resolve_track("beach_R03", strict_blocklist=False, webclone=WEBCLONE_DIR)
         self.assertTrue(t_rail.has_rails)
         self.assertTrue(t_rail.in_static_blocklist)
-        if _HAS_SITE_PACKS and _HAS_INSTALLED_ESBUILD:
+        if _HAS_SITE_PACKS and _HAS_INSTALLED_ESBUILD and _HAS_TRITON:
             t_rail_strict = resolve_track("beach_R03", strict_blocklist=True, webclone=WEBCLONE_DIR)
             self.assertEqual(t_rail_strict.track_id, "beach_R03")
 
@@ -425,6 +432,7 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         bundle.unsupported_types = ("unsupported_geometry",)
         self.assertFalse(_obstacle_pack_supports_track(spec, bundle))
 
+    @unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
     @unittest.skipUnless(_HAS_SITE_PACKS and _HAS_INSTALLED_ESBUILD and _HAS_KART_PROFILES, _SKIP_NO_TRACK_PACKS)
     def test_real_gpu_asset_gate_for_supported_and_unsupported_dynamic_maps(self) -> None:
         m4_dir = WEBCLONE_DIR / "bench" / "gpu" / "m4"
@@ -488,6 +496,7 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
         self.assertTrue(moving_road.obstacles.supported)
         self.assertTrue(moving_road.obstacles.native_bundle.has_moving_roads)
 
+    @unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
     @unittest.skipUnless(_HAS_SITE_PACKS and _HAS_INSTALLED_ESBUILD, _SKIP_NO_TRACK_PACKS)
     def test_strict_catalog_accepts_warpnext_and_moving_road_tracks(self) -> None:
         catalog = TrackKartCatalog(WEBCLONE_DIR)
@@ -507,6 +516,7 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
                 resolved = catalog.resolve_track(supported_moving_road, strict_blocklist=True)
                 self.assertEqual(resolved.base_track_id, supported_moving_road)
 
+    @unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
     def test_from_assets_attaches_dynamic_obstacle_and_rail_packs(self) -> None:
         m4_dir = WEBCLONE_DIR / "bench" / "gpu" / "m4"
         if str(m4_dir) not in sys.path:

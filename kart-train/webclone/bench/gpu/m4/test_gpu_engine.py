@@ -14,6 +14,7 @@ Verifies:
 from __future__ import annotations
 
 import base64
+import importlib.util
 import json
 import os
 import struct
@@ -41,8 +42,16 @@ for p in (M4_DIR, GPU_DIR / "m3", GPU_DIR / "m2", GPU_DIR, WEBCLONE / "rl"):
 
 from action_space import encode_actions  # noqa: E402
 from gpu_assets import ensure_gpu_assets  # noqa: E402
-from gpu_vec_env import GpuVecEnv, resolve_env_block  # noqa: E402
-from rl_ref import RlOptions  # noqa: E402
+
+# The imports under this guard pull in triton, which has no macOS wheel. Without it the tests are skipped
+# instead of failing at import; with it installed nothing changes.
+_HAS_TRITON = importlib.util.find_spec("triton") is not None
+_SKIP_NO_TRITON = (
+    "缺少 triton 包（PyPI 上只有 Linux 版，没有 macOS 版）；这里的测试要导入 Triton 内核模块，请在装有 triton 的机器上运行"
+)
+if _HAS_TRITON:
+    from gpu_vec_env import GpuVecEnv, resolve_env_block  # noqa: E402
+    from rl_ref import RlOptions  # noqa: E402
 try:
     from v18_chunk_policy import (  # noqa: E402
         TemporalEnsembleState,
@@ -903,6 +912,7 @@ def test_v18_action_chunk_policy_and_driver_parity():
 import unittest
 
 
+@unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
 class TestGpuEngineParity(unittest.TestCase):
     """Unittest entry point for GPU 0-ULP parity suite (skips cleanly without CUDA/assets)."""
 

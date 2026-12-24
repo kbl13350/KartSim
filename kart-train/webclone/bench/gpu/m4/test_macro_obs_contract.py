@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import importlib.util
 import json
 import os
 import shutil
@@ -41,33 +42,40 @@ for _d in (str(M4_DIR), str(CUDA_NATIVE_DIR), str(GPU_DIR / "m3"), str(GPU_DIR /
     if _d not in sys.path:
         sys.path.insert(0, _d)
 
-from k_obs import (  # noqa: E402
-    V22CenterlineTable,
-    V22ObsAssembler,
-    assemble_v22_obs_cpu_ref,
-    query_v22_rays_fp32_cpu_ref,
+# The imports under this guard pull in triton, which has no macOS wheel. Without it the tests are skipped
+# instead of failing at import; with it installed nothing changes.
+_HAS_TRITON = importlib.util.find_spec("triton") is not None
+_SKIP_NO_TRITON = (
+    "缺少 triton 包（PyPI 上只有 Linux 版，没有 macOS 版）；这里的测试要导入 Triton 内核模块，请在装有 triton 的机器上运行"
 )
-from macro_obs_contract import (  # noqa: E402
-    V22_LOOKAHEAD_M,
-    V22_NUM_HEADS,
-    V22_NUM_OBS_TOKENS,
-    V22_NUM_TOKENS_WITH_CLS,
-    V22_OBS_DIM,
-    V22_TOKEN_DIMS,
-    V22_TOKEN_NAMES,
-    V22_TOKEN_SLICES,
-    slice_v22_tokens_numpy,
-    slice_v22_tokens_numpy_dict,
-    slice_v22_tokens_torch,
-    slice_v22_tokens_torch_dict,
-    v22_check_obs_finite,
-    validate_macro_obs_contract,
-)
-from macro_toggle_adapter import (  # noqa: E402
-    V22ToggleEnvAdapter,
-    actions_to_want_keys_8ms,
-    export_8ms_replay_json,
-)
+if _HAS_TRITON:
+    from k_obs import (  # noqa: E402
+        V22CenterlineTable,
+        V22ObsAssembler,
+        assemble_v22_obs_cpu_ref,
+        query_v22_rays_fp32_cpu_ref,
+    )
+    from macro_obs_contract import (  # noqa: E402
+        V22_LOOKAHEAD_M,
+        V22_NUM_HEADS,
+        V22_NUM_OBS_TOKENS,
+        V22_NUM_TOKENS_WITH_CLS,
+        V22_OBS_DIM,
+        V22_TOKEN_DIMS,
+        V22_TOKEN_NAMES,
+        V22_TOKEN_SLICES,
+        slice_v22_tokens_numpy,
+        slice_v22_tokens_numpy_dict,
+        slice_v22_tokens_torch,
+        slice_v22_tokens_torch_dict,
+        v22_check_obs_finite,
+        validate_macro_obs_contract,
+    )
+    from macro_toggle_adapter import (  # noqa: E402
+        V22ToggleEnvAdapter,
+        actions_to_want_keys_8ms,
+        export_8ms_replay_json,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -303,6 +311,7 @@ class _MockV22VecEnv:
 # ---------------------------------------------------------------------------
 # Unit Tests (Pure CPU)
 # ---------------------------------------------------------------------------
+@unittest.skipUnless(_HAS_TRITON, _SKIP_NO_TRITON)
 class TestV22ToggleObsContract(unittest.TestCase):
     def test_1_locked_122d_17token_abi_contract_complete_and_disjoint(self) -> None:
         """Exact 122-d / 17-Token ABI partition check (zero gaps, zero overlaps, torch & numpy slicing)."""
