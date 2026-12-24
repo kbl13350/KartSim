@@ -19,8 +19,6 @@ import {
   type Rect,
   type Node,
 } from "../season/original";
-import { mainMenuBackdrop } from "./main-menu-view";
-import { blurredLobbyBackdrop, lobbyHomeBackdrop } from "./lobby-home-backdrop";
 import {
   categoryForChannel,
   lobbyCategory,
@@ -29,7 +27,7 @@ import {
   LOBBY_TABS,
   type LobbyListRoom,
 } from "./lobby-list-layout";
-import { drawCategories, originalCategory, type Category } from "./multiplay-categories";
+import { drawCategories, originalCategory, showLobbyTaskbar, type Category } from "./multiplay-categories";
 import { lobbyThemeIcons, type LobbyThemeIcons } from "./lobby-theme-icons";
 import type { BmlLibrary } from "./bml-kit";
 
@@ -269,12 +267,10 @@ export class ClientRoomList {
   }
   private paint(u: Original) {
     if (u.c.element.hidden) return;
-    const src = lobbyHomeBackdrop() ?? mainMenuBackdrop();
-    const bg = src && blurredLobbyBackdrop(src);
-    if (bg) u.ctx.drawImage(bg, 0, 0, 1600, 834);
     const o = this.opts,
       locked = !this.enabled;
     const rotation = this.rotating ? this.rotation : undefined;
+    showLobbyTaskbar(u, !locked && !rotation?.info);
     const title = rotation
       ? rotation.current.name
       : channels.has(this.gameplay)

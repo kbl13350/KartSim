@@ -1,9 +1,9 @@
 import { activeBrowserSession } from "../account/account-runtime";
 import { seasonError } from "../season/api";
 import { Original } from "../season/original";
-import { popupLayer, type PopupLayer, showGameMessage } from "../ui/game-popups";
+import { popupLayer, type PopupLayer, showGameMessage, trapPopupKeys } from "../ui/game-popups";
 import type { BmlLibrary } from "../ui/bml-kit";
-import { drawCategories, originalCategory, type Category } from "../ui/multiplay-categories";
+import { drawCategories, originalCategory, showLobbyTaskbar, type Category } from "../ui/multiplay-categories";
 import { formatMultiplayerError } from "./errors";
 import {
   currentEquipmentField,
@@ -14,6 +14,7 @@ import {
 import type { GarageView, GarageChoice, GarageViewOptions, LobbyGarageHost } from "./lobby-garage";
 import {
   tierName,
+  nextTierChange,
   tierChannel,
   tierFromChannel,
   tierSeason,
@@ -50,21 +51,30 @@ export function mountTier(
   const { library } = opts;
   const lobby = host.lobby as { show?(): void; hide?(): void } | undefined;
   let mode = initial,
-    season = tierSeason(mode, Date.now());
+    season = tierSeason(mode, session.serverNow());
   let state: TierView | undefined;
   let page: "home" | "rank" | "rewards" | "result" = "home";
   let disposed = false,
     busy = false,
     waiting: MatchState | undefined;
+  let boundaryTimer: ReturnType<typeof setTimeout> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined,
-    serverNow = Date.now(),
+    serverNow = session.serverNow(),
     recovering = false,
     epoch = 0;
   let ui: Original | undefined, rank: RankList | undefined, pool: TrackPool | undefined;
   let category: Category = mode === "tierSpeed" ? "스피드카테고리" : "아이템카테고리";
   let overlay: { dispose(): void } | undefined, layer: PopupLayer | undefined;
+  let unlock: (() => void) | undefined;
   function draw() {
-    ui?.queue();
+    if (!ui || disposed) return;
+    const blocked = busy || !!waiting || recovering || page !== "home" || !!overlay || !!pool;
+    showLobbyTaskbar(ui, !blocked);
+    if (host.busy !== blocked) {
+      host.busy = blocked;
+      host.render();
+    }
+    ui.queue();
   }
   function closeOverlay() {
     const old = overlay;
@@ -72,11 +82,16 @@ export function mountTier(
     old?.dispose();
     layer?.dispose();
     layer = undefined;
-    if (!disposed) ui?.c.focus();
+    if (!disposed) {
+      ui?.c.focus();
+      draw();
+    }
   }
   function dispose(next?: TierDestination) {
     if (disposed) return;
     disposed = true;
+    unlock?.();
+    clearTimeout(boundaryTimer);
     clearTimeout(timer);
     closeOverlay();
     rank?.close();
@@ -291,6 +306,22 @@ export function mountTier(
     if (page === "rewards") drawPrizes(u, data, visibleSeason);
     if (page === "result") drawResult(u, data, visibleSeason, back);
   }
+  // The board is authoritative. Refresh at a schedule boundary even when
+  // the rider leaves this page open overnight. Never interrupt matchmaking.
+  function scheduleBoundary() {
+    clearTimeout(boundaryTimer);
+    const next = nextTierChange(season, serverNow);
+    if (next === undefined || disposed) return;
+    function refresh() {
+      if (!current()) return;
+      if (waiting || recovering || busy || overlay || layer) {
+        boundaryTimer = setTimeout(refresh, 1000);
+        return;
+      }
+      void read(season.period.until === next);
+    }
+    boundaryTimer = setTimeout(refresh, next - serverNow + 100);
+  }
   async function read(sync = false, notice = "") {
     const seq = ++epoch;
     busy = true;
@@ -306,6 +337,7 @@ export function mountTier(
         return void read(false, notice);
       }
       state = x;
+      scheduleBoundary();
       if (reason) message(formatMultiplayerError(Error(reason)), true);
       else if (notice) message(notice);
       else if (x.board.eligible) message("赛季奖励可领取，领取后请到奖励箱查看。");
@@ -436,6 +468,7 @@ export function mountTier(
     root,
     library,
     session,
+    embedded: true,
     title: "个人等级赛",
     windows: tierWindows,
     folders: tierFolders,
@@ -450,8 +483,9 @@ export function mountTier(
       }
     },
     key: (e) => {
-      if (e.key === "F5" && !waiting && !recovering && !busy && !overlay) {
+      if (e.key === "F5") {
         e.preventDefault();
+        if (waiting || recovering || busy || overlay) return;
         if (page === "home" && state?.board.open) void join();
         else void read();
       }
@@ -464,6 +498,8 @@ export function mountTier(
       }
       ui = u;
       lobby?.hide?.();
+      unlock = trapPopupKeys(u.c.element, { cancel: back, key: u.options.key });
+      u.c.focus();
       u.render();
       void read(true);
     })

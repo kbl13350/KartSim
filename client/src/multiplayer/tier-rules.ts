@@ -21,6 +21,16 @@ export function tierFromChannel(channel: unknown): TierMode | undefined {
 export function tierOpen(s: TierSeason, at: number) {
   return at >= s.from && at < s.until && new Date(at + 8 * 3600000).getUTCHours() >= s.dailyHour;
 }
+/** Next change to the server's matching or claim window, in Beijing time. */
+export function nextTierChange(season: TierSeason, now: number): number | undefined {
+  const hour = 3600000, day = 24 * hour;
+  const midnight = Math.floor((now + 8 * hour) / day) * day - 8 * hour;
+  const changes = [season.from, season.until, season.reward.from, season.reward.until, season.period.until];
+  if (now >= season.from && now < season.until) {
+    changes.push(midnight + season.dailyHour * hour, midnight + day);
+  }
+  return changes.filter((time) => time > now).sort((a, b) => a - b)[0];
+}
 export function tierSeason(mode: TierMode, at: number) {
   const seasons = data.seasons.filter((s) => s.mode === mode);
   return (

@@ -1,5 +1,8 @@
 import { btn, named, offset, STAGE, type Original } from "../season/original";
+import { clipToStage } from "./bml-kit";
 import { LOBBY_TABS } from "./lobby-list-layout";
+import { mainMenuBackdrop } from "./main-menu-view";
+import { blurredLobbyBackdrop, lobbyHomeBackdrop } from "./lobby-home-backdrop";
 
 export const categories = {
   아이템카테고리: "道具赛",
@@ -31,6 +34,13 @@ export function originalCategory(key: string) {
   );
   return { channel, title: special[key] ?? item?.title ?? key, gameplay: item?.gameplay };
 }
+// The release leaves the separate 66px taskbar visible below both lobbies.
+// Clip the actual hit surface as well as the artwork, at any display scale.
+const lobbyStage = { ...STAGE, height: 834 };
+export function showLobbyTaskbar(u: Original, enabled: boolean) {
+  if (enabled) clipToStage(u.c.element, [lobbyStage]);
+  else u.c.element.style.clipPath = "";
+}
 export function drawCategories(
   u: Original,
   category: Category,
@@ -41,6 +51,9 @@ export function drawCategories(
   close: () => void,
   disabled = false,
 ) {
+  const src = lobbyHomeBackdrop() ?? mainMenuBackdrop();
+  const bg = src && blurredLobbyBackdrop(src);
+  if (bg) u.ctx.drawImage(bg, 0, 0, lobbyStage.width, lobbyStage.height);
   const menu = named(u.root("main"), "multiplay_pop");
   u.draw(
     "main",

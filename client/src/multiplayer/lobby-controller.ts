@@ -149,6 +149,7 @@ export class MultiplayerLobbyController {
     services(this).loadRoom); }
   async list(channel: string, page: number, quiet = false,
     gameplay = this.gameplay) {
+    if (this.#tierPanel && quiet) return;
     if (isTier(gameplay)) {
       if (!quiet) await this.openTier(gameplay);
       return;

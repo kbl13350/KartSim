@@ -472,6 +472,22 @@ test("seasonal RP snapshots require the complete matching draw for every player"
   }
 });
 
+test("tier counters refresh at Beijing opening, midnight, reward and season boundaries", async () => {
+  const { tiers, nextTierChange } = await import("./tier-rules");
+  const hour = 3600000;
+  for (const season of tiers.seasons) {
+    const midnight = season.from + (24 - season.dailyHour) * hour;
+    assert.equal(nextTierChange(season, season.from - 1), season.from);
+    assert.equal(nextTierChange(season, season.from), midnight);
+    assert.equal(nextTierChange(season, midnight), season.from + 24 * hour);
+    assert.equal(nextTierChange(season, season.until - 1), season.until);
+    assert.equal(nextTierChange(season, season.until), season.reward.from);
+    assert.equal(nextTierChange(season, season.reward.from), season.reward.until);
+    assert.equal(nextTierChange(season, season.reward.until), season.period.until);
+    assert.equal(nextTierChange(season, season.period.until), undefined);
+  }
+});
+
 test("tier identity binds a season, eight racers, a matching map and a channel", async () => {
   const { tiers, tierChannel, tierOpen, tierLabel, tierMapLevel, tierGrade, isTier } = await import("./tier-rules");
   const { SX } = await import("../generated/formats.js");
