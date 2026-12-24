@@ -1,11 +1,13 @@
 import { activeBrowserSession } from "../account/account-runtime";
-import { beginStory, fetchStory, finishStory, multiplayerGoal, storyError, type StorySnapshot } from "../story/story-api";
+import { beginStory, fetchStory, finishStory, storyError, type StorySnapshot } from "../story/story-api";
 import { findTrackChoice } from "../resources/track-duplicates";
 import { gameLocale, tr } from "../i18n/locale";
 import { ensureFeatureResources } from "../ui/resource-panel";
 import { ksvCompression } from "../codecs/ksv-compression";
 import { decodeKsvFile } from "../game/ghost/ksv-codec";
 import { U1 } from "../generated/library.js";
+import { b4 } from "../generated/formats.js";
+import panels from "../story/story-panels.json";
 import { playableStoryMission, storyScenePages, type StoryChapter,
   type StoryMission, type StoryStep } from "../story/story-data";
 import { KnockoutRace } from "../story/story-knockout";
@@ -20,11 +22,11 @@ import { STORY_ROOT, StoryResources, type StoryLibrary } from "../story/story-re
 import { storyChapterCardPaths } from "../story/story-card-art";
 import type { StoryMenuChapter } from "../ui/main-menu-view";
 import { decodeStoryTexture, openStoryMap, openStoryMessage, openStoryReady,
-  openStoryScene, type StoryMapWindow } from "../ui/story-windows";
+  openStoryScene, type StoryMapWindow, type StoryRiderPreview } from "../ui/story-windows";
 import { loadStoryTrackCard, type StoryTrackCardLibrary } from "../ui/story-track-card";
 import { ghostEquipmentFromKsv } from "./ghost-equipment";
 import type { ReadySelection } from "./ready-flow";
-import { openReadyHome, type ReadyHomeController } from "./ready-home";
+import { closeReadyHomeWhenCovered, openReadyHome, type ReadyHomeController } from "./ready-home";
 import type { ReadyOptions } from "../ui/ready-options";
 
 /**
@@ -254,6 +256,40 @@ async function trackTitle(library: StoryReadyLibrary, track: string): Promise<st
   }
 }
 
+interface StoryPanel {
+  reward: string;
+  goal?: number;
+  category?: number;
+  itemId?: number;
+  currency?: string;
+  emblem?: number;
+}
+const storyPanels: Readonly<Record<string, StoryPanel>> = panels;
+
+function fixedEquipment(catalog: StoryCatalog, mission: StoryMission) {
+  const kart = mission.fixedKartId === undefined ? undefined
+    : catalog.karts.find(entry => entry.itemId === mission.fixedKartId);
+  const character = mission.fixedCharId === undefined ? undefined
+    : catalog.characters.find(entry => entry.itemId === mission.fixedCharId);
+  return { kart, character };
+}
+
+async function loadStoryPreview(controller: ReadyStoryController, library: StoryReadyLibrary,
+  mission: StoryMission, started: number): Promise<StoryRiderPreview | undefined> {
+  const selection = controller.host.getSelection();
+  if (!selection || stale(controller, started)) return;
+  const [environment, catalog, { ny }] = await Promise.all([controller.acquireReadyToonEnvironment(library as never),
+    library.timeAttackGarageCatalog(), import("../generated/ui.js")]);
+  const fixed = fixedEquipment(catalog, mission);
+  const kart = fixed.kart ?? (selection.vehicleItemId !== undefined && selection.vehiclePath
+    ? b4(catalog.karts, selection.vehicleItemId, selection.vehiclePath, selection.vehicleSystemKey) : undefined);
+  const character = fixed.character ?? catalog.characters.find(entry => entry.itemId === selection.characterItemId &&
+    entry.path.toLowerCase() === selection.characterPath?.toLowerCase());
+  if (!environment || !kart || !character || stale(controller, started)) return;
+  return (ny as unknown as { load(...args: unknown[]): Promise<StoryRiderPreview> })
+    .load(library, kart, character, environment, controller.host.toonStageBinding, controller.host.getProfile());
+}
+
 async function openStoryStep(controller: ReadyStoryController, chapter: StoryChapter,
   step: StoryStep): Promise<void> {
   const story = resources(controller);
@@ -263,18 +299,16 @@ async function openStoryStep(controller: ReadyStoryController, chapter: StoryCha
   try {
     const info = controller.storySnapshot?.steps[step.id];
     const progress = controller.storySnapshot?.progress ?? loadStoryProgress();
-    if (step.mode === "multi") {
-      const amount = controller.storySnapshot?.progress.goals?.[chapter.id+"."+step.id] ?? 0;
-      const goal = info ? multiplayerGoal(info, amount) : step.howToClear;
-      showStoryMessage(controller, [goal, info?.reward && "首次奖励  "+info.reward,
-        isStepCleared(progress,chapter.name,step.id) ? "已完成" : "请到多人游戏参赛，结算后再打开本章查看进度。"]
-        .filter(Boolean).join("|"));
-      return;
-    }
-    const mission = await story.loadMission(chapter.name, step);
+    const multi = step.mode === "multi";
+    const key = `${chapter.id}.${step.id}`;
+    const panel = storyPanels[key];
+    const target = info?.goal ?? panel?.goal;
+    const amount = controller.storySnapshot?.progress.goals?.[key] ?? 0;
+    const mission: StoryMission = multi
+      ? { kind: "Multi", track: "", speed: 7, laps: 0, timeLimitMs: 0 }
+      : await story.loadMission(chapter.name, step);
     const library = story.library as StoryReadyLibrary;
-    const tracks = await library.timeAttackTrackCatalog();
-    const track = findTrackChoice(tracks, mission.track);
+    const track = multi ? undefined : findTrackChoice(await library.timeAttackTrackCatalog(), mission.track);
     // The release track card, as the time attack Ready view shows it.
     const cardLibrary = library as unknown as StoryTrackCardLibrary;
     const trackCard = track && typeof cardLibrary.trackMetadata === "function"
@@ -284,12 +318,22 @@ async function openStoryStep(controller: ReadyStoryController, chapter: StoryCha
       }) : undefined;
     if (stale(controller, started)) return;
     closeStoryWindow(controller);
+    const xp = activeBrowserSession()?.summary()?.progress.exp;
+    const unavailable = info?.minExp && xp !== undefined && xp < info.minExp
+      ? storyError(new Error("EXP_REQUIRED"))
+      : multi || track ? undefined : tr("赛道 {track} 不在本地资源中", { track: mission.track });
     const window = await openStoryReady({
       library, root: controller.host.root, chapter,
-      step: info?.reward ? {...step, prize:info.reward} : step, mission, trackCard, rewardEmblem: info?.emblem,
-      trackTitle: trackCard?.title ?? await trackTitle(library, mission.track),
+      step: { ...step, prize: info?.reward || panel?.reward || step.prize }, mission, trackCard,
+      rewardEmblem: info?.emblem || panel?.emblem,
+      rewardIcon: panel && !panel.emblem && !info?.emblem ? {
+        category: panel.category ?? 0, itemId: panel.itemId ?? 0, currency: panel.currency,
+      } : undefined,
+      loadPreview: () => loadStoryPreview(controller, library, mission, started),
+      goal: target ? { amount, target } : undefined,
+      trackTitle: multi ? "" : trackCard?.title ?? await trackTitle(library, mission.track),
       cleared: isStepCleared(progress, chapter.name, step.id), previewPrize: !info,
-      unavailable: track ? undefined : tr("赛道 {track} 不在本地资源中", { track: mission.track }),
+      playable: multi || playableStoryMission(mission), unavailable,
       onStart: () => { void playStoryStep(controller, chapter, step, mission); },
       onClose: () => {
         closeStoryWindow(controller);
@@ -303,8 +347,8 @@ async function openStoryStep(controller: ReadyStoryController, chapter: StoryCha
     }
     controller.storyWindow = window;
     // 开始 stays in its release disabled state; say why in the release message box.
-    if (!track) showStoryMessage(controller, tr("赛道 {track} 不在本地资源中。", { track: mission.track }));
-    else if (!playableStoryMission(mission))
+    if (unavailable) showStoryMessage(controller, unavailable);
+    else if (!multi && !playableStoryMission(mission))
       showStoryMessage(controller, tr("这一关的玩法网页版暂未开放，敬请期待。"));
   } catch (error) {
     report(controller, error);
@@ -427,6 +471,17 @@ async function startStoryRace(controller: ReadyStoryController, chapter: StoryCh
   step: StoryStep, mission: StoryMission, started: number): Promise<void> {
   const story = resources(controller);
   if (!story || stale(controller, started)) return;
+  if (step.mode === "multi") {
+    closeStory(controller);
+    try {
+      const opening = controller.openMultiplayer("speedIndiCombine", "ordinary");
+      closeReadyHomeWhenCovered(controller);
+      await opening;
+    } catch (error) {
+      if (!stale(controller, started)) report(controller, error);
+    }
+    return;
+  }
   if (!playableStoryMission(mission)) return;
   try {
     const library = story.library as StoryReadyLibrary;
@@ -438,10 +493,7 @@ async function startStoryRace(controller: ReadyStoryController, chapter: StoryCh
       library.timeAttackTrackCatalog()]);
     const track = findTrackChoice(tracks, mission.track);
     if (!track) throw new Error(tr("赛道 {track} 不在本地资源中", { track: mission.track }));
-    const kart = mission.fixedKartId === undefined ? undefined
-      : catalog.karts.find(entry => entry.itemId === mission.fixedKartId);
-    const character = mission.fixedCharId === undefined ? undefined
-      : catalog.characters.find(entry => entry.itemId === mission.fixedCharId);
+    const { kart, character } = fixedEquipment(catalog, mission);
     let ghosts: StoryGhostSource[] = [];
     let rivalTimeMs = 0;
     if (mission.rival) {

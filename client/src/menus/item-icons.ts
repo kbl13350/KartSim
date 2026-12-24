@@ -27,8 +27,8 @@ const CURRENCY_ICONS: Record<string, string> = { lucci: "common_icon_lucci", koi
 // Many event rewards are deliberately absent from the shop catalog.
 // Read the same internal names as the garage, never derive a path from a display name.
 const modelTags = new Map(Object.entries({character:1,color:2,kart:3,plate:4,slotChanger:7,goggle:8,
-  balloon:9,headBand:11,headPhone:12,handGearL:16,uniform:18,decal:20,pet:21,card:23,lottery:24,
-  aura:26,skidMark:27,roomCard:28,lucciItem:29,ridColor:31,rpLucciBonus:32,material:34,tune:38,
+  balloon:9,headBand:11,headPhone:12,upgradeKit:14,handGearL:16,uniform:18,bonusCard:19,decal:20,pet:21,card:23,lottery:24,
+  aura:26,skidMark:27,roomCard:28,lucciItem:29,specialKit:30,ridColor:31,rpLucciBonus:32,material:34,tune:38,
   enchantProtect:49,flyingPet:52,enchantProtect2:53,money:56,goItemSkinCard:58,partsPiece:67,dye:70,
   slotBg:71,partsEngine12:72,partsHandle12:73,partsWheel12:74,partsBooster12:75,partsBoosterEffect12:78,ethisItem:79}));
 const models = new WeakMap<object,Promise<Map<string,string>>>();
@@ -89,10 +89,10 @@ export class ItemIcons {
   }
 
   private requestPicture(key: string, item: RewardLike): undefined {
-    if (this.requested.has(key) || this.disposed || !this.session) return undefined;
+    if (this.requested.has(key) || this.disposed) return undefined;
     this.requested.add(key);
     void itemModelNames(this.library).then(async items => {
-      const internalId = items.get(key) ?? (await this.catalogItems()).get(key);
+      const internalId = items.get(key) ?? (this.session && (await this.catalogItems()).get(key));
       if (!internalId || this.disposed) return;
       try { this.pictures ??= createItemPictures(this.library); } catch { return; }
       const canvas = await this.pictures.picture(item.category, item.itemId, internalId, this.abort.signal);

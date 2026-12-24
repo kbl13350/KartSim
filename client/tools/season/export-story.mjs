@@ -1,4 +1,5 @@
 // node --import tsx tools/season/export-story.mjs [--check]
+import fs from "node:fs";
 import { fields, rows, source, write } from "./source.mjs";
 import { StoryResources } from "../../src/story/story-resources.ts";
 import { playableStoryMission } from "../../src/story/story-data.ts";
@@ -113,3 +114,29 @@ console.log(
   steps.filter((s) => s.goal).length,
 );
 write("story", { chapters: result, rewards });
+
+// Keep offline previews and the server's first-clear ledger on the same table.
+// Several chapters put the prizes in scenarioReward, outside scenarioSteps.
+const panels = {};
+for (const chapter of result) {
+  for (const step of chapter.steps) {
+    const item = rewards[step.stock]?.items[0];
+    const { emblem, goal, reward } = step;
+    if (!reward || [item, emblem, step.lucci, step.exp].filter(Boolean).length !== 1)
+      throw Error("Invalid story panel " + chapter.name + "/" + step.id);
+    panels[`${chapter.id}.${step.id}`] = {
+      reward,
+      ...(goal ? { goal } : {}),
+      ...(item
+        ? { category: item.category, itemId: item.itemId }
+        : emblem
+          ? { emblem }
+          : { currency: step.exp ? "rp" : "lucci" }),
+    };
+  }
+}
+const file = new URL("../../src/story/story-panels.json", import.meta.url);
+const data = "{\n" + Object.entries(panels).map(([k, v]) => `  "${k}": ${JSON.stringify(v)}`).join(",\n") + "\n}\n";
+if (process.argv.includes("--check")) {
+  if (fs.readFileSync(file, "utf8") !== data) throw Error("Out of date story panels");
+} else fs.writeFileSync(file, data);

@@ -50,6 +50,17 @@ test("对手录像从录制时的起跑槽位出发，玩家让到空槽位", ()
   }
 });
 
+test("多人关卡沿用原始场次和公里数格式，通关显示完整目标", () => {
+  assert.equal(storyMissionImage(mission("Multi")), "mq_멀티@zz");
+  const distance = { amount: 27653, target: 50000 };
+  assert.equal(storyMissionText("行驶 50Km %.2fkm / %.2fkm", false, distance),
+    "行驶 50Km 27.65km / 50.00km");
+  assert.equal(storyMissionText("目标 %.1fKm/50Km", true, distance), "目标 50.0Km/50Km");
+  assert.equal(storyMissionText("目标 %d/%d", false, { amount: 4, target: 20 }), "目标 4/20");
+  assert.equal(storyMissionText("多人游戏 %d回/10回", false, { amount: 12, target: 10 }),
+    "多人游戏 10回/10回");
+});
+
 test("任务文字与概要", () => {
   assert.equal(storyMissionText("赛道完成 %d回/%d回", false), "赛道完成 0回/1回");
   assert.equal(storyMissionText("对决胜利 %d回/%d回", true), "对决胜利 1回/1回");

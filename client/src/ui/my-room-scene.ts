@@ -1,3 +1,4 @@
+import { characterArchive } from "../resources/character-archive";
 import { isRoomContainer } from "./my-room-catalog";
 import { tr } from "../i18n/locale";
 import {
@@ -264,14 +265,7 @@ export async function loadWalkingAvatar(library: MyRoomSceneLibrary,
   motionNames: { idle: string; walk: string } = { idle: "f10", walk: "f11" }): Promise<WalkingAvatar> {
   const source = library.get(subject.character.path) as CharacterFile | undefined;
   if (!source?.containerId) throw new Error("当前人物缺少独立模型容器。");
-  const files = (library.files as readonly CharacterFile[]).filter(file =>
-    file.containerId === source.containerId);
-  const localName = (file: CharacterFile): string => {
-    const path = (file.canonicalPath ?? file.virtualPath).replaceAll("\\", "/");
-    const costume = path.toLowerCase().lastIndexOf("/costume/");
-    return costume >= 0 ? path.slice(costume + 1) : path.slice(path.lastIndexOf("/") + 1);
-  };
-  const byName = new Map(files.map(file => [localName(file).toLowerCase(), file]));
+  const byName = await characterArchive(library.files as readonly CharacterFile[], source);
   const identity = await pk(library, subject.character.internalId,
     subject.character.uniform ?? "1", subject.character.path);
   const costume = CR([...byName.keys()], identity);

@@ -98,5 +98,12 @@ export function applySeasonModes(file, text) {
     patch(': isItemRaceRoom(e) // item-mode(lobby)', ': isFlag(e.gameplay) ? allArenaChoices(g)\n          : isItemRaceRoom(e) // item-mode(lobby)');
     patch('const Q = e.mode === "team" || t.roadblock', 'const Q = isDuo(e.gameplay) ? duoColors : e.mode === "team" || t.roadblock');
   }
+  if (file === "ui.js") {
+    text = 'import { characterArchive } from "../resources/character-archive.ts";\n' + text;
+    patch(
+      "  const h = n.files.filter((L) => L.containerId === u.containerId),\n    d = (L) => {\n      const k = (L.canonicalPath ?? L.virtualPath).replaceAll(\"\\\\\", \"/\"),\n        D = k.toLowerCase().lastIndexOf(\"/costume/\");\n      return D >= 0 ? k.slice(D + 1) : k.slice(k.lastIndexOf(\"/\") + 1);\n    },\n    f = new Map(h.map((L) => [d(L).toLowerCase(), L])),\n",
+      "  const f = await characterArchive(n.files, u),\n",
+    );
+  }
   return text;
 }

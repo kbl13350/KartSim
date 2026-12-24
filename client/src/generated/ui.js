@@ -1,3 +1,4 @@
+import { characterArchive } from "../resources/character-archive.ts";
 import { resourceText } from "../i18n/locale.ts";
 import { trackDisplayTitle } from "../resources/track-names.ts";
 import { translateItemName } from "../i18n/item-names.ts";
@@ -1298,13 +1299,7 @@ function iF(n) {
 async function Ho(n, e, t, i, r, s = !1, o = 0, a, c = !1, l = !1) {
   const u = n.get(e.path);
   if (!u?.containerId) throw new Error(`${e.path} 缺少人物容器身份。`);
-  const h = n.files.filter((L) => L.containerId === u.containerId),
-    d = (L) => {
-      const k = (L.canonicalPath ?? L.virtualPath).replaceAll("\\", "/"),
-        D = k.toLowerCase().lastIndexOf("/costume/");
-      return D >= 0 ? k.slice(D + 1) : k.slice(k.lastIndexOf("/") + 1);
-    },
-    f = new Map(h.map((L) => [d(L).toLowerCase(), L])),
+  const f = await characterArchive(n.files, u),
     p = await pk(n, e.internalId, e.uniform ?? "1", e.path),
     v = CR([...f.keys()], p),
     w = (L) => {
