@@ -55,6 +55,8 @@ async function observeLifecycle(rewritten: boolean, variant: Variant) {
   };
   notice.view = {
     element: { dataset: {} },
+    wrapLabel(text) { return { lines: [text], lineHeight: 16 }; },
+    paintLabelLines() {},
     show() { events.push(["show"]);
       if (variant === "view-error") throw new Error("view failed"); },
     hide() { events.push(["hide"]); },

@@ -1,3 +1,4 @@
+import { translateItemName } from "../i18n/item-names";
 import { tr } from "../i18n/locale";
 import data from "./rp.json";
 
@@ -97,10 +98,10 @@ export function rolledSlots(draw: Draw): Record<number, number> {
   if (draw.items) for (const key of [8, 9, 11, 21]) slots[key] = draw.items[key] ?? 0;
   return slots;
 }
-export function rpSummary(draw: Draw): string {
+export function rpSummary(draw: Draw): string[] {
   const parts = Object.entries(draw.items ?? {}).flatMap(([key, id]) => {
     const item = data.rpItem.pool.find((e) => e.category === Number(key) && e.id === id);
-    return item && ![3, 52].includes(+key) ? [item.title] : [];
+    return item && ![3, 52].includes(+key) ? [translateItemName(item.title)] : [];
   });
-  return parts.join("、");
+  return parts;
 }

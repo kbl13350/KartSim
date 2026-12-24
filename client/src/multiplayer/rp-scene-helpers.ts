@@ -120,21 +120,24 @@ export function decorateRpResultTemplate(root: RoomTemplateNode,
       child.children[0]?.name === "Play1SPanel")) {
     throw new Error(tr("RP 缺少原版开箱/欧非结果资源。"));
   }
-  const label = (name: string, rect: string, text: string,
-    font: string): RoomTemplateNode => ({
-    name: "Label", text: "",
-    attributes: Object.entries({
-      name, leftTopWH: rect, text, textAlign: "center", textColor: "black",
-      textRender: font, multiLine: "true", autoWrap: "true",
-    }).map(([field, value]) => ({ name: field, value })),
-    children: [],
-  });
-  return { ...root, children: [
-    box,
-    clone(dialog, { visible: "false" }, [
-      ...outcomes, main,
-      label("rpKart", "20 267 450 36", kartTitle, "bold20"),
-      label("rpPet", "20 307 450 32", tr("飞宠：{value}", { value: String(petTitle) }), "bold16"),
-    ]),
-  ] };
+  // The release includes a DefaultEdit panel with two columns, its own
+  // separator, and separate name, effect and equipment labels. Preserve it.
+  const fill = (node: RoomTemplateNode): RoomTemplateNode => {
+    const name = attribute(node, "name");
+    if (name === "카트이름") return clone(node, { text: kartTitle });
+    if (name === "기타 아이템") return clone(node, { text: petTitle });
+    if (name === "카트설명") return clone(node, { text: "" });
+    return node.children.length ? clone(node, {}, node.children.map(fill)) : node;
+  };
+  return {
+    ...root,
+    children: [
+      box,
+      clone(
+        dialog,
+        { visible: "false" },
+        dialog.children.map(node => (attribute(node, "name") === "설명" ? fill(node) : node)),
+      ),
+    ],
+  };
 }

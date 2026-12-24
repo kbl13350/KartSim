@@ -12,6 +12,7 @@ const itemMap = JSON.parse(
 ).tracks;
 const channels = rows(rows(await read("content/channel.xml"), "Multiplay")[0], "Channel");
 const data = {};
+const effects = {};
 for (const node of rows(await read("content/bokbulbok/bokbulbok.xml"), "bokbulbokInfo")) {
   const item = a(node).type === "item";
   const channel = item ? "bokbulbokItemNewItemIndi" : "bokbulbokSpeedIndi";
@@ -28,7 +29,9 @@ for (const node of rows(await read("content/bokbulbok/bokbulbok.xml"), "bokbulbo
     const f = a(n),
       category = +f.itemCatId,
       id = +f.itemId;
-    const title = items.get(category + ":" + id)?.name;
+    const entry = items.get(category + ":" + id);
+    const title = entry?.name;
+    if (category === 3) effects[id] = (entry?.effect || entry?.desc || "").trim().replace(/\r?\n/g, "|");
     const found =
       category === 3
         ? garage.karts.some((k) => k.itemId === id)
@@ -65,6 +68,12 @@ for (const node of rows(await read("content/bokbulbok/bokbulbok.xml"), "bokbulbo
   data[key] = { channel, gameType: +gameType, ...dates, pool, sets, tracks };
   console.log(key, pool.length, sets.length, tracks.length);
 }
+// Kart descriptions are UI data only. Keep the multiplayer pool revision independent.
+const effectsFile = root + "client/src/multiplayer/rp-kart-effects.json";
+const descriptions = formatDocument(effects).text;
+if (process.argv.includes("--check")) {
+  if (fs.readFileSync(effectsFile, "utf8") !== descriptions) throw Error("RP effects are out of date");
+} else fs.writeFileSync(effectsFile, descriptions);
 const { text } = formatDocument(data);
 for (const file of ["server-go/internal/shared/competition/rp.json", "client/src/multiplayer/rp.json"]) {
   if (process.argv.includes("--check")) {

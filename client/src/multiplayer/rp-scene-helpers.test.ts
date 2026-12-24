@@ -117,18 +117,32 @@ test("RP camera setup preserves projection flips and matrix update order", () =>
   assert.deepEqual(modern.events.slice(1), old.events);
 });
 
-test("RP result template composition and missing assets match release", () => {
+test("RP preserves the supplied message columns and rejects the same missing animation assets", () => {
   const released = original();
   const box = node("Panel", "boxOpen", [node("Play1SPanel")]);
   const loss = node("Panel", "꽝");
   const win = node("Panel", "당첨", [node("Play1SPanel")]);
   const main = node("Panel", "main");
-  const dialog = node("Panel", "noticeDlg", [loss, win, main], {
+  const detail = node("Panel", "설명", [
+    node("Container","left",[node("Label","카트이름"),node("Label","카트설명",[],{text:"template"})]),
+    node("Panel","section",[],{leftTopWH:"350 0 2 140"}),
+    node("Container","right",[node("Label","기타 아이템")]),
+  ], {frame:"DefaultEdit",windowRect:"0 257 490 400"});
+  const dialog = node("Panel", "noticeDlg", [loss, win, main, detail], {
     frame: "resultFrame",
   });
   const valid = node("Panel", "root", [dialog, box]);
+  const result = decorateRpResultTemplate(valid, "卡丁车", "飞宠", { attribute, clone });
+  const panel = result.children[1]!.children[3]!;
+  assert.deepEqual(panel.attributes,detail.attributes);
+  assert.deepEqual(panel.children[1],detail.children[1]);
+  assert.equal(attribute(panel.children[0]!.children[0]!,"text"),"卡丁车");
+  assert.equal(attribute(panel.children[0]!.children[1]!,"text"),"");
+  assert.equal(attribute(panel.children[2]!.children[0]!,"text"),"飞宠");
+  assert.equal(attribute(detail.children[0]!.children[1]!,"text"),"template");
+  assert.equal(result.children[0],box);
+  assert.deepEqual(result.children[1]!.children.slice(0,3),[loss,win,main]);
   const cases = [
-    valid,
     node("Panel", "root", [box]),
     node("Panel", "root", [dialog]),
     node("Panel", "root", [node("Panel", "noticeDlg",
