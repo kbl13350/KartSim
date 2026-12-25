@@ -1,3 +1,4 @@
+import { drawAtlasUv } from "./atlas-slice";
 import { tr } from "../i18n/locale";
 /** The SelectTrackEx window: track cards, random cards, favorites and input. */
 
@@ -246,7 +247,7 @@ function drawNineSlice(context: CanvasRenderingContext2D,
       y: rectangle.y + rectangle.height - vertical,
       width: horizontal, height: vertical }],
   ];
-  parts.forEach(([source, target]) => drawCroppedImage(context, image, source, target));
+  parts.forEach(([source, target]) => drawAtlasUv(context, image.image, source, target));
 }
 
 function randomCardTitle(group: TrackPickerRandomGroup): string {

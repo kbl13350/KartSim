@@ -1,3 +1,4 @@
+import { drawAtlasUv } from "./atlas-slice";
 import type { ItemIcons, RewardLike } from "../menus/item-icons";
 import { gameLocale, tr } from "../i18n/locale";
 import { translateItemName } from "../i18n/item-names";
@@ -598,9 +599,10 @@ export async function openStoryMap(options: StoryMapOptions): Promise<StoryMapWi
           const originX = rect.x + background.x - offset();
           const originY = rect.y + background.y;
           for (const panel of panels) {
-            const [u0, v0, u1, v1] = panel.uv ?? [0, 0, panel.texture.width, panel.texture.height];
-            context.drawImage(panel.texture.image, u0!, v0!, u1! - u0!, v1! - v0!,
-              originX + panel.rect.x, originY + panel.rect.y, panel.rect.width, panel.rect.height);
+            const uv = panel.uv ?? [0, 0, panel.texture.width, panel.texture.height];
+            drawAtlasUv(context, panel.texture.image, uv, {
+              ...panel.rect, x: originX + panel.rect.x, y: originY + panel.rect.y,
+            });
           }
           context.restore();
         } };

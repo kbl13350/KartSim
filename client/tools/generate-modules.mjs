@@ -2138,6 +2138,22 @@ const iv = createDriftEffectClass(driftEffectDependencies);`,
     replacedFormatTimeAttackRewards.add(declarationName);
     continue;
   }
+  if (["C9", "dM", "ji", "AX"].includes(declarationName)) {
+    assert(node.type === "FunctionDeclaration" && originalSection(node.start) === "formats",
+      `Window frame helper ${declarationName} changed.`);
+    if (declarationName === "C9") {
+      bodies.get("formats").push({ at: node.start,
+        text: "function C9(context, frame, image, rect) { drawWindowFrame(context, frame, image, rect); }" });
+    }
+    continue;
+  }
+  if (declarationName === "m80") {
+    assert(node.type === "FunctionDeclaration" && originalSection(node.start) === "ui",
+      "Garage card painter changed.");
+    bodies.get("ui").push({ at: node.start,
+      text: "function m80(context, sprite, source, rect) { drawAtlasSlice(context, sprite.image, source, rect); }" });
+    continue;
+  }
   if (formatFontLayoutOverrides.has(declarationName)) {
     assert(node.type === "FunctionDeclaration" && originalSection(node.start) === "formats",
       `Font layout declaration ${declarationName} changed.`);
@@ -4763,6 +4779,7 @@ function renderModule(name) {
   }
   lines.push(...itemModeDrivingImports(name)); // item-mode(driving)
   if (name === "formats") {
+    lines.push('import { drawWindowFrame } from "../ui/window-frame.ts";');
     lines.push('import { isTrackPrs, createPrsRuntime, playPrs, setPrsCycleMode, stopPrs, validatePrs, defaultTrackTransform, applyTrackPrs, sampleTrackPrs } from "../resources/track-prs-animation.ts";');
     lines.push('import { admitMovingObstacle, transformObstaclePoint } from "../resources/moving-obstacle.ts";');
     lines.push('import { extractTrackRoute, itemGameOnly, readTrackSettings, soloTrackMode, trackRuntimeIssues } from "../resources/track-model-admission.ts";');
@@ -5015,6 +5032,7 @@ function renderModule(name) {
     lines.push('import { accumulateVehicleTeamGauge, consumeVehicleTeamGaugeCharge, enqueueVehicleTeamGaugeTarget, updateVehicleTeamGauge, consumeVehicleTeamGaugeFullAnimation, teamGaugeSettledAtMs, convertVehicleTeamBoosterSlots, expireVehicleTeamSlotWindow, vehicleSpeedSlotDisabled, teamSlotWindowStartMs } from "../driving/team-gauge.ts";');
   }
   if (name === "ui") {
+    lines.push('import { drawAtlasSlice } from "../ui/atlas-slice.ts";');
     lines.push('import { createTrackPickerWindowClass } from "../ui/track-picker-window.ts";');
     lines.push('import { loadTrackPickerWindowAssets, loadTrackCard } from "../ui/track-picker-window-assets.ts";');
     lines.push('import { createSettingsWindowClass } from "../ui/settings-window.ts";');

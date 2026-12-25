@@ -1,3 +1,4 @@
+import { drawAtlasSlice, drawAtlasUv } from "./atlas-slice";
 import { itemDisplayName } from "../i18n/item-names";
 import { tr } from "../i18n/locale";
 import { CanvasHitController, type CanvasHitRegion } from "./canvas-hit-controller";
@@ -431,11 +432,7 @@ class DictionaryWindow implements MyRoomDictionaryWindow {
     } else if (node.name === "CharPanel") {
       if (image) this.drawPercent(name, image, rect);
     } else if (image) {
-      const uv = attribute(node, "uvRect")?.split(/\s+/).map(Number);
-      if (uv?.length === 4)
-        this.context.drawImage(image, uv[0]!, uv[1]!, uv[2]! - uv[0]!, uv[3]! - uv[1]!,
-          rect.x, rect.y, rect.width, rect.height);
-      else this.context.drawImage(image, rect.x, rect.y, rect.width, rect.height);
+      this.drawUv(node, image, rect);
     }
     const label = this.label(node, name);
     if (label) this.drawLabel(node, label, this.labelRect(node, rect));
@@ -548,9 +545,7 @@ class DictionaryWindow implements MyRoomDictionaryWindow {
 
   private drawUv(node: MyRoomHudNode, sprite: HTMLCanvasElement, rect: Rect): void {
     const uv = attribute(node, "uvRect")?.split(/\s+/).map(Number);
-    if (uv?.length === 4)
-      this.context.drawImage(sprite, uv[0]!, uv[1]!, uv[2]! - uv[0]!, uv[3]! - uv[1]!,
-        rect.x, rect.y, rect.width, rect.height);
+    if (uv?.length === 4) drawAtlasUv(this.context, sprite, uv, rect);
     else this.context.drawImage(sprite, rect.x, rect.y, rect.width, rect.height);
   }
 
@@ -597,7 +592,9 @@ class DictionaryWindow implements MyRoomDictionaryWindow {
       const rows: Array<[number, number, number, number]> = [
         [62, 6, rect.y, 6], [68, 36, rect.y + 6, rect.height - 12], [104, 6, rect.y + rect.height - 6, 6]];
       for (const [sx, sw, dx, dw] of columns)
-        for (const [sy, sh, dy, dh] of rows) context.drawImage(sprite, sx, sy, sw, sh, dx, dy, dw, dh);
+        for (const [sy, sh, dy, dh] of rows)
+          drawAtlasSlice(context, sprite, { x: sx, y: sy, width: sw, height: sh },
+            { x: dx, y: dy, width: dw, height: dh });
     } else {
       context.fillStyle = "rgb(0, 119, 255)";
       context.fillRect(rect.x, rect.y, rect.width, rect.height);

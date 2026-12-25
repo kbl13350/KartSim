@@ -9,6 +9,7 @@ import { rhoAdler32 } from "../codecs/common.ts";
 import { BRAWL_GAME_TYPE, BRAWL_LABEL } from "../multiplayer/lobby-brawl-mode.ts"; // brawl(lobby)
 import { itemChannelMismatch, itemRoomLabel } from "../multiplayer/lobby-item-mode.ts"; // item-mode(lobby)
 
+import { drawWindowFrame } from "../ui/window-frame.ts";
 import { isTrackPrs, createPrsRuntime, playPrs, setPrsCycleMode, stopPrs, validatePrs, defaultTrackTransform, applyTrackPrs, sampleTrackPrs } from "../resources/track-prs-animation.ts";
 import { admitMovingObstacle, transformObstaclePoint } from "../resources/moving-obstacle.ts";
 import { extractTrackRoute, itemGameOnly, readTrackSettings, soloTrackMode, trackRuntimeIssues } from "../resources/track-model-admission.ts";
@@ -4357,89 +4358,7 @@ function E9(n, e) {
   };
 }
 
-function C9(n, e, t, i) {
-  const r = E9(e, i);
-  (dM(
-    n,
-    t,
-    e.caption,
-    { ...i, height: e.caption.height },
-    e.captionLeftMargin,
-    e.captionRightMargin,
-  ),
-    ji(n, t, e.left, { x: i.x, y: r.y, width: e.left.width, height: r.height }),
-    ji(n, t, e.right, {
-      x: r.x + r.width,
-      y: r.y,
-      width: e.right.width,
-      height: r.height,
-    }),
-    dM(
-      n,
-      t,
-      e.bottom,
-      { x: i.x, y: r.y + r.height, width: i.width, height: e.bottom.height },
-      e.bottomLeftMargin,
-      e.bottomRightMargin,
-    ),
-    e.clientType !== "none" && ji(n, t, e.client, r, !0));
-}
-
-function dM(n, e, t, i, r, s) {
-  (ji(
-    n,
-    e,
-    { ...t, x: t.x + r, width: t.width - r - s },
-    { ...i, x: i.x + r, width: i.width - r - s },
-  ),
-    ji(n, e, { ...t, width: r }, { ...i, width: r }),
-    ji(
-      n,
-      e,
-      { ...t, x: t.x + t.width - s, width: s },
-      { ...i, x: i.x + i.width - s, width: s },
-    ));
-}
-
-function ji(n, e, t, i, r = !1) {
-  if (t.width === 0 || t.height === 0) return;
-  const s = AX(n, i),
-    o = () =>
-      n.drawImage(e, t.x, t.y, t.width, t.height, s.x, s.y, s.width, s.height);
-  if ((!r && (t.width !== 1 || t.height !== 1)) || !n.imageSmoothingEnabled) {
-    o();
-    return;
-  }
-  n.imageSmoothingEnabled = !1;
-  try {
-    o();
-  } finally {
-    n.imageSmoothingEnabled = !0;
-  }
-}
-
-function AX(n, e) {
-  if (typeof n.getTransform != "function") return e;
-  const t = n.getTransform();
-  if (
-    t.b !== 0 ||
-    t.c !== 0 ||
-    !Number.isFinite(t.a) ||
-    !Number.isFinite(t.d) ||
-    !Number.isFinite(t.e) ||
-    !Number.isFinite(t.f) ||
-    t.a <= 0 ||
-    t.d <= 0
-  )
-    return e;
-  const i = (l) => (Math.round(l * t.a + t.e) - t.e) / t.a,
-    r = (l) => (Math.round(l * t.d + t.f) - t.f) / t.d,
-    s = i(e.x),
-    o = i(e.x + e.width),
-    a = r(e.y),
-    c = r(e.y + e.height);
-  return { x: s, y: a, width: o - s, height: c - a };
-}
+function C9(context, frame, image, rect) { drawWindowFrame(context, frame, image, rect); }
 
 function Kr(n, e) {
   const [t, i, r, s] = (T(n, e) ?? "0 0 0 0").trim().split(/\s+/).map(Number);

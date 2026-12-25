@@ -6,6 +6,7 @@ import { translateItemName } from "../i18n/item-names.ts";
 // Rebuild with: node tools/generate-modules.mjs
 // Stable minified names are retained for behavioral parity.
 
+import { drawAtlasSlice } from "../ui/atlas-slice.ts";
 import { createTrackPickerWindowClass } from "../ui/track-picker-window.ts";
 import { loadTrackPickerWindowAssets, loadTrackCard, loadSelectableTrackCard, trackPickerImageOwner } from "../ui/track-picker-window-assets.ts";
 import { createSettingsWindowClass } from "../ui/settings-window.ts";
@@ -1715,19 +1716,7 @@ function uf(n, e, t) {
   n.drawImage(e.image, t.x, t.y, t.width, t.height);
 }
 
-function m80(n, e, t, i) {
-  n.drawImage(
-    e.image,
-    t.x,
-    t.y,
-    t.width,
-    t.height,
-    i.x,
-    i.y,
-    i.width,
-    i.height,
-  );
-}
+function m80(context, sprite, source, rect) { drawAtlasSlice(context, sprite.image, source, rect); }
 
 function kn(n, e, t, i, r, s, o = "label") {
   m9(n, e, t, {

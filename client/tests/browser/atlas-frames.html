@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>界面边框裁片回归测试</title>
+<pre id="result">正在读取 frame.bml…</pre>
+<script type="module">
+import { loadLegacyResourceBundle } from "/src/resources/legacy-adapter.ts";
+import { Sw, F9 } from "/src/generated/library.js";
+import { C9, Ft } from "/src/generated/formats.js";
+
+const result = document.querySelector("#result");
+window.addEventListener("unhandledrejection", event => result.textContent = String(event.reason));
+const bundle = await loadLegacyResourceBundle("p3553");
+const library = await Sw.load(bundle.sources, undefined, bundle.archiveIndexes);
+const frames = await F9(library, "gui_/monocoque", "frame");
+const target = document.createElement("canvas");
+const ctx = target.getContext("2d", { willReadFrequently: true });
+const valid = r => r.width > 0 && r.height > 0;
+const failures = [];
+let checked = 0, skipped = 0;
+
+for (const row of frames.children) for (const state of row.children) {
+  const frame = Ft(state);
+  const { caption, left, right, bottom, client, clientType } = frame;
+  const parts = [caption, left, right, bottom];
+  if (clientType !== "none") parts.push(client);
+  if (!parts.some(valid)) { skipped++; continue; }
+
+  // Red outside each declared region detects filtering beyond its UV bounds.
+  // Half-opaque green inside detects both missing and double-painted pixels.
+  const atlas = document.createElement("canvas");
+  atlas.width = Math.max(...parts.map(r => r.x + r.width)) + 1;
+  atlas.height = Math.max(...parts.map(r => r.y + r.height)) + 1;
+  const source = atlas.getContext("2d");
+  source.fillStyle = "red";
+  source.fillRect(0, 0, atlas.width, atlas.height);
+  source.fillStyle = "rgba(0,255,0,0.5)";
+  for (const r of parts.filter(valid)) {
+    source.clearRect(r.x, r.y, r.width, r.height);
+    source.fillRect(r.x, r.y, r.width, r.height);
+  }
+
+  const width = Math.max(103, left.width + right.width + 21,
+    frame.captionLeftMargin + frame.captionRightMargin + 21, frame.bottomLeftMargin + frame.bottomRightMargin + 21);
+  const height = Math.max(43, caption.height + bottom.height + 23);
+  for (const scale of [0.625, 0.875, 1, 1.25, 1.5, 2, 2.76, 3.7]) {
+    const dx = 2.31, dy = 2.45;
+    const x = n => Math.round(dx + n * scale), y = n => Math.round(dy + n * scale);
+    target.width = x(width) + 2;
+    target.height = y(height) + 2;
+    ctx.setTransform(scale, 0, 0, scale, dx, dy);
+    C9(ctx, frame, atlas, { x: 0, y: 0, width, height });
+    const pixels = ctx.getImageData(0, 0, target.width, target.height).data;
+    const inside = clientType !== "none" && valid(client);
+    checked++;
+    check: for (let j = 0; j < target.height; j++) for (let i = 0; i < target.width; i++) {
+      const at = (j * target.width + i) * 4;
+      const painted = i >= x(0) && i < x(width) && j >= y(0) && j < y(height) && (
+        j < y(caption.height) ? valid(caption) : j >= y(height - bottom.height) ? valid(bottom)
+        : i < x(left.width) ? valid(left) : i >= x(width - right.width) ? valid(right) : inside);
+      if (pixels[at] > 1 || Math.abs(pixels[at + 3] - (painted ? 128 : 0)) > 1) {
+        failures.push({ frame: row.name, state: state.name, scale, i, j, rgba: [...pixels.slice(at, at + 4)] });
+        break check;
+      }
+    }
+  }
+}
+result.textContent = JSON.stringify({ checked, skipped, failures }, null, 2);
+if (!checked || failures.length) throw new Error(result.textContent);
+</script>
+</html>

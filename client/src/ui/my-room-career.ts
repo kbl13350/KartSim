@@ -1,3 +1,4 @@
+import { drawAtlasUv } from "./atlas-slice";
 import { tr } from "../i18n/locale";
 import { CanvasHitController, type CanvasHitRegion } from "./canvas-hit-controller";
 import { G1, T, V0, f5, m9, s2, st } from "../generated/formats.js";
@@ -337,9 +338,7 @@ class CareerWindow implements MyRoomCareerWindow {
       const sprite = this.paintedImage(name) ?? image;
       if (sprite) {
         const uv = attribute(node, "uvRect")?.split(/\s+/).map(Number);
-        if (uv?.length === 4)
-          this.context.drawImage(sprite, uv[0]!, uv[1]!, uv[2]! - uv[0]!, uv[3]! - uv[1]!,
-            rect.x, rect.y, rect.width, rect.height);
+        if (uv?.length === 4) drawAtlasUv(this.context, sprite, uv, rect);
         else if (/^SummaryGaugePanel_\d$/.test(name)) this.drawGauge(sprite, rect, name);
         else this.context.drawImage(sprite, rect.x, rect.y, rect.width, rect.height);
       }

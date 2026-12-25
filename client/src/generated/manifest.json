@@ -1854,8 +1854,8 @@
     },
     {
       "file": "formats.js",
-      "bytes": 156107,
-      "sha256": "5a583e1c063d595fb2079f043fb5a9e2e2a537452e0c2bcf95968fed03636aef",
+      "bytes": 154316,
+      "sha256": "f134e6df73a05741f0d497773a63992081f0a68cb4b8068c63b5a0aba9907ada",
       "imports": 71,
       "exports": 185
     },
@@ -1903,8 +1903,8 @@
     },
     {
       "file": "ui.js",
-      "bytes": 80318,
-      "sha256": "696e3865b9816e57c842de9967fd8a0fc06fe1f4858e0cd08f5132adab05edb2",
+      "bytes": 80322,
+      "sha256": "760d0d4e8b1d724ddeff0a8b88a50302d10e550e464332b9daba06552d8df7bf",
       "imports": 120,
       "exports": 34
     },

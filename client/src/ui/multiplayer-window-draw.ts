@@ -1,3 +1,4 @@
+import { drawAtlasUv } from "./atlas-slice";
 import { roomChatInputRect, syncRoomEmotionControl } from "./multiplayer-chat-controls";
 import { tr } from "../i18n/locale";
 import type { WindowFrame, WindowNode, WindowSprite } from "./multiplayer-window-assets";
@@ -35,45 +36,6 @@ export interface WindowNodeState {
   label?: string;
   checked?: boolean;
   expanded?: boolean;
-}
-
-interface FramePiece { x: number; y: number; width: number; height: number }
-interface EdgedFrame extends WindowFrame {
-  caption?: FramePiece; bottom?: FramePiece;
-  captionLeftMargin?: number; captionRightMargin?: number;
-  bottomLeftMargin?: number; bottomRightMargin?: number;
-}
-
-const solidFrames = new WeakMap<WindowFrame, WindowFrame>();
-
-/** The margins of an edge piece, leaving its middle at least 1 px wide. */
-function solidMargins(piece: FramePiece | undefined, left = 0, right = 0): [number, number] {
-  if (!piece || piece.width < 2 || piece.height <= 0 || piece.width - left - right > 0) return [left, right];
-  const kept = Math.min(left, piece.width - 1);
-  return [kept, piece.width - kept - 1];
-}
-
-/**
- * Release frames whose caption or bottom margins take the whole piece
- * (InnerFrame and TitleCapBottomGrey: 9 + 9 of 18 px) leave a 0 px middle,
- * which the frame painter skips, so the dialog's white shows through as a
- * strip. Their middle stretches the 1 px column at the boundary instead.
- * Frames without such a piece are passed on unchanged.
- */
-export function solidFrame(frame: WindowFrame): WindowFrame {
-  const cached = solidFrames.get(frame);
-  if (cached) return cached;
-  const edged = frame as EdgedFrame;
-  const [captionLeftMargin, captionRightMargin] = solidMargins(edged.caption, edged.captionLeftMargin,
-    edged.captionRightMargin);
-  const [bottomLeftMargin, bottomRightMargin] = solidMargins(edged.bottom, edged.bottomLeftMargin,
-    edged.bottomRightMargin);
-  const solid = captionLeftMargin === (edged.captionLeftMargin ?? 0) &&
-    captionRightMargin === (edged.captionRightMargin ?? 0) &&
-    bottomLeftMargin === (edged.bottomLeftMargin ?? 0) && bottomRightMargin === (edged.bottomRightMargin ?? 0)
-    ? frame : { ...edged, captionLeftMargin, captionRightMargin, bottomLeftMargin, bottomRightMargin };
-  solidFrames.set(frame, solid);
-  return solid;
 }
 
 export interface WindowButton {
@@ -191,7 +153,7 @@ export function drawMultiplayerWindowNode(
     const image = host.images.get(frame.texture)!.image;
     if (frameName === "YellowTalkBalloon")
       drawYellowTalkBalloon(host.context, frame, image, rect, dependencies.paintFrame);
-    else dependencies.paintFrame(host.context, solidFrame(frame), image, rect);
+    else dependencies.paintFrame(host.context, frame, image, rect);
   }
 
   const color = attribute(node, "color");
@@ -217,10 +179,8 @@ export function drawMultiplayerWindowNode(
     if (node.name === "ImageButton")
       dependencies.paintImageButton(host.context, sprite, rect);
     else if (attribute(node, "uvRect") !== undefined) {
-      const [left, top, right, bottom] = dependencies.numbers(
-        attribute(node, "uvRect"), 4, "uvRect");
-      host.context.drawImage(sprite.image, left!, top!, right! - left!,
-        bottom! - top!, rect.x, rect.y, rect.width, rect.height);
+      const uv = dependencies.numbers(attribute(node, "uvRect"), 4, "uvRect");
+      drawAtlasUv(host.context, sprite.image, uv, rect);
     } else
       host.context.drawImage(sprite.image, rect.x, rect.y, rect.width, rect.height);
   }

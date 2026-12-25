@@ -1,3 +1,4 @@
+import { drawAtlasUv } from "./atlas-slice";
 import { lobbyIllustrations, loadingArt } from "./season-art";
 import { CanvasHitController, type CanvasHitRegion } from "./canvas-hit-controller";
 import { C9, E9, Ft, G1, T, V0, ct, f5, m9, p2, s2, st } from "../generated/formats.js";
@@ -807,9 +808,7 @@ export class MainMenuView {
     } else if (textures) {
       const texture = textures[0]!;
       const uv = attribute(node, "uvRect")?.split(/\s+/).map(Number);
-      if (uv?.length === 4)
-        this.context.drawImage(texture.image, uv[0]!, uv[1]!, uv[2]! - uv[0]!,
-          uv[3]! - uv[1]!, rect.x, rect.y, rect.width, rect.height);
+      if (uv?.length === 4) drawAtlasUv(this.context, texture.image, uv, rect);
       else this.context.drawImage(texture.image, rect.x, rect.y, rect.width, rect.height);
     }
 

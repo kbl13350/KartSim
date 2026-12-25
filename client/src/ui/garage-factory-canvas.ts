@@ -1,3 +1,4 @@
+import { drawAtlasSlice } from "./atlas-slice";
 import type { FactoryPickerRect } from "./garage-factory-picker";
 
 export interface GarageFactoryFrame {
@@ -102,7 +103,7 @@ export function drawGarageFactoryBackground(
     context.drawImage(illustration, emptyRect.x, emptyRect.y, emptyRect.width, emptyRect.height);
 }
 
-/** Draw one catalog card from the selected or unselected native atlas half. */
+/** Only the unselected image packs the hover and normal states side by side. */
 export function drawGarageFactoryCatalogFrame(
   host: GarageFactoryCanvasHost,
   context: CanvasRenderingContext2D,
@@ -114,10 +115,10 @@ export function drawGarageFactoryCatalogFrame(
   const image = host.assets.images.get(
     selected ? "img_floter_slotBoxSelected" : "img_floter_slotBox");
   if (!image) return;
-  context.drawImage(image,
-    selected || hover ? 0 : layout.cardWidth, 0,
-    layout.cardWidth, layout.cardHeight,
-    layout.rect.x + index % layout.columns * (layout.cardWidth + layout.gapX),
-    layout.rect.y + Math.floor(index / layout.columns) * (layout.cardHeight + layout.gapY),
-    layout.cardWidth, layout.cardHeight);
+  const { cardWidth: width, cardHeight: height } = layout;
+  const x = layout.rect.x + index % layout.columns * (width + layout.gapX);
+  const y = layout.rect.y + Math.floor(index / layout.columns) * (height + layout.gapY);
+  if (selected) context.drawImage(image, 0, 0, width, height, x, y, width, height);
+  else drawAtlasSlice(context, image, { x: hover ? 0 : width, y: 0, width, height },
+    { x, y, width, height });
 }

@@ -1,3 +1,5 @@
+import { drawAtlasSlice } from "./atlas-slice";
+import { drawWindowFrame } from "./window-frame";
 import { tr } from "../i18n/locale";
 import { C8, te } from "../generated/library.js";
 import type { DownloadJob, GroupStatus, ResourceManager } from "../resources/resource-manager";
@@ -59,11 +61,12 @@ export function drawRow(context: CanvasRenderingContext2D, image: Texture, rect:
   const scale = rect.height / image.height;
   const leftWidth = left * scale;
   const rightWidth = right * scale;
-  context.drawImage(image.image, 0, 0, left, image.height, rect.x, rect.y, leftWidth, rect.height);
-  context.drawImage(image.image, left, 0, image.width - left - right, image.height, rect.x + leftWidth, rect.y,
-    Math.max(0, rect.width - leftWidth - rightWidth), rect.height);
-  context.drawImage(image.image, image.width - right, 0, right, image.height, rect.x + rect.width - rightWidth,
-    rect.y, rightWidth, rect.height);
+  drawAtlasSlice(context, image.image, { x: 0, y: 0, width: left, height: image.height },
+    { ...rect, width: leftWidth });
+  drawAtlasSlice(context, image.image, { x: left, y: 0, width: image.width - left - right, height: image.height },
+    { ...rect, x: rect.x + leftWidth, width: rect.width - leftWidth - rightWidth });
+  drawAtlasSlice(context, image.image, { x: image.width - right, y: 0, width: right, height: image.height },
+    { ...rect, x: rect.x + rect.width - rightWidth, width: rightWidth });
 }
 
 export function drawLabel(context: CanvasRenderingContext2D, text: string, x: number, y: number, options: {
@@ -85,32 +88,15 @@ export function drawLabel(context: CanvasRenderingContext2D, text: string, x: nu
 
 /** gui_monocoque frame01: the TitleCapBottomGrey pieces (frame.bml). */
 export const FRAME_TEXTURE = "gui_/monocoque/frame01.png";
-const GREY = { left: [161, 8, 9, 1], right: [170, 8, 9, 1], client: [168, 7, 2, 6], bottomLeft: [161, 11, 9, 8],
-  bottomMiddle: [169, 11, 1, 8], bottomRight: [170, 11, 9, 8] } as const;
+const GREY = {
+  caption: { x: 0, y: 0, width: 0, height: 0 }, captionLeftMargin: 0, captionRightMargin: 0,
+  left: { x: 161, y: 8, width: 9, height: 1 }, right: { x: 170, y: 8, width: 9, height: 1 },
+  client: { x: 168, y: 7, width: 2, height: 6 }, clientType: "fill",
+  bottom: { x: 161, y: 11, width: 18, height: 8 }, bottomLeftMargin: 9, bottomRightMargin: 9,
+};
 
-/**
- * TitleCapBottomGrey drawn whole: the release frame's bottom piece has a
- * zero-width middle (margins 9 + 9 of 18), which the frame renderer skips,
- * leaving a white strip; sampling unsmoothed also keeps the atlas
- * neighbours from bleeding into the edges.
- */
 export function drawGreyPanel(context: CanvasRenderingContext2D, frame: Texture, rect: Rect): void {
-  const piece = (source: readonly number[], x: number, y: number, width: number, height: number) => {
-    if (width > 0 && height > 0) context.drawImage(frame.image, source[0]!, source[1]!, source[2]!, source[3]!,
-      x, y, width, height);
-  };
-  const side = GREY.left[2];
-  const bottom = GREY.bottomLeft[3];
-  const body = rect.height - bottom;
-  context.save();
-  context.imageSmoothingEnabled = false;
-  piece(GREY.client, rect.x + side, rect.y, rect.width - side * 2, body);
-  piece(GREY.left, rect.x, rect.y, side, body);
-  piece(GREY.right, rect.x + rect.width - side, rect.y, side, body);
-  piece(GREY.bottomLeft, rect.x, rect.y + body, side, bottom);
-  piece(GREY.bottomMiddle, rect.x + side, rect.y + body, rect.width - side * 2, bottom);
-  piece(GREY.bottomRight, rect.x + rect.width - side, rect.y + body, side, bottom);
-  context.restore();
+  drawWindowFrame(context, GREY, frame.image, rect);
 }
 
 /** The 任务 gauge (img_questGageBG / On, 비활성 when there is nothing to do) with its text. */

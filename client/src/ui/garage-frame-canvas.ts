@@ -1,3 +1,4 @@
+import { drawAtlasSlice } from "./atlas-slice";
 import type { GaragePreviewRect } from "./garage-transform-preview";
 
 export interface GarageFrameKart {
@@ -111,8 +112,8 @@ export function drawGarageKartCatalogFrame(host: GarageFrameCanvasHost,
   const texture = host.assets.textures.get(selected ? layout.selectedTexture : layout.texture);
   if (!texture) return;
   const sourceX = selected && texture.width >= layout.width * 2 ? layout.width : 0;
-  context.drawImage(texture, sourceX, 0, layout.width, layout.height,
-    rect.x, rect.y, rect.width, rect.height);
+  drawAtlasSlice(context, texture,
+    { x: sourceX, y: 0, width: layout.width, height: layout.height }, rect);
 }
 
 /** Paint the earned XUN or classic level emblem over a kart catalog card. */

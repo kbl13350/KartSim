@@ -1,3 +1,4 @@
+import { drawAtlasUv } from "./atlas-slice";
 import { CanvasHitController, type CanvasHitRegion } from "./canvas-hit-controller";
 import { C9, E9, Ft, G1, T, V0, f3, f5, m9, st, ve } from "../generated/formats.js";
 import { F9, U1 } from "../generated/library.js";
@@ -361,9 +362,7 @@ export class BmlCanvas {
 
   drawImage(image: CanvasImageSource, rect: Rect, node?: BmlNode): void {
     const uv = node ? attribute(node, "uvRect")?.split(/\s+/).map(Number) : undefined;
-    if (uv?.length === 4)
-      this.context.drawImage(image, uv[0]!, uv[1]!, uv[2]! - uv[0]!, uv[3]! - uv[1]!, rect.x, rect.y, rect.width,
-        rect.height);
+    if (uv?.length === 4) drawAtlasUv(this.context, image, uv, rect);
     else this.context.drawImage(image, rect.x, rect.y, rect.width, rect.height);
   }
 

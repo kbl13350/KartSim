@@ -1,4 +1,5 @@
 import { tr } from "../i18n/locale";
+import { drawAtlasSlice } from "./atlas-slice";
 import type { GaragePreviewRect } from "./garage-transform-preview";
 import {
   preparationCards, preparationPreviewCard, selectedPreparationVehicle,
@@ -99,8 +100,8 @@ export function drawGaragePreparation(host: GaragePreparationRenderHost,
     const rect = assets.rects.get(name)!;
     const image = assets.images.get(name === "arrow0"
       ? "tuning_arrow_g" : "tuning_arrow_g_s")!;
-    context.drawImage(image, 0, 0, image.width / 3, image.height,
-      rect.x, rect.y, rect.width, rect.height);
+    drawAtlasSlice(context, image,
+      { x: 0, y: 0, width: image.width / 3, height: image.height }, rect);
   }
   const mark = assets.images.get("tuning_infomark_1");
   for (const name of ["helpMark1", "helpMark2"]) {
