@@ -1,6 +1,7 @@
 import { tr } from "../i18n/locale";
 import { cheatKickMessage, cheatKickOf, type CheatKick } from "./cheat-kick";
 import type { LobbyRoom } from "./lobby-actions";
+import type { LobbyDialogView } from "./lobby-dialogs";
 import { disposeNodeClients, dropNodeClients, enterRaceHost, measureForRoom, roomCameHome,
   type NodeAssignment, type RaceHostLobby } from "./race-host";
 
@@ -28,7 +29,7 @@ export interface LobbyLifecycleHost {
     update(room: LobbyRoom, busy: boolean, connected: boolean): void;
     activateReadyShortcut(): void;
   };
-  dialog?: Disposable & { setBusy(busy: boolean): void };
+  dialog?: LobbyDialogView;
   trackSelect?: Disposable;
   garage?: Disposable;
   loadingView?: Disposable;
@@ -138,7 +139,7 @@ export function renderLobby(host: LobbyLifecycleHost): void {
         !!host.garage || host.modalLoading,
       host.connected);
   }
-  host.dialog?.setBusy(host.busy || (!host.connected && !host.leaveConfirmation));
+  host.dialog?.setBusy?.(host.busy || (!host.connected && !host.leaveConfirmation));
 }
 
 export function lobbyNetworkDiagnostics(host: {

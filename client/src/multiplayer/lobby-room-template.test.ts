@@ -38,6 +38,7 @@ function fixture(roadblock: boolean) {
     })] : []),
   ]);
   const card = node("Panel", "riderCard", [
+    node("ImageButton", "info", [], { autoLoadImage: "btn_userInfo_", leftTopWH: "219 47 22 22" }),
     node("Label", "riderNameLabel"),
     node("Panel", "closed", [], { autoLoadImage: "true" }),
     node("Panel", undefined, [], { texture: "img_slotEmblemBG" }),
@@ -103,15 +104,22 @@ function original(deps: ReturnType<typeof dependencies>): Original {
     ) as Original;
 }
 
-// The developer ribbon was added after v39.11. Validate its geometry and
-// placement separately, then compare every original node in its original order.
+// Check the web-only ribbon and transfer action separately, then compare
+// every original node in its original order.
 function releaseLayout(room: RoomTemplateNode | undefined) {
   assert.ok(room);
   const badges: string[] = [];
+  const transfers: string[] = [];
   const inspect = (parent: RoomTemplateNode): RoomTemplateNode => {
     const owner = parent.attributes.find(a => a.name === "name")?.value;
     return { ...parent, children: parent.children.filter(child => {
       const name = child.attributes.find(a => a.name === "name")?.value;
+      if (name?.endsWith("/transfer")) {
+        assert.equal(name, `${owner}/transfer`);
+        assert.equal(child.attributes.find(a => a.name === "leftTopWH")?.value, "216 77 28 24");
+        transfers.push(name);
+        return false;
+      }
       if (!name?.endsWith("/developerTag")) return true;
       assert.deepEqual(child, node("Panel", `${owner}/developerTag`, [], {
         leftTopWH: "0 0 128 22", align: "hcenter;bottom", adjust: "0 26",
@@ -122,6 +130,7 @@ function releaseLayout(room: RoomTemplateNode | undefined) {
   };
   const layout = inspect(room);
   assert.deepEqual(badges, ["rider0/developerTag", "rider7/developerTag"]);
+  assert.deepEqual(transfers, ["rider0/transfer", "rider7/transfer"]);
   return layout;
 }
 
@@ -134,6 +143,29 @@ test("room template rider slots, filtering and roadblock layout match release", 
       balloon, roadblock, deps)),
     releaseFns.Pl0(root, card, teams, difficulty, balloon, roadblock),
     `roadblock=${roadblock}`);
+  }
+});
+
+test("the three original emblem backgrounds retain their own centred layers per seat", () => {
+  const deps = dependencies();
+  const { root, card } = fixture(false);
+  const layers = ["clubMark", "emblem02", "emblem03"];
+  const slots = layers.map((part, i) => node("Panel", undefined, [
+    node("Panel", part, i ? [] : [node("Panel", "clubFrame", [], { windowSize: "24 24", align: "center" })],
+      { windowRect: "0 0 20 20", align: "center", visible: "false" }),
+  ], { texture: "img_slotEmblemBG", leftTopTex: `10 ${47 + 39 * i}` }));
+  const built = buildLobbyRoomTemplate(root, { ...card, children: slots },
+    [], undefined, undefined, false, deps)!;
+  for (const seat of ["rider0", "rider7"]) {
+    const rider = built.children.find(child => deps.attribute(child, "name") === seat)!;
+    const backgrounds = rider.children.filter(child => deps.attribute(child, "texture") === "img_slotEmblemBG");
+    assert.deepEqual(backgrounds.map(part => deps.attribute(part, "leftTopTex")), ["10 47", "10 86", "10 125"]);
+    assert.deepEqual(backgrounds.map(part => deps.attribute(part.children[0]!, "name")),
+      layers.map(name => `${seat}/${name}`));
+    const frame = backgrounds[0]!.children[0]!.children[0]!;
+    assert.equal(deps.attribute(frame, "name"), `${seat}/clubFrame`);
+    assert.equal(deps.attribute(frame, "windowSize"), "24 24");
+    assert.equal(deps.attribute(frame, "align"), "center");
   }
 });
 
@@ -239,6 +271,8 @@ test("a 50人乱斗 room template holds 50 small seats in place of the cards", (
     ...target.children.flatMap(names)];
   const all = names(built);
   assert.equal(all.filter(name => /^rider\d+$/.test(name)).length, 50);
+  assert.equal(all.filter(name => name.endsWith("/info")).length, 50);
+  assert.equal(all.filter(name => name.endsWith("/transfer")).length, 50);
   assert.ok(all.includes("brawlSeats") && all.includes("rider49/aiHint") &&
     all.includes("rider0/riderNameLabel") && all.includes("rider12/closedHover"));
   const seats = built.children.find(child => deps.attribute(child, "name") === "brawlSeats")!;

@@ -219,9 +219,10 @@ export function parseRiderCard(value: unknown): RiderCard {
   return card;
 }
 
-async function send(session: MenuSession, path: string, method: string, payload?: unknown): Promise<Json> {
-  const body = await session.requestJson(path, payload === undefined ? { method }
-    : { method, body: JSON.stringify(payload) });
+async function send(session: MenuSession, path: string, method: string, payload?: unknown,
+  signal?: AbortSignal): Promise<Json> {
+  const body = await session.requestJson(path, { method, ...(signal && { signal }),
+    ...(payload !== undefined && { body: JSON.stringify(payload) }) });
   const value = record(body, path);
   if (value.account !== undefined) {
     try {
@@ -276,7 +277,7 @@ export class MenusApi {
     };
   }
 
-  async rider(nickname: string): Promise<RiderCard> {
-    return parseRiderCard(await send(this.session, `/api/riders/${encodeURIComponent(nickname)}`, "GET"));
+  async rider(nickname: string, signal?: AbortSignal): Promise<RiderCard> {
+    return parseRiderCard(await send(this.session, `/api/riders/${encodeURIComponent(nickname)}`, "GET", undefined, signal));
   }
 }

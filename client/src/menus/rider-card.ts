@@ -10,7 +10,7 @@ import { openMessengerMessage } from "../ui/messenger-dialogs";
 import type { RiderCard } from "./menus-api";
 
 /**
- * 车手信息 (dialog2_userInfo userInfo@zz) of a rider found with 查找车手:
+ * 车手信息 (dialog2_userInfo userInfo@zz) from 查找车手 or a multiplayer room:
  * level glove, nickname, club mark and representative emblems on the
  * header, the race record where the release shows the rider's 3D preview,
  * the club where it shows the VIP grades, and the 申请好友 / 访问小屋
@@ -27,6 +27,7 @@ export interface RiderCardOptions {
   library: BmlLibrary;
   root: HTMLElement;
   card: RiderCard;
+  signal?: AbortSignal;
   /** 申请好友; resolves when the request was sent (rejects with the service error). */
   requestFriend?(nickname: string): Promise<{ accepted: boolean }>;
   /** 访问小屋. */
@@ -70,7 +71,9 @@ export class RiderCardView {
   }
 
   static async open(options: RiderCardOptions): Promise<RiderCardView> {
+    options.signal?.throwIfAborted();
     const card = new RiderCardView(options);
+    options.signal?.addEventListener("abort", () => card.dispose(), { once: true });
     try {
       await card.build();
     } catch (error) {
@@ -95,6 +98,9 @@ export class RiderCardView {
     let definition = mapTree(resolveStrings(raw, strings), entry => {
       const name = nodeName(entry);
       if (HIDDEN.has(name)) return withAttributes(entry, { visible: "false" });
+      // In a multiplayer room there is no adjacent Visit My Room button.
+      if (name === "addFriend" && !this.options.visitRoom)
+        return withAttributes(entry, { align: "center", leftTopWH: "0 0 144 40" });
       // The VIP grade table: its place shows the rider's club.
       if (name === "userInfo1Right") return { ...entry, children: [] };
       return undefined;
@@ -104,7 +110,8 @@ export class RiderCardView {
     if (this.disposed) return;
     const view = await te.load({
       library, root: this.options.root, definition: prepared, roots: ROOTS, smoothImages: true, modal: true,
-      label: tr("车手信息"), onCancel: () => this.options.onClose(), state: (entry: Node) => this.state(entry),
+      label: tr("车手信息"), onCancel: () => this.options.onClose(), onActivate: this.options.onActivate,
+      state: (entry: Node) => this.state(entry),
     }) as WindowView;
     if (this.disposed) {
       view.dispose();
@@ -112,6 +119,7 @@ export class RiderCardView {
     }
     this.view = view;
     view.show();
+    view.focus("exit");
   }
 
   private async decorate(definition: Node): Promise<Node> {
@@ -120,11 +128,14 @@ export class RiderCardView {
   }
 
   private notice(text: string): void {
+    if (this.disposed) return;
     this.message?.abort();
     const abort = new AbortController();
     this.message = abort;
     void openMessengerMessage(this.options.library as never, this.options.root, tr("车手信息"), text, {}, abort.signal)
-      .catch(() => false);
+      .catch(() => false).then(() => {
+        if (!abort.signal.aborted) this.view?.focus("exit");
+      });
   }
 
   private state(entry: Node): NodeState {

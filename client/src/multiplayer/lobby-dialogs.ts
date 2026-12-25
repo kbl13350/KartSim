@@ -4,6 +4,9 @@ import type { LobbyRoom } from "./lobby-actions";
 
 export interface LobbyDialogView {
   dispose(): void;
+  setBusy?(busy: boolean): void;
+  /** A rider card survives ordinary ready, equipment and team changes. */
+  keepForRoom?(room: LobbyRoom): boolean;
 }
 
 export interface ChangingModal {

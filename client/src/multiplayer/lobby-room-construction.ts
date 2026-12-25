@@ -1,5 +1,9 @@
 import { isDuo, specialMode } from "./rotation-rules";
 import { tr } from "../i18n/locale";
+import { activeBrowserSession } from "../account/account-runtime";
+import { MenusApi } from "../menus/menus-api";
+import { ImageCache, type BmlLibrary } from "../ui/bml-kit";
+import { LobbyRoomEmblems } from "./lobby-room-emblems";
 /** Creates the room view and binds its keyboard shortcuts and live resources. */
 
 interface RoomChat { sequence: number }
@@ -28,6 +32,9 @@ export interface ConstructedLobbyRoom {
   /** The lobby status bar over the room, when the lobby offers one. */
   topBar?: { dispose(): void };
   previews: unknown;
+  emblems?: LobbyRoomEmblems;
+  visible: boolean;
+  animation?: number;
   busy: boolean;
   connected: boolean;
   disposed: boolean;
@@ -124,6 +131,17 @@ export async function loadLobbyRoom<T extends ConstructedLobbyRoom>(
       state: (node: unknown) => (host as T & { state(node: unknown): unknown }).state(node),
       onActivate: actions.onActivate, onHover: actions.onHover,
     });
+    // The compact 50-seat grid has no emblem panels.
+    const session = activeBrowserSession();
+    if (session && mode !== "brawl") {
+      const api = new MenusApi(session);
+      const changed = () => {
+        if (host.visible && host.connected && !host.disposed && host.animation === undefined)
+          host.view.render();
+      };
+      host.emblems = new LobbyRoomEmblems((name, signal) => api.rider(name, signal),
+        new ImageCache(library as BmlLibrary, changed), changed);
+    }
   } catch (error) {
     host.countdown.dispose();
     throw error;

@@ -47,6 +47,14 @@ function developerTag(prefix: string, compact = false): RoomTemplateNode {
   }).map(([name, value]) => ({ name, value })) };
 }
 
+/** The crown and arrow from the room's changeRoomMaster menu item. */
+function transferButton(prefix: string, compact = false): RoomTemplateNode {
+  return { name: "Panel", text: "", children: [], attributes: Object.entries({
+    name: prefix + "transfer", leftTopWH: compact ? "2 26 24 20" : "216 77 28 24",
+    resourceRoot: "stage_/gameReady", texture: "btn_masterChange_1@cn", uvRect: "6 9 43 40",
+  }).map(([name, value]) => ({ name, value })) };
+}
+
 const slotPartNames = new Set([
   "riderNameLabel", "bossTag_me", "bossTag_other", "ready", "changing",
   "closed", "kick", "info", "myRiderTag",
@@ -119,8 +127,16 @@ export function buildLobbyRoomTemplate(
     }
     if (/^rider[0-7]$/.test(name)) {
       const prefix = `${name}/`;
+      // Keep the original centred panels, including clubFrame inside clubMark.
+      const emblemLayer = (layer: RoomTemplateNode): RoomTemplateNode =>
+        clone(layer, { name: prefix + attribute(layer, "name") },
+          layer.children.map(emblemLayer));
       const clonedParts = slotParts.map((part, index) => {
         const partName = attribute(part, "name");
+        if (attribute(part, "texture") === "img_slotEmblemBG") {
+          return clone(part, { name: prefix + `emblemBackground${index}` },
+            part.children.map(emblemLayer));
+        }
         if (partName === "closed") {
           const closedPanel = {
             ...part, name: "Panel",
@@ -129,8 +145,7 @@ export function buildLobbyRoomTemplate(
           return clone(closedPanel, { name: prefix + partName,
             texture: "btn_slotClose_1" });
         }
-        return clone(part, { name: prefix +
-          (partName ?? `emblemBackground${index}`) });
+        return clone(part, { name: prefix + partName });
       });
       const slotBackground = (texture: string, hover = false) => clone(
         riderCard,
@@ -191,7 +206,7 @@ export function buildLobbyRoomTemplate(
         clone(slotBackground("btn_singleSlotCover"), {
           name: prefix + "singleCover" }),
         ...teamCovers, ...roadblockCovers, ...partsAndHover, ...roadblockTags,
-        developerTag(prefix),
+        developerTag(prefix), transferButton(prefix),
         ...(balloon ? [balloon] : []),
       ] };
     }
@@ -230,9 +245,9 @@ export const BRAWL_SEAT_GRID = { columns: 10, rows: 5, width: 100, height: 125,
  * (rider0 at the top left of the 4 × 2 card area, 1004 × 626): each seat
  * `rider<slot>` is a release card scaled to BRAWL_SEAT_GRID — its empty,
  * taken and closed backgrounds, cover, 3D preview, name, host, ready and
- * changing tags, own-rider frame and kick button — plus an "AI" hint for an
- * open seat, which an AI racer takes at the start. Emblems, the info button
- * and talk balloons do not fit and are left out.
+ * changing tags, own-rider frame and player controls — plus an "AI" hint
+ * for an open seat, which an AI racer takes at the start. Emblems and talk
+ * balloons do not fit and are left out.
  */
 function brawlSeats(first: RoomTemplateNode, riderCard: RoomTemplateNode,
   slotParts: RoomTemplateNode[], dependencies: RoomTemplateDependencies): RoomTemplateNode {
@@ -287,7 +302,10 @@ function brawlSeats(first: RoomTemplateNode, riderCard: RoomTemplateNode,
       { name: "text", value: "AI" }, { name: "textRender", value: "outline16" },
       { name: "textColor", value: "255 150 168 196" }, { name: "textAlign", value: "center" },
     ], children: [] });
-    // An ImageButton draws its icon unscaled, centred: bottom right of the preview.
+    // Keep the unscaled icons off the name and the footer ribbon.
+    const info = part("info");
+    if (info) children.push(placed(info, prefix + "info", `${grid.width - 24} 24 24 24`));
+    children.push(transferButton(prefix, true));
     const kick = part("kick");
     if (kick) children.push(placed(kick, prefix + "kick", `${grid.width - 24} ${grid.height - 43} 24 24`));
     return { name: "Container", text: "", attributes: [

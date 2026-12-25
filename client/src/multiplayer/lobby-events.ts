@@ -3,6 +3,7 @@ import { isTier } from "./tier-rules";
 import { tr } from "../i18n/locale";
 import { formatMultiplayerError } from "./errors";
 import type { LobbyControllerHost, LobbyRoom } from "./lobby-actions";
+import type { LobbyDialogView } from "./lobby-dialogs";
 import { roomWaitReason, waitingInRoom } from "./room-state";
 
 export interface LobbyEvent {
@@ -31,7 +32,7 @@ export interface LobbyEventHost extends LobbyControllerHost {
   autoReadyConsumed: boolean;
   roomLoading: boolean;
   generation: number;
-  dialog?: unknown;
+  dialog?: LobbyDialogView;
   leaveConfirmation?: { roomId: string };
   voteDialogId?: string;
   garage?: unknown;
@@ -138,7 +139,7 @@ export function receiveLobbyEvent(host: LobbyEventHost, event: LobbyEvent,
     host.cancelDialog();
   }
   if (!host.roomSettingsRoomId &&
-      ((host.dialog && !host.leaveConfirmation && !host.voteDialogId) ||
+      ((host.dialog && !host.leaveConfirmation && !host.voteDialogId && !host.dialog.keepForRoom?.(current)) ||
         (!host.dialog && !host.garage && !host.garageLoading && !host.trackSelect &&
           !host.modalLoading && !host.voteDialogId))) {
     host.cancelDialog();

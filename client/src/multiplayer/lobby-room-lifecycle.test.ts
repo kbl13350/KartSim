@@ -71,8 +71,8 @@ function makeFixture(rewritten: boolean, options: {
   const room = Object.create(Original.prototype) as Room;
   room.playerId = "self";
   room.room = { phase: "open", hostId: options.host === false ? "other" : "self",
-    members: [{ playerId: "self", ready: options.ready ?? false },
-      { playerId: "other" }] };
+    members: [{ playerId: "self", name: "自己", ready: options.ready ?? false },
+      { playerId: "other", name: "对方" }] };
   room.actions = { canStart() { events.push(["can-start"]);
     return options.canStart ?? true; } };
   room.busy = false;
@@ -170,6 +170,20 @@ test("room show, hide, keyboard and emotion-wheel state match release", () => {
   }
 });
 
+test("room emblems track visible members and release lookups on hide, disconnect and disposal", () => {
+  const { room } = makeFixture(true);
+  const updates: string[][] = [];
+  room.emblems = { update: members => updates.push(members.map(member => member.playerId)) };
+  room.show();
+  room.update({ ...room.room, members: room.room.members.slice(0, 1) }, false, true);
+  room.hide();
+  room.show();
+  room.update(room.room, false, false);
+  room.update(room.room, false, true);
+  room.dispose();
+  assert.deepEqual(updates, [["self", "other"], ["self"], [], ["self"], [], ["self"], []]);
+});
+
 test("ready shortcut resolves host/member state and respects disabled or closed room", () => {
   for (const mode of [{}, { host: false, ready: true, countdown: true },
     { disabled: true }, { disposed: true }]) {
@@ -192,7 +206,7 @@ test("room update handles chat, expiry, previews and disconnection like release"
         room.bubbles.set("gone", { sequence: 0, text: "old", until: 900 });
         const snapshot: LobbyRoomSnapshot = {
           phase: "open", hostId: "self",
-          members: [{ playerId: "self" }, { playerId: "other" }],
+          members: [{ playerId: "self", name: "自己" }, { playerId: "other", name: "对方" }],
           chat: [
             { sequence: 1, playerId: "self", text: "old" },
             { sequence: 2, playerId: "other", text: "hello" },

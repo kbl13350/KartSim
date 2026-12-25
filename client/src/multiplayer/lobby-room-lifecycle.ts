@@ -1,8 +1,9 @@
 import { syncRoomChatTranslations } from "./chat-translation";
+import type { LobbyRoomEmblems } from "./lobby-room-emblems";
+import type { RoomViewPlayer } from "./lobby-room-view";
 /** Visible room lifecycle, member updates, chat bubbles, and keyboard actions. */
 
-interface RoomMember {
-  playerId: unknown;
+interface RoomMember extends RoomViewPlayer {
   ready?: boolean;
 }
 
@@ -49,6 +50,7 @@ export interface LobbyRoomLifecycleHost {
   view: LobbyRoomView;
   disposed: boolean;
   visible: boolean;
+  emblems?: Pick<LobbyRoomEmblems, "update">;
   previews?: {
     update(members: unknown): void;
     play(playerId: unknown, action: unknown): void;
@@ -106,6 +108,7 @@ export function showLobbyRoom(host: LobbyRoomLifecycleHost,
   dependencies: LobbyRoomLifecycleDependencies): void {
   if (host.disposed) return;
   host.visible = true;
+  if (host.connected) host.emblems?.update(host.room.members);
   host.previews?.update(dependencies.previewMembers(host.room, host.roleTeams));
   host.animate();
   host.view.show();
@@ -117,6 +120,7 @@ export function showLobbyRoom(host: LobbyRoomLifecycleHost,
 export function hideLobbyRoom(host: LobbyRoomLifecycleHost,
   dependencies: LobbyRoomLifecycleDependencies): void {
   host.visible = false;
+  host.emblems?.update([]);
   if (host.animation !== undefined) dependencies.cancelFrame(host.animation);
   host.animation = undefined;
   host.closeEmotionWheel();
@@ -194,11 +198,13 @@ export function updateLobbyRoom(host: LobbyRoomLifecycleHost,
     }
   }
   if (!connected) {
+    host.emblems?.update([]);
     host.previews?.dispose();
     host.previews = undefined;
     if (host.animation !== undefined) dependencies.cancelFrame(host.animation);
     host.animation = undefined;
   } else if (host.visible && changed) {
+    host.emblems?.update(room.members);
     host.previews?.update(dependencies.previewMembers(room, host.roleTeams));
   }
   if (host.roomCanAnimate()) {
@@ -219,6 +225,7 @@ export function disposeLobbyRoom(host: LobbyRoomLifecycleHost,
   dependencies: LobbyRoomLifecycleDependencies): void {
   host.disposed = true;
   host.visible = false;
+  host.emblems?.update([]);
   ++host.trackLoad;
   host.trackImage = undefined;
   host.trackReverseStamp = undefined;
