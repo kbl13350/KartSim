@@ -1,0 +1,15 @@
+{
+ "prompt": "a chunky blue mining cart filled with bright blue crystals on four iron wheels, in the art style of KartRider mine theme: playful chunky low-poly shapes, ochre sandstone, timber and blue steel, clean hand-painted textures, game-ready prop, single isolated object, centered, no ground plane, no base, no text, no people",
+ "options": {
+  "model": "P1-20260311",
+  "face_limit": 700,
+  "texture": true,
+  "pbr": false,
+  "auto_size": true,
+  "negative_prompt": "realistic, photorealistic, text, letters, watermark, ground plane, base, scenery, multiple objects, people"
+ },
+ "taskId": "c1985fd7-a51c-4087-bf7b-032bd9adf9d1",
+ "bytes": 698176,
+ "credits": 40,
+ "generatedAt": "2026-10-11T18:53:15.274Z"
+}

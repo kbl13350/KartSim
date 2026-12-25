@@ -1,0 +1,15 @@
+{
+ "prompt": "a sandstone mining workshop with timber beams, a blue corrugated roof and a large open-looking dark garage doorway, in the art style of KartRider mine theme: playful chunky low-poly shapes, ochre sandstone, timber and blue steel, clean hand-painted textures, game-ready prop, single isolated object, centered, no ground plane, no base, no text, no people",
+ "options": {
+  "model": "P1-20260311",
+  "face_limit": 1800,
+  "texture": true,
+  "pbr": false,
+  "auto_size": true,
+  "negative_prompt": "realistic, photorealistic, text, letters, watermark, ground plane, base, scenery, multiple objects, people"
+ },
+ "taskId": "c351d2e2-d14a-45d2-b22e-9688c81e8d05",
+ "bytes": 927764,
+ "credits": 40,
+ "generatedAt": "2026-10-11T18:54:12.511Z"
+}

@@ -1,0 +1,15 @@
+{
+ "prompt": "a pair of rounded teal industrial storage tanks with orange pipes, a short ladder and a gauge, in the art style of KartRider factory theme: playful chunky low-poly shapes, teal steel, orange machinery and cream walls, clean hand-painted textures, game-ready prop, single isolated object, centered, no ground plane, no base, no text, no people",
+ "options": {
+  "model": "P1-20260311",
+  "face_limit": 1400,
+  "texture": true,
+  "pbr": false,
+  "auto_size": true,
+  "negative_prompt": "realistic, photorealistic, text, letters, watermark, ground plane, base, scenery, multiple objects, people"
+ },
+ "taskId": "19d00ea1-73da-4f6d-8862-4529ffbfd5d6",
+ "bytes": 751716,
+ "credits": 40,
+ "generatedAt": "2026-10-11T18:55:18.477Z"
+}

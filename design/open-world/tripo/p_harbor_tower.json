@@ -1,0 +1,15 @@
+{
+ "prompt": "a tropical pirate harbor tavern and lookout tower made of timber, white plaster and red roof tiles, nautical ropes and hanging lanterns, in the art style of the game KartRider (跑跑卡丁车) beach theme: cute cartoon, chunky simplified shapes, bright tropical hand-painted colors, clean flat textures, game-ready prop, single isolated object, centered, no ground plane, no base, no text, no people",
+ "options": {
+  "model": "P1-20260311",
+  "face_limit": 2200,
+  "texture": true,
+  "pbr": false,
+  "auto_size": true,
+  "negative_prompt": "realistic, photorealistic, text, letters, watermark, ground plane, base, scenery, multiple objects, people"
+ },
+ "taskId": "e838c370-a49e-4a7c-aefb-e42859b4fcf9",
+ "bytes": 925668,
+ "credits": 40,
+ "generatedAt": "2026-10-11T18:52:17.018Z"
+}

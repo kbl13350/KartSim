@@ -10,6 +10,8 @@ export const STYLE = {
   desert: "in the art style of the game KartRider (跑跑卡丁车) desert theme: cute cartoon, chunky simplified shapes, warm sand and terracotta hand-painted colors, clean flat textures",
   beach: "in the art style of the game KartRider (跑跑卡丁车) beach theme: cute cartoon, chunky simplified shapes, bright tropical hand-painted colors, clean flat textures",
   city: "in the art style of the game KartRider (跑跑卡丁车) city theme: cute cartoon, chunky simplified low-poly shapes, bright clean colors, flat hand-painted textures",
+  mine: "in the art style of KartRider mine theme: playful chunky low-poly shapes, ochre sandstone, timber and blue steel, clean hand-painted textures",
+  factory: "in the art style of KartRider factory theme: playful chunky low-poly shapes, teal steel, orange machinery and cream walls, clean hand-painted textures",
 };
 export const SUFFIX = "game-ready prop, single isolated object, centered, no ground plane, no base, no text, no people";
 export const NEGATIVE = "realistic, photorealistic, text, letters, watermark, ground plane, base, scenery, multiple objects, people";
@@ -89,6 +91,15 @@ export const ASSETS = [
   { id: "i_tunnel", theme: "ice", what: "a straight hollow ice cave tunnel: a blue ice archway open at both ends, you can see through it, flat floor", size: [50, 24, 14], collider: "none", fit: "stretch", sink: true, faces: 1200 },
   { id: "d_tunnel", theme: "desert", what: "a straight hollow sandstone gate tunnel with hieroglyph carvings: an archway open at both ends, you can see through it, flat floor", size: [40, 22, 14], collider: "none", fit: "stretch", sink: true, faces: 1200 },
   { id: "c_bridge", theme: "city", what: "a short flat cartoon road bridge over a canal with low stone arches and railings, flat deck open at both ends", size: [30, 16, 4], collider: "none", fit: "stretch", sink: true, faces: 1200 },
+  // 山海大陆 v4: unique landmarks for the three expanded themes.
+  { id: "p_pirate_ship", theme: "beach", what: "a charming large wooden pirate galleon with three masts, cream and dark blue sails, a skull emblem, an ornate orange captain cabin and a chunky curved hull, no ocean or water", size: [78, 28, 64], collider: "none", faces: 3500 },
+  { id: "p_harbor_tower", theme: "beach", what: "a tropical pirate harbor tavern and lookout tower made of timber, white plaster and red roof tiles, nautical ropes and hanging lanterns", size: [26, 24, 38], collider: "box", faces: 2200 },
+  { id: "m_headframe", theme: "mine", what: "a large mining headframe with chunky timber supports, a blue steel winch wheel and a yellow hoist cabin, isolated equipment, no terrain", size: [30, 25, 48], collider: "box", faces: 1800 },
+  { id: "m_cart", theme: "mine", what: "a chunky blue mining cart filled with bright blue crystals on four iron wheels", size: [6, 4, 5], collider: "box", faces: 700 },
+  { id: "m_workshop", theme: "mine", what: "a sandstone mining workshop with timber beams, a blue corrugated roof and a large open-looking dark garage doorway", size: [28, 20, 18], collider: "box", faces: 1800 },
+  { id: "q_factory", theme: "factory", what: "a playful large industrial factory hall with a teal sawtooth roof, orange doors, three short striped chimneys and colorful side pipes", size: [55, 36, 32], collider: "box", faces: 2600 },
+  { id: "q_gear", theme: "factory", what: "a monumental upright orange cogwheel sculpture on a small teal machinery support", size: [20, 8, 26], collider: "box", faces: 1400 },
+  { id: "q_tank", theme: "factory", what: "a pair of rounded teal industrial storage tanks with orange pipes, a short ladder and a gauge", size: [18, 14, 22], collider: "box", faces: 1400 },
 ];
 
 export function promptOf(asset) {

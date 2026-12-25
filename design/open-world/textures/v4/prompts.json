@@ -1,0 +1,32 @@
+{
+  "generator": "OpenAI imagegen",
+  "date": "2026-10-12",
+  "purpose": "山海环游大陆 ground and water albedo",
+  "materials": [
+    {
+      "id": "meadow",
+      "prompt": "Generate a single square tileable seamless game environment diffuse/albedo texture. Orthographic straight overhead view filling the entire square edge to edge. Designed to repeat over very large landscapes in a cute colorful low-poly kart racing open-world game. Art style: polished hand-painted stylized game texture, broad soft painterly color patches, fine restrained detail, slightly matte, cohesive KartRider-style palette. Completely seamless on all four sides, evenly lit without directional light, no cast shadows, no perspective, no objects, no horizon, no lettering, no framing, no grid or visible repeating stripes. No photorealism, no height-map, no normal-map. Only the requested ground/water surface. Subject: lush fresh green meadow grass with subtly varied grass tufts, gentle olive and emerald variation, a few tiny clover shapes, no individual long blades",
+      "file": "meadow.png"
+    },
+    {
+      "id": "forest",
+      "prompt": "Generate a single square tileable seamless game environment diffuse/albedo texture. Orthographic straight overhead view filling the entire square edge to edge. Designed to repeat over very large landscapes in a cute colorful low-poly kart racing open-world game. Art style: polished hand-painted stylized game texture, broad soft painterly color patches, fine restrained detail, slightly matte, cohesive KartRider-style palette. Completely seamless on all four sides, evenly lit without directional light, no cast shadows, no perspective, no objects, no horizon, no lettering, no framing, no grid or visible repeating stripes. No photorealism, no height-map, no normal-map. Only the requested ground/water surface. Subject: deep mossy forest floor, fern-green moss and muted olive grass, sparse tiny brown leaf litter, rich soft natural color variation",
+      "file": "forest.png"
+    },
+    {
+      "id": "sand",
+      "prompt": "Generate a single square tileable seamless game environment diffuse/albedo texture. Orthographic straight overhead view filling the entire square edge to edge. Designed to repeat over very large landscapes in a cute colorful low-poly kart racing open-world game. Art style: polished hand-painted stylized game texture, broad soft painterly color patches, fine restrained detail, slightly matte, cohesive KartRider-style palette. Completely seamless on all four sides, evenly lit without directional light, no cast shadows, no perspective, no objects, no horizon, no lettering, no framing, no grid or visible repeating stripes. No photorealism, no height-map, no normal-map. Only the requested ground/water surface. Subject: warm pale golden sand, soft cream and apricot variations, very subtle fine sand ripples and grains, only low-contrast softly painted undulations",
+      "file": "sand.png"
+    },
+    {
+      "id": "snow",
+      "prompt": "Generate a single square tileable seamless game environment diffuse/albedo texture. Orthographic straight overhead view filling the entire square edge to edge. Designed to repeat over very large landscapes in a cute colorful low-poly kart racing open-world game. Art style: polished hand-painted stylized game texture, broad soft painterly color patches, fine restrained detail, slightly matte, cohesive KartRider-style palette. Completely seamless on all four sides, evenly lit without directional light, no cast shadows, no perspective, no objects, no horizon, no lettering, no framing, no grid or visible repeating stripes. No photorealism, no height-map, no normal-map. Only the requested ground/water surface. Subject: clean pale powder snow, soft off-white with very subtle cool blue shallow depressions and sparkling grain, no distinct footprints",
+      "file": "snow.png"
+    },
+    {
+      "id": "ocean",
+      "prompt": "Generate a single square tileable seamless game environment diffuse/albedo texture. Orthographic straight overhead view filling the entire square edge to edge. Designed to repeat over very large landscapes in a cute colorful low-poly kart racing open-world game. Art style: polished hand-painted stylized game texture, broad soft painterly color patches, fine restrained detail, slightly matte, cohesive KartRider-style palette. Completely seamless on all four sides, evenly lit without directional light, no cast shadows, no perspective, no objects, no horizon, no lettering, no framing, no grid or visible repeating stripes. No photorealism, no height-map, no normal-map. Only the requested ground/water surface. Subject: clear rich turquoise ocean water, softly painted flowing aqua and blue-green water patterns with small low-contrast light cyan caustics, no shoreline no white foam strips",
+      "file": "ocean.png"
+    }
+  ]
+}

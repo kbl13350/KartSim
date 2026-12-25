@@ -1,0 +1,15 @@
+{
+ "prompt": "a large mining headframe with chunky timber supports, a blue steel winch wheel and a yellow hoist cabin, isolated equipment, no terrain, in the art style of KartRider mine theme: playful chunky low-poly shapes, ochre sandstone, timber and blue steel, clean hand-painted textures, game-ready prop, single isolated object, centered, no ground plane, no base, no text, no people",
+ "options": {
+  "model": "P1-20260311",
+  "face_limit": 1800,
+  "texture": true,
+  "pbr": false,
+  "auto_size": true,
+  "negative_prompt": "realistic, photorealistic, text, letters, watermark, ground plane, base, scenery, multiple objects, people"
+ },
+ "taskId": "a652a691-09d2-4f99-a092-b02f0d38d037",
+ "bytes": 807176,
+ "credits": 40,
+ "generatedAt": "2026-10-11T18:53:17.687Z"
+}

@@ -1,0 +1,15 @@
+{
+ "prompt": "a monumental upright orange cogwheel sculpture on a small teal machinery support, in the art style of KartRider factory theme: playful chunky low-poly shapes, teal steel, orange machinery and cream walls, clean hand-painted textures, game-ready prop, single isolated object, centered, no ground plane, no base, no text, no people",
+ "options": {
+  "model": "P1-20260311",
+  "face_limit": 1400,
+  "texture": true,
+  "pbr": false,
+  "auto_size": true,
+  "negative_prompt": "realistic, photorealistic, text, letters, watermark, ground plane, base, scenery, multiple objects, people"
+ },
+ "taskId": "0109c9c5-a78e-40c7-9987-77bd63e2ef67",
+ "bytes": 736856,
+ "credits": 40,
+ "generatedAt": "2026-10-11T18:55:16.941Z"
+}
