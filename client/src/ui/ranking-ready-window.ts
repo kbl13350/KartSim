@@ -62,6 +62,16 @@ const FALLBACK_STRINGS: Record<string, string> = {
 };
 const nodeName = (entry: Node): string => entry.attributes.find(item => item.name === "name")?.value ?? "";
 
+/** TrackCard uses left/top/right/bottom bounds, just like BML windowRect. */
+export function rankingTrackCard(entry: Node): Node {
+  return node("Container", { name: "trackCard", windowRect: "fullscreen" }, [
+    node("Panel", { name: "trackPicture", windowRect: attribute(entry, "trackRect") ?? "12 12 360 214" }),
+    node("Label", { name: "trackName", windowRect: attribute(entry, "trackNameRect") ?? "50 185 320 207",
+      textRender: attribute(entry, "trackNameTextRender") ?? "outline16",
+      textColor: attribute(entry, "trackNameTextColor") ?? "white", textAlign: "left|vcenter" }),
+  ]);
+}
+
 export class RankingReadyWindow {
   selectionDialog?: { dispose(): void };
   private view?: WindowView;
@@ -142,14 +152,7 @@ export class RankingReadyWindow {
         if (entry.name === "Label" && attribute(entry, "text") === this.strings.get("myRecord"))
           return withAttributes(entry, { text: "目前记录 / 当前配置" });
       }
-      // The release TrackCard draws the track's picture and name; the renderer has no such element.
-      if (entry.name === "TrackCard") {
-        return node("Container", { name: "trackCard", windowSize: "372 226" }, [
-          node("Panel", { name: "trackPicture", leftTopWH: "12 12 360 214" }),
-          node("Label", { name: "trackName", leftTopWH: "50 185 320 22", textRender: "outline16", textColor: "white",
-            textAlign: "left|vcenter" }),
-        ]);
-      }
+      if (entry.name === "TrackCard") return rankingTrackCard(entry);
       if (entry.name === "CaptionWindow") return withAttributes(entry, { caption: this.options.ai ? "AI 榜" : this.strings.get("timeAttack") });
       return undefined;
     });
