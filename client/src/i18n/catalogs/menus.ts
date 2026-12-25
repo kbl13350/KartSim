@@ -2843,9 +2843,9 @@ export const menuTranslations: Record<string, readonly [string, string]> = {
     "3D lobby",
     "3D 로비"
   ],
-  "原版小屋三维场景，↑↓ 前进后退，←→ 转身，滚轮缩放": [
-    "3D room: ↑↓ to move, ←→ to turn, mouse wheel to zoom",
-    "3D 마이룸: ↑↓ 이동, ←→ 회전, 마우스 휠 확대/축소"
+  "原版小屋三维场景，方向键或 WASD 移动，滚轮缩放": [
+    "3D room, arrow keys or WASD to move, mouse wheel to zoom",
+    "3D 마이룸, 방향키 또는 WASD로 이동, 마우스 휠로 확대/축소"
   ],
   "等待载入原版小屋场景…": [
     "Waiting to load the room…",
@@ -2855,9 +2855,9 @@ export const menuTranslations: Record<string, readonly [string, string]> = {
     "Loading {0}…",
     "{0} 불러오는 중…"
   ],
-  "↑↓ / WS 前进后退 · ←→ / AD 转身 · 滚轮缩放": [
-    "↑↓ / WS to move · ←→ / AD to turn · Wheel to zoom",
-    "↑↓ / WS 이동 · ←→ / AD 회전 · 휠 확대/축소"
+  "方向键 / WASD 移动 · 滚轮缩放": [
+    "Arrow keys / WASD to move · Wheel to zoom",
+    "방향키 / WASD로 이동 · 휠로 확대/축소"
   ],
   "滚轮缩放": [
     "Mouse wheel to zoom",

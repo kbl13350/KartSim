@@ -3,6 +3,7 @@ import { F9 } from "../generated/library.js";
 import { wrapLobbyChatBubble } from "../multiplayer/lobby-room-helpers";
 import { ImageCache, type MyRoomDataLibrary } from "../myroom/myroom-data";
 import type { MyRoomHead } from "./my-room-scene";
+import { drawYellowTalkBalloon } from "./talk-balloon-frame";
 
 /**
  * Name tags and talk balloons over the riders in My Room, on a transparent
@@ -112,7 +113,8 @@ export class MyRoomRiderLabels {
       context.save();
       context.translate(rect.x, rect.y);
       context.scale(scale, scale);
-      C9(context, frame, image, { x: 0, y: 0, width: rect.width / scale, height: rect.height / scale });
+      drawYellowTalkBalloon(context, frame, image,
+        { x: 0, y: 0, width: rect.width / scale, height: rect.height / scale }, C9);
       context.restore();
     } else {
       context.fillStyle = "rgba(255, 246, 200, 0.95)";

@@ -23,7 +23,9 @@
 ## 当前 Web 路径
 
 - `src/ui/my-room-catalog.ts` 读取原版小屋清单，只显示本地存在场景模型的环境。
-- `src/ui/my-room-scene.ts` 解析和渲染同一环境的 `track.1s`、`skydome.1s`，使用原版 `rider00` 和 `parking00` 站位放置当前人物与赛车。当前人物采用普通角色模型，待机和移动分别使用本角色容器的 `f10`、`f11`，缺失时回退到 `character_common.rho`；赛车单独展示在停车位。场景占首页上方的游戏区域、保留底部菜单，支持键盘移动、固定方向的跟随视角、滚轮缩放和主题切换。行走边界依据原版站位点范围；由于可执行文件加壳，原生碰撞和输入状态机尚不能逐分支还原。
+- `src/ui/my-room-scene.ts` 解析和渲染同一环境的 `track.1s`、`skydome.1s`，使用原版 `rider00` 和 `parking00` 站位放置当前人物与赛车。当前人物采用普通角色模型，待机和移动分别使用本角色容器的 `f10`、`f11`，缺失时回退到 `character_common.rho`。赛车单独展示在停车位。场景保留底部菜单，支持滚轮缩放和主题切换。
+- 对照[台服圣诞小屋 00:05–00:20](https://www.youtube.com/watch?v=ZZO_I-_h4WM&t=5s)和[国服墓地小屋 00:07–00:16](https://www.bilibili.com/video/BV1nh411m72y/?p=7&t=7)，人物转身时门、栏杆和车位线的朝向不变。镜头从广场正面随人物平移。网页版把方向键和 WASD 映射到屏幕方向，↑ 走向屋子，↓ 走向镜头，← / → 横走，同时按两轴可等速斜走。人物逐渐转向行走方向，停步后保持朝向。
+- 录像未展示按键，八方向映射和速度依据画面推断。台服录像第 3–7 秒横移约 2.9 个台阶宽，`ice_M03` 门前台阶宽约 4.17 个场景单位，据此取直行速度约每秒 3 个场景单位。网页版用车手和全部车位的范围估算活动区域，再检查地面、场景障碍和停放车辆。原版配置没有提供完整的碰撞和输入状态机。
 - `src/ui/my-room-hud.ts` 读取 `stage_myRoom.rho/mq_window@zz.bml`、`stage_stringBag.bml` 及其贴图，按 1600×900 舞台在场景上绘制原版 monocoque 界面：屋主菜单（`menuGroupOwner`）或访客菜单（`menuGroupVisiter`）、骑手列表 `riderCard0..7`（等级手套、名字，屋主可踢访客；按座位顺序紧凑排列、屋主在前，空座位不留空行）和聊天框（过长的发言按聊天框宽度折行，只显示放得下的最新几行，裁在框内）。屋主菜单的我的物品、成就、道具图鉴、我的徽章、探险队、管理、寻找小屋、随机进入可用（随机进入在原版 BML 里是禁用态，这里开启）；访客菜单的我的物品、查看成就、浏览图鉴、查看徽章、寻找小屋、随机进入可用；道具组合、查看道具、查看信息仍按原版禁用态绘制。
 - 小屋是多人实时的：`src/myroom/myroom-connection.ts` 连接数据服务的 `/api/myroom/ws`，打开小屋时进入自己的小屋，寻找小屋（`dialog2_findRider`，可从好友列表选）或随机进入时换到别人的小屋，上锁的小屋弹出 `dialog2_passwordBox`。同屋的车手在场景里互相看到（`rider00-07` 站位出生、平滑走动），访客的车停在 `parking01-07` 后排；聊天、进出提示（`notifyEnter`/`notifyLeave`）走服务器。拜访时任务栏的“小屋”回到自己的小屋。
 - 场景里每位车手头顶有名字牌，发言时名字牌上方出现聊天气泡（`src/ui/my-room-labels.ts`，场景上的透明画布，按车手身体包围盒顶部投影定位）：气泡用 `stage_myRoom` 的 `mq_window@zz` `talkBalloon0..7` 所用的 `gui_/monocoque` `YellowTalkBalloon` 边框（尖角在左下）与 bold14 黑字，按 Ready 房间的规则最多三行、5 秒后消失；名字牌取 `stage_mqReady` `talkBalloon@zz` 的 `nametag`（bold16、颜色 52 95 128、白色描边）。

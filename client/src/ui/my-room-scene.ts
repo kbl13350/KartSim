@@ -349,39 +349,30 @@ export interface MyRoomSceneAnchors {
 const nativePoint = (position: [number, number, number]): Vector3 =>
   new Vector3(position[0], position[2], -position[1]);
 
-/**
- * 小屋 walking as the original client does it (the user's 2010 我的聊天室
- * recording). The ordinary character model faces local +Z at yaw zero.
- * ←/→ turn the rider in place, two full turns a second, and
- * ↑/↓ walk along its facing; the camera swings in behind a walking rider
- * and stays put while it only turns.
- */
-export const MY_ROOM_TURN_RATE = Math.PI * 4;
-export const MY_ROOM_WALK_SPEED = 1.8;
-/** Seconds the chase camera takes to cover ~63% of the way behind a walking rider. */
-export const MY_ROOM_CAMERA_FOLLOW = 0.6;
-
-const wrapAngle = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
-
-/** One frame of walking: `forward` +1 ↑ / -1 ↓, `turn` +1 ← (the rider's left) / -1 →. */
-export function myRoomWalkStep(yaw: number, input: { forward: number; turn: number }, delta: number):
-  { yaw: number; dx: number; dz: number } {
-  const next = wrapAngle(yaw + input.turn * MY_ROOM_TURN_RATE * delta);
-  const distance = input.forward * MY_ROOM_WALK_SPEED * delta;
-  return { yaw: next, dx: Math.sin(next) * distance, dz: Math.cos(next) * distance };
-}
+/** Estimated from the horizontal walk across ice_M03 in the PC room footage. */
+export const MY_ROOM_WALK_SPEED = 3;
+/** Time to face a cardinal direction from a perpendicular one is about 1/8 s. */
+const MY_ROOM_TURN_RATE = Math.PI * 4;
 
 /**
- * The chase camera's yaw (zero looks along -Z from +Z): it eases behind a
- * walking rider, the shorter way round, and holds while the rider stands.
+ * Room controls are screen-relative. The camera looks along -Z and the
+ * ordinary character faces +Z at yaw zero. Translation starts immediately,
+ * while the rendered rider turns towards the requested direction.
  */
-export function myRoomCameraYaw(cameraYaw: number, riderYaw: number, walking: boolean, delta: number): number {
-  if (!walking || delta <= 0) return cameraYaw;
-  const behind = wrapAngle(riderYaw + Math.PI);
-  return wrapAngle(cameraYaw + wrapAngle(behind - cameraYaw) * (1 - Math.exp(-delta / MY_ROOM_CAMERA_FOLLOW)));
+export function myRoomWalkStep(right: number, up: number, delta: number) {
+  const length = Math.hypot(right, up);
+  if (!length) return undefined;
+  const distance = MY_ROOM_WALK_SPEED * delta / length;
+  return { dx: right * distance, dz: -up * distance, yaw: Math.atan2(right, -up) };
 }
 
-/** Original rider00 and parking00 define a safe plaza for the local character. */
+function turnTowards(yaw: number, target: number, delta: number): number {
+  const angle = Math.atan2(Math.sin(target - yaw), Math.cos(target - yaw));
+  const limit = MY_ROOM_TURN_RATE * delta;
+  return Math.abs(angle) <= limit ? target : yaw + Math.sign(angle) * limit;
+}
+
+/** Keep the walking plaza large enough for all of the original rider and kart spots. */
 export function myRoomSceneAnchors(model: ParsedRoom): MyRoomSceneAnchors {
   if (model.root.kind !== "track") throw new Error("小屋 track.1s 缺少 TrackContainer。");
   const objects = model.root.trackObjects as Array<{
@@ -417,14 +408,15 @@ export function myRoomSceneAnchors(model: ParsedRoom): MyRoomSceneAnchors {
   });
   const hall = riderPoints.reduce((sum, point) => sum.add(point), new Vector3())
     .multiplyScalar(1 / riderPoints.length).setY(rider.y);
-  const xs = [...riderPoints.map(point => point.x), parking.x];
-  const zs = [...riderPoints.map(point => point.z), parking.z];
+  // parking00 is off to one side. Include both rows so the rider can cross the plaza.
+  const plaza = new Box3().setFromPoints(riderPoints).expandByPoint(parking);
+  for (const spot of [...displayParking, ...backRow]) if (spot) plaza.expandByPoint(spot);
   return {
     rider, parking, displayParking, backRow, riders, hall,
-    minX: Math.min(...xs) - 0.8,
-    maxX: Math.max(...xs) + 1.2,
-    minZ: Math.min(...zs) - 1,
-    maxZ: Math.max(...zs) + 1.5,
+    minX: plaza.min.x - 0.8,
+    maxX: plaza.max.x + 1.2,
+    minZ: plaza.min.z - 1,
+    maxZ: plaza.max.z + 1.5,
   };
 }
 
@@ -621,10 +613,9 @@ export interface MyRoomSceneOptions {
   showcase?: MyRoomShowcasePose;
 }
 
-/** Follow camera distance at zoom 1, close behind the walking character. */
-const FOLLOW_DISTANCE = 8;
-/** Nearest the follow camera comes when scenery stands behind the rider. */
-const FOLLOW_NEAREST = 2.2;
+/** At the default zoom, the rider occupies roughly a quarter of the viewport. */
+const FOLLOW_DISTANCE = 7;
+const FOLLOW_HEIGHT = 2;
 const FOLLOW_MIN_ZOOM = 0.7;
 // Zoom 1 is the widest view; going further out shows the edge of smaller rooms.
 const FOLLOW_MAX_ZOOM = 1;
@@ -659,7 +650,7 @@ export class MyRoomSceneView {
   private readonly remotes = new Map<string, RemoteRider>();
   private readonly visitorKarts = new Map<string, VisitorKart>();
   private lastPoseSent = 0;
-  private lastPoseMoving = false;
+  private pendingStop = false;
   /** Reports the local rider's walking (throttled) for the room socket. */
   onLocalMove?: (pose: MyRoomPose) => void;
   /** After each drawn frame: where the riders' heads are (name tags, talk balloons). */
@@ -675,13 +666,10 @@ export class MyRoomSceneView {
   private pitch = Math.PI * 0.15;
   private zoom = 1;
   private readonly cameraTarget = new Vector3();
-  /** The follow camera's yaw (myRoomCameraYaw) and boom length, shortened by scenery behind the rider. */
-  private cameraYaw = 0;
-  private cameraBoom = FOLLOW_DISTANCE;
+  /** The requested heading is also the pose sent to other riders. */
+  private facingYaw = 0;
   private readonly heldKeys = new Set<string>();
   private collider?: Mesh;
-  /** Solid scenery around the room that the follow camera keeps in front of. */
-  private cameraCollider?: Mesh;
   private displays: ParkedDisplay[] = [];
   private displayGeneration = 0;
   private floorCollider?: Mesh;
@@ -699,7 +687,7 @@ export class MyRoomSceneView {
     options: MyRoomSceneOptions = {}) {
     this.showcase = options.showcase;
     this.canvas.setAttribute("aria-label", this.showcase
-      ? tr("大厅三维场景") : tr("原版小屋三维场景，↑↓ 前进后退，←→ 转身，滚轮缩放"));
+      ? tr("大厅三维场景") : tr("原版小屋三维场景，方向键或 WASD 移动，滚轮缩放"));
     this.canvas.tabIndex = this.showcase ? -1 : 0;
     this.canvas.style.width = "100%";
     this.canvas.style.height = "100%";
@@ -776,8 +764,6 @@ export class MyRoomSceneView {
       this.environmentId = environment.id;
       this.environmentKartScale = environment.scaleUpOnKart ?? 1;
       this.zoom = 1;
-      this.avatarNeedsGrounding = Boolean(this.avatar);
-      this.kartNeedsGrounding = Boolean(this.avatar);
       this.placeSubject();
       for (const remote of this.remotes.values()) {
         remote.needsGrounding = true;
@@ -791,8 +777,13 @@ export class MyRoomSceneView {
       previousRoom?.dispose();
       this.disposeCollider();
       previousSky?.dispose();
+      // Build walk collision before the initial view culls parts of the plaza.
+      if (!this.showcase) {
+        this.room.object.updateWorldMatrix(true, true);
+        this.measureGround();
+      }
       this.setStatus(this.avatar
-        ? tr("↑↓ / WS 前进后退 · ←→ / AD 转身 · 滚轮缩放")
+        ? tr("方向键 / WASD 移动 · 滚轮缩放")
         : tr("滚轮缩放"), false);
       this.startTime = performance.now();
       this.resize();
@@ -863,12 +854,10 @@ export class MyRoomSceneView {
       this.playerRoot.add(this.characterGroundRoot);
       this.parkedKartContentRoot.add(avatar.scene);
       this.parkedKartRoot.add(this.parkedKartContentRoot);
-      this.avatarNeedsGrounding = true;
-      this.kartNeedsGrounding = true;
       this.placeSubject();
       previous && Lt(previous);
       disposeWalkingAvatar(previousWalking);
-      this.setStatus(tr("↑↓ / WS 前进后退 · ←→ / AD 转身 · 滚轮缩放"));
+      this.setStatus(tr("方向键 / WASD 移动 · 滚轮缩放"));
       void this.setDisplayKarts(subject.displayKarts ?? []);
       return true;
     } catch (error) {
@@ -1117,12 +1106,14 @@ export class MyRoomSceneView {
   /** Report the local rider's walking: while it moves, and once when it stops. */
   private reportPose(moving: boolean, now: number): void {
     if (!this.onLocalMove) return;
-    if (moving ? now - this.lastPoseSent < POSE_INTERVAL_MS : !this.lastPoseMoving) return;
+    // Even a tap shorter than the broadcast interval changes the final yaw.
+    if (!moving && !this.pendingStop) return;
+    this.pendingStop = moving;
+    if (moving && now - this.lastPoseSent < POSE_INTERVAL_MS) return;
     this.lastPoseSent = now;
-    this.lastPoseMoving = moving;
     const position = this.playerRoot.position;
     this.onLocalMove({ x: position.x, y: position.y, z: position.z,
-      yaw: this.playerRoot.rotation.y, moving });
+      yaw: this.facingYaw, moving });
   }
 
   private clearDisplays(): void {
@@ -1204,42 +1195,21 @@ export class MyRoomSceneView {
 
   private positionCamera(): void {
     if (!this.frame) return;
-    if (this.followingPlayer) this.poseCamera(this.camera, this.cameraTarget, this.cameraBoom, this.cameraYaw);
-    else this.poseCamera(this.camera, this.frame.target, this.frame.distance * this.zoom);
-  }
-
-  /** The camera `distance` from `target` at the scene pitch, `yaw` round from +Z. */
-  private poseCamera(camera: PerspectiveCamera, target: Vector3, distance: number, yaw = 0): void {
-    const across = Math.cos(this.pitch) * distance;
-    camera.position.set(
-      target.x + Math.sin(yaw) * across,
-      target.y + Math.sin(this.pitch) * distance,
-      target.z + Math.cos(yaw) * across,
-    );
-    camera.lookAt(target);
-  }
-
-  /**
-   * Ease the follow camera's boom towards the zoomed distance, pulled in at
-   * once when scenery stands between the rider and the camera.
-   */
-  private updateCameraBoom(delta: number): void {
-    const wanted = FOLLOW_DISTANCE * this.zoom;
-    let room = wanted;
-    const collider = this.cameraCollider;
-    if (collider) {
-      const across = Math.cos(this.pitch);
-      const direction = new Vector3(Math.sin(this.cameraYaw) * across, Math.sin(this.pitch),
-        Math.cos(this.cameraYaw) * across);
-      const ray = this.walkRay;
-      ray.set(this.cameraTarget, direction);
-      ray.far = wanted;
-      const hit = ray.intersectObject(collider, false)[0];
-      ray.far = Infinity;
-      if (hit) room = Math.max(FOLLOW_NEAREST, hit.distance - 0.4);
+    // Always look into the room from +Z. The view translates exactly with
+    // the rider, independent of the direction the model happens to face.
+    const target = this.followingPlayer
+      ? this.cameraTarget.copy(this.playerRoot.position).setY(this.riderGroundY + FOLLOW_HEIGHT * this.zoom)
+      : this.frame.target;
+    const distance = (this.followingPlayer ? FOLLOW_DISTANCE : this.frame.distance) * this.zoom;
+    // Clip foreground branches near the camera without moving it towards the rider.
+    const near = this.followingPlayer ? distance * 0.5 : 0.1;
+    if (this.camera.near !== near) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
     }
-    this.cameraBoom = room < this.cameraBoom ? room
-      : this.cameraBoom + (room - this.cameraBoom) * (1 - Math.exp(-delta / 0.35));
+    this.camera.position.set(target.x, target.y + Math.sin(this.pitch) * distance,
+      target.z + Math.cos(this.pitch) * distance);
+    this.camera.lookAt(target);
   }
 
   private resize(): void {
@@ -1264,7 +1234,7 @@ export class MyRoomSceneView {
     if (this.disposed || !this.renderer || !this.room || !this.sky) return;
     if (this.root.isConnected && this.root.clientWidth && this.root.clientHeight) {
       const elapsed = Math.max(0, Math.trunc(now - this.startTime)) >>> 0;
-      const delta = this.lastFrameTime ? Math.min(0.05, (now - this.lastFrameTime) / 1000) : 0;
+      const delta = this.lastFrameTime ? Math.min(0.1, (now - this.lastFrameTime) / 1000) : 0;
       this.lastFrameTime = now;
       this.updateWalk(delta);
       this.updateRemotes(delta, elapsed);
@@ -1364,10 +1334,12 @@ export class MyRoomSceneView {
 
   private placeSubject(): void {
     if (!this.anchors || !this.avatar) return;
+    this.avatarNeedsGrounding = true;
+    this.kartNeedsGrounding = true;
     const spawn = this.anchors.riders[this.localSlot] ?? this.anchors.rider;
     this.playerRoot.position.copy(spawn).setY(this.anchors.rider.y);
     this.characterGroundRoot.position.y = 0;
-    this.playerRoot.rotation.y = 0;
+    this.facingYaw = this.playerRoot.rotation.y = 0;
     this.parkedKartRoot.position.copy(this.anchors.parking);
     // parking00 has a quarter-turn native basis; its front faces across the plaza.
     this.parkedKartRoot.rotation.y = Math.PI / 2;
@@ -1376,7 +1348,7 @@ export class MyRoomSceneView {
     if (!this.parkedKartRoot.parent) this.scene.add(this.parkedKartRoot);
     this.placeDisplays();
     for (const entry of this.visitorKarts.values()) this.placeVisitorKart(entry);
-    this.lastPoseMoving = true; // report the new spot
+    this.pendingStop = true; // report the new spot
     this.reportPose(false, performance.now());
     if (this.showcase) {
       this.placeShowcase(this.showcase);
@@ -1384,10 +1356,6 @@ export class MyRoomSceneView {
     }
     this.followingPlayer = true;
     this.pitch = Math.PI * 0.045;
-    this.cameraTarget.copy(this.playerRoot.position).add(new Vector3(0, 1.8, 0));
-    // The rider enters facing the camera, which looks across the plaza from +Z.
-    this.cameraYaw = 0;
-    this.cameraBoom = FOLLOW_DISTANCE * this.zoom;
     this.lastFrameTime = 0;
   }
 
@@ -1480,11 +1448,6 @@ export class MyRoomSceneView {
       new Vector3(maxX + 2, this.riderGroundY + 2.5, maxZ + 2));
     this.collider = myRoomCollider(this.room.object, walkArea);
     this.floorCollider = myRoomCollider(this.room.object, walkArea, true);
-    // Everything the follow camera can swing behind, up to its full boom above the plaza.
-    const reach = FOLLOW_DISTANCE * FOLLOW_MAX_ZOOM + 1;
-    this.cameraCollider = myRoomCollider(this.room.object, new Box3(
-      new Vector3(minX - reach, this.riderGroundY + 0.3, minZ - reach),
-      new Vector3(maxX + reach, this.riderGroundY + 1.8 + reach, maxZ + reach)));
     this.avatarNeedsGrounding = Boolean(this.avatar);
     this.kartNeedsGrounding = Boolean(this.avatar);
     for (const remote of this.remotes.values()) remote.needsGrounding = true;
@@ -1496,32 +1459,33 @@ export class MyRoomSceneView {
     if (!this.followingPlayer || !this.anchors || !this.avatar || delta <= 0) return;
     if (document.activeElement !== this.canvas) this.heldKeys.clear();
     const held = (...keys: string[]) => Number(keys.some(key => this.heldKeys.has(key)));
-    const forward = held("w", "arrowup") - held("s", "arrowdown");
-    const turn = held("a", "arrowleft") - held("d", "arrowright");
-    if (forward || turn) {
-      // Turning in place plays the stride too, as in the original.
-      this.walkingAvatar?.motion.submitMotion(4);
-      const step = myRoomWalkStep(this.playerRoot.rotation.y, { forward, turn }, delta);
-      this.playerRoot.rotation.y = step.yaw;
-      if (forward) {
-        const position = this.playerRoot.position;
-        const x = Math.max(this.anchors.minX, Math.min(this.anchors.maxX, position.x + step.dx));
-        const z = Math.max(this.anchors.minZ, Math.min(this.anchors.maxZ, position.z + step.dz));
-        // Slide along whatever blocks a slanted step instead of stopping dead.
-        const next = [[x, z], [x, position.z], [position.x, z]]
-          .find(([nextX, nextZ]) => this.canWalkTo(nextX!, nextZ!));
-        if (next) position.set(next[0]!, this.anchors.rider.y, next[1]!);
+    const step = myRoomWalkStep(held("d", "arrowright") - held("a", "arrowleft"),
+      held("w", "arrowup") - held("s", "arrowdown"), delta);
+    let moved = false;
+    if (step) {
+      // Keep the input facing when sliding along a wall. A change of direction
+      // at a blocked spot must also reach other riders.
+      if (step.yaw !== this.facingYaw) this.pendingStop = true;
+      this.facingYaw = step.yaw;
+      const position = this.playerRoot.position;
+      const x = Math.max(this.anchors.minX, Math.min(this.anchors.maxX, position.x + step.dx));
+      const z = Math.max(this.anchors.minZ, Math.min(this.anchors.maxZ, position.z + step.dz));
+      if (this.canWalkTo(x, z)) {
+        position.set(x, position.y, z);
+        moved = true;
+      } else if (step.dx && step.dz) {
+        if (this.canWalkTo(x, position.z)) {
+          position.x = x;
+          moved = true;
+        } else if (this.canWalkTo(position.x, z)) {
+          position.z = z;
+          moved = true;
+        }
       }
-      this.reportPose(true, performance.now());
-    } else {
-      this.walkingAvatar?.motion.submitMotion(3);
-      this.playerRoot.position.y = this.anchors.rider.y;
-      this.reportPose(false, performance.now());
     }
-    this.cameraYaw = myRoomCameraYaw(this.cameraYaw, this.playerRoot.rotation.y, forward !== 0, delta);
-    const desired = this.playerRoot.position.clone().add(new Vector3(0, 1.8, 0));
-    this.cameraTarget.lerp(desired, Math.min(1, delta * 9));
-    this.updateCameraBoom(delta);
+    this.playerRoot.rotation.y = turnTowards(this.playerRoot.rotation.y, this.facingYaw, delta);
+    this.walkingAvatar?.motion.submitMotion(moved ? 4 : 3);
+    this.reportPose(moved, performance.now());
   }
 
   /** Keep clear of the parked kart, solid scenery and floor edges or raised platforms. */
@@ -1531,7 +1495,7 @@ export class MyRoomSceneView {
     const dx = x - from.x;
     const dz = z - from.z;
     const distance = Math.hypot(dx, dz);
-    if (!distance) return false;
+    if (distance < 1e-8) return false;
     const parked = [this.anchors.parking, ...[...this.displays,
       ...[...this.visitorKarts.values()].flatMap(entry => entry.display ? [entry.display] : [])]
       .filter(display => display.root.visible).map(display => display.root.position)];
@@ -1561,11 +1525,11 @@ export class MyRoomSceneView {
   }
 
   private disposeCollider(): void {
-    for (const collider of [this.collider, this.floorCollider, this.cameraCollider]) {
+    for (const collider of [this.collider, this.floorCollider]) {
       collider?.geometry.dispose();
       (collider?.material as Material | undefined)?.dispose();
     }
-    this.collider = this.floorCollider = this.cameraCollider = undefined;
+    this.collider = this.floorCollider = undefined;
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {

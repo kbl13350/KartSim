@@ -8,8 +8,10 @@ import { y9 } from "../generated/formats.js";
 import { FI } from "../generated/library.js";
 import { ag } from "../generated/vehicle.js";
 import { BoxGeometry, Group, Mesh, Vector3 } from "three";
-import { findMyRoomSceneAssets, MY_ROOM_WALK_SPEED, myRoomCameraYaw, myRoomWalkStep, myRoomSceneAnchors,
-  myRoomSceneFrame, myRoomStockKartEquipment, myRoomVisibleBounds } from "./my-room-scene";
+import { installFakeDom } from "./fake-dom";
+import { findMyRoomSceneAssets, MY_ROOM_WALK_SPEED, myRoomWalkStep, myRoomSceneAnchors,
+  myRoomSceneFrame, MyRoomSceneView, myRoomStockKartEquipment, myRoomVisibleBounds,
+  type MyRoomPose, type MyRoomSceneLibrary } from "./my-room-scene";
 
 const defaultRoom = {
   id: 16, resourceName: "tomb_M01", title: "墓地小屋背景", isDefault: true,
@@ -31,39 +33,101 @@ test("My Room selects both original 3D assets from the same archive folder", () 
     defaultRoom), /skydome\.1s/);
 });
 
-test("小屋 walking: ←/→ turn in place, ↑/↓ walk along the facing", () => {
-  const facing = (yaw: number) => new Vector3(0, 0, 1).applyAxisAngle(new Vector3(0, 1, 0), yaw);
-  // ← turns the rider to its own left: facing +Z, its left is +X.
-  const left = myRoomWalkStep(0, { forward: 0, turn: 1 }, 0.125);
-  assert.ok(Math.abs(left.yaw - Math.PI / 2) < 1e-9, "a quarter turn in 1/8 s (two turns a second)");
-  assert.equal(left.dx, 0);
-  assert.equal(left.dz, 0);
-  assert.ok(facing(left.yaw).distanceTo(new Vector3(1, 0, 0)) < 1e-9);
-  const right = myRoomWalkStep(0, { forward: 0, turn: -1 }, 0.125);
-  assert.ok(facing(right.yaw).distanceTo(new Vector3(-1, 0, 0)) < 1e-9);
-  // ↑ walks the way the rider faces, ↓ backs away from it.
-  for (const yaw of [0, 1, -2.5, Math.PI]) {
-    const ahead = myRoomWalkStep(yaw, { forward: 1, turn: 0 }, 0.5);
-    const moved = new Vector3(ahead.dx, 0, ahead.dz);
-    assert.ok(moved.distanceTo(facing(yaw).multiplyScalar(MY_ROOM_WALK_SPEED * 0.5)) < 1e-9);
-    const back = myRoomWalkStep(yaw, { forward: -1, turn: 0 }, 0.5);
-    assert.ok(new Vector3(back.dx, 0, back.dz).distanceTo(moved.clone().negate()) < 1e-9);
+test("小屋八方向行走按屏幕方向定朝向，斜走不加速", () => {
+  assert.equal(myRoomWalkStep(0, 0, 0.5), undefined);
+  for (const right of [-1, 0, 1]) for (const up of [-1, 0, 1]) {
+    if (!right && !up) continue;
+    const step = myRoomWalkStep(right, up, 0.5)!;
+    const expected = new Vector3(right, 0, -up).normalize();
+    const facing = new Vector3(0, 0, 1).applyAxisAngle(new Vector3(0, 1, 0), step.yaw);
+    assert.ok(facing.distanceTo(expected) < 1e-9);
+    assert.ok(new Vector3(step.dx, 0, step.dz).distanceTo(expected.multiplyScalar(MY_ROOM_WALK_SPEED * 0.5)) < 1e-9);
   }
-  assert.ok(Math.abs(myRoomWalkStep(3, { forward: 0, turn: 1 }, 0.1).yaw) <= Math.PI);
 });
 
-test("小屋 camera swings behind a walking rider and holds while it turns in place", () => {
-  // Turning in place leaves the camera where it is.
-  assert.equal(myRoomCameraYaw(0.3, 2, false, 0.5), 0.3);
-  // Walking eases it behind the rider (rider yaw + π), the shorter way round.
-  let yaw = 0;
-  for (let frame = 0; frame < 300; frame++) yaw = myRoomCameraYaw(yaw, Math.PI / 2, true, 1 / 60);
-  assert.ok(Math.abs(yaw - -Math.PI / 2) < 1e-3, `camera ${yaw} should end behind the rider`);
-  const first = myRoomCameraYaw(0, Math.PI / 2, true, 1 / 60);
-  assert.ok(first < 0 && first > -0.1, "eases, not a cut");
-  // From 3 to behind = -3 the short way crosses ±π (0.28 rad), not back through 0.
-  const across = myRoomCameraYaw(3, -3 - Math.PI, true, 1 / 60);
-  assert.ok(across > 3 && across < 3.05, `camera ${across} should move up towards π`);
+test("小屋换向时人物转身，镜头只平移，松键后保持朝向和构图", () => {
+  const dom = installFakeDom();
+  try {
+    const view = new MyRoomSceneView(document.body, {} as MyRoomSceneLibrary);
+    const rider = new Vector3(0, 20.88, 0);
+    view.canvas.focus();
+    Object.assign(view, {
+      avatar: {}, followingPlayer: true, frame: {}, pitch: Math.PI * 0.045, riderGroundY: 20,
+      anchors: { rider, parking: new Vector3(-8, 20, 0), minX: -10, maxX: 10, minZ: -10, maxZ: 10 },
+    });
+    const player = view.playerRoot;
+    player.position.copy(rider);
+    view["positionCamera"]();
+    const direction = view.camera.getWorldDirection(new Vector3());
+    const offset = view.camera.position.clone().sub(player.position);
+    assert.ok(direction.z < -0.9 && Math.abs(direction.x) < 1e-9);
+    const walk = (keys: string[], dx: number, dz: number, yaw: number) => {
+      view["heldKeys"].clear();
+      for (const key of keys) view["heldKeys"].add(key);
+      const start = player.position.clone();
+      for (let frame = 0; frame < 30; frame++) {
+        view["updateWalk"](1 / 60);
+        view["positionCamera"]();
+        assert.ok(view.camera.getWorldDirection(new Vector3()).distanceTo(direction) < 1e-9);
+        assert.ok(view.camera.position.distanceTo(player.position.clone().add(offset)) < 1e-9);
+      }
+      assert.ok(player.position.distanceTo(start.add(new Vector3(dx, 0, dz))) < 1e-9);
+      assert.ok(Math.abs(player.rotation.y - yaw) < 1e-9);
+    };
+    walk(["arrowup"], 0, -1.5, Math.PI);
+    walk(["s"], 0, 1.5, 0);
+    walk(["d"], 1.5, 0, Math.PI / 2);
+    walk(["arrowleft"], -1.5, 0, -Math.PI / 2);
+    walk(["w", "arrowright"], 1.5 / Math.SQRT2, -1.5 / Math.SQRT2, Math.PI * 0.75);
+    walk(["w", "arrowdown"], 0, 0, Math.PI * 0.75);
+    walk([], 0, 0, Math.PI * 0.75);
+
+    for (const zoom of [1, 0.7]) {
+      view["zoom"] = zoom;
+      view["positionCamera"]();
+      view.camera.updateMatrixWorld();
+      const feet = player.position.clone().setY(20).project(view.camera);
+      const head = player.position.clone().setY(21.9).project(view.camera);
+      assert.ok(feet.y > -0.8 && head.y < 1 && head.y > feet.y);
+    }
+    view["avatar"] = undefined;
+    view.dispose();
+  } finally {
+    dom.restore();
+  }
+});
+
+test("小屋抵墙停步，短按也会同步最终位置和人物朝向", () => {
+  const dom = installFakeDom();
+  try {
+    const view = new MyRoomSceneView(document.body, {} as MyRoomSceneLibrary);
+    const poses: MyRoomPose[] = [];
+    view.onLocalMove = pose => poses.push(pose);
+    view.canvas.focus();
+    Object.assign(view, {
+      avatar: {}, followingPlayer: true,
+      anchors: { rider: new Vector3(), parking: new Vector3(-8, 0, 0),
+        minX: -10, maxX: 10, minZ: -2, maxZ: 4 },
+    });
+    view["heldKeys"].add("arrowup");
+    for (let frame = 0; frame < 60; frame++) view["updateWalk"](1 / 60);
+    assert.deepEqual(poses.at(-1), { x: 0, y: 0, z: -2, yaw: Math.PI, moving: false });
+
+    view["lastPoseSent"] = performance.now();
+    const before = poses.length;
+    view["heldKeys"].clear();
+    view["heldKeys"].add("a");
+    view["updateWalk"](1 / 60);
+    view["heldKeys"].clear();
+    for (let frame = 0; frame < 15; frame++) view["updateWalk"](1 / 60);
+    assert.equal(poses.length, before + 1);
+    assert.deepEqual(poses.at(-1), { x: -0.05, y: 0, z: -2, yaw: -Math.PI / 2, moving: false });
+    assert.equal(view.playerRoot.rotation.y, -Math.PI / 2);
+    view["avatar"] = undefined;
+    view.dispose();
+  } finally {
+    dom.restore();
+  }
 });
 
 test("parked kart grounding ignores hidden effect meshes", () => {
@@ -108,6 +172,11 @@ test("the shipped default 3D room has original rider and kart anchors", async ()
   assert.ok(Math.abs(anchors.rider.y - anchors.parking.y) < 0.001);
   assert.ok(anchors.minX < anchors.parking.x && anchors.maxX > anchors.rider.x);
   assert.ok(anchors.minZ < anchors.parking.z && anchors.maxZ > anchors.rider.z);
+  for (const spot of [...anchors.backRow, ...anchors.displayParking]) {
+    if (!spot) continue;
+    assert.ok(spot.x >= anchors.minX && spot.x <= anchors.maxX);
+    assert.ok(spot.z >= anchors.minZ && spot.z <= anchors.maxZ);
+  }
 });
 
 test("ordinary Dao standing and common walking motions alternate steps", async () => {

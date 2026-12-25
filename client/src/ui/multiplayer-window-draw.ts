@@ -1,6 +1,7 @@
 import { roomChatInputRect, syncRoomEmotionControl } from "./multiplayer-chat-controls";
 import { tr } from "../i18n/locale";
 import type { WindowFrame, WindowNode, WindowSprite } from "./multiplayer-window-assets";
+import { drawYellowTalkBalloon } from "./talk-balloon-frame";
 
 export interface WindowRect {
   x: number;
@@ -186,9 +187,12 @@ export function drawMultiplayerWindowNode(
       sound: !!state.hoverRegionSound });
   if (state.select)
     host.comboRects.set(node, frame ? dependencies.innerRectangle(frame, rect) : rect);
-  if (frame?.texture)
-    dependencies.paintFrame(host.context, solidFrame(frame),
-      host.images.get(frame.texture)!.image, rect);
+  if (frame?.texture) {
+    const image = host.images.get(frame.texture)!.image;
+    if (frameName === "YellowTalkBalloon")
+      drawYellowTalkBalloon(host.context, frame, image, rect, dependencies.paintFrame);
+    else dependencies.paintFrame(host.context, solidFrame(frame), image, rect);
+  }
 
   const color = attribute(node, "color");
   if (color && !(host.options.modulateTextures && sprites &&
