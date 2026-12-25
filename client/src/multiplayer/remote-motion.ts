@@ -28,8 +28,16 @@ export interface RemoteMotionFrameOptions {
 }
 
 const float = Math.fround;
-// Far peers legitimately send every 512ms; leave room for packet/frame latency.
+// Far peers of an older client send only every 512ms; leave room for packet/frame latency.
 export const REMOTE_EXTRAPOLATION_LIMIT_MS = 600;
+/**
+ * Not in the release: the fastest spin-up (rad/s²) that a snapshot's torque may
+ * drive. About 99 of 100 samples of ordinary steering and drifting stay below
+ * it (12 recorded laps). A sample taken during a hit carries that hit's torque,
+ * up to hundreds of times stronger, which acts for one physics step only; held
+ * until the next packet it spun the drawn kart around.
+ */
+export const REMOTE_SPIN_ACCELERATION_LIMIT = 20;
 const identity = (): RailMatrix => [
   { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 },
 ];
@@ -73,6 +81,8 @@ export class RemoteMotionPredictor {
   futureTickInvalid = false;
   snapshotAgeDisplay = 0;
   previousTick?: number;
+  /** How old the replaced snapshot was when its successor arrived (ms): the time a wrong guess could grow. */
+  replacedAge = 0;
   position: Vector = [0, 0, 0];
   velocity: Vector = [0, 0, 0];
   angular: Vector = [0, 0, 0];
@@ -112,6 +122,9 @@ export class RemoteMotionPredictor {
       ? snapshot.collision?.active === true : (snapshot.flags[0] & 1) !== 0;
     const acceptedTick = Math.min(sampleTick, currentTick);
     if (this.snapshot && acceptedTick <= this.snapshotTick) return false;
+    // Unset previousTick: that snapshot was itself never drawn.
+    if (this.snapshot && this.previousTick !== undefined)
+      this.replacedAge = currentTick - this.snapshotTick;
     this.snapshot = structuredClone(snapshot);
     this.snapshotTick = acceptedTick;
     this.snapshotAgeDisplay = 0;
@@ -177,6 +190,10 @@ export class RemoteMotionPredictor {
       let remainingMs = Math.min(200, Math.max(0,
         Math.min(nowTick, this.snapshotTick + REMOTE_EXTRAPOLATION_LIMIT_MS) -
           this.previousTick));
+      const spin = Math.hypot(...inertiaProduct(this.inertia, snapshot.vector68));
+      const applied = spin > REMOTE_SPIN_ACCELERATION_LIMIT
+        ? scale(snapshot.vector68, REMOTE_SPIN_ACCELERATION_LIMIT / spin)
+        : snapshot.vector68;
       while (remainingMs > 0) {
         const sliceMs = Math.min(remainingMs, 10);
         remainingMs -= sliceMs;
@@ -190,9 +207,9 @@ export class RemoteMotionPredictor {
         const gyroscopic = cross(this.angular,
           inertiaProduct(this.inertia, this.angular));
         const torque: Vector = [
-          float(snapshot.vector68[0] - gyroscopic[0]),
-          float(snapshot.vector68[1] - gyroscopic[1]),
-          float(snapshot.vector68[2] - gyroscopic[2]),
+          float(applied[0] - gyroscopic[0]),
+          float(applied[1] - gyroscopic[1]),
+          float(applied[2] - gyroscopic[2]),
         ];
         this.angular = add(this.angular,
           scale(inertiaProduct(this.inertia, torque), seconds));
@@ -235,6 +252,7 @@ export class RemoteMotionPredictor {
     this.snapshot = undefined;
     this.snapshotTick = 0;
     this.previousTick = undefined;
+    this.replacedAge = 0;
     this.eligible = true;
     this.futureTickInvalid = false;
     this.snapshotAgeDisplay = 0;

@@ -88,20 +88,25 @@ bundle. It can be developed independently of the original minified code.
 - `remote-pose-smoothing.ts` (not in the release): the drawn pose of a remote
   kart glides onto each new packet's prediction over ~100–300 ms instead of
   jumping with it; collisions, rank and slipstream still read the raw
-  prediction. Corrections over 8 m or 90° (resets, warps) snap at once. Used
-  by the race `RemoteFleet` and the 卡丁城 `CityFleet`.
+  prediction. Resets, corrections over 90° and corrections farther than the kart
+  can drive on one packet plus 8 m (warps) snap at once; a racer who hit a wall
+  since the last packet glides back. Used by the race `RemoteFleet` and the
+  卡丁城 `CityFleet`.
 - `remote-pose-grounding.ts`: constrains the smoothed pose to the road layer
   selected by the latest received position, including slope and wheel-footprint
   checks. Landing corrections are remembered by the smoother, so an old falling
   prediction cannot keep the model underground after a correct packet arrives.
   Jumps are not pulled down and gaps do not retain a previous floor height.
   Both fleets use the local track's collision queries. Prediction also stops
-  after 600 ms without a fresh sample, allowing the normal 512 ms distant-peer
-  cadence while bounding stale motion.
+  after 600 ms without a fresh sample, allowing the 512 ms distant-peer cadence
+  of older clients while bounding stale motion.
 - `race-driving-scales.ts`: leader-gap catchup and charger multipliers plus
   slipstream charge, burst and cooldown state from the multiplayer race runtime.
 - `race-peer-cadence.ts`: peer motion recipient cadence, stale-contact scaling,
-  and collision frame-rate correction during a race.
+  and collision frame-rate correction during a race. Races set `everyBeat` (not
+  in the release): every opponent gets every 64 ms sample. The release sent only
+  every 256–512 ms to racers over 60 m away, so a crash there was drawn as
+  driving on and then jumping back by tens of metres.
 - `outgoing-race-motion.ts`: client-space physics sample conversion and the
   local kart's 64 ms multiplayer motion send gate.
 - `race-room-coordination.ts`: in-race clock binding, start scheduling, room

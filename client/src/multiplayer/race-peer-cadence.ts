@@ -57,6 +57,14 @@ export class RacePeerCadence {
    * each racer by distance itself (a recipient mask names only slots 0–7).
    */
   broadcast: boolean;
+  /**
+   * Not in the release: every 64 ms beat goes to every racer, near or far.
+   * The release sent to racers over 60 m away only every 256–512 ms. One that
+   * hits a wall in between was drawn driving on for all that time and then
+   * jumped back by tens of metres. Races turn this on
+   * (active-race-coordinator.ts); off, the class matches the release.
+   */
+  everyBeat = false;
   private readonly motionRace: RaceMotionSlots;
 
   constructor(race: CadenceRace, localId: string, specialMode: boolean) {
@@ -185,7 +193,8 @@ export class RacePeerCadence {
         peer.collisionMode = 0;
         continue;
       }
-      if (peer.tier > level || ((recipients |= 1 << peer.slot), peer.fixed)) continue;
+      if ((!this.everyBeat && peer.tier > level) ||
+        ((recipients |= 1 << peer.slot), peer.fixed)) continue;
 
       // The release computes squared distance in float32 client coordinates.
       const dx = Math.fround(Math.fround(position.x) - Math.fround(targetPosition.x));

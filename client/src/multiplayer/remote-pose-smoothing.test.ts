@@ -4,7 +4,7 @@ import test from "node:test";
 import { matrixFromQuaternion, quaternionFromMatrix } from "../driving/orientation-math";
 import type { RailMatrix } from "../driving/rail-frame";
 import { RemoteFleet, type MotionPacket } from "./remote-fleet";
-import { MIN_BLEND_MS, RemotePoseSmoother, SNAP_DISTANCE } from "./remote-pose-smoothing";
+import { MAX_BLEND_MS, MIN_BLEND_MS, RemotePoseSmoother, SNAP_DISTANCE } from "./remote-pose-smoothing";
 
 type Vector = [number, number, number];
 
@@ -73,6 +73,42 @@ test("a teleport-sized correction snaps at once", () => {
   smoother.observe(far, 1_032, true);
   assert.equal(smoother.blending, false);
   assert.equal(smoother.displayed!.position, far.position);
+});
+
+test("a kart that hit a wall while its packet was predicted glides back; a warp still snaps", () => {
+  // 50 m/s; the old packet was the only news for 400 ms, so 20 m of the correction can be a crash.
+  const crashed = (away: number, predictedMs: number) => {
+    const smoother = new RemotePoseSmoother();
+    smoother.observe(raw([0, 0, 0], [50, 0, 0]), 1_000, true);
+    smoother.observe(raw([0.8, 0, 0], [50, 0, 0]), 1_016, false);
+    smoother.observe(raw([1.6 - away, 0, 0], [0, 0, 0]), 1_032, true, false, undefined, predictedMs);
+    return smoother;
+  };
+  const glide = crashed(18, 400);
+  assert.equal(glide.blending, true);
+  let previous = glide.displayed!.position, time = 1_032;
+  assert.ok(distance(previous, [1.6, 0, 0]) < 1e-9, `drawn at ${previous}`);
+  while (glide.blending) {
+    glide.observe(raw([1.6 - 18, 0, 0], [0, 0, 0]), time += 16, false);
+    assert.ok(distance(glide.displayed!.position, previous) < 1.2, `jumped to ${glide.displayed!.position} at ${time}`);
+    previous = glide.displayed!.position;
+  }
+  // 18 m take the longest blend, not the 100 ms of a small correction.
+  assert.ok(time - 1_032 >= 288 && time - 1_032 <= MAX_BLEND_MS + 16, `${time - 1_032} ms`);
+  assert.deepEqual(previous, [1.6 - 18, 0, 0]);
+  assert.equal(crashed(18, 0).blending, false, "a reset is shown at once");
+  assert.equal(crashed(40, 400).blending, false, "farther than the kart can drive");
+  assert.equal(crashed(80, 60_000).blending, false, "a long silence does not stretch the reach further");
+});
+
+test("a new correction is measured without the part that is still being blended out", () => {
+  const smoother = new RemotePoseSmoother();
+  smoother.observe(raw([0, 0, 0], [0, 0, 0]), 1_000, true);
+  smoother.observe(raw([7, 0, 0], [0, 0, 0]), 1_016, true);
+  assert.equal(smoother.blending, true);
+  smoother.observe(raw([13, 0, 0], [0, 0, 0]), 1_017, true);
+  assert.equal(smoother.blending, true, "two corrections of 7 and 6 m are no teleport of 13 m");
+  assert.ok(distance(smoother.displayed!.position, [0, 0, 0]) < 1e-9);
 });
 
 test("rotation corrections glide to the predicted heading", () => {

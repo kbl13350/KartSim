@@ -14,8 +14,10 @@
  * measures the offset between where the kart was drawn (advanced by its
  * velocity) and the new prediction, then bleeds that offset out over the next
  * ~100–300 ms so the drawn kart glides onto the prediction instead of jumping.
- * A correction larger than SNAP_DISTANCE / SNAP_ANGLE is a reset, warp or
- * long packet gap and is shown at once.
+ * A correction larger than SNAP_DISTANCE / SNAP_ANGLE is a reset or warp and is
+ * shown at once. The distance grows by what the kart can drive while its last
+ * packet was the only news: a racer who hit a wall in that time is far from the
+ * prediction without having been moved, and glides there as well.
  */
 import { matrixFromQuaternion, quaternionFromMatrix,
   type Quaternion } from "../driving/orientation-math";
@@ -34,13 +36,20 @@ export interface SmoothedRemotePose {
   rotation: RailMatrix;
 }
 
-/** Metres: a larger correction is a teleport (reset, warp) and is not blended. */
+/**
+ * Metres, on top of what the kart can drive between two packets: a larger
+ * correction is a teleport (reset, warp) and is not blended.
+ */
 export const SNAP_DISTANCE = 8;
+/** After a longer silence the kart may be anywhere: gliding there would only sweep it through the scenery. */
+export const MAX_PREDICTED_MS = 1_000;
 /** Radians: a larger rotation correction is shown at once. */
 export const SNAP_ANGLE = Math.PI / 2;
 /** The offset bleeds out over the packet gap, within these bounds (ms). */
 export const MIN_BLEND_MS = 100;
 export const MAX_BLEND_MS = 300;
+/** Metres per second: a large offset takes longer than the packet gap, up to MAX_BLEND_MS. */
+export const BLEND_SPEED = 40;
 
 const IDENTITY: Quaternion = { w: 1, x: 0, y: 0, z: 0 };
 
@@ -104,10 +113,13 @@ export class RemotePoseSmoother {
    * `passthrough` skips blending. The optional road constraint is applied
    * before remembering the displayed pose, so a corrected landing cannot
    * carry an underground offset into the next packet's blend.
+   * `predictedMs` is how long the previous packet was the only news of the kart;
+   * 0 where the kart was put somewhere (a reset).
    */
   observe(raw: RawRemotePose | undefined, nowTick: number, reanchored: boolean,
     passthrough = false,
-    constrain?: (pose: SmoothedRemotePose) => SmoothedRemotePose): SmoothedRemotePose | undefined {
+    constrain?: (pose: SmoothedRemotePose) => SmoothedRemotePose,
+    predictedMs = 0): SmoothedRemotePose | undefined {
     if (!raw || passthrough) {
       this.reset();
       this.displayed = raw ? { position: raw.position, rotation: raw.rotation } : undefined;
@@ -122,13 +134,18 @@ export class RemotePoseSmoother {
         const twist = normalize(multiply(quaternionFromMatrix(this.last.displayed.rotation),
           conjugate(quaternionFromMatrix(raw.rotation))));
         const gap = nowTick - (this.lastReanchorTick ?? nowTick);
-        if (length(offset) > SNAP_DISTANCE || rotationAngle(twist) > SNAP_ANGLE ||
+        // The part of the offset still being blended out is no news of the kart.
+        const moved = length(sub(offset, this.offset));
+        const reach = SNAP_DISTANCE + Math.min(predictedMs, MAX_PREDICTED_MS) / 1000 *
+          Math.max(length(this.last.velocity), length(raw.velocity));
+        if (moved > reach || rotationAngle(twist) > SNAP_ANGLE ||
             offset.some(value => !Number.isFinite(value))) {
           this.clearOffset();
         } else {
           this.offset = offset;
           this.twist = twist;
-          this.remainingMs = Math.min(MAX_BLEND_MS, Math.max(MIN_BLEND_MS, gap));
+          this.remainingMs = Math.min(MAX_BLEND_MS, Math.max(MIN_BLEND_MS, gap,
+            length(offset) / BLEND_SPEED * 1000));
         }
       }
       this.lastReanchorTick = nowTick;

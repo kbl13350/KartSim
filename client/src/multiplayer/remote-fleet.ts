@@ -305,7 +305,9 @@ export class RemoteFleet {
             halfLength: size.halfLength * (scale?.z ?? 1) } : undefined;
         peer.smoother.observe(peer.motion.copyPose(), tick, reanchored,
           options.locked || options.bypass, track && anchor
-            ? pose => constrainRemotePose(track, pose, anchor, footprint) : undefined);
+            ? pose => constrainRemotePose(track, pose, anchor, footprint) : undefined,
+          // A reset puts the kart somewhere else: no gliding there.
+          anchor?.resetStartedAt === undefined ? peer.motion.replacedAge : 0);
         this.giants.get(playerId)?.updateVehicle(now, () => {});
       }
     } catch (error) {

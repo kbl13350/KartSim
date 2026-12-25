@@ -96,6 +96,9 @@ export class ActiveRaceCoordinator {
       if (local.giant && !connection.sendGiantState)
         throw new Error("缺少巨人可靠状态发送通道。");
       this.cadence = ops.createCadence(room, connection.playerId);
+      // Not in the release: distant racers also need every motion sample, or
+      // a crash far away is drawn as a teleport (race-peer-cadence.ts).
+      this.cadence.everyBeat = true;
       // Item team races have no 组队集气 (ITEM_MODE.md 1).
       if (teamGaugeEnabled(assets)) {
         if (!connection.sendTeamCharge || !connection.subscribeTeamGauge)
