@@ -58,6 +58,18 @@ async function withWindow(run: () => Promise<void> | void): Promise<void> {
   try { await run(); } finally { globalThis.window = previous; }
 }
 
+test("房间更新时跳过隐藏的大厅列表，再次显示时正常绘制", () => withWindow(() => {
+  const element = { hidden: true, addEventListener() {} } as unknown as HTMLElement;
+  const view = lobby({ element });
+  view.render();
+  assert.equal(view.host.canvas.width, 0);
+  assert.deepEqual(view.buttons(), []);
+  element.hidden = false;
+  view.render();
+  assert.equal(view.host.canvas.width, 1600);
+  assert.ok(view.buttons().length > 0);
+}));
+
 test("连上服务后默认打开竞速自订，并发布标签、分类、筛选与按钮", () => withWindow(async () => {
   const view = lobby();
   view.render();

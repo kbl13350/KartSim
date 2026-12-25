@@ -8,6 +8,7 @@ export interface LobbyRoomTimingHost {
   };
   playerId: unknown;
   startPresentation: boolean;
+  waitingInRoom?: boolean;
   animation?: number;
   visible: boolean;
   disposed: boolean;
@@ -52,8 +53,9 @@ export interface LobbyTimingDependencies {
 }
 
 export function setLobbyStartPresentation(host: LobbyRoomTimingHost,
-  enabled: boolean, dependencies: LobbyTimingDependencies): void {
+  enabled: boolean, dependencies: LobbyTimingDependencies, waitingInRoom = false): void {
   host.startPresentation = enabled;
+  host.waitingInRoom = waitingInRoom;
   if (host.roomCanAnimate()) {
     host.animate();
   } else {
@@ -63,7 +65,7 @@ export function setLobbyStartPresentation(host: LobbyRoomTimingHost,
 }
 
 export function canAnimateLobbyRoom(host: LobbyRoomTimingHost): boolean {
-  return host.room.phase === "open" ||
+  return host.room.phase === "open" || host.waitingInRoom === true ||
     (host.startPresentation &&
       (host.room.phase === "loading" || host.room.phase === "countdown"));
 }

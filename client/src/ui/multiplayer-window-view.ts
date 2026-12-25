@@ -78,6 +78,7 @@ export class MultiplayerWindowView {
   pressed?: WindowNode;
   disposed = false;
   paintingOnly = false;
+  private deferFocusPaint = false;
   font?: unknown;
   config?: WindowNode;
   observer: ResizeObserver;
@@ -104,7 +105,7 @@ export class MultiplayerWindowView {
         if (typeof hovered === "number") this.comboIndex = hovered;
         this.canvas.style.cursor = hovered === undefined || hovered === "comboBackdrop"
           ? "default" : "pointer";
-        this.render();
+        if (!this.element.hidden && !this.deferFocusPaint) this.render();
       });
     this.popup.setAttribute("role", "listbox");
     this.popup.setAttribute("aria-label", tr("房间选项"));
@@ -231,10 +232,15 @@ export class MultiplayerWindowView {
       }));
   }
 
-  focus(name?: string): void {
-    [...this.controls].find(([node, control]) =>
+  focus(name?: string, nextFramePending = false): void {
+    const control = [...this.controls].find(([node, control]) =>
       !control.hidden && !(control as HTMLButtonElement).disabled &&
-      (!name || this.dependencies.attribute(node, "name") === name))?.[1].focus();
+      (!name || this.dependencies.attribute(node, "name") === name))?.[1];
+    // Focusing the semantic button synchronously updates the hit layer. An
+    // animated room can draw its highlight on the frame it already scheduled.
+    this.deferFocusPaint = nextFramePending;
+    try { control?.focus(); }
+    finally { this.deferFocusPaint = false; }
   }
 
   dispose(): void {

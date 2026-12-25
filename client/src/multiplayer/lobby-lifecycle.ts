@@ -81,13 +81,16 @@ export function bindLobbyClient(host: LobbyLifecycleHost): void {
     if (host.disposed || !current() || !host.connected) return;
     host.connected = false;
     dropNodeClients(nodes);
+    // Detach the room before disposing a visible race. Its normal return
+    // would otherwise remount the room just before we destroy it.
+    const previousRoom = host.state.room;
+    host.state.room = undefined;
     host.startCoordinator?.reset();
     host.cancelDialog();
     // The server already took this player out of the room. The cached
     // snapshot (still racing or on the podium) could never be left without
     // a connection, so drop it and show the room list behind it.
-    if (host.state.room) {
-      host.state.room = undefined;
+    if (previousRoom) {
       ++host.generation;
       host.roomView?.dispose();
       host.roomView = undefined;

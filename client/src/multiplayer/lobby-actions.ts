@@ -2,7 +2,7 @@ import { type SpecialGameplay, isDuo, specialMode } from "./rotation-rules";
 import { tr } from "../i18n/locale";
 import { formatMultiplayerError } from "./errors";
 import { isPlayableGameplay } from "./gameplay-admission";
-import type { ActiveRoom } from "./room-state";
+import { waitingInRoom, type ActiveRoom, type LocalRaceStart } from "./room-state";
 
 export type Gameplay = SpecialGameplay | "ordinary" | "grip" | "shadow" | "roadblock" | "lte" | "giant" | "rp" | "rpSpeed" | "rpItem" | "tierSpeed" | "tierItem" |
   "item" | "brawl" | "brave" | "deathmatch";
@@ -66,6 +66,7 @@ export interface LobbyControllerHost {
   busy: boolean;
   leaving: boolean;
   raceVisible: boolean;
+  startPresentation?: LocalRaceStart;
   hasModal: boolean;
   channelName?: string;
   gameplay: Gameplay;
@@ -150,12 +151,14 @@ export async function listLobbyRooms(host: LobbyControllerHost, channel: string,
   }
 }
 
-/** Ask for confirmation and leave only the same open room that was confirmed. */
+/** The back button also works for players left waiting while others race. */
 export async function leaveLobbyRoom(host: LobbyControllerHost, reason: string): Promise<boolean> {
   if (host.disposed || host.hasModal || host.raceVisible) return false;
   const room = host.state.room;
   if (!room) return true;
-  if (room.phase !== "open") return false;
+  const canLeave = (value: LobbyRoom) => value.phase === "open" ||
+    waitingInRoom(value, host.playerId, host.startPresentation);
+  if (!canLeave(room)) return false;
   host.leaving = true;
   host.render();
   try {
@@ -164,7 +167,8 @@ export async function leaveLobbyRoom(host: LobbyControllerHost, reason: string):
         !(await host.confirmLeaveRoom(room.roomId)) || host.disposed) return false;
     const current = host.state.room;
     if (!current) return true;
-    if (current.roomId !== room.roomId || current.phase !== "open") return false;
+    if (host.raceVisible || current.roomId !== room.roomId || !canLeave(current) ||
+        (current.race && current.race.raceId !== room.race?.raceId)) return false;
     if (host.connected) {
       return (await host.mutate({ type: "leave", roomId: current.roomId,
         revision: current.revision })) && !host.state.room;

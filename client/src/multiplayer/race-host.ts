@@ -176,9 +176,11 @@ function raceLost(host: RaceHostLobby, roomId: string): void {
   const kick = host.cheatKick;
   host.cheatKick = undefined;
   restoreLobbyClient(host);
-  host.startCoordinator?.reset();
   void host.lobbyClient?.request({ type: "leave", roomId }).catch(() => {});
+  // Apply the departure before releasing the stage so it cannot reopen a
+  // room we just left. The normal left handler also resets the coordinator.
   host.receive({ type: "left", roomId, requestId: "race-lost" });
+  if (host.state.room?.roomId === roomId) host.startCoordinator?.reset();
   host.options.status(kick ? cheatKickMessage(kick)
     : tr("与比赛服务器的连接已断开，已退出本局比赛并回到多人大厅。"), true);
 }

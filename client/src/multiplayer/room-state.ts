@@ -11,6 +11,35 @@ export interface ActiveRoom extends RoomSnapshot {
   chat?: RoomChatMessage[];
 }
 
+export interface LocalRaceStart {
+  roomId: string;
+  raceId: string;
+  signal: AbortSignal;
+}
+
+export function matchesRace(room: RoomSnapshot | undefined, start: LocalRaceStart): boolean {
+  return room?.roomId === start.roomId && room.race?.raceId === start.raceId;
+}
+
+/** The node may keep racing while this player waits in the room. */
+export function roomWaitReason(room: RoomSnapshot, playerId: string):
+  "late" | "dropped" | "returned" | undefined {
+  const race = room.race;
+  if (!race || room.phase === "open") return;
+  if (Array.isArray(race.roster)) {
+    if (!race.roster.some(member => member.playerId === playerId)) return "late";
+    // Before the start a missing loaded acknowledgement is normal.
+    if (room.phase !== "loading" && !race.loadedIds.includes(playerId)) return "dropped";
+  }
+  if (Array.isArray(race.returnedIds) && race.returnedIds.includes(playerId)) return "returned";
+}
+
+/** A local failure can precede the server's acknowledgement of load-failed. */
+export function waitingInRoom(room: RoomSnapshot, playerId?: string, start?: LocalRaceStart): boolean {
+  return !!((start?.signal.aborted && matchesRace(room, start)) ||
+    (playerId && roomWaitReason(room, playerId)));
+}
+
 export type RoomStateEvent =
   | { type: "room"; room: ActiveRoom }
   | { type: "left"; roomId: string }

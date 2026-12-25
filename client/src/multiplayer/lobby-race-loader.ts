@@ -54,7 +54,7 @@ export interface LobbyRaceHost {
     captureClock(): Record<string, unknown> | undefined;
   };
   state: { room?: CoordinatedRoom };
-  roomView?: { hide(): void; show(): void };
+  roomView?: { hide(): void; show(room: CoordinatedRoom): void };
   startCoordinator?: { releasePresentedRace(): void };
   startMission?: PresentationBanner;
   rpNotice?: PresentationBanner;
@@ -247,7 +247,7 @@ export function initializeLobbyRace(host: LobbyRaceHost,
                 host.autoReadyRoom = current.roomId;
                 host.autoReadyConsumed = current.hostId === host.playerId;
               }
-              host.roomView?.show();
+              host.roomView?.show(current);
               host.render();
               options.onPageAudio?.("room");
               host.maybeAutoReady();

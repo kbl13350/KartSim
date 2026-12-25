@@ -8,6 +8,18 @@ import { TrackSceneStore } from "./track-scene-store.js";
  */
 export async function assembleTrackScene(model, library, label, resolveTexture,
   options = {}, dependencies) {
+  // With cached assets, awaiting each node only runs microtasks. Give the
+  // network a turn on long builds so a room update can cancel this race.
+  const signal = options.signal;
+  signal?.throwIfAborted();
+  const sliceMs = 12;
+  let deadline = signal && performance.now() + sliceMs;
+  async function yieldForRoomUpdates() {
+    // A boosted scheduler.yield continuation can overtake queued timeouts.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    signal.throwIfAborted();
+    deadline = performance.now() + sliceMs;
+  }
   const {
     inspectRoot, validateInspection, isMorphGeometry, stripIndices,
     allocateRigidGeometry, allocateTriangleGeometry, finishSharedGeometry,
@@ -43,6 +55,7 @@ export async function assembleTrackScene(model, library, label, resolveTexture,
   // the textures' bytes are fetched together first, so each load finds its
   // file read instead of waiting a network round trip of its own.
   for (const candidate of candidateByNode.values()) {
+    if (signal && performance.now() >= deadline) await yieldForRoomUpdates();
     try {
       const resolution = resolveTexture(candidate.state.texture.value);
       if (resolution.status === "found") resolution.entry.bytes?.().catch(() => undefined);
@@ -112,6 +125,7 @@ export async function assembleTrackScene(model, library, label, resolveTexture,
       const rootIndex = await buildNode(root, new Matrix4(), false);
       object.add(records[rootIndex].cullingObject);
     }
+    signal?.throwIfAborted();
     finishSharedGeometry([rigidPool, trianglePool]);
     store = new TrackSceneStore(records);
     if (blackPlanes.length > 0) blackPlaneMask = new Uint8Array(store.count);
@@ -334,6 +348,10 @@ export async function assembleTrackScene(model, library, label, resolveTexture,
   }
 
   async function buildNode(node, parentWorld, inheritedAnimation) {
+    if (signal) {
+      signal.throwIfAborted();
+      if (performance.now() >= deadline) await yieldForRoomUpdates();
+    }
     if (node.serializedBoundsOverride !== 0)
       throw new Error(`${node.name || node.className} 的 serialized bounds override 尚未映射。`);
     const poseOverride = options.rootPoseOverrides?.get(node);
@@ -402,6 +420,7 @@ export async function assembleTrackScene(model, library, label, resolveTexture,
       if (!texture) {
         texture = await loadTexture(resolution.entry, textureState);
         textureCache.set(cacheKey, texture);
+        signal?.throwIfAborted();
       }
     }
     const toon = candidate.geometryKind === "toon-rigid";

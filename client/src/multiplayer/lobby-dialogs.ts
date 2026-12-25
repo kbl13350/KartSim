@@ -54,6 +54,9 @@ export type ConfirmDialogFactory = (options: Record<string, unknown>, title: str
 /** Close any visible modal and reconcile the server-side changing state. */
 export function cancelLobbyDialog(host: LobbyDialogHost, releaseAllowed = true): void {
   const changing = host.changingModal;
+  // Room snapshots also invalidate pending dialogs when none is mounted.
+  const needsRender = changing || host.dialog || host.trackSelect || host.garage ||
+    host.leaveConfirmation || host.modalLoading;
   host.changingModal = undefined;
   ++host.dialogGeneration;
   if (changing) {
@@ -70,7 +73,7 @@ export function cancelLobbyDialog(host: LobbyDialogHost, releaseAllowed = true):
   host.trackSelect = undefined;
   host.garage?.dispose();
   host.garage = undefined;
-  host.render();
+  if (needsRender) host.render();
   if (changing) host.endChangingModal(changing, releaseAllowed);
 }
 

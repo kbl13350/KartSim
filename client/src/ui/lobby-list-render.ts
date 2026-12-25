@@ -873,7 +873,7 @@ export function renderLobbyList(
   host: LobbyListRenderHost,
   dependencies: LobbyListRenderDependencies,
 ): void {
-  if (host.disposed) return;
+  if (host.disposed || host.element?.hidden) return;
   const state = lobbyListState(host);
   // A click redraws before its list arrives. Only reconcile an initial or newly
   // received list, so the previous channel cannot undo the rider's selection.

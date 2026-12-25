@@ -56,11 +56,15 @@ export class LobbyRoomController {
       actions, library);
   }
 
-  show() { return showLobbyRoom(own<LobbyRoomLifecycleHost>(this),
-    dependencies(this).lifecycle); }
-  setStartPresentation(enabled: boolean) {
+  show(room?: LobbyRoomLifecycleHost["room"]) {
+    const host = own<LobbyRoomLifecycleHost>(this);
+    // show() paints immediately. Apply a returning race's snapshot while hidden.
+    if (room && room !== host.room) this.update(room, host.busy, host.connected);
+    return showLobbyRoom(host, dependencies(this).lifecycle);
+  }
+  setStartPresentation(enabled: boolean, waitingInRoom = false) {
     return setLobbyStartPresentation(own<LobbyRoomTimingHost>(this), enabled,
-      dependencies(this).timing);
+      dependencies(this).timing, waitingInRoom);
   }
   roomCanAnimate() { return canAnimateLobbyRoom(own<LobbyRoomTimingHost>(this)); }
   hide() { return hideLobbyRoom(own<LobbyRoomLifecycleHost>(this),

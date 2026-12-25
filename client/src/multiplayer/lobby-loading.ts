@@ -2,6 +2,7 @@ import { tr } from "../i18n/locale";
 import { formatMultiplayerError } from "./errors";
 import type { LobbyRoom } from "./lobby-actions";
 import { brawlAiIds } from "./lobby-brawl-mode";
+import { matchesRace, waitingInRoom, type LocalRaceStart } from "./room-state";
 
 export interface RaceLoadingView {
   show(loadedCount: number, memberCount: number): void;
@@ -17,16 +18,12 @@ export interface LobbyLoadingHost {
     root?: unknown;
     status(message: string, error?: boolean): void;
   };
-  roomView?: { setStartPresentation?(presenting: boolean): void };
+  playerId?: string;
+  roomView?: { setStartPresentation?(presenting: boolean, waitingInRoom: boolean): void };
   loadingView?: RaceLoadingView;
   loadingViewPending?: Promise<void>;
   loadingViewFailed: boolean;
-  startPresentation?: {
-    complete: boolean;
-    signal: AbortSignal;
-    roomId: string;
-    raceId: string;
-  };
+  startPresentation?: LocalRaceStart & { complete: boolean };
   disposed: boolean;
   connected: boolean;
   raceVisible: boolean;
@@ -59,17 +56,16 @@ export function syncRaceLoadingView(host: LobbyLoadingHost,
         host.loadingViewPending = undefined;
       });
   }
-  const presentation = host.startPresentation;
-  const isPresenting = !!(presentation && !presentation.complete &&
-    !presentation.signal.aborted && presentation.roomId === room?.roomId &&
-    presentation.raceId === room?.race?.raceId);
-  host.roomView?.setStartPresentation?.(isPresenting);
+  const start = host.startPresentation;
+  const presentation = start && matchesRace(room, start) ? start : undefined;
+  const waiting = !!room && waitingInRoom(room, host.playerId, presentation);
+  const isPresenting = !!presentation && !presentation.complete && !waiting;
+  host.roomView?.setStartPresentation?.(isPresenting, waiting);
   const overlay = host.loadingView;
   if (!overlay) return;
-  const bannerReady = !(room?.race?.rp || room?.race?.roadblock || room?.race?.randomTeam) || !!(
-    presentation?.complete && !presentation.signal.aborted &&
-    presentation.roomId === room?.roomId && presentation.raceId === room?.race?.raceId);
-  if (!host.disposed && host.connected && !host.raceVisible && bannerReady &&
+  const bannerReady = !(room?.race?.rp || room?.race?.roadblock || room?.race?.randomTeam) ||
+    presentation?.complete;
+  if (!host.disposed && host.connected && !host.raceVisible && !waiting && bannerReady &&
       !host.startMission && !host.rpNotice && !host.randomTeamNotice &&
       (room?.phase === "loading" || room?.phase === "countdown")) {
     // 50人乱斗 AI racers are loaded from the start; count the players.

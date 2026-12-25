@@ -6066,7 +6066,7 @@ async function A40(n, e, t, i, r, s) {
   w();
   const E = findTrackChoice(x, t.trackId) ?? cityTrackChoice(g, t.trackId); // city
   if (!E) throw new Error("本局赛道不在当前资源目录中。");
-  const _ = new ul(rd(n, h[0])),
+  const _ = new ul({ ...rd(n, h[0]), mapLoadSignal: s }),
     C = await (
       G2(e) === "lte"
         ? _.loadMultiplayerMap(E.path, E.id, "lte")
@@ -6132,6 +6132,15 @@ async function A40(n, e, t, i, r, s) {
       U = await MZ(g, e.speed);
     const loadRosterEntry = async (F, entry) => { // city: also adds 卡丁城 members later
       const P2 = [];
+      const dispose = () => { P2.splice(0).forEach(release => release()); };
+      try {
+        return await buildRosterEntry(F, entry, P2, dispose);
+      } catch (error) {
+        dispose();
+        throw error;
+      }
+    };
+    const buildRosterEntry = async (F, entry, P2, dispose) => {
       const z = F.playerId === r.playerId,
         Y = u.competition && !z ? zQ(entry, v) : entry,
         X = F.playerId === t.roadblock?.runnerId,
@@ -6247,10 +6256,10 @@ async function A40(n, e, t, i, r, s) {
       (P2.push(() => {
         (c0.ordinary?.scene.dispose(), c0.linked?.scene.dispose());
       }),
-        S.push(() => P2.forEach((f2x) => f2x())),
         w(),
+        S.push(dispose),
         L.push({
-          dispose: () => { P2.splice(0).forEach((f2x) => f2x()); }, // city
+          dispose,
           characterDyeId: o0,
           playerId: F.playerId,
           slot: F.slot,
