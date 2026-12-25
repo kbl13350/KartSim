@@ -88,7 +88,7 @@ function observe(rewritten: boolean, name: string, variant: Variant) {
     room, playerId: "local", busy: variant === "busy",
     connected: variant !== "disconnected", chatSending: false,
     chatDraft: "draft", emotionWheelOpen: true, emotions: [emotion],
-    bubbles: new Map([["other", { text: "hello|world", until: 1500 }]]),
+    bubbles: new Map([["other", { sequence: 1, text: "hello|world", until: 1500 }]]),
     previews: { paint(id: string, _canvas: unknown, rect: unknown, now: number) {
       events.push(["preview", id, rect, now]);
     } },

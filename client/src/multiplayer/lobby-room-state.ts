@@ -26,6 +26,7 @@ interface RoomSlot {
 }
 
 interface RoomChatLine {
+  sequence: number;
   playerId: string;
   name: string;
   text: string;
@@ -67,7 +68,7 @@ export interface LobbyRoomStateHost {
   chatDraft: string;
   emotionWheelOpen: boolean;
   emotions: Emotion[];
-  bubbles: Map<string, { text: string; until: number }>;
+  bubbles: Map<string, { sequence: number; text: string; until: number }>;
   previews?: { paint(playerId: string, canvas: PaintContext, rect: RoomRect,
     nowMs: number): void };
   countdown?: { paint(canvas: PaintContext, rect: RoomRect,
@@ -179,7 +180,7 @@ function memberSlotState(host: LobbyRoomStateHost, name: string,
       textColor: team === 1 ? dependencies.colors.redTeam :
         dependencies.colors.blueTeam,
     };
-    const translated = member!.playerId !== host.playerId ? translatedRoomChat(host, bubble.text) : undefined;
+    const translated = member!.playerId !== host.playerId ? translatedRoomChat(host, bubble.sequence, bubble.text) : undefined;
     const lines = dependencies.wrapBubble(translated ? `[AI] ${translated}` : bubble.text);
     return { visible: true,
       size: { width: 140, height: 70 + (lines.length - 1) * 19 },
@@ -311,7 +312,7 @@ function roomDetailsState(host: LobbyRoomStateHost, name: string,
       const text = dependencies.decodeChat(line.text, host.emotions).text;
       if (!text) return [];
       const color = line.playerId === host.playerId ? dependencies.colors.ownChat : dependencies.colors.otherChat;
-      const translated = line.playerId !== host.playerId ? translatedRoomChat(host, text) : undefined;
+      const translated = line.playerId !== host.playerId ? translatedRoomChat(host, line.sequence, text) : undefined;
       return [{ text: `${line.name}: ${text}`, color },
         ...(translated ? [{ text: `[AI] ${translated}`, color }] : [])];
     }) };

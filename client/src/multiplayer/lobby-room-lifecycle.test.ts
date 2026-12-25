@@ -200,7 +200,9 @@ test("room update handles chat, expiry, previews and disconnection like release"
           ],
         };
         room.update(snapshot, !connected, connected);
-        return { events, bubbles: [...room.bubbles],
+        // Web addition: a line seen before is read once more as translation context.
+        return { events: events.filter(event => event[0] !== "parse-chat" || event[1] !== "old"),
+          bubbles: [...room.bubbles],
           lastChatSequence: room.lastChatSequence,
           animation: room.animation, connected: room.connected,
           busy: room.busy, hasPreviews: !!room.previews };

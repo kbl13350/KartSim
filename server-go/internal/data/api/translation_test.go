@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -33,6 +34,8 @@ func TestTranslationSettingsAndAuthenticatedChat(t *testing.T) {
 	h.post("/api/admin/translation/test", map[string]any{}, user).expect(t, http.StatusForbidden, "ADMIN_REQUIRED")
 	h.post("/api/chat/translate", map[string]string{"text": "hi", "target": "xx"}, user).expect(t, http.StatusBadRequest, "INVALID_REQUEST")
 	h.post("/api/chat/translate", map[string]string{"text": strings.Repeat("中", 121), "target": "en"}, user).expect(t, http.StatusBadRequest, "INVALID_REQUEST")
+	h.post("/api/chat/translate", map[string]any{"text": "hi", "target": "en",
+		"context": make([]translation.Line, translation.MaxContext+1)}, user).expect(t, http.StatusBadRequest, "INVALID_REQUEST")
 	input := map[string]any{"enabled": true, "model": translation.DefaultModel}
 	h.put("/api/admin/translation", input, h.adminHeader).expect(t, http.StatusBadRequest, "TRANSLATION_KEY_REQUIRED")
 	input["apiKey"] = "test-secret-provider-key"
@@ -54,10 +57,13 @@ func TestTranslationSettingsAndAuthenticatedChat(t *testing.T) {
 	if after.EncryptedKey != stored.EncryptedKey {
 		t.Fatal("blank key replaced secret")
 	}
+	withContext := false
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer test-secret-provider-key" {
 			t.Error("provider auth")
 		}
+		body, _ := io.ReadAll(r.Body)
+		withContext = strings.Contains(string(body), "gogo")
 		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"你好"},"finish_reason":"stop"}]}`))
 	}))
 	defer provider.Close()
@@ -69,6 +75,11 @@ func TestTranslationSettingsAndAuthenticatedChat(t *testing.T) {
 	h.post("/api/chat/translate", map[string]string{"text": "hello", "target": "zh-CN"}, user).expect(t, http.StatusOK, "").json(t, &output)
 	if !output.Enabled || output.Text != "你好" || output.Target != "zh-CN" {
 		t.Fatal(output)
+	}
+	h.post("/api/chat/translate", map[string]any{"text": "hello", "target": "zh-CN",
+		"context": []translation.Line{{Speaker: 2, Text: "gogo"}}}, user).expect(t, http.StatusOK, "").json(t, &output)
+	if !withContext || output.Text != "你好" {
+		t.Fatal("context not sent", output)
 	}
 	h.post("/api/admin/translation/test", map[string]any{}, h.adminHeader).expect(t, http.StatusOK, "")
 	input["clearKey"] = true

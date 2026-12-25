@@ -82,13 +82,14 @@ func (a *API) translateChat(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var input struct {
-		Text   string `json:"text"`
-		Target string `json:"target"`
+		Text    string             `json:"text"`
+		Target  string             `json:"target"`
+		Context []translation.Line `json:"context"` // absent from clients loaded before it existed
 	}
 	if err = decodeJSON(w, r, &input); err != nil {
 		return err
 	}
-	if !translation.Valid(input.Text, input.Target) {
+	if !translation.Valid(input.Text, input.Target, input.Context) {
 		return errInvalidRequest
 	}
 	if err = a.hit(r.Context(), "chat-translation:"+account.ID, 120, time.Minute, true); err != nil {
@@ -109,7 +110,7 @@ func (a *API) translateChat(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return apierr.New(http.StatusServiceUnavailable, "TRANSLATION_UNAVAILABLE")
 	}
-	result, err := a.translator.Translate(r.Context(), translation.Config{APIKey: key, Model: settings.Model}, input.Text, input.Target)
+	result, err := a.translator.Translate(r.Context(), translation.Config{APIKey: key, Model: settings.Model}, input.Text, input.Target, input.Context)
 	if err != nil {
 		return apierr.New(http.StatusServiceUnavailable, "TRANSLATION_UNAVAILABLE")
 	}
@@ -134,7 +135,7 @@ func (a *API) adminTestTranslation(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return apierr.New(http.StatusServiceUnavailable, "TRANSLATION_UNAVAILABLE")
 	}
-	result, err := a.translator.Translate(r.Context(), translation.Config{APIKey: key, Model: settings.Model}, "Hello, ready to race?", "zh-CN")
+	result, err := a.translator.Translate(r.Context(), translation.Config{APIKey: key, Model: settings.Model}, "Hello, ready to race?", "zh-CN", nil)
 	if err != nil {
 		return apierr.New(http.StatusServiceUnavailable, "TRANSLATION_UNAVAILABLE")
 	}
