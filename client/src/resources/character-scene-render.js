@@ -1,3 +1,4 @@
+import { updateVisibleWorldMatrices } from "./visible-world-matrices.ts";
 import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3 } from "three";
 
 /** Build and animate a character model, face textures, skin and Toon outlines. */
@@ -156,7 +157,11 @@ export async function buildCharacterScene(model, bodyBytes, faceSources,
     }
     if (!(camera instanceof PerspectiveCamera))
       throw new Error("P3528 ReCharacter hierarchy culling 需要 perspective camera。");
-    scene.updateWorldMatrix(true, true);
+    // Only the shown part: the sockets hold accessories with many hidden effect
+    // nodes. cullHierarchy decides cullingObject's visibility again right below.
+    cullingObject.visible = true;
+    scene.updateWorldMatrix(true, false);
+    for (const child of scene.children) if (child.visible) updateVisibleWorldMatrices(child);
     cullHierarchy([cullingRecord], camera);
     if (!isVisible(cullingObject)) {
       for (const { outline } of outlines) outline.dropFrame();

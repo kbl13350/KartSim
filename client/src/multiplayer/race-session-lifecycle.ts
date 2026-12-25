@@ -1,5 +1,6 @@
 import { tr } from "../i18n/locale";
 /** Opens, presents, leaves, and disposes a multiplayer race session. */
+import { presentRaceSession, type RaceSessionUpdateHost } from "./race-session-update";
 
 interface RoomSnapshot { phase: string; members?: unknown[] }
 
@@ -176,6 +177,7 @@ export function scheduleRaceSessionStart(host: RaceSessionLifecycleHost,
 export function renderRaceSession(host: RaceSessionLifecycleHost): void {
   if (!host.active || host.disposed) return;
   try {
+    presentRaceSession(host as unknown as RaceSessionUpdateHost);
     host.scene.render(host.host.renderer, host.now);
   } catch (error) {
     host.fail(error);

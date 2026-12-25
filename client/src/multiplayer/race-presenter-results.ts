@@ -4,6 +4,7 @@ import { showAccountToast, type OverlayDocument } from "../account/account-dialo
 import { activeBrowserSession, refreshAccountAfterRace } from "../account/account-runtime";
 import { fetchRaceLevelUps, type RaceLevelUpSession } from "../account/race-level-ups";
 import { formatRaceReward, parseRaceRewards } from "../account/rewards";
+import { restoreRacerDetail } from "./race-presenter-participants";
 
 /**
  * 挡人模式 has no result rows to carry the reward, so the local player's
@@ -48,6 +49,7 @@ interface ResultVehicle {
     animation?: { reset(nowMs: number): void };
     model: unknown;
     scene: unknown;
+    renderScene?: { setOutlinesSkipped?(skip: boolean): void };
   };
   visual: unknown;
   effects: { setState(boost: number, drift: number, active: boolean,
@@ -61,6 +63,7 @@ interface ResultParticipant {
   draftEffect?: { reset(nowMs: number): void };
 }
 interface ResultView {
+  root?: unknown;
   resetAnimation(): void;
   setModel(object: unknown, visual: unknown, animation: unknown,
     model: unknown, scene: unknown): void;
@@ -120,8 +123,10 @@ export interface RacePresenterResultsDependencies {
   createVehicleView(scene: RacePresenterResultsHost["scene"]): ResultView;
 }
 
-function resetResultParticipant(participant: ResultParticipant, nowMs: number,
+function resetResultParticipant(participant: ResultParticipant,
+  view: ResultView | undefined, nowMs: number,
   dependencies: RacePresenterResultsDependencies): void {
+  restoreRacerDetail(participant, view);
   participant.draftEffect?.reset(nowMs);
   for (const part of dependencies.vehicleParts(participant.vehicle)) {
     part.removeFromParent();
@@ -175,7 +180,8 @@ export function showRacePresenterResults(host: RacePresenterResultsHost,
       throw new Error(tr("挡人专属结算场景未就绪。"));
     }
     for (const participant of host.assets.participants) {
-      resetResultParticipant(participant, nowMs, dependencies);
+      resetResultParticipant(participant, host.views.get(participant.playerId),
+        nowMs, dependencies);
     }
     host.roadblockResult.show(nowMs, host.runtime.local,
       host.assets, host.views, snapshot);
@@ -222,7 +228,8 @@ export function showRacePresenterResults(host: RacePresenterResultsHost,
   host.award.show(nowMs, host.runtime.local, results, host.views, snapshot);
   revealRaceLevelUps(host.award, snapshot.raceId);
   for (const participant of host.assets.participants) {
-    resetResultParticipant(participant, nowMs, dependencies);
+    resetResultParticipant(participant, host.views.get(participant.playerId),
+      nowMs, dependencies);
   }
   host.assets.draftAudio.reset();
   host.scene.add(host.award.root, host.award.effectRoot);

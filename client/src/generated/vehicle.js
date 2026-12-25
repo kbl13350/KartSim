@@ -2065,8 +2065,7 @@ class rv {
         (r.scale = W0(r.scale + i)));
   }
   emit(e) {
-    (this.kartObject.updateMatrixWorld(!0),
-      this.kartObject.getWorldQuaternion(this.kartQuaternion));
+    this.kartObject.getWorldQuaternion(this.kartQuaternion); // race-fps
     const t = this.vehicleDirection.set(W0(e.x), W0(e.y), W0(e.z)),
       i = W0(t.length());
     Uh(t.normalize());

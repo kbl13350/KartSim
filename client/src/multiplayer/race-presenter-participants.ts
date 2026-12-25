@@ -1,6 +1,7 @@
 /** Updates each racer presentation after the multiplayer camera is positioned. */
 import { drivenPose, type KartPoseVectors } from "../item/item-kart-motion";
 import { Frustum, Matrix4, Object3D, Sphere, Vector3, type Camera } from "three";
+import { updateVisibleWorldMatrices } from "../resources/visible-world-matrices";
 import { applyItemKartPresentation } from "../item/item-kart-presentation";
 import { updateRacePresenterItems, type RacePresenterItemsHost } from "./race-presenter-items";
 import { roadSound } from "../resources/track-road-descriptor";
@@ -175,16 +176,18 @@ export function updateRacePresenterParticipants(host: RacePresenterParticipantsH
 
   const finishes = runtime.finishSnapshot();
   const remotePoses: Array<{ playerId: unknown; pose: RacePose }> = [];
-  const inView = assets.participants.length > CULL_MIN_RACERS
-    ? remoteRacerCulling(camera as Camera) : undefined;
+  const brawl = assets.participants.length > CULL_MIN_RACERS;
+  const inView = remoteRacerCulling(camera as Camera, brawl ? BRAWL_DRAW_DISTANCE : Infinity);
   lodFrame = (lodFrame + 1) % 0x10000;
   // Thresholds from last frame's distances: the nearest few karts keep full
   // detail, and only the nearest MAX_DRAWN_REMOTES are drawn at all.
-  const fullDetailWithin = Math.min(LOD_NEAR, nthSmallest(lastDistances, FULL_DETAIL_KARTS));
-  const drawnWithin = nthSmallest(lastDistances, MAX_DRAWN_REMOTES);
+  const fullDetailWithin = brawl
+    ? Math.min(LOD_NEAR, nthSmallest(lastDistances, FULL_DETAIL_KARTS)) : LOD_NEAR;
+  const drawnWithin = brawl ? nthSmallest(lastDistances, MAX_DRAWN_REMOTES) : Infinity;
   lastDistances.length = 0;
   for (const [index, racer] of assets.participants.entries()) {
     let lod: RiderLod | undefined;
+    let offScreen = false;
     const view = host.views.get(racer.playerId);
     if (!view) continue;
     const isLocal = racer.playerId === host.playerId;
@@ -217,17 +220,18 @@ export function updateRacePresenterParticipants(host: RacePresenterParticipantsH
           String(racer.playerId), nowMs)?.opacity === 0;
         if (!runtime.remotes.hasDeparted(racer.playerId) && !unseen)
           remotePoses.push({ playerId: racer.playerId, pose });
-        const distance = inView?.(pose.position);
+        const drawn = hitMotion ? { ...pose, ...drivenPose(pose as unknown as KartPoseVectors, hitMotion) } : pose;
+        const distance = inView(drawn.position, pose.visualScale as Vec3 | undefined);
         if (distance !== undefined) lastDistances.push(distance);
-        if (inView && (distance === undefined || distance > drawnWithin)) {
+        if (brawl && (distance === undefined || distance > drawnWithin)) {
           // 50人乱斗: a kart off screen or far away is neither drawn nor animated.
           cullRemoteRacer(racer, view, nowMs, camera, width, height);
           continue;
         }
-        if (distance !== undefined) lod = riderLod(distance, lodFrame + index, fullDetailWithin);
+        offScreen = distance === undefined;
+        lod = distance !== undefined ? riderLod(distance, lodFrame + index, fullDetailWithin) : OFF_SCREEN;
         const trails = racer.vehicle.trails.object;
         if (trails && culledTrails.delete(trails)) trails.visible = true;
-        const drawn = hitMotion ? { ...pose, ...drivenPose(pose as unknown as KartPoseVectors, hitMotion) } : pose;
         const projectedPose = {
           x: drawn.position.x,
           y: drawn.position.y,
@@ -258,18 +262,20 @@ export function updateRacePresenterParticipants(host: RacePresenterParticipantsH
     if (runtime.deathmatch) applyItemKartPresentation({
       root: view.root as unknown as Object3D, extras: [racer.vehicle.trails.object],
     }, { opacity: runtime.deathmatch.opacity(String(racer.playerId)), balloonVisible: true });
+    // Not drawn: outlines, skins and accessories rest until it is in view again,
+    // while its pose, motion state, effects and trail ribbon go on as before.
+    if (offScreen) view.root.visible = false;
     const motion = presentation?.motion;
     const linked = host.linkedPresentations.get(racer.playerId);
     const linkedMotion = motion
       ? linked?.updateSpeedRace(motion.boosterState, nowMs) : undefined;
-    // 50人乱斗: only the drawn part of the kart (most of its tree is hidden
-    // booster effects); what its effects show this frame is placed below.
-    if (inView) updateVisibleWorldMatrices(view.root as unknown as Object3D);
-    else view.root.updateMatrixWorld(true);
+    // Only the drawn part of the kart (most of its tree is hidden booster
+    // effects); what its effects show this frame is placed below.
+    updateVisibleWorldMatrices(view.root as unknown as Object3D);
     const giant = isLocal ? physics.giant : runtime.remotes.giant(racer.playerId);
     if (giant) host.giantAppearances.get(racer.playerId)?.update(giant.main, giant.extra);
     racer.vehicle.imported.renderScene?.setOutlinesSkipped?.(lod ? !lod.outlines : false);
-    if (inView && !isLocal) setSmallPartsDrawn(view.root as unknown as Object3D, lod?.minimumPartRadius ?? 0);
+    if (!isLocal) setSmallPartsDrawn(view.root as unknown as Object3D, lod?.minimumPartRadius ?? 0);
     racer.vehicle.imported.renderScene?.update(camera, width, height);
     racer.draftEffect?.update(nowMs,
       view.root.visible && runtime.draftPresentationVisible(racer.playerId),
@@ -307,7 +313,7 @@ export function updateRacePresenterParticipants(host: RacePresenterParticipantsH
       String(racer.playerId), nowMs) === true, nowMs);
     if (!isLocal && presentation) {
       // 50人乱斗: a kart away from the camera moves its effects with its rider's frames.
-      if (presentation.animation && (!lod || lod.animate)) {
+      if (presentation.animation && (!lod || lod.animate || offScreen)) {
         dependencies.updateRemoteVehicleEffects(racer.vehicle, view, camera,
           nowMs, presentation.animation,
           presentation.motion.instantAccelerationActive, width, height);
@@ -319,7 +325,7 @@ export function updateRacePresenterParticipants(host: RacePresenterParticipantsH
       if (accessory.kind === "headBand" && presentation) {
         accessory.render.setOwnerState?.(presentation.motion.boosterState, nowMs);
       }
-      accessory.render.scene.update(nowMs, camera, width, height);
+      if (!offScreen) accessory.render.scene.update(nowMs, camera, width, height);
     }
     if (isLocal) {
       dependencies.updateLocalVehicleEffects(racer.vehicle, runtime.local,
@@ -335,7 +341,7 @@ export function updateRacePresenterParticipants(host: RacePresenterParticipantsH
         runtime.remotes.copyWebPose(racer.playerId), track, nowMs, camera, width, height);
     }
     racer.vehicle.decoration?.scene.update(nowMs, camera, width, height);
-    if (inView) updateVisibleWorldMatrices(view.root as unknown as Object3D);
+    updateVisibleWorldMatrices(view.root as unknown as Object3D);
   }
   return remotePoses;
 }
@@ -393,17 +399,20 @@ const cullScratch = {
 const culledTrails = new WeakSet<object>();
 
 /** A drawn remote kart's distance from the camera this frame, undefined when it is not drawn. */
-export function remoteRacerCulling(camera: Camera): (position: Vec3) => number | undefined {
+export function remoteRacerCulling(camera: Camera, drawDistance = BRAWL_DRAW_DISTANCE):
+  (position: Vec3, scale?: Vec3) => number | undefined {
   // The race camera writes its matrices directly (no position/quaternion),
   // so they are read as they are.
   const { frustum, matrix, sphere, camera: eye } = cullScratch;
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,
     camera.matrixWorldInverse));
   eye.setFromMatrixPosition(camera.matrixWorld);
-  return position => {
+  return (position, scale) => {
     sphere.center.set(position.x, position.y, position.z);
+    // A giant kart reaches further.
+    sphere.radius = KART_RADIUS * Math.max(1, scale?.x ?? 1, scale?.y ?? 1, scale?.z ?? 1);
     const squared = sphere.center.distanceToSquared(eye);
-    return squared <= BRAWL_DRAW_DISTANCE * BRAWL_DRAW_DISTANCE && frustum.intersectsSphere(sphere)
+    return squared <= drawDistance * drawDistance && frustum.intersectsSphere(sphere)
       ? Math.sqrt(squared) : undefined;
   };
 }
@@ -455,6 +464,9 @@ export function setSmallPartsDrawn(root: Object3D, minimumRadius: number): void 
   }
 }
 
+/** An ordinary room's kart out of view: its hidden rider keeps the last pose. */
+const OFF_SCREEN: RiderLod = { outlines: true, animate: false, minimumPartRadius: 0 };
+
 /** Meters from the camera beyond which a kart has no outlines and a slower rider. */
 export const LOD_NEAR = 45;
 /** How many of the nearest remote karts keep full detail within LOD_NEAR. */
@@ -487,6 +499,14 @@ export function riderLod(distance: number, turn: number,
     minimumPartRadius: distance * SMALL_PART_RATIO };
 }
 
+/** All parts and outlines of a kart whose race is over: the result pages stage it up close. */
+export function restoreRacerDetail(
+  racer: { vehicle: { imported: { renderScene?: Pick<SceneUpdater, "setOutlinesSkipped"> } } },
+  view: { root?: unknown } | undefined): void {
+  racer.vehicle.imported.renderScene?.setOutlinesSkipped?.(false);
+  if (view?.root) setSmallPartsDrawn(view.root as Object3D, 0);
+}
+
 function cullRemoteRacer(racer: RacerAsset, view: RacerView, nowMs: number,
   camera: unknown, width: number, height: number): void {
   view.root.visible = false;
@@ -498,26 +518,4 @@ function cullRemoteRacer(racer: RacerAsset, view: RacerView, nowMs: number,
     culledTrails.add(trails);
   }
   racer.draftEffect?.update(nowMs, false, false, camera, width, height);
-}
-
-const baseUpdateMatrixWorld = Object3D.prototype.updateMatrixWorld;
-
-/**
- * updateMatrixWorld(true) for the visible part of a tree only: a kart's tree
- * holds dozens of hidden booster effect scenes (about 3,500 of its 4,000
- * nodes), which nothing draws or reads while hidden. An object with its own
- * updateMatrixWorld (a camera, a skinned mesh) is updated the usual way.
- */
-export function updateVisibleWorldMatrices(object: Object3D): void {
-  if (object.updateMatrixWorld !== baseUpdateMatrixWorld) {
-    object.updateMatrixWorld(true);
-    return;
-  }
-  if (object.matrixAutoUpdate) object.updateMatrix();
-  if (object.matrixWorldAutoUpdate) {
-    if (object.parent) object.matrixWorld.multiplyMatrices(object.parent.matrixWorld, object.matrix);
-    else object.matrixWorld.copy(object.matrix);
-  }
-  object.matrixWorldNeedsUpdate = false;
-  for (const child of object.children) if (child.visible) updateVisibleWorldMatrices(child);
 }

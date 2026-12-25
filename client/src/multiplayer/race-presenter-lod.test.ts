@@ -5,8 +5,9 @@ import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
 
 import {
   BRAWL_DRAW_DISTANCE, LOD_FAR, LOD_NEAR, nthSmallest, remoteRacerCulling, riderLod,
-  setSmallPartsDrawn, SMALL_PART_RATIO, updateVisibleWorldMatrices,
+  setSmallPartsDrawn, SMALL_PART_RATIO,
 } from "./race-presenter-participants";
+import { updateVisibleWorldMatrices } from "../resources/visible-world-matrices";
 import { nearbySlipstreamPeers, slipstreamCandidates } from "./remote-slipstream";
 
 test("near karts keep full detail; further ones lose outlines, small parts and rider frames", () => {

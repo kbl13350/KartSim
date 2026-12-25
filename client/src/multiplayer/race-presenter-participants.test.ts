@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { PerspectiveCamera } from "three";
 
 import { updateRacePresenterParticipants,
   type RacePresenterParticipantsHost } from "./race-presenter-participants";
@@ -38,7 +39,11 @@ function observe(rewritten: boolean, scenario: Scenario) {
   ) as new () => { update(renderer: unknown, nowMs: number,
     actions: unknown[]): void };
   const presenter = Object.create(Original.prototype) as InstanceType<typeof Original>;
-  const camera = { name: "camera" };
+  // Near both poses of the remote kart, looking at them: out of view it would rest.
+  const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 2000);
+  camera.position.set(5, 11, -8);
+  camera.lookAt(5, 11, 16);
+  camera.updateMatrixWorld();
   const remotePose = { position: { x: 10, y: 20, z: 30 }, speed: 4 };
   const initialPose = { position: { x: 1, y: 2, z: 3 }, initial: true };
   const localMotion = { boosterState: 2, instantAccelerationActive: true,
@@ -219,7 +224,11 @@ function observe(rewritten: boolean, scenario: Scenario) {
     }
   } catch (failure) { error = (failure as Error).message; }
   const phase = events.findIndex(event => event[0] === "begin-frame");
-  return { events: events.slice(phase),
+  // Not in the release: the matrices of the parts shown this frame are placed
+  // once more after the effects.
+  const matrices = new Set<unknown>();
+  return { events: events.slice(phase).filter(([name]) => !rewritten ||
+    !String(name).endsWith("-matrix") || (!matrices.has(name) && matrices.add(name))),
     error: error === "stop-after-participants" ? undefined : error,
     remotePoses: rewritten ? remotePoses : undefined };
 }

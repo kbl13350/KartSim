@@ -6129,6 +6129,10 @@ const brawlPatches = new Map([
       '      return Object.freeze({ [Pn]: !0, modeId: n, kind: "brawl", team: !1 });\n'],
   ]],
   ["vehicle", [
+    // The exhaust places its smoke with the kart root alone (getWorldQuaternion
+    // updates it); the release walked the kart's 4,000 nodes for every puff.
+    ['    (this.kartObject.updateMatrixWorld(!0),\n      this.kartObject.getWorldQuaternion(this.kartQuaternion));',
+      '    this.kartObject.getWorldQuaternion(this.kartQuaternion); // race-fps'],
     // w40: up to 50 racers and start slots, and the frozen race.brawl.
     ['    (iL(e),\n    G2(n) === "lte" &&',
       '    (iL(e, roomSlotCount(G2(n))), // brawl(lobby)\n    G2(n) === "lte" &&'],
