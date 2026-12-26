@@ -12,8 +12,8 @@ int main() {
     const double a = record[1], b = record[2], c = record[3], want = record[4];
     double got = 0;
     switch (id) {
-      case 0: got = js::isFinite(a) && js::abs(a) > 8e5 ? std::nan("") : js::sin(a); break;
-      case 1: got = js::isFinite(a) && js::abs(a) > 8e5 ? std::nan("") : js::cos(a); break;
+      case 0: got = js::sin(a); break;
+      case 1: got = js::cos(a); break;
       case 2: got = js::atan2(a, b); break;
       case 3: got = js::exp(a); break;
       case 4: got = js::hypot(a, b); break;

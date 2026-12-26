@@ -1,6 +1,8 @@
 // Ports of client/src/driving/{collision-gauges,booster-state,team-gauge,visual-scale,vehicle-commands,tachometer,
 // reset-runtime,rail-transitions,rail-capture,rail-frame,rail-dynamics}.ts
 #include "vehicle.h"
+#include "giant.h"
+#include "item_effects.h"
 #include "track.h"
 
 namespace kart {
@@ -212,6 +214,7 @@ bool startVehicleNormalBooster(Vehicle& vehicle, const DrivingInput& input) {
   Runtime& runtime = vehicle.runtime;
   const Tuning& tuning = vehicle.tuning;
   State& state = vehicle.state;
+  if (vehicle.itemMode) return false;
   if ((runtime.physicsState != 0 && runtime.physicsState != 18) || input.forward <= 0) return false;
   // An empty slot store reads `undefined` in JavaScript: neither test below passes.
   if (runtime.speedSlotCount == 0) return false;
@@ -229,6 +232,7 @@ bool startVehicleNormalBooster(Vehicle& vehicle, const DrivingInput& input) {
   const double duration = js::max(0, js::trunc(teamBoost ? tuning.teamBoosterTime : tuning.normalBoosterTime));
   runtime.hasTachometerNormalBoosterDuration = true;
   runtime.tachometerNormalBoosterDuration = duration;
+  runtime.normalBoosterSequence++;
   runtime.physicsState = teamBoost ? 4 : 3;
   runtime.dualActiveSpeedLocked = false;
   runtime.stateRemainingMs = duration;
@@ -313,7 +317,7 @@ void armVehicleDualBooster(Vehicle& vehicle) {
 bool refreshVehicleDualBoosterReady(Vehicle& vehicle, double* remainingOut) {
   Runtime& runtime = vehicle.runtime;
   const Tuning& tuning = vehicle.tuning;
-  if (!truthy(tuning.dualBoosterEnabled)) {
+  if (!truthy(tuning.dualBoosterEnabled) || vehicle.itemMode) {
     runtime.dualReadyRemainingMs = 0;
     return false;
   }
@@ -375,13 +379,13 @@ static void pushTeamGaugeTarget(Runtime& runtime, double target) {
 
 void updateVehicleTeamGauge(Vehicle& vehicle, double nowMs) {
   Runtime& runtime = vehicle.runtime;
-  if (!vehicle.teamBooster) return;
-  if (vehicle.teamBoosterDirect) {
+  if (vehicle.itemMode || !vehicle.teamBooster) return;
+  if (vehicle.teamBoosterDirect || vehicle.gripRace) {
     convertVehicleTeamBoosterSlots(vehicle, nowMs, false);
-    return;
+    if (!vehicle.gripRace) return;
   }
   const double charge = runtime.teamGaugeCharge;
-  if (charge > 0 && !vehicle.externalTeamGauge) {
+  if (charge > 0 && !vehicle.externalTeamGauge && !vehicle.gripRace) {
     const double target = js::min(1, f32(f32(charge / gaugeChargeDivisor) + runtime.teamGaugeValue));
     pushTeamGaugeTarget(runtime, target);
     runtime.teamGaugeCharge = 0;
@@ -408,6 +412,27 @@ void updateVehicleTeamGauge(Vehicle& vehicle, double nowMs) {
     convertVehicleTeamBoosterSlots(vehicle, nowMs, true);
     runtime.teamGaugeValue = 0;
   }
+}
+
+double consumeVehicleTeamGaugeCharge(Vehicle& vehicle) {
+  if (!vehicle.externalTeamGauge) return 0;
+  const double amount = vehicle.runtime.teamGaugeCharge;
+  vehicle.runtime.teamGaugeCharge = 0;
+  return amount;
+}
+
+bool enqueueVehicleTeamGaugeTarget(Vehicle& vehicle, double fraction) {
+  if (vehicle.itemMode || !vehicle.externalTeamGauge || !js::isFinite(fraction) || fraction < 0 || fraction > 1) return false;
+  // The TypeScript queue has no end; a client must not be stopped by a flood of values.
+  if (vehicle.runtime.teamGaugeQueueLength >= kMaxTeamGaugeQueue) return false;
+  pushTeamGaugeTarget(vehicle.runtime, f32(fraction));
+  return true;
+}
+
+bool consumeVehicleTeamGaugeFullAnimation(Vehicle& vehicle) {
+  if (!vehicle.runtime.teamGaugeFullPending) return false;
+  vehicle.runtime.teamGaugeFullPending = false;
+  return true;
 }
 
 void convertVehicleTeamBoosterSlots(Vehicle& vehicle, double nowMs, bool temporary) {
@@ -472,6 +497,7 @@ void setVehicleVisualScaleMode(Vehicle& vehicle, double mode) {
   vehicle.runtime.visualScaleA = mode == 1
     ? vec(f32(1.2), f32(1.2), f32(0.2))
     : vec(f32(0.2), f32(1.2), f32(1.2));
+  if (vehicle.giant) vehicle.giant->flatten = vehicle.runtime.visualScaleA;
 }
 
 void updateVehicleVisualScale(Vehicle& vehicle, double nowMs) {
@@ -503,8 +529,41 @@ void updateVehicleVisualScale(Vehicle& vehicle, double nowMs) {
 }
 
 void updateVehicleScaleMode(Vehicle& vehicle, double nowMs) {
+  if (vehicle.giant) {
+    Runtime& runtime = vehicle.runtime;
+    if (runtime.visualScaleRestorePending) {
+      runtime.visualScaleRestorePending = false;
+      vehicle.giant->requestRestore();
+    }
+    vehicle.giant->updateVehicle(nowMs);
+    runtime.eventScalePrimary = vehicle.giant->mainScale;
+    runtime.eventScaleSecondary = vehicle.giant->cameraScale;
+    runtime.visualScaleA = vehicle.giant->published;
+    return;
+  }
   updateVehicleEventScale(vehicle, nowMs);
   updateVehicleVisualScale(vehicle, nowMs);
+}
+
+void compensateVehicleGiantBooster(Vehicle& vehicle) {
+  Runtime& runtime = vehicle.runtime;
+  for (int i = 0; i < runtime.speedSlotCount; i++)
+    if (runtime.speedSlots[i] == -1 && !runtime.speedSlotDisabled[i]) { runtime.speedSlots[i] = ordinaryBoosterSlot; break; }
+  vehicle.state.nitro = countBoosterSlots(vehicle);
+}
+
+void clearVehicleGiantRaceEffects(Vehicle& vehicle) {
+  if (!vehicle.giant) return;
+  vehicle.giant->clear();
+  Runtime& runtime = vehicle.runtime;
+  runtime.eventScalePrimary = runtime.eventScaleSecondary = runtime.visualScaleA = vec(1, 1, 1);
+  runtime.visualScaleRestorePending = false;
+  runtime.hasVisualScaleTransitionAnchorMs = false;
+  runtime.obstacleSuppressionRemainingMs = 0;
+  runtime.obstacleSuppressionLatch = false;
+  runtime.pressState = 0;
+  runtime.pressProtected1C0 = false;
+  syncVehiclePresentation(vehicle);
 }
 
 static double eventScaleBlend(double from, double to, double firstWeight, double secondWeight, double progress, double remaining) {
@@ -601,6 +660,7 @@ void handleVehicleDrivingCommand(Vehicle& vehicle, Command command, double direc
   State& state = vehicle.state;
   switch (command) {
     case Command::DriftStart:
+      if (vehicle.gripRace) return;
       if (runtime.driftDecay <= 0) {
         runtime.activeDrift = true;
         runtime.triggerPhase = true;
@@ -610,13 +670,16 @@ void handleVehicleDrivingCommand(Vehicle& vehicle, Command command, double direc
       state.driftDirection = direction;
       return;
     case Command::DriftStop:
+      if (vehicle.gripRace) return;
       stopVehicleDrift(vehicle);
       return;
     case Command::UseItemOrBooster:
+      if (vehicle.itemMode) return;
       startVehicleNormalBooster(vehicle, input);
       armVehicleDualBooster(vehicle);
       return;
     case Command::ReorderItems:
+      if (vehicle.itemMode) return;
       reorderVehicleSpeedSlots(vehicle);
       return;
     case Command::InstantAcceleration:
@@ -625,7 +688,8 @@ void handleVehicleDrivingCommand(Vehicle& vehicle, Command command, double direc
       return;
     case Command::ForwardDown:
       runtime.forwardOneShot = true;
-      if (runtime.driftLifecycleB50 > 0) startDriftInstantBoost(vehicle);
+      if (runtime.driftLifecycleB50 > 0 && !vehicle.gripRace) startDriftInstantBoost(vehicle);
+      else if (vehicle.itemEffects && vehicle.itemEffects->consumeEscapeBoost()) startDriftInstantBoost(vehicle);
       return;
     case Command::ForwardUp:
       if (runtime.physicsState < 13 || runtime.physicsState > 16) {
@@ -663,16 +727,19 @@ bool consumeVehicleAutomaticResetRequest(Vehicle& vehicle) {
 void startVehicleRaceBooster(Vehicle& vehicle) {
   Runtime& runtime = vehicle.runtime;
   if (runtime.physicsState != 0) return;
-  const double duration = js::max(0, js::trunc(vehicle.tuning.startBoosterTimeSpeed));
+  const double duration = js::max(0, js::trunc(vehicle.itemMode && defined(vehicle.tuning.startBoosterTimeItem)
+    ? vehicle.tuning.startBoosterTimeItem : vehicle.tuning.startBoosterTimeSpeed));
   runtime.physicsState = 1;
   runtime.stateRemainingMs = duration;
   vehicle.state.boostTime = duration * 0.001;
 }
 
 bool updateVehicleModeInventory(Vehicle& vehicle) {
+  if (vehicle.itemMode) return false;
   Runtime& runtime = vehicle.runtime;
   const double gaugeMax = f32(js::max(vehicle.tuning.driftMaxGauge, 1));
   if (runtime.committedGauge != gaugeMax) return false;
+  runtime.gaugeFullSequence++;
   clearWallGaugeRefund(vehicle);
   runtime.committedGauge = f32(runtime.committedGauge - gaugeMax);
   for (int i = 0; i < runtime.speedSlotCount; i++) {
@@ -729,6 +796,69 @@ bool consumeVehicleKartAnimationInput(Vehicle& vehicle, AnimationInput* out) {
   return true;
 }
 
+void applyVehicleKartPairResponse(Vehicle& vehicle, const Vec3& linearImpulse, const Vec3& angularImpulse, double strength) {
+  addTo(vehicle.body.linearVelocity, linearImpulse);
+  addTo(vehicle.body.angularVelocity, angularImpulse);
+  vehicle.runtime.collisionMotionHit = true;
+  vehicle.runtime.collisionMotionStrength = js::max(vehicle.runtime.collisionMotionStrength, strength);
+}
+
+void startVehiclePlayBooster(Vehicle& vehicle, const DrivingInput& input) {
+  Runtime& runtime = vehicle.runtime;
+  if (!runtime.raceMotionLocked || !input.rawDriftHeld) return;
+  runtime.physicsState = 18;
+  runtime.stateRemainingMs = 1000;
+  vehicle.state.boostTime = 0;
+}
+
+void restoreVehicleResetInteraction(Vehicle& vehicle) {
+  vehicle.runtime.automaticResetInteractionActive = true;
+  vehicle.runtime.interactionActive = true;
+}
+
+bool isVehicleLowSpeedAutomaticResetActive(const Vehicle& vehicle, const DrivingInput& input) {
+  if (!(f32(input.forward) > 0 || f32(input.reverse) > 0)
+    || !vehicle.runtime.automaticResetInteractionActive || vehicle.runtime.fullPhysicsBypass) return false;
+  const Vec3& velocity = vehicle.body.linearVelocity;
+  const double speedSquared = f32(f32(f32(velocity.x * velocity.x) + f32(velocity.z * velocity.z))
+    + f32(velocity.y * velocity.y));
+  return !(speedSquared > f32(1));
+}
+
+void cancelVehicleControls(Vehicle& vehicle) {
+  stopVehicleDrift(vehicle);
+  vehicle.nitroSeamlessRequest = false;
+}
+
+void hardCancelVehicleControls(Vehicle& vehicle) {
+  cancelVehicleControls(vehicle);
+  vehicle.runtime.triggerPhase = false;
+  vehicle.runtime.oneSubstepDrift = false;
+  vehicle.state.drifting = false;
+  vehicle.state.driftDirection = 0;
+}
+
+void prepareVehicleRailCheckpointReentry(Vehicle& vehicle) {
+  if (vehicle.runtime.motionMode == 2 || vehicle.runtime.motionMode == 3) vehicle.runtime.motionMode = 0;
+  vehicle.runtime.hasRailFrame = false;
+}
+
+bool setVehicleMultiplayerDrivingScales(Vehicle& vehicle, double catchupDrag, double catchupSteering,
+  double draftAcceleration, double chargerDuration) {
+  const bool hasCharger = !(chargerDuration <= 0);
+  if (!js::isFinite(catchupDrag) || catchupDrag < f32(0.85) || catchupDrag > 1
+    || !js::isFinite(catchupSteering) || catchupSteering < f32(0.95) || catchupSteering > 1
+    || !js::isFinite(draftAcceleration) || draftAcceleration < 1 || draftAcceleration > 4
+    || (hasCharger && !(chargerDuration == 1 || chargerDuration == f32(1.2) || chargerDuration == f32(1.4)
+      || chargerDuration == f32(1.8)))) return false;
+  Runtime& runtime = vehicle.runtime;
+  if (hasCharger) runtime.chargerDurationScale = f32(chargerDuration);
+  runtime.catchupDragScale = f32(catchupDrag);
+  runtime.catchupSteeringScale = f32(catchupSteering);
+  runtime.draftAccelerationScale = f32(draftAcceleration);
+  return true;
+}
+
 // ---------------------------------------------------------------- tachometer.ts
 
 static const double SLOT_REORDER_COOLDOWN_MS = 350;
@@ -775,7 +905,8 @@ void resetVehicle(Vehicle& vehicle, double x, double y, double z, double heading
   const RoadDesc* railContactDescriptor = vehicle.wheels.railContactDescriptor;
   vehicle.wheels = Wheels();
   vehicle.wheels.railContactDescriptor = railContactDescriptor;
-  vehicle.runtime = createVehicleRuntime(vehicle.tuning);
+  vehicle.runtime = createVehicleRuntime(vehicle.tuning, vehicle.itemMode);
+  if (vehicle.itemEffects) vehicle.itemEffects->resetState();
   clearVector(vehicle.scratch.force);
   clearVector(vehicle.scratch.torque);
   vehicle.nitroSeamlessRequest = false;
@@ -794,6 +925,55 @@ void resetVehicleFromRoute(Vehicle& vehicle, const Vec3& position, const Vec3& f
   basis.r[1] = vec(right.y, reverse.y, up.y);
   basis.r[2] = vec(right.z, reverse.z, up.z);
   setBodyBasis(vehicle.body, basis);
+  syncVehiclePresentation(vehicle);
+}
+
+bool beginVehicleReset(Vehicle& vehicle, bool immediate) {
+  Runtime& runtime = vehicle.runtime;
+  if (immediate && runtime.fullPhysicsBypass) return false;
+  if (vehicle.itemEffects) vehicle.itemEffects->clear();
+  runtime.fullPhysicsBypass = true;
+  runtime.automaticResetInteractionActive = false;
+  runtime.interactionActive = false;
+  if (js::toUint32(vehicle.tuning.wallCollGaugeCooldownTime) == 0) return true;
+  runtime.wallCollisionAnchorMs = 0;
+  if (immediate) {
+    clearWallGaugeRefund(vehicle);
+    return true;
+  }
+  if (runtime.driftGaugeWindow) commitDriftCharge(vehicle);
+  runtime.resetRefillAnchorMs = runtime.currentUpdateMs;
+  if (runtime.committedGauge != f32(vehicle.tuning.driftMaxGauge)) {
+    runtime.resetRefillInitial = f32(1.01);
+    runtime.resetRefillRemaining = f32(1.01);
+  } else {
+    clearWallGaugeRefund(vehicle);
+  }
+  return true;
+}
+
+void prepareVehicleLowHeightReset(Vehicle& vehicle) {
+  vehicle.body.position.y = 0;
+  clearVector(vehicle.body.linearVelocity);
+  clearVector(vehicle.body.angularVelocity);
+  syncVehiclePresentation(vehicle);
+}
+
+void placeVehicleAtCheckpoint(Vehicle& vehicle, const Vec3& position, const Vec3& frameForward, const Vec3& frameUp,
+  bool clearMotion) {
+  Body& body = vehicle.body;
+  body.position = position;
+  body.forward = frameForward;
+  body.up = frameUp;
+  const Vec3 forward = vec(frameForward.x, f32(-frameForward.z), frameForward.y);
+  const Vec3 up = vec(frameUp.x, f32(-frameUp.z), frameUp.y);
+  const Vec3 side = crossed(forward, up);
+  const Vec3 reverseSide = vec(f32(-side.x), f32(-side.y), f32(-side.z));
+  body.right = vec(reverseSide.x, reverseSide.z, f32(-reverseSide.y));
+  if (clearMotion) {
+    clearVector(body.linearVelocity);
+    clearVector(body.angularVelocity);
+  }
   syncVehiclePresentation(vehicle);
 }
 
@@ -919,7 +1099,7 @@ static bool includesRail(const std::u16string* surface) {
 bool produceVehicleRailFrame(Vehicle& vehicle, double seconds, Track& track) {
   track.refreshRouteProjection(vehicle, vehicle.body.position);
   const RouteSample sample = track.sampleRoute(vehicle, 1, 0);
-  if (!sample.sampled) fail("full3D rail route sample has no neighbouring frame");
+  if (!sample.sampled) fail("full3D rail route sample 没有相邻 frame。");
   vehicle.runtime.railPoint = sample.point;
   if (!includesRail(sample.surface)) {
     requestVehicleMotionMode(vehicle, true, 6);
@@ -979,7 +1159,7 @@ void applyVehicleRailDynamics(Vehicle& vehicle, double seconds, const DrivingInp
       if (runtime.physicsState >= 1 && runtime.physicsState <= 11) {
         const double slot = runtime.animationSlot;
         const bool transformed = truthy(tuning.useTransformBooster) && (slot == 2 || slot == 4 || slot == 5 || slot == 6);
-        boostFactor = f32(transformed ? tuning.transAccelFactor : tuning.boostAccelFactor);
+        boostFactor = f32(transformed ? tuning.transAccelFactor : vehicleBoostAccelFactor(vehicle));
         hasBoostFactor = true;
       }
       Vec3 driveForce = scaled(direction, input.forward);
@@ -1025,7 +1205,7 @@ void applyVehicleRailDynamics(Vehicle& vehicle, double seconds, const DrivingInp
         // usual one-shot 0.5-second boost window.
         if (runtime.railDriftBoostPending) {
           runtime.railDriftBoostPending = false;
-          if (runtime.driftTailLatch &&
+          if (runtime.driftTailLatch && !vehicle.gripRace &&
               !(runtime.driftLifecycleB50 > 0) && !(runtime.driftLifecycleB44 > 0) &&
               runtime.physicsState != 2 && runtime.localForwardSpeed > 0 &&
               !runtime.raceMotionLocked && !runtime.pressProtected1C0) {

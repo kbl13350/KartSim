@@ -3,6 +3,7 @@
 #include "obstacles.h"
 #include "track.h"
 
+#include <cmath>
 #include <cstring>
 #include <limits>
 
@@ -220,6 +221,22 @@ static void multiply(double* out, const double* a, const double* b) {
   }
 }
 
+void renderNode(double* matrices, size_t index, const std::vector<ObstacleNode>& nodes,
+  const std::vector<PrsTrack>& tracks, std::vector<PrsRuntime>& runtimes, double timeMs) {
+  const ObstacleNode& node = nodes[index];
+  const PrsTrack* track = node.prs < 0 ? nullptr : &tracks[static_cast<size_t>(node.prs)];
+  PrsRuntime* runtime = node.prs < 0 ? nullptr : &runtimes[static_cast<size_t>(node.prs)];
+  if (node.parent < 0) { localMatrix(matrices + index * 16, node, track, runtime, timeMs); return; }
+  double local[16];
+  localMatrix(local, node, track, runtime, timeMs);
+  multiply(matrices + index * 16, matrices + static_cast<size_t>(node.parent) * 16, local);
+}
+
+void renderNodes(double* matrices, const std::vector<ObstacleNode>& nodes, const std::vector<PrsTrack>& tracks,
+  std::vector<PrsRuntime>& runtimes, double timeMs) {
+  for (size_t index = 0; index < nodes.size(); index++) renderNode(matrices, index, nodes, tracks, runtimes, timeMs);
+}
+
 void ObstacleManager::attach(const Scene& s) {
   scene = &s;
   states.clear();
@@ -230,6 +247,7 @@ void ObstacleManager::attach(const Scene& s) {
     state.bindings.assign(model.bindings.size(), Binding());
     state.runtimes.assign(model.tracks.size(), PrsRuntime());
     state.matrices.assign(model.nodes.size() * 16, 0.0);
+    state.drawn.assign(model.bounds.size() * 16, 0.0);
   }
   surface.reset();
   paired = false;
@@ -237,24 +255,162 @@ void ObstacleManager::attach(const Scene& s) {
   pending.clear();
 }
 
+// ---------------------------------------------------------------- the scene's boxes: generated/formats.js Gp, dq, gq
+
+namespace {
+enum class BoxKind { Ordinary, Canonical, Invalid, NonFinite };
+struct SceneBox { BoxKind kind = BoxKind::Invalid; double low[3] = { 0, 0, 0 }, high[3] = { 0, 0, 0 }; };
+}
+
+/** dq: the node's own box, turned into the scene by its corners. */
+static SceneBox turnedBox(const ObstacleNodeBounds& own, const double* matrix) {
+  SceneBox box;
+  const uint32_t mark = floatWord(own.low[0]);
+  if (mark == 7136238u) { box.kind = BoxKind::Canonical; return box; }
+  if (mark == 2123789977u) return box;
+  for (int i = 0; i < 3; i++) if (!js::isFinite(own.low[i]) || !js::isFinite(own.high[i])) { box.kind = BoxKind::NonFinite; return box; }
+  box.kind = BoxKind::Ordinary;
+  for (int corner = 0; corner < 8; corner++) {
+    const double x = f32((corner & 1) ? own.high[0] : own.low[0]);
+    const double y = f32((corner & 2) ? own.high[1] : own.low[1]);
+    const double z = f32((corner & 4) ? own.high[2] : own.low[2]);
+    for (int i = 0; i < 3; i++) {
+      const double value = f32(f32(f32(f32(x * f32(matrix[i])) + f32(y * f32(matrix[4 + i]))) + f32(z * f32(matrix[8 + i]))) + f32(matrix[12 + i]));
+      if (corner == 0 || value < box.low[i]) box.low[i] = value;
+      if (corner == 0 || value > box.high[i]) box.high[i] = value;
+    }
+  }
+  return box;
+}
+
+/** mq */
+static void joinBox(SceneBox& into, const SceneBox& box) {
+  if (into.kind == BoxKind::Canonical || box.kind == BoxKind::Invalid) return;
+  if (into.kind == BoxKind::Invalid || box.kind == BoxKind::Canonical) { into = box; return; }
+  if (into.kind != BoxKind::Ordinary || box.kind != BoxKind::Ordinary) return;
+  for (int i = 0; i < 3; i++) {
+    if (box.low[i] < into.low[i]) into.low[i] = box.low[i];
+    if (box.high[i] > into.high[i]) into.high[i] = box.high[i];
+  }
+}
+
+/** moving-obstacle.ts obstacleBoundsRadius over clientWorldBounds of the scene (x, -z, y). */
+static double boxRadius(const SceneBox& box) {
+  if (box.kind == BoxKind::Canonical) return 0;
+  if (box.kind == BoxKind::Invalid) return kInfinity;
+  if (box.kind == BoxKind::NonFinite) return std::nan("");
+  const double low[3] = { box.low[0], -box.high[2], box.low[1] }, high[3] = { box.high[0], -box.low[2], box.high[1] };
+  double half[3];
+  for (int i = 0; i < 3; i++) half[i] = f32(high[i] - f32(f32(low[i] + high[i]) * 0.5));
+  return f32(js::sqrt(f32(f32(f32(half[0] * half[0]) + f32(half[1] * half[1])) + f32(half[2] * half[2]))));
+}
+
+/** resources/billboard-orientation.ts orientTrackBillboard with mode 4: the parent's axes and scales, turned to the camera. */
+void faceCamera(double* matrix, const CameraAxes& camera) {
+  Vec3 original[3], normalized[3];
+  bool unit = true;
+  for (int i = 0; i < 3; i++) {
+    original[i] = { matrix[4 * i], matrix[4 * i + 1], matrix[4 * i + 2] };
+    normalized[i] = original[i];
+    if (js::sqrt(original[i].x * original[i].x + original[i].y * original[i].y + original[i].z * original[i].z) != 1) unit = false;
+  }
+  if (!unit) for (Vec3& axis : normalized) {
+    const double scale = 1 / js::sqrt(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
+    axis = { axis.x * scale, axis.y * scale, axis.z * scale };
+  }
+  const Vec3 axes[3] = { { -camera.right.x, -camera.right.y, -camera.right.z }, camera.up, camera.back };
+  for (int i = 0; i < 3; i++) {
+    double local[3];
+    for (int k = 0; k < 3; k++) local[k] = normalized[k].x * axes[i].x + normalized[k].y * axes[i].y + normalized[k].z * axes[i].z;
+    matrix[4 * i] = original[0].x * local[0] + original[1].x * local[1] + original[2].x * local[2];
+    matrix[4 * i + 1] = original[0].y * local[0] + original[1].y * local[1] + original[2].y * local[2];
+    matrix[4 * i + 2] = original[0].z * local[0] + original[1].z * local[1] + original[2].z * local[2];
+  }
+}
+
+/** three's Matrix4.invert() of a matrix that places something. */
+static void invert(double* out, const double* te) {
+  const double n11 = te[0], n21 = te[1], n31 = te[2], n41 = te[3];
+  const double n12 = te[4], n22 = te[5], n32 = te[6], n42 = te[7];
+  const double n13 = te[8], n23 = te[9], n33 = te[10], n43 = te[11];
+  const double n14 = te[12], n24 = te[13], n34 = te[14], n44 = te[15];
+  const double t11 = n23 * n34 * n42 - n24 * n33 * n42 + n24 * n32 * n43 - n22 * n34 * n43 - n23 * n32 * n44 + n22 * n33 * n44;
+  const double t12 = n14 * n33 * n42 - n13 * n34 * n42 - n14 * n32 * n43 + n12 * n34 * n43 + n13 * n32 * n44 - n12 * n33 * n44;
+  const double t13 = n13 * n24 * n42 - n14 * n23 * n42 + n14 * n22 * n43 - n12 * n24 * n43 - n13 * n22 * n44 + n12 * n23 * n44;
+  const double t14 = n14 * n23 * n32 - n13 * n24 * n32 - n14 * n22 * n33 + n12 * n24 * n33 + n13 * n22 * n34 - n12 * n23 * n34;
+  const double det = n11 * t11 + n21 * t12 + n31 * t13 + n41 * t14;
+  if (det == 0) { std::fill(out, out + 16, 0.0); return; }
+  const double detInv = 1 / det;
+  out[0] = t11 * detInv;
+  out[1] = (n24 * n33 * n41 - n23 * n34 * n41 - n24 * n31 * n43 + n21 * n34 * n43 + n23 * n31 * n44 - n21 * n33 * n44) * detInv;
+  out[2] = (n22 * n34 * n41 - n24 * n32 * n41 + n24 * n31 * n42 - n21 * n34 * n42 - n22 * n31 * n44 + n21 * n32 * n44) * detInv;
+  out[3] = (n23 * n32 * n41 - n22 * n33 * n41 - n23 * n31 * n42 + n21 * n33 * n42 + n22 * n31 * n43 - n21 * n32 * n43) * detInv;
+  out[4] = t12 * detInv;
+  out[5] = (n13 * n34 * n41 - n14 * n33 * n41 + n14 * n31 * n43 - n11 * n34 * n43 - n13 * n31 * n44 + n11 * n33 * n44) * detInv;
+  out[6] = (n14 * n32 * n41 - n12 * n34 * n41 - n14 * n31 * n42 + n11 * n34 * n42 + n12 * n31 * n44 - n11 * n32 * n44) * detInv;
+  out[7] = (n12 * n33 * n41 - n13 * n32 * n41 + n13 * n31 * n42 - n11 * n33 * n42 - n12 * n31 * n43 + n11 * n32 * n43) * detInv;
+  out[8] = t13 * detInv;
+  out[9] = (n14 * n23 * n41 - n13 * n24 * n41 - n14 * n21 * n43 + n11 * n24 * n43 + n13 * n21 * n44 - n11 * n23 * n44) * detInv;
+  out[10] = (n12 * n24 * n41 - n14 * n22 * n41 + n14 * n21 * n42 - n11 * n24 * n42 - n12 * n21 * n44 + n11 * n22 * n44) * detInv;
+  out[11] = (n13 * n22 * n41 - n12 * n23 * n41 - n13 * n21 * n42 + n11 * n23 * n42 + n12 * n21 * n43 - n11 * n22 * n43) * detInv;
+  out[12] = t14 * detInv;
+  out[13] = (n13 * n24 * n31 - n14 * n23 * n31 + n14 * n21 * n33 - n11 * n24 * n33 - n13 * n21 * n34 + n11 * n23 * n34) * detInv;
+  out[14] = (n14 * n22 * n31 - n12 * n24 * n31 - n14 * n21 * n32 + n11 * n24 * n32 + n12 * n21 * n34 - n11 * n22 * n34) * detInv;
+  out[15] = (n12 * n23 * n31 - n13 * n22 * n31 + n13 * n21 * n32 - n11 * n23 * n32 - n12 * n21 * n33 + n11 * n22 * n33) * detInv;
+}
+
+/** The obstacle's tree at `timeMs`, and the radius of its box in the scene that is drawn with it. */
+double ObstacleManager::sceneBoundsRadius(int index, double timeMs) {
+  static const double still[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+  const ObstacleModel& model = scene->obstacles[static_cast<size_t>(index)];
+  State& state = states[static_cast<size_t>(index)];
+  const size_t count = model.nodes.size();
+  for (size_t n = 0; n < count; n++) {
+    const ObstacleNode& node = model.nodes[n];
+    double local[16], *matrix = &state.matrices[n * 16], *drawn = &state.drawn[n * 16];
+    localMatrix(local, node, node.prs < 0 ? nullptr : &model.tracks[static_cast<size_t>(node.prs)],
+      node.prs < 0 ? nullptr : &state.runtimes[static_cast<size_t>(node.prs)], timeMs);
+    if (node.parent < 0) std::memcpy(matrix, local, sizeof local);
+    else multiply(matrix, &state.matrices[static_cast<size_t>(node.parent) * 16], local);
+    if (hasCamera && !model.faces.empty() && model.faces[n]) {
+      // formats.js ij: turned in the model's space, then taken back below its parent for the scene.
+      faceCamera(matrix, camera);
+      if (node.parent < 0) std::memcpy(local, matrix, sizeof local);
+      else {
+        double above[16];
+        invert(above, &state.matrices[static_cast<size_t>(node.parent) * 16]);
+        multiply(local, above, matrix);
+      }
+    }
+    multiply(drawn, node.parent < 0 ? scene->sceneTurn : &state.drawn[static_cast<size_t>(node.parent) * 16], local);
+  }
+  struct Walk {
+    const ObstacleModel& model;
+    const State& state;
+    SceneBox box(int node, bool shown) const {
+      const ObstacleNodeBounds& own = model.bounds[static_cast<size_t>(node)];
+      shown = shown && own.enabled;
+      // The scene never places a node that is switched off.
+      if (own.firstChild < 0 || own.traversal == 3) return turnedBox(own, shown ? &state.drawn[static_cast<size_t>(node) * 16] : still);
+      SceneBox joined;
+      // Such a node never gets a box, whatever lies below it.
+      if (own.traversal == 1) return joined;
+      for (int child = own.firstChild; child >= 0; child = model.bounds[static_cast<size_t>(child)].nextSibling)
+        joinBox(joined, box(child, shown));
+      return joined;
+    }
+  };
+  return boxRadius(Walk{ model, state }.box(0, true));
+}
+
 void ObstacleManager::render(double timeMs) {
   // The bounds obstacle-scene.ts also computes here are only tested for existence by the animator.
+  renderedAt = timeMs;
   for (size_t index = 0; index < states.size(); index++) {
     const ObstacleModel& model = scene->obstacles[index];
     State& state = states[index];
-    double local[16];
-    for (size_t n = 0; n < model.nodes.size(); n++) {
-      const ObstacleNode& node = model.nodes[n];
-      double* matrix = &state.matrices[n * 16];
-      if (node.parent < 0) {
-        localMatrix(matrix, node, node.prs < 0 ? nullptr : &model.tracks[node.prs],
-          node.prs < 0 ? nullptr : &state.runtimes[node.prs], timeMs);
-      } else {
-        localMatrix(local, node, node.prs < 0 ? nullptr : &model.tracks[node.prs],
-          node.prs < 0 ? nullptr : &state.runtimes[node.prs], timeMs);
-        multiply(matrix, &state.matrices[static_cast<size_t>(node.parent) * 16], local);
-      }
-    }
+    if (model.bounds.empty()) renderNodes(state.matrices.data(), model.nodes, model.tracks, state.runtimes, timeMs);
+    else state.boundsRadius = sceneBoundsRadius(static_cast<int>(index), timeMs);
   }
 }
 
@@ -274,6 +430,18 @@ void ObstacleManager::reset(double timeMs) {
   render(timeMs);
 }
 
+void ObstacleManager::restartClock(double timeMs) {
+  for (State& state : states) for (PrsRuntime& runtime : state.runtimes) runtime = PrsRuntime();
+  render(timeMs);
+}
+
+void ObstacleManager::setCamera(const CameraAxes& axes) {
+  camera = axes;
+  hasCamera = true;
+  for (size_t index = 0; index < states.size(); index++)
+    if (!scene->obstacles[index].faces.empty()) states[index].boundsRadius = sceneBoundsRadius(static_cast<int>(index), renderedAt);
+}
+
 void ObstacleManager::beforeStep() {
   scene->obstacleSurface = surface;
   hasPending = false;
@@ -286,18 +454,6 @@ void ObstacleManager::afterStep(double timeMs) {
 }
 
 // ---------------------------------------------------------------- moving-obstacle.ts
-
-static inline double dot3Float32(double a, double x, double b, double y, double c, double z) {
-  return f32(f32(f32(a * x) + f32(b * y)) + f32(c * z));
-}
-
-/** Convert the model's y-up matrix and vertices to the game's collision axes. */
-static inline Vec3 transformObstaclePoint(const double* point, const double* matrix) {
-  const double x = f32(dot3Float32(matrix[0], point[0], matrix[4], point[1], matrix[8], point[2]) + matrix[12]);
-  const double y = f32(dot3Float32(matrix[1], point[0], matrix[5], point[1], matrix[9], point[2]) + matrix[13]);
-  const double z = f32(dot3Float32(matrix[2], point[0], matrix[6], point[1], matrix[10], point[2]) + matrix[14]);
-  return vec(x, z, f32(-y));
-}
 
 static inline double pointDistanceSquared(const Vec3& point, const Vec3& center) {
   const double dx = point.x - center.x;
@@ -368,7 +524,9 @@ void ObstacleManager::updateAnimator(int index, double timeMs, const Vec3* camer
   const double now = js::toUint32(js::trunc(timeMs));
   const bool first = state.lastUpdateMs == 0;
   if (first) state.lastUpdateMs = now;
-  if (!first && camera && js::toUint32(now - state.lastUpdateMs) < 333) {
+  const bool sceneBounds = !scene->obstacles[static_cast<size_t>(index)].bounds.empty();
+  if (sceneBounds) state.radius = state.boundsRadius;
+  if ((!first || sceneBounds) && camera && js::toUint32(now - state.lastUpdateMs) < 333) {
     // shouldThrottle: a paired obstacle far from the kart keeps its triangles for up to a third of a second.
     const double range = f32(f32(state.radius * 4) + 10);
     const double dx = f32(state.center.x - camera->x);
@@ -377,6 +535,7 @@ void ObstacleManager::updateAnimator(int index, double timeMs, const Vec3* camer
     if (f32(f32(f32(dx * dx) + f32(dz * dz)) + f32(dy * dy)) > f32(range * range)) return;
   }
   updateTriangles(index, now);
+  if (sceneBounds) return;
   // obstacleTriangleRadius: plain doubles, so a ±1e38 sentinel cannot overflow.
   double squared = 0;
   for (const ObstacleTriangle& triangle : state.currentTriangles) {
@@ -424,13 +583,15 @@ void ObstacleManager::commitWorldObstacleSnapshot() {
   if (total == 0) scene->obstacleSurface.reset();
   else {
     // The surface keeps the triangles of this tick: the animators overwrite theirs on the next one.
-    std::shared_ptr<ObstacleSurface> next = std::make_shared<ObstacleSurface>();
+    // The last one's memory serves again, unless another race of the process holds it too.
+    std::shared_ptr<ObstacleSurface>& next = scene->obstacleSurface;
+    if (!next || next.use_count() > (next == surface ? 2 : 1)) next = std::make_shared<ObstacleSurface>();
+    next->triangles.clear();
     next->triangles.reserve(total);
     for (int index : pending) {
       const std::vector<ObstacleTriangle>& triangles = states[index].currentTriangles;
       next->triangles.insert(next->triangles.end(), triangles.begin(), triangles.end());
     }
-    scene->obstacleSurface = std::move(next);
   }
   hasPending = false;
   pending.clear();

@@ -4,8 +4,9 @@
 //  - every JS number is a double; Math.fround(x) is f32(x), written exactly where the TypeScript has it;
 //  - operations stay in the order of the TypeScript source (the build forbids contraction and fast-math);
 //  - a function keeps the name of the TypeScript export it mirrors, and the file comment names its source.
-// Game modes the trainer never builds a kart for (item race, giant, LTE, grip race) have no code here: the
-// TypeScript branches that test `itemMode`, `giant`, `lteMotion` and `speedRaceMode` are the "absent" case.
+// LTE has no code here: the TypeScript branches that test `lteMotion` are the "absent" case. An item race (`itemMode`),
+// a grip race (`gripRace`), a giant race (`giant`) and what only a multiplayer race does to a kart are here; a solo race
+// leaves them false and null, and then every branch is the one it had before.
 #pragma once
 
 #include "jsmath.h"
@@ -161,6 +162,10 @@ struct Runtime {
   int teamGaugeQueueLength = 0;
   bool hasTachometerNormalBoosterDuration = false;
   double tachometerNormalBoosterDuration = 0;
+  /** Not the web's: how often the gauge filled a booster, a collision kept the drift charge and a normal booster began,
+      for the drawn gauges, which cannot see a one-tick edge. No physics reads them. */
+  double gaugeFullSequence = 0, gaugePreserveSequence = 0, normalBoosterSequence = 0;
+  double gaugePreservedAt = -1;
   /** NaN while undefined. */
   double suspensionSpring = std::nan(""), suspensionPositiveDamping = std::nan(""), suspensionNegativeDamping = std::nan("");
   bool hasAnimationInput = false;
@@ -244,14 +249,25 @@ struct FrameClock {
 };
 
 struct Track;
+class ItemEffects;
+class GiantKart;
 
 struct Vehicle {
   bool externalTeamGauge = false, checkClientFramerate = false;
+  /** Item race (item_effects.h); the effects, also those of a track's traps, belong to the race (LocalRace). */
+  bool itemMode = false;
+  ItemEffects* itemEffects = nullptr;
+  /** `speedRaceMode.kind === "grip"`: no drifting. */
+  bool gripRace = false;
+  /** giant.h; belongs to the race. */
+  GiantKart* giant = nullptr;
   State state;
   Body body;
   Tuning tuning;
   /** collisionShape.rawHalfWidth / rawHalfLength; its scaleX, scaleY and rawHeight are runtime.eventScalePrimary. */
   double rawHalfWidth = 0, rawHalfLength = 0;
+  /** city/city-vehicle-scale.ts: the size of every kart in 卡丁城, over whatever the runtime's is. */
+  double shapeScale = 1;
   bool teamBooster = false, teamBoosterDirect = false;
   Wheels wheels;
   FrameClock clock;
@@ -260,9 +276,25 @@ struct Vehicle {
   Scratch scratch;
   bool giantObstacleLowHit = false;
 
-  double scaleX() const { return runtime.eventScalePrimary.x; }
-  double scaleY() const { return runtime.eventScalePrimary.y; }
-  double rawHeight() const { return runtime.eventScalePrimary.z; }
+  double scaleX() const { return shaped(runtime.eventScalePrimary.x); }
+  double scaleY() const { return shaped(runtime.eventScalePrimary.y); }
+  double rawHeight() const { return shaped(runtime.eventScalePrimary.z); }
+  double shaped(double scale) const { return shapeScale == 1 ? scale : f32(scale * shapeScale); }
+};
+
+/** `boostAccelFactor`, or in an item race the factor of the item boosters when the kart has one. */
+inline double vehicleBoostAccelFactor(const Vehicle& vehicle) {
+  return vehicle.itemMode && defined(vehicle.tuning.boostAccelFactorOnlyItem)
+    ? vehicle.tuning.boostAccelFactorOnlyItem : vehicle.tuning.boostAccelFactor;
+}
+
+/** What a multiplayer race adds to the construction of a kart; a solo race passes nothing. */
+struct VehicleRace {
+  bool itemMode = false, externalTeamGauge = false, checkClientFramerate = false;
+  /** The web gives a speed race this object only on tracks with water mines or springs; unused it changes nothing. */
+  ItemEffects* itemEffects = nullptr;
+  bool gripRace = false;
+  GiantKart* giant = nullptr;
 };
 
 /** The command effects of input/driving-input.ts. */
@@ -274,8 +306,9 @@ enum class Command {
 // ---- construction (driving/construct-vehicle.ts, initial-state.ts) ----
 /** `new AL(tuning, dimensions, teamBooster, teamBoosterDirect)` */
 void initializeVehicle(Vehicle& vehicle, const Tuning& tuning, double rawHalfWidth, double rawHalfLength,
-  double scaleX, double scaleY, double rawHeight, bool teamBooster, bool teamBoosterDirect);
-Runtime createVehicleRuntime(const Tuning& tuning);
+  double scaleX, double scaleY, double rawHeight, bool teamBooster, bool teamBoosterDirect,
+  const VehicleRace& race = VehicleRace());
+Runtime createVehicleRuntime(const Tuning& tuning, bool itemMode = false);
 
 // ---- frame and substep (frame-update.ts, frame-pipeline.ts) ----
 ClockSlices advanceVehicleFrame(Vehicle& vehicle, double elapsedMilliseconds, const DrivingInput& input, Track& track);
@@ -379,6 +412,10 @@ void accumulateVehicleTeamGauge(Vehicle& vehicle, double amount);
 void updateVehicleTeamGauge(Vehicle& vehicle, double nowMs);
 void convertVehicleTeamBoosterSlots(Vehicle& vehicle, double nowMs, bool temporary);
 void expireVehicleTeamSlotWindow(Vehicle& vehicle, double nowMs);
+double consumeVehicleTeamGaugeCharge(Vehicle& vehicle);
+/** False when the target is refused: not a team race, not in 0..1, or the queue is full. */
+bool enqueueVehicleTeamGaugeTarget(Vehicle& vehicle, double fraction);
+bool consumeVehicleTeamGaugeFullAnimation(Vehicle& vehicle);
 
 // ---- visual-scale.ts ----
 void advanceObstacleSuppression(Vehicle& vehicle, double elapsedMs);
@@ -386,6 +423,9 @@ int vehicleVisualScaleMode(const Vehicle& vehicle);
 void setVehicleVisualScaleMode(Vehicle& vehicle, double mode);
 void updateVehicleVisualScale(Vehicle& vehicle, double nowMs);
 void updateVehicleScaleMode(Vehicle& vehicle, double nowMs);
+/** The own giant fell back to its first size: one empty slot gets a booster. */
+void compensateVehicleGiantBooster(Vehicle& vehicle);
+void clearVehicleGiantRaceEffects(Vehicle& vehicle);
 void updateVehicleEventScale(Vehicle& vehicle, double nowMs);
 void updateVehicleEventGravity(Vehicle& vehicle, double nowMs);
 
@@ -407,12 +447,26 @@ bool consumeVehicleKartAnimationInput(Vehicle& vehicle, AnimationInput* out);
 bool canReorderVehicleSpeedSlots(const Vehicle& vehicle);
 bool reorderVehicleSpeedSlots(Vehicle& vehicle);
 bool vehicleTachometerCollisionCrash(const Vehicle& vehicle);
+// What only a multiplayer race calls.
+void applyVehicleKartPairResponse(Vehicle& vehicle, const Vec3& linearImpulse, const Vec3& angularImpulse, double strength);
+void startVehiclePlayBooster(Vehicle& vehicle, const DrivingInput& input);
+void restoreVehicleResetInteraction(Vehicle& vehicle);
+bool isVehicleLowSpeedAutomaticResetActive(const Vehicle& vehicle, const DrivingInput& input);
+void cancelVehicleControls(Vehicle& vehicle);
+void hardCancelVehicleControls(Vehicle& vehicle);
+void prepareVehicleRailCheckpointReentry(Vehicle& vehicle);
+/** False when the values are refused (the TypeScript throws). A charger duration of 0 or less is "not given". */
+bool setVehicleMultiplayerDrivingScales(Vehicle& vehicle, double catchupDrag, double catchupSteering,
+  double draftAcceleration, double chargerDuration);
 /** Number of booster slots (ordinary or team) in the speed slots. */
 double countBoosterSlots(const Vehicle& vehicle);
 
 // ---- reset-runtime.ts ----
 void resetVehicle(Vehicle& vehicle, double x, double y, double z, double heading);
 void resetVehicleFromRoute(Vehicle& vehicle, const Vec3& position, const Vec3& forward);
+bool beginVehicleReset(Vehicle& vehicle, bool immediate);
+void prepareVehicleLowHeightReset(Vehicle& vehicle);
+void placeVehicleAtCheckpoint(Vehicle& vehicle, const Vec3& position, const Vec3& forward, const Vec3& up, bool clearMotion);
 
 // ---- rail-transitions.ts, rail-capture.ts, rail-frame.ts, rail-dynamics.ts ----
 void enterVehicleRailMode(Vehicle& vehicle);
@@ -422,7 +476,7 @@ void captureVehicleRail(Vehicle& vehicle, double seconds, Track& track);
 bool produceVehicleRailFrame(Vehicle& vehicle, double seconds, Track& track);
 void applyVehicleRailDynamics(Vehicle& vehicle, double seconds, const DrivingInput& input, Track& track, Vec3& force, Vec3& torque);
 
-/** A condition the JS engine answers with `throw`; the native engine stops the same way, loudly. */
+/** A condition the JS engine answers with `throw`: said on stderr and thrown, so a program that does not catch it ends there. */
 [[noreturn]] void fail(const char* message);
 
 }  // namespace kart

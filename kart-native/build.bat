@@ -7,7 +7,7 @@ rem fast-math, so every operation rounds the way the JS engine's does.
 setlocal
 cd /d "%~dp0"
 if not exist build mkdir build
-set SRC=src\driving_core.cpp src\driving_tires.cpp src\driving_contact.cpp src\driving_state.cpp src\world.cpp src\obstacles.cpp src\scene.cpp src\env.cpp src\rl.cpp src\server.cpp
+set SRC=src\driving_core.cpp src\driving_tires.cpp src\driving_contact.cpp src\driving_state.cpp src\item_effects.cpp src\world.cpp src\obstacles.cpp src\moving.cpp src\events.cpp src\motion.cpp src\scene.cpp src\env.cpp src\warp.cpp src\traps.cpp src\multi.cpp src\solo.cpp src\rl.cpp src\server.cpp
 set OUT=build\kart-native-env.exe
 
 where clang++ >nul 2>nul

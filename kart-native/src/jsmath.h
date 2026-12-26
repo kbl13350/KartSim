@@ -148,7 +148,103 @@ static inline double kernelCos(double x, double y) {
   return a - (iz - MADD(z, r, -(x * y)));
 }
 
-/** Argument reduction for |x| up to 2^19 * pi/2; larger arguments are refused loudly. */
+/** fdlibm's __kernel_rem_pio2 with 53 bits, for |x| from 2^19 * pi/2 on: x[0..nx) are 24-bit pieces of it, times 2^e0.
+    Every product here is one of 24-bit numbers and so exact: fused or not, the bits are the same. */
+static inline int remPio2Large(const double* x, double* y, int e0, int nx) {
+  static const int32_t ipio2[] = {  // 2/pi in pieces of 24 bits
+    0xA2F983, 0x6E4E44, 0x1529FC, 0x2757D1, 0xF534DD, 0xC0DB62, 0x95993C, 0x439041, 0xFE5163, 0xABDEBB, 0xC561B7,
+    0x246E3A, 0x424DD2, 0xE00649, 0x2EEA09, 0xD1921C, 0xFE1DEB, 0x1CB129, 0xA73EE8, 0x8235F5, 0x2EBB44, 0x84E99C,
+    0x7026B4, 0x5F7E41, 0x3991D6, 0x398353, 0x39F49C, 0x845F8B, 0xBDF928, 0x3B1FF8, 0x97FFDE, 0x05980F, 0xEF2F11,
+    0x8B5A0A, 0x6D1F6D, 0x367ECF, 0x27CB09, 0xB74F46, 0x3F669E, 0x5FEA2D, 0x7527BA, 0xC7EBE5, 0xF17B3D, 0x0739F7,
+    0x8A5292, 0xEA6BFB, 0x5FB11F, 0x8D5D08, 0x560330, 0x46FC7B, 0x6BABF0, 0xCFBC20, 0x9AF436, 0x1DA9E3, 0x91615E,
+    0xE61B08, 0x659985, 0x5F14A0, 0x68408D, 0xFFD880, 0x4D7327, 0x310606, 0x1556CA, 0x73A8C9, 0x60E27B, 0xC08C6B,
+  };
+  static const double PIo2[] = {
+    1.570796251296997, 7.549789415861596e-08, 5.390302529957765e-15, 3.282003415807913e-22,
+    1.270655753080676e-29, 1.2293330898111133e-36, 2.7337005381646456e-44, 2.1674168387780482e-51,
+  };
+  static const double two24 = 16777216, twon24 = 1.0 / 16777216;
+  const int jk = 4, jx = nx - 1;
+  int jv = (e0 - 3) / 24;
+  if (jv < 0) jv = 0;
+  int q0 = e0 - 24 * (jv + 1);
+  double f[20], fq[20], q[20];
+  int32_t iq[20];
+  for (int i = 0, j = jv - jx; i <= jx + jk; i++, j++) f[i] = j < 0 ? 0 : static_cast<double>(ipio2[j]);
+  auto product = [&](int i) { double fw = 0; for (int j = 0; j <= jx; j++) fw += x[j] * f[jx + i - j]; q[i] = fw; };
+  for (int i = 0; i <= jk; i++) product(i);
+  int jz = jk, n, ih;
+  double z;
+  for (;;) {
+    z = q[jz];
+    for (int i = 0, j = jz; j > 0; i++, j--) {
+      double fw = static_cast<double>(static_cast<int32_t>(twon24 * z));
+      iq[i] = static_cast<int32_t>(z - two24 * fw);
+      z = q[j - 1] + fw;
+    }
+    z = std::scalbn(z, q0);
+    z -= 8.0 * std::floor(z * 0.125);
+    n = static_cast<int>(z);
+    z -= static_cast<double>(n);
+    ih = 0;
+    if (q0 > 0) {
+      int i = iq[jz - 1] >> (24 - q0);
+      n += i;
+      iq[jz - 1] -= i << (24 - q0);
+      ih = iq[jz - 1] >> (23 - q0);
+    } else if (q0 == 0) ih = iq[jz - 1] >> 23;
+    else if (z >= 0.5) ih = 2;
+    if (ih > 0) {
+      n += 1;
+      bool carry = false;
+      for (int i = 0; i < jz; i++) {
+        int32_t j = iq[i];
+        if (carry) iq[i] = 0xffffff - j;
+        else if (j != 0) { carry = true; iq[i] = 0x1000000 - j; }
+      }
+      if (q0 == 1) iq[jz - 1] &= 0x7fffff;
+      else if (q0 == 2) iq[jz - 1] &= 0x3fffff;
+      if (ih == 2) { z = 1.0 - z; if (carry) z -= std::scalbn(1.0, q0); }
+    }
+    if (z != 0) break;
+    int32_t rest = 0;
+    for (int i = jz - 1; i >= jk; i--) rest |= iq[i];
+    if (rest != 0) break;
+    // All bits cancelled: more of 2/pi.
+    int k = 1;
+    while (jk >= k && iq[jk - k] == 0) k++;
+    for (int i = jz + 1; i <= jz + k; i++) { f[jx + i] = static_cast<double>(ipio2[jv + i]); product(i); }
+    jz += k;
+  }
+  if (z == 0) {
+    jz -= 1; q0 -= 24;
+    while (iq[jz] == 0) { jz--; q0 -= 24; }
+  } else {
+    z = std::scalbn(z, -q0);
+    if (z >= two24) {
+      double fw = static_cast<double>(static_cast<int32_t>(twon24 * z));
+      iq[jz] = static_cast<int32_t>(z - two24 * fw);
+      jz += 1; q0 += 24;
+      iq[jz] = static_cast<int32_t>(fw);
+    } else iq[jz] = static_cast<int32_t>(z);
+  }
+  double fw = std::scalbn(1.0, q0);
+  for (int i = jz; i >= 0; i--) { q[i] = fw * static_cast<double>(iq[i]); fw *= twon24; }
+  for (int i = jz; i >= 0; i--) {
+    fw = 0;
+    for (int k = 0; k <= jk && k <= jz - i; k++) fw += PIo2[k] * q[i + k];
+    fq[jz - i] = fw;
+  }
+  fw = 0;
+  for (int i = jz; i >= 0; i--) fw += fq[i];
+  y[0] = ih == 0 ? fw : -fw;
+  fw = fq[0] - fw;
+  for (int i = 1; i <= jz; i++) fw += fq[i];
+  y[1] = ih == 0 ? fw : -fw;
+  return n & 7;
+}
+
+/** Argument reduction by pi/2 (fdlibm's __ieee754_rem_pio2). */
 static inline int remPio2(double x, double* y) {
   static const int32_t npio2_hw[] = {
     0x3FF921FB, 0x400921FB, 0x4012D97C, 0x401921FB, 0x401F6A7A, 0x4022D97C,
@@ -211,8 +307,17 @@ static inline int remPio2(double x, double* y) {
     if (hx < 0) { y[0] = -y[0]; y[1] = -y[1]; return -n; }
     return n;
   }
-  std::fprintf(stderr, "kart-native: sin/cos argument %g is outside the supported range\n", x);
-  std::abort();
+  if (ix >= 0x7ff00000) { y[0] = y[1] = x - x; return 0; }
+  double tx[3];
+  int e0 = (ix >> 20) - 1046;
+  z = withWords(ix - static_cast<int32_t>(static_cast<uint32_t>(e0) << 20), lowWord(x));
+  for (int i = 0; i < 2; i++) { tx[i] = static_cast<double>(static_cast<int32_t>(z)); z = (z - tx[i]) * 16777216.0; }
+  tx[2] = z;
+  int nx = 3;
+  while (tx[nx - 1] == 0) nx--;
+  int n = remPio2Large(tx, y, e0, nx);
+  if (hx < 0) { y[0] = -y[0]; y[1] = -y[1]; return -n; }
+  return n;
 }
 
 static inline double fdAtan(double x) {
@@ -313,7 +418,7 @@ static inline double atan2(double y, double x) {
   if (((static_cast<uint32_t>(ix) | ((lx | (0u - lx)) >> 31)) > 0x7ff00000u) ||
       ((static_cast<uint32_t>(iy) | ((ly | (0u - ly)) >> 31)) > 0x7ff00000u))
     return x + y;
-  if (((hx - 0x3ff00000) | static_cast<int32_t>(lx)) == 0) return detail::fdAtan(y);
+  if (hx == 0x3ff00000 && lx == 0) return detail::fdAtan(y);
   int m = ((hy >> 31) & 1) | ((hx >> 30) & 2);
   if ((static_cast<uint32_t>(iy) | ly) == 0) {
     switch (m) {

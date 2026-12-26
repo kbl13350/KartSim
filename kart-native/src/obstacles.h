@@ -56,6 +56,21 @@ struct ObstacleBinding {
   double a[3] = { 0, 0, 0 }, b[3] = { 0, 0, 0 }, c[3] = { 0, 0, 0 };
 };
 
+/** What the web scene's culling knows of a node: the box of its root is the obstacle's radius there. */
+struct ObstacleNodeBounds {
+  int traversal = 0;
+  bool enabled = true;
+  double low[3] = { 0, 0, 0 }, high[3] = { 0, 0, 0 };
+  /** The node's children in order, from the parents of the nodes; -1 ends them. */
+  int firstChild = -1, nextSibling = -1;
+};
+
+/** The axes of the camera's pose, unit vectors in the space of the track's model: game (x, y, z) is model (x, -z, y). */
+struct CameraAxes { Vec3 right, up, back; };
+
+/** resources/billboard-orientation.ts orientTrackBillboard with mode 4: the parent's axes and scales, turned to the camera. */
+void faceCamera(double* matrix, const CameraAxes& camera);
+
 /** One admitted obstacle object. */
 struct ObstacleModel {
   double velFactor = 1;
@@ -64,6 +79,10 @@ struct ObstacleModel {
   std::vector<ObstacleNode> nodes;
   std::vector<PrsTrack> tracks;
   std::vector<ObstacleBinding> bindings;
+  /** One per node, or empty: the file has no such block and the radius comes from the triangles. */
+  std::vector<ObstacleNodeBounds> bounds;
+  /** Per node, whether it turns to the camera (block FACO); empty if none does. Only the radius hangs on them. */
+  std::vector<char> faces;
 };
 
 /**
@@ -129,6 +148,21 @@ struct ObstacleSurface {
 
 struct PrsRuntime { double anchor = 0, previousCycle = 0; bool reverseHalf = false; };
 
+/** The matrices of a node tree at `timeMs`, 16 numbers per node, column-major; `runtimes`: one per track. */
+void renderNodes(double* matrices, const std::vector<ObstacleNode>& nodes, const std::vector<PrsTrack>& tracks,
+  std::vector<PrsRuntime>& runtimes, double timeMs);
+/** The one matrix; `matrices` holds those of its parents. */
+void renderNode(double* matrices, size_t index, const std::vector<ObstacleNode>& nodes,
+  const std::vector<PrsTrack>& tracks, std::vector<PrsRuntime>& runtimes, double timeMs);
+
+/** moving-obstacle.ts transformObstaclePoint: the model's y-up matrix and point to the game's collision axes. */
+inline Vec3 transformObstaclePoint(const double* point, const double* matrix) {
+  const double x = f32(f32(f32(f32(matrix[0] * point[0]) + f32(matrix[4] * point[1])) + f32(matrix[8] * point[2])) + matrix[12]);
+  const double y = f32(f32(f32(f32(matrix[1] * point[0]) + f32(matrix[5] * point[1])) + f32(matrix[9] * point[2])) + matrix[13]);
+  const double z = f32(f32(f32(f32(matrix[2] * point[0]) + f32(matrix[6] * point[1])) + f32(matrix[10] * point[2])) + matrix[14]);
+  return vec(x, z, f32(-y));
+}
+
 /** bench/obstacle-scene.ts buildObstacleManager for one race. */
 struct ObstacleManager {
   struct Binding { Vec3 normal, motion, previousCenter; bool hasPreviousCenter = false; };
@@ -140,6 +174,8 @@ struct ObstacleManager {
     std::vector<Binding> bindings;
     std::vector<PrsRuntime> runtimes;   // one per PrsTrack
     std::vector<double> matrices;       // 16 per node, column-major
+    std::vector<double> drawn;          // the same below the scene's own turn, only with ObstacleModel::bounds
+    double boundsRadius = 0;            // of the last render, only with ObstacleModel::bounds
   };
 
   const Scene* scene = nullptr;
@@ -154,6 +190,10 @@ struct ObstacleManager {
   void attach(const Scene& scene);
   bool empty() const { return states.empty(); }
   void reset(double timeMs);
+  /** The web's restart: only the animations begin anew, the animators keep what they have. */
+  void restartClock(double timeMs);
+  /** The camera of the frame that was drawn last: the boxes of what turns to it. */
+  void setCamera(const CameraAxes& axes);
   /** run(): what it does before and after the coordinator's step. */
   void beforeStep();
   void afterStep(double timeMs);
@@ -166,7 +206,12 @@ struct ObstacleManager {
   void digest(double* count, double* hashA, double* hashB) const;
 
  private:
+  CameraAxes camera;
+  bool hasCamera = false;
+  double renderedAt = 0;
+
   void render(double timeMs);
+  double sceneBoundsRadius(int index, double timeMs);
   void updateAnimator(int index, double timeMs, const Vec3* camera);
   void updateTriangles(int index, double now);
 };

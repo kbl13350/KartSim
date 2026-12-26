@@ -6,7 +6,7 @@
 // arguments env-server takes:
 //   node native-dump.mjs <out.kns> <track.1s> <param.xml> <numEnvs> <seed> <mode> [repeat] [maxSteps] ...
 // Keep the argument list in step with bench/env-server.ts; the reader is kart-native/src/scene.cpp.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { KartEnv } from "./kartenv";
 import { buildTrackInfo } from "./kartrl";
 import { loadRailRegistry } from "./rail-config";
@@ -15,6 +15,9 @@ import { routeSurfaceKind } from "./src/world/route-tag.ts";
 import { START_OBSTACLE_PHASE_MS } from "./src/timeattack/lifecycle.ts";
 import { admitMovingObstacle } from "./src/resources/moving-obstacle.ts";
 import { isTrackPrs } from "./src/resources/track-prs-animation.ts";
+import { itemRaceVehicleSpec } from "./src/physics/item-race-tuning.ts";
+import { bundledVehicleSpecCatalog } from "./src/physics/bundled";
+import { applyKartBuild } from "./kart-build";
 
 export const SCENE_VERSION = 2;
 
@@ -108,6 +111,30 @@ w.f64(env.visual.autoChargeLowSpeed); w.bool(env.visual.isTransformAutoCharge); 
 const clips = Object.entries(shared.profile.clipMs as Record<string, number>);
 w.i32(clips.length);
 for (const [state, ms] of clips) { w.i32(Number(state)); w.f64(ms); }
+
+// ---- what only a multiplayer race needs of this kart (generated/vehicle.js loadRosterEntry). A reader takes the names
+// it knows; a scene without this block, or without a name, has the plain values (src/scene.cpp). kart-remotes.json is
+// written by tools/kart-remotes.ts and lies next to this bundle like kart-profiles.json; without it an opponent with
+// this kart has the box and mass the kart itself drives with.
+{
+  const profile = shared.profile, grade = Number(shared.speedGrade);
+  const spec: any = applyKartBuild(bundledVehicleSpecCatalog().createVehicleParameters(
+    { itemId: shared.kartItemId, systemKey: profile.systemKey }, grade, profile.body, (shared as any).speedVersion).spec as any,
+    profile.engineGrade, kartBuildArg || undefined, grade, shared.kartItemId);
+  const fields: [string, number][] = [
+    ["antiCollideBalance", spec.antiCollideBalance], ["chargeAntiCollideBalance", spec.chargeAntiCollideBalance],
+    ["itemBoosterFactor", itemRaceVehicleSpec(spec, { kind: "item" }, profile.body, undefined).boostAccelFactorOnlyItem],
+  ];
+  const file = new URL("./kart-remotes.json", import.meta.url);
+  const remote = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).karts[String(shared.kartItemId)] : undefined;
+  if (remote) {
+    const mass = remote.mass[String(grade)];
+    if (mass === undefined) throw new Error(`kart-remotes.json has no mass for speed level ${grade}`);
+    fields.push(["remoteMass", mass], ["remoteHalfWidth", remote.halfWidth], ["remoteHalfLength", remote.halfLength]);
+  } else console.error(`kart ${shared.kartItemId} is not in kart-remotes.json: as an opponent it gets its own driving box`);
+  w.tag("MULT"); w.i32(fields.length);
+  for (const [name, value] of fields) { w.str(name); w.f64(value); }
+}
 
 // ---- collision surface
 const descriptors = new Map<unknown, number>();

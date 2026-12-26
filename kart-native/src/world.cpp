@@ -67,18 +67,26 @@ double Scene::queryBest(const Vec3& origin, const Vec3& movement, bool includeWa
 
 // ---------------------------------------------------------------- collision-routing.ts
 
-/** queryTrackRay without a moving road: an obstacle wins only when it is strictly nearer than the static road. */
+/** queryTrackRay: a moving road wins a tie with a static one, an obstacle must be strictly nearer than both. */
 const RayHit* Track::rayQuery(const Vec3& origin, const Vec3& movement, bool includeWalls) {
+  int movingBest = -1;
+  const double movingFraction = movingRoads ? movingRoads->queryBest(origin, movement, includeWalls, &movingBest) : kInfinity;
   int best = -1;
   const double staticFraction = scene->queryBest(origin, movement, includeWalls, &best);
   const ObstacleSurface* obstacle = scene->obstacleSurface.get();
   int obstacleBest = -1;
   const double obstacleFraction = obstacle ? obstacle->queryBest(origin, movement, includeWalls, &obstacleBest) : kInfinity;
-  if (staticFraction == kInfinity || obstacleFraction < staticFraction) {
+  const bool staticWins = !movingRoads || staticFraction < movingFraction;
+  const double roadFraction = staticWins ? staticFraction : movingFraction;
+  if (roadFraction == kInfinity || obstacleFraction < roadFraction) {
     if (!obstacle || obstacleFraction == kInfinity) return nullptr;
     // The obstacle surface answers with a hit object of its own, not the static surface's.
     obstacle->buildHit(obstacleRayHit, obstacleBest, origin, movement, obstacleFraction);
     return &obstacleRayHit;
+  }
+  if (!staticWins) {
+    movingRoads->buildHit(movingRayHit, movingBest, origin, movement, movingFraction);
+    return &movingRayHit;
   }
   const double fraction = staticFraction;
   const Triangle& triangle = scene->triangles[best];
@@ -94,17 +102,22 @@ const RayHit* Track::rayQuery(const Vec3& origin, const Vec3& movement, bool inc
   return &hit;
 }
 
+/** queryTrackObb: the moving roads' triangles come first. */
 const std::vector<Vec3>& Track::queryObb(const ObbBox& box) {
   const Scene& s = *scene;
   obbNormals.clear();
+  if (movingRoads) {
+    for (const MovingTrackSurface::Triangle& triangle : movingRoads->triangles)
+      if (triangleIntersectsOrientedBox(triangle.a, triangle.b, triangle.c, box)) obbNormals.push_back(triangle.normal);
+  }
   orientedBoxBounds(box, obbClientBounds);
   int minX, maxX, minY, maxY;
   if (!clampRange(cellCoordinate(obbClientBounds[0]), cellCoordinate(obbClientBounds[3]), s.gridX0, s.gridWidth, &minX, &maxX) ||
       !clampRange(cellCoordinate(obbClientBounds[1]), cellCoordinate(obbClientBounds[4]), s.gridY0, s.gridHeight, &minY, &maxY))
     return obbNormals;
   obbCandidates.clear();
-  if (++s.obbMark == 0xffffffffu) {
-    std::fill(s.obbStamp.begin(), s.obbStamp.end(), 0u);
+  if (++s.obbMark == Scene::NO_BOX) {
+    for (uint32_t& stamp : s.obbStamp) if (stamp != Scene::NO_BOX) stamp = 0;
     s.obbMark = 1;
   }
   const uint32_t mark = s.obbMark;
@@ -113,7 +126,7 @@ const std::vector<Vec3>& Track::queryObb(const ObbBox& box) {
       const int cell = y * s.gridWidth + x;
       for (int j = s.cellStart[cell], end = s.cellStart[cell + 1]; j < end; j++) {
         const int index = s.cellItems[j];
-        if (s.obbStamp[index] == mark) continue;
+        if (s.obbStamp[index] >= mark) continue;  // met already, or NO_BOX
         const Triangle& triangle = s.triangles[index];
         if (triangle.maxY < obbClientBounds[2] || obbClientBounds[5] < triangle.minY) continue;
         s.obbStamp[index] = mark;
@@ -129,14 +142,47 @@ const std::vector<Vec3>& Track::queryObb(const ObbBox& box) {
   return obbNormals;
 }
 
+/** static-track-surface.ts p3553TriangleCentroid, beside the normal. */
+static Track::ObbContact obbContact(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& normal) {
+  const double third = f32(0.3333300054073334);
+  Track::ObbContact contact;
+  contact.point = vec(
+    f32(f32(f32(f32(a.x) + f32(b.x)) + f32(c.x)) * third),
+    f32(f32(f32(f32(a.y) + f32(b.y)) + f32(c.y)) * third),
+    f32(-f32(f32(f32(f32(-a.z) + f32(-b.z)) + f32(-c.z)) * third)));
+  contact.normal = normal;
+  return contact;
+}
+
+std::vector<Track::ObbContact> Track::queryObbContacts(const ObbBox& box) {
+  std::vector<ObbContact> contacts;
+  if (movingRoads) {
+    for (const MovingTrackSurface::Triangle& triangle : movingRoads->triangles)
+      if (triangleIntersectsOrientedBox(triangle.a, triangle.b, triangle.c, box))
+        contacts.push_back(obbContact(triangle.a, triangle.b, triangle.c, triangle.normal));
+  }
+  obbCandidates.clear();
+  queryObb(box);
+  for (int index : obbCandidates) {
+    const Triangle& triangle = scene->triangles[index];
+    if (!triangleIntersectsOrientedBox(triangle.a, triangle.b, triangle.c, box)) continue;
+    contacts.push_back(obbContact(triangle.a, triangle.b, triangle.c, triangle.normal));
+  }
+  return contacts;
+}
+
 const std::vector<ObstacleHit>& Track::queryObstacleObb(const ObbBox& box) {
   obstacleHits.clear();
   if (scene->obstacleSurface) scene->obstacleSurface->queryObb(box, obstacleHits);
   return obstacleHits;
 }
 
-// The headless race has no track events (the JS harness gives the world no event animators), so this stays empty.
-const std::vector<TrackEvent>& Track::queryEventObb(const ObbBox&, double) { return eventHits; }
+/** Empty in KartEnv's race: the JS harness gives the world no event animators. */
+const std::vector<TrackEvent>& Track::queryEventObb(const ObbBox& box, double nowMs) {
+  eventHits.clear();
+  if (events) events->queryObb(box, nowMs, eventHits);
+  return eventHits;
+}
 
 // ---------------------------------------------------------------- route.ts
 
@@ -160,6 +206,8 @@ static inline double routeLength(const Vec3& vector) {
 }
 
 static inline double frameDistance(const Vec3& a, const Vec3& b) { return routeLength(routeSubtract(b, a)); }
+
+double routeFrameDistance(const Vec3& a, const Vec3& b) { return frameDistance(a, b); }
 
 static Vec3 routeUnit(const Vec3& vector) {
   const double length = routeLength(vector);
@@ -202,7 +250,7 @@ double projectSectionDistance(const Vec3& position, const RouteSection& section)
 }
 
 RouteSample sampleRouteOf(const std::vector<RouteSection>& sections, int startSection, double startLocalDistance,
-  double lookahead, double outgoingChoice) {
+  double lookahead, double outgoingChoice, bool* deadEnd) {
   int sectionIndex = startSection;
   double localDistance = startLocalDistance;
   double remaining = f32(js::max(0, lookahead));
@@ -215,11 +263,17 @@ RouteSample sampleRouteOf(const std::vector<RouteSection>& sections, int startSe
     if (nextRemaining < remaining) zeroProgressVisited.clear();
     else {
       for (int visited : zeroProgressVisited)
-        if (visited == sectionIndex) fail("rail route lookahead met a loop without progress");
+        if (visited == sectionIndex) {
+          if (deadEnd) { *deadEnd = true; return RouteSample(); }
+          fail("rail route lookahead 遇到无距离进展的循环。");
+        }
       zeroProgressVisited.push_back(sectionIndex);
     }
     remaining = nextRemaining;
-    if (section.outgoing.empty()) fail("rail route lookahead has no outgoing edge");
+    if (section.outgoing.empty()) {
+      if (deadEnd) { *deadEnd = true; return RouteSample(); }
+      fail("rail route lookahead 缺少 outgoing edge。");
+    }
     sectionIndex = section.outgoing[js::toUint32(outgoingChoice) % section.outgoing.size()].section;
     localDistance = 0;
   }
@@ -327,10 +381,12 @@ void Track::warpRouteToSection(int sectionIndex) {
 }
 
 /**
- * vehicle.handleRouteSurfaceTag for a tag `${label}:out:next` (leaving) or `${label}:in:next` (entering):
- * only rail labels move the kart between motion modes.
+ * vehicle.handleRouteSurfaceTag for a tag `${label}:out:next` (leaving) or `${label}:in:next` (entering), then the
+ * race's own listener: rail labels move the kart between motion modes, a warp begins.
  */
-static void routeSurfaceTag(Vehicle& vehicle, SurfaceKind kind, bool entering) {
+void Track::routeSurfaceTag(Vehicle& vehicle, SurfaceKind kind, bool entering) {
+  if (entering && listener) listener->enterSurface();
+  if (kind == SurfaceKind::WarpNext && entering && listener) listener->enterWarpNext();
   if (kind != SurfaceKind::Rail && kind != SurfaceKind::RailRain) return;
   if (entering) enterVehicleRailMode(vehicle);
   else requestVehicleMotionMode(vehicle, true, 6);
@@ -383,7 +439,7 @@ void Track::updateRoute(Vehicle& vehicle, const Vec3& previousPosition, const Ve
       break;
     }
     if (!crossed || selfLoop) break;
-    if (transitions++ > s.sections.size() * 2) fail("route forward transition cycle did not converge");
+    if (transitions++ > s.sections.size() * 2) fail("route forward transition cycle 未收敛。");
   }
 
   if (!movedForward) {
@@ -406,7 +462,7 @@ void Track::updateRoute(Vehicle& vehicle, const Vec3& previousPosition, const Ve
         break;
       }
       if (!crossed || selfLoop) break;
-      if (transitions++ > s.sections.size() * 2) fail("route reverse transition cycle did not converge");
+      if (transitions++ > s.sections.size() * 2) fail("route reverse transition cycle 未收敛。");
     }
   }
 
@@ -526,6 +582,40 @@ bool Track::completeRailContactLanding(Vehicle& vehicle, const Vec3& position) {
   route.completedDistance = completedDistance;
   route.distance = f32(completedDistance + localDistance);
   routeSurfaceTag(vehicle, rail.kind, true);
+  return true;
+}
+
+RouteFrame Track::warpNextDestination() {
+  const RouteSection& section = scene->sections[requireRouteState().section];
+  if (section.kind != SurfaceKind::WarpNext) fail("a warp's destination was asked for on another section");
+  if (section.outgoing.empty()) fail("a warp section leads nowhere");
+  const RouteSection& next = scene->sections[section.outgoing[0].section];
+  if (next.frames.empty()) fail("the section behind a warp has no frame");
+  RouteFrame frame = next.frames[0];
+  const Vec3 first = frame.position;
+  frame.position = routeSubtract(first, routeScale(frame.forward, railStep));
+  frame.position.z = f32(-f32(f32(-first.z) - f32(f32(-frame.forward.z) * railStep)));
+  return frame;
+}
+
+bool Track::completeWarpNextRailLanding(Vehicle& vehicle) {
+  const Scene& s = *scene;
+  const RouteState state = requireRouteState();
+  const RouteSection& section = s.sections[state.section];
+  if (section.kind != SurfaceKind::WarpNext) return false;
+  if (section.outgoing.empty()) fail("a warp section leads nowhere");
+  const RouteEdge& edge = section.outgoing[0];
+  const RouteSection& next = s.sections[edge.section];
+  if (!next.surfaceIncludesRail) return false;
+  routeSurfaceTag(vehicle, section.kind, false);
+  const double completedDistance = f32(state.completedDistance + section.length);
+  route = state;
+  route.section = edge.section;
+  route.lap = edge.section == s.firstSection || (edge.gate.final && s.hasLapTarget && state.lap == s.lapTarget)
+    ? state.lap + 1 : state.lap;
+  route.localDistance = 0;
+  route.completedDistance = route.distance = completedDistance;
+  routeSurfaceTag(vehicle, next.kind, true);
   return true;
 }
 

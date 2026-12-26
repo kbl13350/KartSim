@@ -70,7 +70,7 @@ void applySteeringTireForces(Vehicle& vehicle, double seconds, const DrivingInpu
     }
     if (road > 0 && runtime.forwardOneShot) {
       const double* roadValues = TIRE_ROAD_TABLE[road * 2];
-      if (js::abs(lateralRatio) > f32(roadValues[7]) && !(runtime.driftLifecycleB44 > 0)) {
+      if (js::abs(lateralRatio) > f32(roadValues[7]) && !(runtime.driftLifecycleB44 > 0) && !vehicle.gripRace) {
         road = 0;
         runtime.driftLifecycleB50 = 0;
         runtime.driftLifecycleB44 = f32(0.5);

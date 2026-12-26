@@ -1,6 +1,7 @@
 // Ports of client/src/driving/{wheel-probe,wheel-recovery,special-road,collision-geometry,track-collision,
 // collision-events,automatic-reset}.ts
 #include "vehicle.h"
+#include "item_effects.h"
 #include "track.h"
 
 namespace kart {
@@ -646,6 +647,7 @@ void activateDirectionalCollisionPress(Vehicle& vehicle, double mode) {
   setVehicleVisualScaleMode(vehicle, mode);
   vehicle.runtime.obstacleSuppressionRemainingMs = 2000;
   vehicle.runtime.automaticResetRequest = true;
+  if (vehicle.itemEffects) vehicle.itemEffects->requestCrushReset();
 }
 
 void activateHardCollisionPress(Vehicle& vehicle) {

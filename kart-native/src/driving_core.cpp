@@ -1,14 +1,18 @@
 // Ports of client/src/vehicle/frame-clock.ts and client/src/driving/{construct-vehicle,initial-state,frame-update,
 // frame-pipeline,motion-state,drift-gauge,contact-preparation,surface-forces,continuous-motion}.ts
 #include "vehicle.h"
+#include "giant.h"
+#include "item_effects.h"
 #include "track.h"
+
+#include <stdexcept>
 
 namespace kart {
 
 [[noreturn]] void fail(const char* message) {
   std::fprintf(stderr, "kart-native: %s\n", message);
   std::fflush(stderr);
-  std::abort();
+  throw std::runtime_error(message);
 }
 
 // ---------------------------------------------------------------- vehicle/frame-clock.ts
@@ -68,7 +72,7 @@ void FrameClock::reset(bool preserveRhythm) {
 
 // ---------------------------------------------------------------- initial-state.ts, construct-vehicle.ts
 
-Runtime createVehicleRuntime(const Tuning& tuning) {
+Runtime createVehicleRuntime(const Tuning& tuning, bool itemMode) {
   Runtime runtime;
   runtime.specialNormal = vec(0, 0, -0.0);
   runtime.teamGaugeTickMs = -1;
@@ -91,7 +95,7 @@ Runtime createVehicleRuntime(const Tuning& tuning) {
   runtime.chargerDurationScale = 1;
   runtime.gravityDivisor = 1;
   runtime.chargerEnabled = truthy(tuning.chargerEnabled);
-  const double slotCapacity = tuning.speedSlotCapacity;
+  const double slotCapacity = itemMode ? itemSlotCapacityFor(tuning) : tuning.speedSlotCapacity;
   if (!(slotCapacity >= 0) || slotCapacity > kMaxSpeedSlots || slotCapacity != js::trunc(slotCapacity))
     fail("speedSlotCapacity is outside what the native engine stores");
   runtime.speedSlotCount = static_cast<int>(slotCapacity);
@@ -113,15 +117,22 @@ Runtime createVehicleRuntime(const Tuning& tuning) {
 }
 
 void initializeVehicle(Vehicle& vehicle, const Tuning& tuning, double rawHalfWidth, double rawHalfLength,
-  double scaleX, double scaleY, double rawHeight, bool teamBooster, bool teamBoosterDirect) {
+  double scaleX, double scaleY, double rawHeight, bool teamBooster, bool teamBoosterDirect, const VehicleRace& race) {
   vehicle = Vehicle();
+  vehicle.itemMode = race.itemMode;
+  vehicle.gripRace = race.gripRace;
+  vehicle.giant = race.giant;
+  vehicle.itemEffects = race.itemEffects;
+  vehicle.externalTeamGauge = race.externalTeamGauge;
+  vehicle.checkClientFramerate = race.checkClientFramerate;
   vehicle.tuning = tuning;
   vehicle.teamBooster = teamBooster;
   vehicle.teamBoosterDirect = teamBoosterDirect;
-  vehicle.runtime = createVehicleRuntime(tuning);
+  vehicle.runtime = createVehicleRuntime(tuning, race.itemMode);
   vehicle.rawHalfWidth = rawHalfWidth;
   vehicle.rawHalfLength = rawHalfLength;
   vehicle.runtime.eventScalePrimary = vec(f32(scaleX), f32(scaleY), f32(rawHeight));
+  if (race.checkClientFramerate) vehicle.clock.rhythmEnabled = true;
 }
 
 // ---------------------------------------------------------------- frame-update.ts
@@ -142,7 +153,7 @@ ClockSlices advanceVehicleFrame(Vehicle& vehicle, double elapsedMilliseconds, co
   updateVehicleEventGravity(vehicle, clock.nowMs);
   settleInstantWallCharge(vehicle, clock.nowMs);
 
-  if (runtime.fullPhysicsBypass) {
+  if (runtime.fullPhysicsBypass || (vehicle.giant && vehicle.giant->frozen)) {
     clearVector(vehicle.body.linearVelocity);
     clearVector(vehicle.body.angularVelocity);
     clearVector(vehicle.scratch.force);
@@ -150,17 +161,20 @@ ClockSlices advanceVehicleFrame(Vehicle& vehicle, double elapsedMilliseconds, co
     clearVector(runtime.stagedExternalForce);
     clearVector(runtime.stagedExternalTorque);
     advanceStateTimerMilliseconds(vehicle, clock.elapsedMs);
-    for (int i = 0; i < clock.count; i++)
+    if (runtime.fullPhysicsBypass) for (int i = 0; i < clock.count; i++)
       advanceResetGaugeRefill(vehicle, f32(f32(clock.slicesMs[i]) * f32(0.001)), clock.nowMs);
     runtime.liveForwardAccel = forwardAcceleration;
     runtime.liveDragFactor = dragFactor;
     updateVehicleScaleMode(vehicle, clock.nowMs);
     publishVehicleGauge(vehicle);
+    if (vehicle.itemEffects) vehicle.itemEffects->advanceWithoutPhysics(clock.elapsedMs);
   } else {
     advanceObstacleSuppression(vehicle, clock.elapsedMs);
     for (int i = 0; i < clock.count; i++) {
       const double seconds = f32(f32(clock.slicesMs[i]) * f32(0.001));
-      advancePhysicsSubstep(vehicle, seconds, input, track);
+      // Item races: a trapped, launched or barricaded kart follows its effect path.
+      if (vehicle.itemEffects && vehicle.itemEffects->holdsBody()) vehicle.itemEffects->stepHeldSlice(seconds);
+      else advancePhysicsSubstep(vehicle, seconds, input, track);
       runtime.landingShockAudioStrength = js::max(runtime.landingShockAudioStrength, runtime.collisionResponseMagnitudeB6C);
     }
     runtime.liveForwardAccel = forwardAcceleration;
@@ -194,6 +208,11 @@ void advancePhysicsSubstep(Vehicle& vehicle, double seconds, const DrivingInput&
 
   advanceStateTimerSeconds(vehicle, seconds);
   updateDriftWindows(vehicle, seconds);
+  bool itemSpin = false;
+  if (vehicle.itemEffects) {
+    vehicle.itemEffects->beginSubstep(seconds);
+    itemSpin = vehicle.itemEffects->suppressesDrive();
+  }
   if (vehicle.nitroSeamlessRequest && tryConsumeVehicleNormalBooster(vehicle, input))
     vehicle.nitroSeamlessRequest = false;
   scanSpecialRoadSurfaces(vehicle, track);
@@ -217,8 +236,8 @@ void advancePhysicsSubstep(Vehicle& vehicle, double seconds, const DrivingInput&
         addTo(force, hoverForce);
       }
       applySuspensionForce(vehicle, seconds, force, torque);
-      if (!runtime.driveSteeringSuppressed) applyLongitudinalForce(vehicle, seconds, input, force);
-      if (runtime.delayedDriftRequest) {
+      if (!runtime.driveSteeringSuppressed && !itemSpin) applyLongitudinalForce(vehicle, seconds, input, force);
+      if (runtime.delayedDriftRequest && !vehicle.gripRace) {
         runtime.delayedDriftRequest = false;
         if (runtime.driftDecay <= 0) {
           runtime.activeDrift = true;
@@ -226,7 +245,7 @@ void advancePhysicsSubstep(Vehicle& vehicle, double seconds, const DrivingInput&
           runtime.driftTailLatch = runtime.localForwardSpeed > 0;
         }
       }
-      if (!runtime.driveSteeringSuppressed) applySteeringTireForces(vehicle, seconds, input, force, torque);
+      if (!runtime.driveSteeringSuppressed && !itemSpin) applySteeringTireForces(vehicle, seconds, input, force, torque);
     }
     applyRoadSurfaceConsumers(vehicle, seconds, force);
     applyBoosterChargeRoad(vehicle);
@@ -258,6 +277,8 @@ void advancePhysicsSubstep(Vehicle& vehicle, double seconds, const DrivingInput&
     updatePrimaryCollisionResetTimers(vehicle, primaryCollision, seconds);
     const bool obstacleCollision = resolveVehicleObstacleCollisions(vehicle, track);
     updateObstacleCollisionResetTimer(vehicle, obstacleCollision, seconds);
+    if (vehicle.giant && (primaryCollision.lowHit || vehicle.giantObstacleLowHit))
+      vehicle.giant->processWallCollision(runtime.currentUpdateMs, runtime.physicsState, runtime.pressProtected1C0);
     resolveVehicleTrackEvents(vehicle, track);
     recoverUnconfirmedWheelContacts(vehicle, track);
     applySlipSurfaceAlignment(vehicle);
@@ -301,7 +322,7 @@ void advanceStateTimerMilliseconds(Vehicle& vehicle, double milliseconds) {
 void accumulateSpeedCharge(Vehicle& vehicle, double seconds, bool full3DRail) {
   Runtime& runtime = vehicle.runtime;
   const Tuning& tuning = vehicle.tuning;
-  if (!runtime.tachometerIncGauge) return;
+  if (!runtime.tachometerIncGauge || vehicle.itemMode) return;
   runtime.driftGaugeElapsed = f32(runtime.driftGaugeElapsed + seconds);
   double chargeRate = f32(tuning.chargeBoostBySpeed);
   if (runtime.chargerEnabled && runtime.chargerActive)
@@ -318,7 +339,7 @@ void accumulateSpeedCharge(Vehicle& vehicle, double seconds, bool full3DRail) {
 void accumulateDriftCharge(Vehicle& vehicle, double seconds, bool full3DRail) {
   Runtime& runtime = vehicle.runtime;
   const Tuning& tuning = vehicle.tuning;
-  if ((!vehicle.wheels.grounded && !full3DRail) || !runtime.driftGaugeWindow || runtime.localForwardSpeed < 0) return;
+  if (vehicle.itemMode || vehicle.gripRace || (!vehicle.wheels.grounded && !full3DRail) || !runtime.driftGaugeWindow || runtime.localForwardSpeed < 0) return;
   if (tuning.driftMaxGauge == 1) {
     runtime.pendingGauge = 1;
     return;
@@ -372,7 +393,13 @@ void preserveDriftChargeAfterCollision(Vehicle& vehicle, bool chargerCollision) 
     runtime.driftGaugeWindow = false;
     runtime.driftGaugeElapsed = 0;
   }
-  if (preserve != 0) runtime.tachometerGaugePreserveMarker = runtime.pendingGauge > 0;
+  if (preserve != 0) {
+    runtime.tachometerGaugePreserveMarker = runtime.pendingGauge > 0;
+    // The web's gauge asks once per tick, behind the last of its collisions.
+    const bool counted = runtime.gaugePreservedAt == runtime.currentUpdateMs, kept = runtime.tachometerGaugePreserveMarker;
+    if (kept && !counted) { runtime.gaugePreserveSequence++; runtime.gaugePreservedAt = runtime.currentUpdateMs; }
+    if (!kept && counted) { runtime.gaugePreserveSequence--; runtime.gaugePreservedAt = -1; }
+  }
   const double factor = chargerCollision && runtime.chargerEnabled && runtime.chargerActive ? f32(100) : preserve;
   runtime.pendingGauge = f32(runtime.pendingGauge * factor);
 }
@@ -561,17 +588,20 @@ void applyLongitudinalForce(Vehicle& vehicle, double seconds, const DrivingInput
   if (runtime.hwContact && !vehicle.wheels.grounded) setScaled(forwardAxis, runtime.specialNormal, f32(-10));
   else crossRoadSpace(forwardAxis, body.right, vehicle.wheels.averageNormal);
   const bool controlsLocked = runtime.raceMotionLocked || runtime.pressProtected1C0;
+  const double giantBonus = vehicle.giant ? vehicle.giant->forceBonus() : 0;
 
   if (input.forward > 0 && !controlsLocked) {
-    double driveForce = f32(f32(runtime.liveForwardAccel + 0) * f32(runtime.driveScale));
-    if (runtime.physicsState == 1) driveForce = f32(tuning.startForwardAccelSpeed);
+    double driveForce = f32(f32(runtime.liveForwardAccel + giantBonus) * f32(runtime.driveScale));
+    if (runtime.physicsState == 1)
+      driveForce = f32(vehicle.itemMode && defined(tuning.startForwardAccelItem)
+        ? tuning.startForwardAccelItem : tuning.startForwardAccelSpeed);
     double boosterFactor = f32(1);
     if (runtime.physicsState >= 1 && runtime.physicsState <= 11) {
       const bool transformAnimation = runtime.physicsState != 2 && transformAnimationSlot(runtime.animationSlot);
       boosterFactor = truthy(tuning.useTransformBooster) && transformAnimation
-        ? f32(tuning.transAccelFactor) : f32(tuning.boostAccelFactor);
+        ? f32(tuning.transAccelFactor) : f32(vehicleBoostAccelFactor(vehicle));
     }
-    if (runtime.physicsState == 2) boosterFactor = f32(boosterFactor * f32(tuning.driftBoostMulAccelFactor));
+    if (runtime.physicsState == 2 && !vehicle.gripRace) boosterFactor = f32(boosterFactor * f32(tuning.driftBoostMulAccelFactor));
     boosterFactor = f32(boosterFactor * f32(runtime.draftAccelerationScale));
     if (runtime.physicsState == 10) boosterFactor = f32(boosterFactor * f32(tuning.dualMulAccelFactor));
     if (runtime.instantAccelerationActive) {
@@ -604,7 +634,7 @@ void applyLongitudinalForce(Vehicle& vehicle, double seconds, const DrivingInput
       if (forwardSpeed < -0.5) runtime.reverseAccumulator = 1;
       if (runtime.reverseAccumulator > 0.2 && !controlsLocked) {
         Vec3& reverseVector = scratch.v1;
-        setScaled(reverseVector, forwardAxis, f32(-f32(f32(tuning.backwardAccel + 0) * f32(runtime.driveScale))));
+        setScaled(reverseVector, forwardAxis, f32(-f32(f32(tuning.backwardAccel + giantBonus) * f32(runtime.driveScale))));
         scaleBy(reverseVector, input.reverse);
         addTo(force, reverseVector);
         braking = false;

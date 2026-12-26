@@ -10,7 +10,7 @@ static inline int setActionBits(int word, int onBit, int offBit, bool enabled) {
   return enabled ? (word & ~offBit) | onBit : (word & ~onBit) | offBit;
 }
 
-void DrivingInputAccumulator::dispatch(const InputEvent* events, int count, KartEnv& env) {
+void DrivingInputAccumulator::dispatch(const InputEvent* events, int count, CommandSink& env) {
   for (int i = 0; i < count; i++) {
     const InputEvent& event = events[i];
     if (event.action == DrivingAction::Forward) {
@@ -23,6 +23,14 @@ void DrivingInputAccumulator::dispatch(const InputEvent* events, int count, Kart
     }
     dispatchOne(event, env);
   }
+}
+
+void DrivingInputAccumulator::cancel() {
+  leftHeld = rightHeld = rawDriftHeld = derivedDriftHeld = driftStartedThisHold = false;
+  forwardSource = reverseSource = 0;
+  actionMarkerWord = setActionBits(actionMarkerWord, 1, 2, false);
+  actionMarkerWord = setActionBits(actionMarkerWord, 4, 8, false);
+  setRawSteer(0);
 }
 
 DrivingInput DrivingInputAccumulator::snapshot() const {
@@ -38,7 +46,7 @@ DrivingInput DrivingInputAccumulator::snapshot() const {
   return view;
 }
 
-void DrivingInputAccumulator::dispatchOne(const InputEvent& event, KartEnv& env) {
+void DrivingInputAccumulator::dispatchOne(const InputEvent& event, CommandSink& env) {
   switch (event.action) {
     case DrivingAction::SteerLeft:
       if (event.down) {
@@ -98,7 +106,7 @@ void DrivingInputAccumulator::dispatchOne(const InputEvent& event, KartEnv& env)
   }
 }
 
-void DrivingInputAccumulator::updateDriftChord(bool pressed, KartEnv& env) {
+void DrivingInputAccumulator::updateDriftChord(bool pressed, CommandSink& env) {
   if (pressed) {
     if (!rawDriftHeld || rawSteer == 0 || driftStartedThisHold) return;
     driftStartedThisHold = true;
@@ -143,6 +151,10 @@ double KartAnimation::update(double time, bool charging, double transformTime, d
   } else if (physicsState != 10 && (state == 4 || state == 5)) enter(6, time, 0);
   if (charging && (state == 0 || state == 3)) enter(1, time, transformTime);
   else if (!charging && (state == 1 || state == 2)) enter(3, time, 0);
+  return updateCurrent(time);
+}
+
+double KartAnimation::updateCurrent(double time) {
   if (enteredAt == 0) enteredAt = time;
   // NEXT_STATE = { 1: 2, 6: 2, 3: 0, 4: 5 }
   const double next = state == 1 ? 2 : state == 6 ? 2 : state == 3 ? 0 : state == 4 ? 5 : -1;
