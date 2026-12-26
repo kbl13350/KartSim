@@ -8,7 +8,8 @@ import { Vg } from '@game/generated/world.js';
 import { individualRiderDyes } from '@game/multiplayer/individual-rider-colors.ts';
 import { TailLampTrailRuntime } from '@game/vehicle/tail-lamp-effect.ts';
 import { SlipstreamVisual, loadSlipstreamVisual } from '@game/vehicle/slipstream-effects.ts';
-import { updateVisibleWorldMatrices, setSmallPartsDrawn, riderLod } from '@game/multiplayer/race-presenter-participants.ts';
+import { updateVisibleWorldMatrices } from '@game/resources/visible-world-matrices.ts';
+import { setSmallPartsDrawn, riderLod } from '@game/multiplayer/race-presenter-participants.ts';
 
 // The release room palette has eight dyes. Spectator merges can carry many
 // racers, so include the two remaining basic dyes and cycle colours by slot.
