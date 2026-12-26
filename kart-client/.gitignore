@@ -1,0 +1,28 @@
+# Local work of the exporter and the native build
+/.work/
+/native/build/
+/Builds/
+
+# Unity
+/Unity/Library/
+/Unity/Temp/
+/Unity/Logs/
+/Unity/UserSettings/
+/Unity/obj/
+/Unity/*.csproj
+/Unity/*.sln
+/Unity/*.slnx
+
+# Exported game resources (tools/export.py writes them; their copyright is the original owner's)
+/Unity/Assets/StreamingAssets/
+/Unity/Assets/StreamingAssets.meta
+/Unity/Assets/GameFont/
+/Unity/Assets/GameFont.meta
+/Unity/Assets/GameTouch/
+/Unity/Assets/GameTouch.meta
+
+# All tracks, karts and riders (tools/content.py)
+/Content/
+
+# The web interface for the desktop version (tools/webui.py)
+/Unity/DesktopOnly/
