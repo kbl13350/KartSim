@@ -1,4 +1,4 @@
-# KartSim 客户端镜像的 Nginx（docker-compose.yml 的 client）：页面、游戏资源，
+# KartSim 客户端镜像的 Nginx（docker-compose.yml 的 client）：官网、游戏页、游戏资源，
 # 以及同源转发的联机接口。${KART_GAME_PORT} 由 nginx 镜像的模板机制替换。
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -32,12 +32,30 @@ server {
     gzip_comp_level 5;
     gzip_types text/css application/javascript application/json application/wasm;
 
+    # / 是官网（client/site），/play/ 是游戏（client/tools/add-site.mjs）。跳转写相对地址：对外发布的端口
+    # 不一定是这里监听的端口。
+    absolute_redirect off;
+
     # 页面与 service worker 每次都向服务器确认，换版本后立即生效；/assets/ 下的文件名带内容哈希，长期缓存。
     location = / {
+        # 游戏还在 / 时的旧链接：带着游戏的参数，原样转到 /play/。
+        if ($args ~ "(^|&)(testmap|ghost-debug)=") {
+            return 302 /play/$is_args$args;
+        }
         add_header Cache-Control "no-cache";
     }
     location = /index.html {
         add_header Cache-Control "no-cache";
+    }
+    location ^~ /play/ {
+        add_header Cache-Control "no-cache";
+    }
+    # 官网自己的文件，文件名不带哈希：样式和脚本每次确认，图片、视频和字体缓存一天。
+    location ^~ /site/ {
+        add_header Cache-Control "no-cache";
+        location ~* \.(png|jpe?g|webp|avif|gif|svg|ico|mp4|webm|woff2?)$ {
+            add_header Cache-Control "public, max-age=86400";
+        }
     }
     # 地图工坊页面
     location = /editor.html {
@@ -51,6 +69,29 @@ server {
     }
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # 原生客户端的安装包与 latest.json、它要下载的资源包：都是挂载进来的目录（docker-compose.yml 的
+    # KART_DOWNLOAD_DIR 与 KART_PACKS_DIR），没有的文件就是 404。文件名不随内容变，所以每次确认。
+    location ^~ /download/ {
+        types {
+            application/json                         json;
+            application/vnd.android.package-archive  apk;
+            application/zip                          zip;
+        }
+        default_type application/octet-stream;
+        add_header Cache-Control "no-cache";
+        location ~ \.(apk|zip)$ {
+            add_header Cache-Control "no-cache";
+            add_header Content-Disposition "attachment";
+        }
+    }
+    location ^~ /kart-client/ {
+        types {
+            audio/ogg  ogg;
+        }
+        default_type application/octet-stream;
+        add_header Cache-Control "no-cache";
     }
 
     # 资源清单是没有扩展名的 JSON。

@@ -20,7 +20,7 @@ HERE = ROOT / "webclone"
 # one broken area does not hide failures in the groups after it.
 TEST_GROUPS = [
     {"name": "webclone", "cwd": HERE, "commands": [
-        ["-m", "unittest", "test_diagnostics", "test_appearance", "test_serve_offline", "test_upstream_src", "test_run_tests", "test_launchers"],
+        ["-m", "unittest", "test_diagnostics", "test_appearance", "test_serve_offline", "test_mirror", "test_upstream_src", "test_run_tests", "test_launchers"],
     ]},
     {"name": "rl", "cwd": HERE / "rl", "commands": [
         ["-m", "unittest", "test_race_options", "test_kart_build", "test_virtual_walls", "test_virtual_maps", "test_model_import", "test_train_farthest", "test_train_device", "test_ksv_reference", "test_process_lifetime", "test_panel_custom", "test_panel_kart", "test_panel_model_export", "test_panel_keys_export", "test_fingering", "test_panel_ksv", "test_panel_spectate", "test_ksv_library", "test_environment_check", "test_panel_updates", "test_panel_overview", "test_panel_replays", "test_panel_sections", "test_panel_partial_replay", "test_autopilot", "test_coach", "test_chain", "test_native_engine", "test_cross_track", "test_demos", "test_imitate", "test_no_link"],

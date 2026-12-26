@@ -217,6 +217,8 @@ def page_ok(path):
             zlib.decompress(path.read_bytes())
         elif path.name == "resources" and path.parent.name == "__p3553":
             json.loads(path.read_text("utf-8"))
+        elif path.name == "index.html":
+            return mirror_tool.is_game_page(path)  # not the official site, which is at the root of kartweb.app
     except (OSError, ValueError, zlib.error):
         return False
     return True

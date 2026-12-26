@@ -55,7 +55,7 @@ const plate = async (name, clip) => {
   await js(`for(const e of document.querySelectorAll('.plate-gone,.plate-dumb'))e.classList.remove('plate-gone','plate-dumb');document.querySelector('#plate-style').textContent=''`);
   writeFileSync(`${OUT}/${name}.png`, Buffer.from(data, "base64"));
 };
-await send("Page.navigate", { url: process.env.SITE ?? "http://127.0.0.1:8780/" });
+await send("Page.navigate", { url: process.env.SITE ?? "http://127.0.0.1:8780/play/" });
 const account = `${profile}.json`;
 for (let i = 0; i < 80 && !await js("!!document.querySelector('.ks-lobby') || document.querySelectorAll('input').length > 2"); i++) await sleep(.3);
 if (!await js("!!document.querySelector('.ks-lobby')")) {

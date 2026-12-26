@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KartSim - 点开网页就能跑的卡丁车</title>
+<meta name="description" content="KartSim 是一款卡丁车竞速游戏：竞速赛、道具赛、803 条赛道。浏览器里直接玩，也有 Mac 和安卓客户端，账号通用。">
+<meta name="theme-color" content="#141b3c">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KartSim">
+<meta property="og:title" content="KartSim - 点开网页就能跑的卡丁车">
+<meta property="og:description" content="竞速赛、道具赛、803 条赛道。浏览器里直接玩，也有 Mac 和安卓客户端。">
+<meta property="og:url" content="https://kartweb.app/">
+<meta property="og:image" content="https://kartweb.app/site/media/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/site/icon.svg" type="image/svg+xml">
+<script src="/site/old-links.js"></script>
+<link rel="preload" as="image" href="/site/media/hero.webp" media="(min-width: 761px)" fetchpriority="high">
+<link rel="preload" as="image" href="/site/media/hero-small.webp" media="(max-width: 760px)" fetchpriority="high">
+<link rel="stylesheet" href="/site/site.css">
+<script type="module" src="/site/site.js"></script>
+<noscript><style>.turn, [data-get] { display: none; }</style></noscript>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<svg width="0" height="0" class="sprites" aria-hidden="true">
+  <symbol id="wordmark" viewBox="0 0 236 48">
+    <g transform="translate(9 4) skewX(-12)" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="miter" stroke-miterlimit="3">
+      <path d="M8 0V40M33 0 13 20 33 40"/>
+      <path d="M41 41 55 4h3l14 37M46 30h21"/>
+      <path d="M82 40V4.500h13a8.750 8.750 0 0 1 0 19H82M96 24l12 16"/>
+      <path d="M109 4.500h30M124 4.500V40"/>
+      <path d="M170 4.500h-16a8.900 8.900 0 0 0 0 17.800h8a6.600 6.600 0 0 1 0 13.200h-18"/>
+      <path d="M182 0v40"/>
+      <path d="M195 40V6l15 20L225 6v34"/>
+    </g>
+  </symbol>
+  <symbol id="chevrons" viewBox="0 0 34 20"><path d="M0 0h9l8 10-8 10H0l8-10zM17 0h9l8 10-8 10h-9l8-10z" fill="currentColor"/></symbol>
+</svg>
+
+<header class="top" data-top>
+  <a class="brand" href="#top" aria-label="KartSim 首页"><svg><use href="#wordmark"/></svg></a>
+  <nav aria-label="本页">
+    <a href="#modes">玩法</a>
+    <a href="#tracks">赛道</a>
+    <a href="#download">下载</a>
+    <a href="#keys">操作</a>
+    <a href="#faq">常见问题</a>
+  </nav>
+  <a class="button small" href="/play/">开始玩</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="film">
+    <picture>
+      <source media="(max-width: 760px)" srcset="/site/media/hero-small.webp">
+      <img src="/site/media/hero.webp" width="1600" height="900" alt="七辆卡丁车排在起跑线上，车手们盯着前方。">
+    </picture>
+    <video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" data-film
+      data-wide="/site/media/hero.mp4" data-small="/site/media/hero-small.mp4"></video>
+  </div>
+
+  <div class="pitch">
+    <h1><span>点开网页，</span><span>就能开跑。</span></h1>
+    <p>卡丁车竞速游戏 KartSim：漂移、喷射、扔道具，和别人实时比赛。浏览器里直接玩，也有 Mac 和安卓客户端，账号通用。</p>
+    <div class="actions">
+      <a class="button" href="/play/">网页直接玩<svg aria-hidden="true"><use href="#chevrons"/></svg></a>
+      <a class="button line" href="#download" data-client>下载客户端</a>
+    </div>
+    <p class="live" data-live hidden></p>
+  </div>
+
+  <div class="cockpit" aria-hidden="true" data-cockpit>
+    <div class="speed"><b data-speed>0</b><span>km/h</span></div>
+    <div class="caps">
+      <kbd data-key="16" class="wide">Shift<i>漂移</i></kbd>
+      <kbd data-key="32" class="wide">Ctrl<i>喷射</i></kbd>
+      <div class="arrows">
+        <kbd data-key="1">↑</kbd>
+        <kbd data-key="4">←</kbd>
+        <kbd data-key="2">↓</kbd>
+        <kbd data-key="8">→</kbd>
+      </div>
+    </div>
+    <p>领头这辆车当时按下的键。城镇 高速公路，全程 1:38.288，AI 车手驾驶。</p>
+  </div>
+  <button class="still" type="button" data-still hidden>暂停画面</button>
+</section>
+<div class="curb" aria-hidden="true"></div>
+
+<section class="modes" id="modes">
+  <h2>拼速度，或者拼道具</h2>
+  <div class="pair">
+    <article>
+      <img src="/site/media/speed.webp" width="1200" height="675" loading="lazy" alt="红色赛车喷着火冲出弯道，后面追着一辆乌龟车。">
+      <h3>竞速赛</h3>
+      <p>漂移攒氮气，出弯放掉。个人赛各跑各的，组队赛和队友一起集气。速度有 18 档，从慢速 S0 到高速 S3，还有氮气用不完的真·无限。</p>
+    </article>
+    <article>
+      <img src="/site/media/items.webp" width="1200" height="675" loading="lazy" alt="道具赛里，两架飞碟吊住了两辆赛车。">
+      <h3>道具赛</h3>
+      <p>撞开道具箱，用飞碟、导弹和水炸弹招呼前面的人，用乌云挡住后面的人，留一个护盾给自己。267 条赛道可以开道具赛。</p>
+    </article>
+  </div>
+  <div class="more">
+    <div>
+      <h3>还可以和别人玩</h3>
+      <dl>
+        <div><dt>夺旗赛</dt><dd>红蓝两队互抢，周五、周日还有个人赛</dd></div>
+        <div><dt>勇者组队</dt><dd>两队在同一条赛道上相向而行</dd></div>
+        <div><dt>死斗</dt><dd>分两队，把对手击落得分</dd></div>
+        <div><dt>50 人乱斗</dt><dd>一间房最多 50 个人</dd></div>
+        <div><dt>特殊规则</dt><dd>巨人、幽灵、挡人、抓地，每天都能开</dd></div>
+        <div><dt>轮换模式</dt><dd>双人赛、个人加速赛、组队地板赛，按星期开放</dd></div>
+        <div><dt>卡丁城</dt><dd>开车逛城、下车走路、接任务</dd></div>
+      </dl>
+    </div>
+    <div>
+      <h3>一个人的时候</h3>
+      <dl>
+        <div><dt>故事模式</dt><dd>53 章，851 个关卡</dd></div>
+        <div><dt>驾照考试</dt><dd>六种驾照，42 节课</dd></div>
+        <div><dt>计时赛</dt><dd>和自己最好成绩的影子赛跑</dd></div>
+        <div><dt>车库</dt><dd>一共 2419 辆车，到手就能换部件、改装、涂装</dd></div>
+        <div><dt>小屋</dt><dd>挑场景和音乐，摆上自己的车，等人来串门</dd></div>
+        <div><dt>地图工坊</dt><dd>自己做一条赛道开进去（网页版）</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="tracks" id="tracks">
+  <div class="head">
+    <h2>803 条赛道，从冰洞开到太空</h2>
+    <div class="turn">
+      <button type="button" data-back aria-label="前面的赛道"><svg aria-hidden="true"><use href="#chevrons"/></svg></button>
+      <button type="button" data-next aria-label="后面的赛道"><svg aria-hidden="true"><use href="#chevrons"/></svg></button>
+    </div>
+  </div>
+  <ul class="strip" data-strip tabindex="0" aria-label="赛道画面，可以左右滚动">
+    <li><img src="/site/media/ice.webp" width="1280" height="720" loading="lazy" alt="冰面上的赛车，身后是冰山和冰洞。"><p><b>冰河</b>企鹅小镇</p></li>
+    <li><img src="/site/media/jurassic.webp" width="1280" height="720" loading="lazy" alt="赛道边站着绿色和紫色的恐龙。"><p><b>侏罗纪</b>进击的恐龙村</p></li>
+    <li><img src="/site/media/moonhill.webp" width="1280" height="720" loading="lazy" alt="夜里的城市街道，路面亮着蓝光。"><p><b>月光之城</b>都市风情</p></li>
+    <li><img src="/site/media/northeu.webp" width="1280" height="720" loading="lazy" alt="太空站里的蓝色跑道。"><p><b>太空</b>回旋走廊</p></li>
+    <li><img src="/site/media/pirate.webp" width="1280" height="720" loading="lazy" alt="木头搭的海盗码头。"><p><b>海盗</b>眩晕码头</p></li>
+    <li><img src="/site/media/abyss.webp" width="1280" height="720" loading="lazy" alt="沙滩上的木门和搁浅的船。"><p><b>深渊之都</b>深海之路</p></li>
+    <li><img src="/site/media/nemo.webp" width="1280" height="720" loading="lazy" alt="积木搭成的彩色小镇。"><p><b>像素世界</b>像素村镇</p></li>
+    <li><img src="/site/media/mine.webp" width="1280" height="720" loading="lazy" alt="红色岩壁之间的矿山赛道。"><p><b>矿山</b>瀑布</p></li>
+    <li><img src="/site/media/sword.webp" width="1280" height="720" loading="lazy" alt="白色山峰和松树之间的石桥。"><p><b>刀剑</b>云中峡谷</p></li>
+    <li><img src="/site/media/beach.webp" width="1280" height="720" loading="lazy" alt="海边城市的起伏路面。"><p><b>滨海大道</b>风景</p></li>
+  </ul>
+</section>
+
+<section class="download" id="download">
+  <h2>网页或客户端，账号通用</h2>
+  <p class="lead">注册一个账号就能玩。网页版功能最全，不用安装；客户端目前是测试版，和网页版连同一个服务器，能进同一个房间。</p>
+  <ul class="platforms" data-platforms>
+    <li data-platform="web">
+      <h3>网页版</h3>
+      <p>推荐用电脑上的 Chrome 或 Edge</p>
+      <span class="size">不用下载</span>
+      <a class="button" href="/play/">直接玩<svg aria-hidden="true"><use href="#chevrons"/></svg></a>
+    </li>
+    <li data-platform="macos">
+      <h3>Mac</h3>
+      <p data-needs>macOS 12 或更新，Apple 芯片（M1 起）</p>
+      <span class="size" data-size></span>
+      <span class="soon" data-get>还没有上传</span>
+      <p class="sum" data-sum hidden></p>
+    </li>
+    <li data-platform="android">
+      <h3>安卓</h3>
+      <p data-needs>Android 8.0 或更新，64 位手机和平板</p>
+      <span class="size" data-size></span>
+      <span class="soon" data-get>还没有上传</span>
+      <p class="sum" data-sum hidden></p>
+    </li>
+    <li data-platform="windows">
+      <h3>Windows</h3>
+      <p data-needs>还在做，先用网页版</p>
+      <span class="size" data-size></span>
+      <span class="soon" data-get>准备中</span>
+      <p class="sum" data-sum hidden></p>
+    </li>
+    <li data-platform="ios">
+      <h3>iPhone、iPad</h3>
+      <p data-needs>还没有上架 App Store</p>
+      <span class="size" data-size></span>
+      <span class="soon" data-get>准备中</span>
+      <p class="sum" data-sum hidden></p>
+    </li>
+  </ul>
+  <p class="version" data-version hidden></p>
+  <noscript><p class="version">下载客户端需要打开浏览器的 JavaScript。</p></noscript>
+
+  <div class="first">
+    <div>
+      <h3>Mac 第一次打开</h3>
+      <ol>
+        <li>解压下载的 zip，把 KartClient 拖进“应用程序”。</li>
+        <li>双击打开。系统会说无法验证开发者，先点“完成”关掉。</li>
+        <li>打开“系统设置 → 隐私与安全性”，在最下面点“仍要打开”，再输入这台 Mac 的密码。以后就能正常双击。</li>
+      </ol>
+    </div>
+    <div>
+      <h3>安卓第一次安装</h3>
+      <ol>
+        <li>用手机浏览器下载，点开下载好的 apk。</li>
+        <li>系统问能不能安装未知应用时，允许这个浏览器。</li>
+        <li>装好以后可以在系统设置里把这个权限关掉。</li>
+      </ol>
+    </div>
+    <div>
+      <h3>安装以后还会下载</h3>
+      <p>安装包里只带 5 条赛道。别的赛道、车和角色，第一次用到时自动下载，之后留在你的设备上。用手机的话，第一次最好连 Wi-Fi。</p>
+    </div>
+  </div>
+</section>
+
+<section class="keys" id="keys">
+  <h2>怎么开</h2>
+  <div class="how">
+    <table>
+      <caption>网页版和 Mac 客户端的默认键位，在游戏的设置里可以改。Mac 客户端的手柄还能按 Start 暂停。</caption>
+      <thead><tr><td></td><th scope="col">键盘</th><th scope="col">手柄</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">驾驶</th><td>方向键</td><td>左摇杆，A 油门，B 倒车</td></tr>
+        <tr><th scope="row">漂移</th><td><kbd>Shift</kbd></td><td>X</td></tr>
+        <tr><th scope="row">喷射、用道具</th><td><kbd>Ctrl</kbd></td><td>RB</td></tr>
+        <tr><th scope="row">超负荷</th><td><kbd>空格</kbd> 或 <kbd>X</kbd></td><td>RT</td></tr>
+        <tr><th scope="row">交换道具</th><td><kbd>Alt</kbd></td><td>Y</td></tr>
+        <tr><th scope="row">复位</th><td><kbd>R</kbd></td><td>Select</td></tr>
+        <tr><th scope="row">暂停</th><td><kbd>Esc</kbd></td><td>没有</td></tr>
+      </tbody>
+    </table>
+    <div class="tips">
+      <h3>起步加速</h3>
+      <p>在 GO 亮起前后 0.1 秒内按下油门。一直按着不放反而没有。</p>
+      <h3>第一次漂移</h3>
+      <p>进弯前按住方向再点一下 Shift，车头甩过去就回正。氮气条满了会存下一管，直道上按 Ctrl 放掉。</p>
+      <h3>手机客户端</h3>
+      <p>自动加油，左手转向，右手漂移和喷射。手指可以从一个键直接滑到另一个键。</p>
+    </div>
+  </div>
+</section>
+
+<section class="faq" id="faq">
+  <h2>常见问题</h2>
+  <div class="asked">
+    <details><summary>要注册吗？</summary><p>要。第一次打开时填账号名、昵称和密码，之后网页版和客户端都用这个账号。没有游客模式。</p></details>
+    <details><summary>网页版和客户端能一起玩吗？</summary><p>能。两边用同一个账号，连同一个服务器，可以进同一个房间比赛。</p></details>
+    <details><summary>客户端比网页版少什么？</summary><p>俱乐部赛、AI 榜和地图工坊目前只有网页版有。网页版可以切换中文、英文和韩文，客户端现在只有中文。</p></details>
+    <details><summary>客户端要占多大地方？</summary><p>用到什么下载什么。全部赛道、车和角色都下载下来大约 6 GB。</p></details>
+    <details><summary>Intel 芯片的 Mac 能用客户端吗？</summary><p>不能，目前的客户端只支持 Apple 芯片。用网页版就行。</p></details>
+    <details><summary>这是官方的跑跑卡丁车吗？</summary><p>不是。KartSim 是爱好者做的非官方项目，和 Nexon 没有关系，也没有得到它的授权或认可。</p></details>
+    <details><summary>遇到问题去哪里说？</summary><p>到 <a href="https://t.me/+lWZjfJ3tg6MyNTBl" rel="noopener">Telegram 群</a> 里问，或者在 <a href="https://github.com/kbl13350/KartSim/issues" rel="noopener">GitHub</a> 上提交。说清楚用的是网页版还是哪个客户端，会快很多。</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="finish" aria-hidden="true"></div>
+  <div class="foot">
+    <a class="brand" href="#top" aria-label="回到顶部"><svg><use href="#wordmark"/></svg></a>
+    <nav aria-label="相关链接">
+      <a href="/play/">网页直接玩</a>
+      <a href="#download">下载客户端</a>
+      <a href="/editor.html">地图工坊</a>
+      <a href="https://github.com/kbl13350/KartSim" rel="noopener">GitHub 源码</a>
+      <a href="https://t.me/+lWZjfJ3tg6MyNTBl" rel="noopener">Telegram 群</a>
+    </nav>
+    <p>KartSim 是非官方的爱好者项目，与 Nexon 无关。游戏资源的版权属于原权利人。本页的画面都截自 KartSim 客户端。</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -713,7 +713,7 @@ server {
     ssl_certificate     /etc/ssl/kart/fullchain.pem;
     ssl_certificate_key /etc/ssl/kart/privkey.pem;
 
-    root /srv/kartsim/dist;            # client/ 的 npm run build 产物与游戏资源
+    root /srv/kartsim/dist;            # client/ 的 npm run build 产物（官网、游戏页）与游戏资源
     client_max_body_size 8m;
 
     # 压缩：npm run build 已为 JS、CSS、wasm 等生成 .gz，gzip_static 直接发送（主包约 4 MB → 0.45 MB）；
@@ -727,12 +727,25 @@ server {
     gzip_comp_level 5;
     gzip_types text/css application/javascript application/json application/wasm;
 
+    # 官网在 /，游戏在 /play/，见下面“官网、游戏页与下载”。
+    absolute_redirect off;
+
     # 页面与 service worker 每次都向服务器确认，更新后立即生效（缺了这几行，浏览器会按启发式缓存先打开旧版页面，
     # 进首页后才发现新版本再刷新一次）；/assets/ 下的文件名带内容哈希，长期缓存，更新时只下载变了的文件。
     location = / {
+        # 游戏还在 / 时的旧链接，参数原样带到 /play/。
+        if ($args ~ "(^|&)(testmap|ghost-debug)=") {
+            return 302 /play/$is_args$args;
+        }
         add_header Cache-Control "no-cache";
     }
     location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+    location ^~ /play/ {
+        add_header Cache-Control "no-cache";
+    }
+    location ^~ /site/ {
         add_header Cache-Control "no-cache";
     }
     location = /editor.html {
@@ -743,6 +756,30 @@ server {
     }
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # 原生客户端的安装包与 latest.json、它要下载的资源包：放在 dist 以外，重新构建不会清掉。没有的文件必须是 404。
+    location ^~ /download/ {
+        root /srv/kartsim/files;       # /srv/kartsim/files/download/latest.json …
+        types {
+            application/json                         json;
+            application/vnd.android.package-archive  apk;
+            application/zip                          zip;
+        }
+        default_type application/octet-stream;
+        add_header Cache-Control "no-cache";
+        location ~ \.(apk|zip)$ {
+            add_header Cache-Control "no-cache";
+            add_header Content-Disposition "attachment";
+        }
+    }
+    location ^~ /kart-client/ {
+        root /srv/kartsim/files;       # /srv/kartsim/files/kart-client/tracks/… = kart-client/Content
+        types {
+            audio/ogg  ogg;
+        }
+        default_type application/octet-stream;
+        add_header Cache-Control "no-cache";
     }
 
     # 资源清单是没有扩展名的 JSON。它和档案索引（__p3553/archive-index，约 6 MB）每次进入游戏都向服务器确认，
@@ -834,6 +871,21 @@ server {
 ```
 
 对应设置：数据服务 `KART_PUBLIC_ORIGIN=https://kart.example.com`、`KART_LAN_HOSTS=kart.example.com`、`KART_TRUSTED_PROXIES=<Nginx 到 kart-data 的来源地址>`（同机时默认的回环地址即可；否则注册与登录限流会把所有玩家算作 Nginx 一个 IP）；游戏节点 1 `KART_PUBLIC_ORIGIN=https://game1.example.com`、`KART_LAN_HOSTS=kart.example.com,game1.example.com`，WebRTC 设 `KART_WEBRTC_UDP_PORT=<固定 UDP 端口>`（防火墙放行该 UDP 端口），节点在 NAT 后面时再设 `KART_WEBRTC_PUBLIC_IPS=<公网 IP>`。数据服务的 location 不要传 `X-Forwarded-Host`，否则 `auth/config` 会按“同源开发代理”返回 `backendOrigin: null`（设置了 `KART_PUBLIC_ORIGIN` 时以它为准）。
+
+**官网、游戏页与下载**（从游戏在 `/` 的版本升级时要改 Nginx 配置）：
+
+| 地址 | 内容 | 要求 |
+| --- | --- | --- |
+| `/` | 官网，`dist/index.html`；它自己的文件在 `/site/` | `no-cache` |
+| `/play/` | 游戏，`dist/play/index.html` | `no-cache`；必须是这个文件，不能是官网首页：游戏向自己的地址查有没有新版本，地图工坊从这里打开试跑 |
+| `/editor.html`、`/assets/`、`/sw.js`、`/p3553/`、`/__p3553/`、`/ui/`、`/classic-hud/` | 和以前一样 | |
+| `/download/` | 原生客户端的安装包与 `latest.json` | 没有的文件回 404 |
+| `/kart-client/` | 原生客户端按需下载的资源包，即 `kart-client/Content/` 的内容（约 6 GB） | 没有的文件回 404 |
+| `/multiplayer/`、`/api/` | 转给数据服务与游戏节点，和以前一样 | |
+
+- 如果配置里有 `try_files $uri /index.html` 这类回退，不要让它作用到 `/play/`、`/download/` 和 `/kart-client/`：缺文件时回一个 200 的网页，客户端会把它当成安装包信息或资源包来读。
+- 大文件要支持 Range（Nginx 的静态文件默认支持），断点续传和视频拖动靠它。
+- 根目录的 Docker 一键启动已经这样配置（`client/docker/default.conf.template`），两个下载目录用 `.env` 的 `KART_DOWNLOAD_DIR`、`KART_PACKS_DIR` 指定。
 
 ## 备份与运维
 

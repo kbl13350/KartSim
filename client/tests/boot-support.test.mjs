@@ -121,7 +121,8 @@ test("frontend update watcher matches release reload gating", async () => {
     const handlers = new Map();
     const marker = new Set();
     const windowStub = {
-      location: { href: "http://localhost:8780/ready", reload() { calls.push("reload"); } },
+      // At /: the release always asks there, the rewrite at the page's own path.
+      location: { href: "http://localhost:8780/", reload() { calls.push("reload"); } },
       addEventListener(name, handler) { calls.push(["window add", name]); handlers.set(name, handler); },
       removeEventListener(name) { calls.push(["window remove", name]); },
     };

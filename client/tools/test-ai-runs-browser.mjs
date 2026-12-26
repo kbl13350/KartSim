@@ -36,7 +36,7 @@ async function account(suffix) {
   await context.addInitScript(({backend,token})=>localStorage.setItem('kartsim.multiplayer.session:'+backend,token),{backend,token});
   const page=await context.newPage(); page.setDefaultTimeout(10000); page.on('pageerror',error=>{errors.push(error.message);console.error('BROWSER',error.message)});
   page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error('CONSOLE',m.text())});
-  await page.goto(origin);
+  await page.goto(new URL('/play/', origin).href);
   await page.waitForFunction(()=>!!window.__kartRenderQaApp?.readyCoordinator?.activeHome,null,{timeout:60000});
   return {page,token,context};
 }

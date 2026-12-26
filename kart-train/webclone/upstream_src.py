@@ -96,6 +96,7 @@ def present(src: Path, source: Path | None = None) -> bool:
 REPOSITORY = "repository:"  # the mark of a build copy: this word and the fingerprint of the folder it was copied from
 SYNCED = ".kartshare-synced"  # the paths the last sync copied, so a file deleted from client/ leaves the copy too
 BUILT = {"node_modules", "dist", "dist-ai", "build", ".vite"}  # installed or built there: never part of the sources
+WEBSITE = "site"  # client/site, the official site: no part of the game, and its pictures and films are large
 
 
 def repository(project: Path) -> Path | None:
@@ -111,11 +112,11 @@ def repository(project: Path) -> Path | None:
 def repository_files(client: Path) -> dict[str, tuple[str, bytes]]:
     """The checkout's client folder as it is on disk now: {path: (git mode, content)}.
 
-    Uncommitted edits count, installed and built files do not. Read from disk rather than through git, so a copy
-    of the repository made from a GitHub archive (no .git folder) works the same."""
+    Uncommitted edits count; installed and built files and the official site do not. Read from disk rather than
+    through git, so a copy of the repository made from a GitHub archive (no .git folder) works the same."""
     files = {}
     for folder, names, leaves in os.walk(client):
-        names[:] = sorted(name for name in names if name not in BUILT)
+        names[:] = sorted(name for name in names if name not in BUILT and not (name == WEBSITE and Path(folder) == client))
         for leaf in leaves:
             if leaf == ".DS_Store" or leaf.endswith(".log"):
                 continue

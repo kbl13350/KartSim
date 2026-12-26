@@ -2,6 +2,7 @@ import { tr } from "../../i18n/locale";
 /**
  * 存取、检查、试跑和发布。
  */
+import { gamePath } from "../../app/game-path";
 import { MAP_LIMITS, itemBoxCount, parseDesign, randomId, validateDesign, type MapDesign, type Vec3 } from "../design";
 import { PACKAGE_EXTENSION, decodeMapPackage, encodeMapPackage, isZip } from "../map-package";
 import { deleteDraft, listDesigns, loadBuild, loadDesign, saveBuild, saveDesign, type StoredBuild } from "../draft-store";
@@ -363,7 +364,7 @@ export class EditorActions {
   openTestDrive(): void {
     saveProgress(this.app.state.design.id, { tried: true });
     this.app.queueRender();
-    window.open(`/?testmap=${encodeURIComponent(this.app.state.design.id)}`, "kartsim-testdrive");
+    window.open(`${gamePath()}?testmap=${encodeURIComponent(this.app.state.design.id)}`, "kartsim-testdrive");
   }
 
   /** 生成后在游戏的计时赛里试跑（新标签页）。 */
@@ -387,7 +388,7 @@ export class EditorActions {
     await this.refreshAccount();
     if (!this.account) {
       modal(this.app.advanced ? tr("发布") : tr("分享给大家"), tr("发布需要登录。请在同一个浏览器里打开游戏并登录，然后回到这里再点“发布”。"),
-        [[tr("打开游戏"), () => window.open("/", "kartsim-game")], [tr("关闭"), () => undefined]]);
+        [[tr("打开游戏"), () => window.open(gamePath(), "kartsim-game")], [tr("关闭"), () => undefined]]);
       return;
     }
     const result = await this.build(tr("发布"));

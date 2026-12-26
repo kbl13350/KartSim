@@ -79,8 +79,8 @@ def _mirror(root, setup):
         packs = setup.SITE / "p3553"
         wrong = [entry for entry in wanted if not (packs / entry["name"]).is_file()
                  or (packs / entry["name"]).stat().st_size != entry["size"]]
-        page = [name for name in ("index.html", "__p3553/archive-index", "__p3553/resources")
-                if not (setup.SITE / name).is_file()]
+        page_ok = setup.page_ok if hasattr(setup, "page_ok") else Path.is_file
+        page = [name for name in ("index.html", "__p3553/archive-index", "__p3553/resources") if not page_ok(setup.SITE / name)]
         if wrong or page:
             return item("资源镜像", "bad", f"缺少或大小不对：资源 {len(wrong)}/{len(wanted)}，网页文件 {len(page)}；点击“修复”。", True)
         total = sum(entry["size"] for entry in wanted)

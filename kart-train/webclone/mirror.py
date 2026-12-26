@@ -47,6 +47,11 @@ ALL_EXT = TEXT_EXT | BIN_EXT
 RESOURCE_INDEX = "/__p3553/resources"
 ARCHIVE_INDEX = "/__p3553/archive-index"
 REQUIRED_INDEXES = {RESOURCE_INDEX, ARCHIVE_INDEX}
+# Where the live site has the game's page: at /play/ since the official site took over /, at / before that. "/" stands
+# for it everywhere here, and the mirror keeps it as index.html. A server may know /play/ only by the file's name.
+GAME_PAGES = ("/play/", "/play/index.html", "/")
+RE_GAME_ROOT = re.compile(r"""<main\s[^>]*id=["']app["']""")
+RE_GAME_SCRIPT = re.compile(r"""<script\s[^>]*src=["']/assets/""")
 
 RE_STR = re.compile(r"""["'`]([^"'`\s\\<>]{2,400})["'`]""")
 RE_URL_CSS = re.compile(r"""url\(\s*['"]?([^'")\s]+)['"]?\s*\)""")
@@ -84,6 +89,8 @@ def norm_url_path(p: str) -> str | None:
 
 
 def looks_like_asset(p: str) -> bool:
+    if "${" in p:  # a template in a script, not an address: only a site that answers everything with a page has it
+        return False
     low = p.lower().split("?")[0]
     if low in REQUIRED_INDEXES:
         return True
@@ -110,6 +117,16 @@ def local_path(p: str) -> str:
     return os.path.join(SITE, rel.replace("/", os.sep))
 
 
+def is_game_page(file) -> bool:
+    """Whether this file is the game's page. The site answers an address it does not know with a page too, and 200."""
+    try:
+        with open(file, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return False
+    return bool(RE_GAME_ROOT.search(text) and RE_GAME_SCRIPT.search(text))
+
+
 def ok(p: str) -> bool:
     d = local_path(p)
     if not os.path.exists(d) or os.path.getsize(d) == 0:
@@ -124,6 +141,8 @@ def ok(p: str) -> bool:
         elif name == RESOURCE_INDEX:
             with open(d, encoding="utf-8") as f:
                 json.load(f)
+        elif name == "/":
+            return is_game_page(d)
     except (OSError, ValueError, zlib.error):
         return False
     return True
@@ -143,8 +162,8 @@ def save_state(st):
     os.replace(tmp, STATE)
 
 
-def curl_batch(paths, workers: int = 16) -> None:
-    """Download many paths in one parallel curl invocation (connection reuse)."""
+def curl_batch(paths, workers: int = 16, to: str | None = None) -> None:
+    """Download many paths in one parallel curl invocation (connection reuse); to: the file for a single path."""
     paths = [p for p in paths if p]
     if not paths:
         return
@@ -165,7 +184,7 @@ def curl_batch(paths, workers: int = 16) -> None:
         if cookie:
             lines.append(f'cookie = "{cookie}"')
         for p in paths:
-            dest = local_path(p).replace(os.sep, "/")
+            dest = (to or local_path(p)).replace(os.sep, "/")
             os.makedirs(os.path.dirname(dest) or SITE, exist_ok=True)
             url = BASE + urllib.parse.quote(p, safe="/%:@&=+$,;~()[]*!'")
             lines.append(f'url = "{url}"')
@@ -179,6 +198,19 @@ def curl_batch(paths, workers: int = 16) -> None:
         if r.stderr.strip():
             for ln in r.stderr.strip().splitlines()[:8]:
                 log("   curl:", ln.strip())
+
+
+def fetch_game_page() -> None:
+    """Downloads the game's page to index.html; what is not the game's page is not kept."""
+    page = local_path("/")
+    part = page + ".part"
+    for p in GAME_PAGES:
+        curl_batch([p], to=part)
+        if is_game_page(part):
+            os.replace(part, page)
+            return
+        if os.path.exists(part):
+            os.remove(part)
 
 
 def is_html_error(p: str) -> bool:
@@ -197,7 +229,7 @@ def discover(workers: int = 16):
     os.makedirs(SITE, exist_ok=True)
     st = load_state()
     seen = {p for p in st["done"] if ok(p)}
-    refs: set[str] = set(st["refs"]) | REQUIRED_INDEXES
+    refs: set[str] = {r for r in st["refs"] if looks_like_asset(r)} | REQUIRED_INDEXES
     api_refs: set[str] = set(st.get("apis", []))
     frontier = ["/", "/sw.js", *refs]
     round_no = 0
@@ -212,7 +244,9 @@ def discover(workers: int = 16):
         round_no += 1
         log(f"[round {round_no}] fetching {len(batch)} text files")
         t0 = time.time()
-        curl_batch(batch, workers)
+        if "/" in batch:
+            fetch_game_page()
+        curl_batch([p for p in batch if p != "/"], workers)
         nbytes = 0
         new_refs: set[str] = set()
         for p in batch:

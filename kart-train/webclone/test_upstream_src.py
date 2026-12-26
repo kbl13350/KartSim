@@ -70,7 +70,8 @@ class RepositoryTest(unittest.TestCase):
                               "src/timeattack/b.ts": "two", "tools/run.sh": "#!/bin/sh\n"}.items():
             (client / path).parent.mkdir(parents=True, exist_ok=True)
             (client / path).write_text(content, "utf-8")
-        for built in ("node_modules/esbuild/package.json", "dist/index.html", ".vite/deps.json", "npm-debug.log", ".DS_Store"):
+        for built in ("node_modules/esbuild/package.json", "dist/index.html", ".vite/deps.json", "npm-debug.log", ".DS_Store",
+                      "site/index.html", "site/site/film.mp4"):  # the last two: the official site, not the game
             (client / built).parent.mkdir(parents=True, exist_ok=True)
             (client / built).write_text("built", "utf-8")
         project = Path(folder) / "KartSim" / "kart-train"

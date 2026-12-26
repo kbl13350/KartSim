@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # KartSim 客户端镜像：构建浏览器客户端（同源连接数据服务），由 Nginx 提供页面，并把联机
 # 接口转给数据服务与游戏节点（client/docker/default.conf.template）。
-# 游戏资源包 mirror/p3553（约 3.5 GB，git LFS）不进镜像，运行时挂载到 /srv/web/p3553。
+# 游戏资源包 mirror/p3553（约 3.5 GB，git LFS）不进镜像，运行时挂载到 /srv/web/p3553；客户端安装包与
+# 原生客户端的资源包也是挂载的（/srv/web/download、/srv/web/kart-client），没有挂载时那些地址是 404。
 # 构建上下文是仓库根目录（见根目录 .dockerignore）：
 #   docker build -f client/Dockerfile -t kartsim-client:local .
 # 运行时要能解析到 kart-data 与 kart-node 两个主机名（compose 的服务名），见 docker-compose.yml。
@@ -18,10 +19,11 @@ COPY mirror/__p3553/resources /src/mirror/__p3553/resources
 COPY client/ ./
 # 同源：页面、数据服务与游戏节点都经这台 Nginx（auth/config 返回 backendOrigin null）。
 # link-build-assets 复制原版的小件运行时资源（样式、音频 wasm、service worker、manifest），它给大资源目录
-# 建的符号链接删掉：那些目录在下一阶段复制或运行时挂载。
+# 建的符号链接删掉：那些目录在下一阶段复制或运行时挂载。add-site 把官网（client/site）放在 /，游戏页移到 /play/。
 RUN VITE_MULTIPLAYER_SAME_ORIGIN=1 npx vite build \
  && node tools/link-build-assets.mjs \
  && find dist -maxdepth 1 -type l -delete \
+ && node tools/add-site.mjs \
  && node tools/precompress-build.mjs
 
 FROM nginx:1.27-alpine

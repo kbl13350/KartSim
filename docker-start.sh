@@ -123,6 +123,11 @@ KART_MAX_PLAYERS=auto
 KART_UPLINK_MBPS=
 KART_ANTICHEAT=kick
 
+# 官网提供的原生客户端：安装包与 latest.json 的目录、它要下载的资源包的目录。
+# 写绝对路径或以 ./ 开头；留空时用 docker-data/download 和 docker-data/kart-client，没有文件时那些地址是 404。
+KART_DOWNLOAD_DIR=
+KART_PACKS_DIR=
+
 # 密钥（随机生成）。KART_CLUSTER_SECRET 是数据服务与本机游戏节点的共享密钥；其他机器上的节点
 # 用后台“游戏节点 → 添加节点”给出的节点密钥，不用它。
 KART_CLUSTER_SECRET=$(random_secret 32)
@@ -172,6 +177,8 @@ if [ -n "$pull" ]; then
 else
   say "启动 KartSim（第一次构建镜像要几分钟）…"
 fi
+# 先建好这两个目录：由 Docker 来建的话，在 Linux 上属于 root，之后放不进安装包和资源包。
+mkdir -p docker-data/download docker-data/kart-client 2>/dev/null || true
 # --wait：等所有容器健康；MySQL 第一次初始化约 1 分钟。
 if ! docker compose up -d $build --wait --wait-timeout 600; then
   say ""
@@ -220,7 +227,7 @@ fi
 
 say ""
 say "KartSim 已启动"
-say "  本机：      http://localhost:$http_port"
+say "  本机：      http://localhost:$http_port   （官网；游戏在 /play/）"
 if [ -n "$host" ]; then
   for name in $(printf '%s' "$host" | tr ',' ' '); do
     say "  局域网：    https://$name:$https_port   （自签名证书，第一次打开要在浏览器里点“继续访问”）"

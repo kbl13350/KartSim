@@ -6,7 +6,7 @@
 #   docker-start.cmd             # Windows（Docker Desktop；-Pull 同上）
 #
 # 也可以手动：先按 .env 的说明准备好变量，再 docker compose up -d --build。
-# 浏览器只连客户端（http 8780 / https 8443）：页面、账号、大厅、比赛都经它同源转发；
+# 浏览器只连客户端（http 8780 / https 8443）：官网（/）、游戏（/play/）、账号、大厅、比赛都经它同源转发；
 # 游戏节点另外发布一个 UDP 端口给 WebRTC（与 KART_GAME_PORT 同号）。数据服务、MySQL、
 # Redis 不对外发布。游戏资源 mirror/p3553（git LFS）挂载进客户端。
 # 其他机器上加节点：在后台添加节点得到密钥，在那台机器上 docker run kartsim-node（server-go/NODE.md）。
@@ -141,6 +141,10 @@ services:
       - "${KART_BIND_ADDR:-0.0.0.0}:${KART_HTTPS_PORT:-8443}:8443"
     volumes:
       - ./mirror/p3553:/srv/web/p3553:ro
+      # 可选：原生客户端的安装包与 latest.json（/download/），和它要下载的资源包，即 kart-client/Content
+      # 的内容（/kart-client/，约 6 GB）。目录是空的也能启动，那些地址就是 404。
+      - ${KART_DOWNLOAD_DIR:-./docker-data/download}:/srv/web/download:ro
+      - ${KART_PACKS_DIR:-./docker-data/kart-client}:/srv/web/kart-client:ro
       # 放自己的 cert.pem 与 key.pem 就用它们，否则自动生成自签名证书。
       - ./docker-data/tls:/etc/nginx/tls
     networks:

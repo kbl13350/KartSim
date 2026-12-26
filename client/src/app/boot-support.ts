@@ -134,6 +134,14 @@ export function mountGameViewport(root: HTMLElement,
   };
 }
 
+/** This page's own address, /play/ in a build and / on the dev server: at / of a build is the official site. */
+function updateCheckUrl(): URL {
+  const url = new URL(window.location.href);
+  url.hash = "";
+  url.search = `?kart-update-check=${Date.now()}`;
+  return url;
+}
+
 /**
  * At startup, before the game loads: when the server's page names another
  * entry script than this page (a cache kept an old index.html, served
@@ -147,9 +155,7 @@ export async function reloadIfOutdatedEntry(deadlineMs = 3_000): Promise<boolean
     'script[type="module"][src]')?.src;
   if (!currentScript) return false;
   try {
-    const url = new URL("/", window.location.href);
-    url.searchParams.set("kart-update-check", String(Date.now()));
-    const response = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+    const response = await fetch(updateCheckUrl(), { cache: "no-store", credentials: "same-origin" });
     if (!response.ok || !response.headers.get("content-type")?.includes("text/html"))
       return false;
     const nextScriptPath = new DOMParser()
@@ -178,9 +184,7 @@ export function watchFrontendVersion(canReload: () => boolean): () => void {
     if (checking || stopped || !canReload()) return;
     checking = true;
     try {
-      const url = new URL("/", window.location.href);
-      url.searchParams.set("kart-update-check", String(Date.now()));
-      const response = await fetch(url, {
+      const response = await fetch(updateCheckUrl(), {
         cache: "no-store", credentials: "same-origin",
       });
       if (!response.ok || !response.headers.get("content-type")?.includes("text/html"))

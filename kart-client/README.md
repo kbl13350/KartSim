@@ -53,8 +53,9 @@ python3 tools/webui.py && python3 tools/webui_rooms.py
 ## 资源从哪里下载
 
 安装包里只带 5 张赛道、2 辆车和 4 个角色。其余在用到时从 `https://kartweb.app/kart-client/` 下载，下载过的留在本机，离线也能用。
-也就是说，要玩全部内容，网站上要能访问到 `Content/` 这个文件夹（约 5.5 GB）。仓库现在的 Docker 部署**没有**带它；没有时游戏能进，
-但选到安装包以外的赛道、车辆和外观会提示“服务器上没有这个资源包”。
+也就是说，要玩全部内容，网站上要能访问到 `Content/` 这个文件夹（约 6 GB）。镜像里**没有**它：Docker 部署时把它放进 `docker-data/kart-client/`，
+或在 `.env` 里用 `KART_PACKS_DIR` 指向它；自己的 Nginx 见 [`server-go/README.md`](../server-go/README.md) 的“官网、游戏页与下载”。
+没有时游戏能进，但选到安装包以外的赛道、车辆和外观会提示“服务器上没有这个资源包”。
 
 ## 换成自己的服务器
 
@@ -118,6 +119,42 @@ sh tools/build_android.sh
 ```
 
 Windows 的插件在 Windows 上用 `native/build.bat` 编（VS 的 x64 Native Tools 命令行），或者在 Mac 上装好 MinGW-w64 后用 `sh native/build.sh windows`。
+
+## 发布下载包
+
+`tools/release.py` 把 `Builds/` 里打好的包做成官网下载页用的文件：各平台的安装包和写着版本、大小、SHA-256 的 `latest.json`。
+
+1. 改版本号：Unity 的 Player Settings 里的 Version，各平台必须相同；安卓的 Bundle Version Code 每次加一，比手机上装的小就装不上。
+2. 按上面的“打包”打正式版：菜单 `Kart/Build/macOS`、`Kart/Build/Windows`，安卓用 `sh tools/build_android.sh`。没打的平台不会出现在 `latest.json` 里。
+3. 整理：
+
+```bash
+python3 tools/release.py
+```
+
+结果写到仓库根目录的 `docker-data/download/`（不进 git）。包在别处时用 `--macos`、`--android`、`--windows` 指定（Windows 给文件夹），`--out` 换输出位置，
+`--clean` 删掉其他版本的旧安装包。版本、架构和最低系统从包里读出；开发版、连接的服务器不是 https 的包会被拒绝。macOS 的包只能在 Mac 上整理，
+它解压一遍，确认签名仍然有效。检查用的例子在 `tests/test_release.py`。
+
+4. 放到网站上：
+   - 安装包放到 `/download/`。Docker 部署直接读 `docker-data/download/`；其他服务器自己上传，先传安装包，最后传 `latest.json`。
+   - 资源包，即 `Content/` 里的全部内容，放到 `/kart-client/`。安装包按哈希值认资源包，所以两者要来自同一次导出：重新导出过资源，就要重新打包并一起更新，
+     旧版安装包会下载不到改过的资源包。
+
+签名：
+
+- **macOS**：Unity 打出来的只有临时签名，没有经过苹果公证。下载后第一次打开会被拦下，要先打开一次，再到“系统设置 > 隐私与安全性”最下面点“仍要打开”
+  （打开过后约一小时内有这个按钮），输入密码确认；只需一次。有 Apple 开发者账号的话，先用 Developer ID 签名并公证 `KartClient.app`，再运行 `release.py`，就没有这一步。
+- **安卓**：默认用这台电脑的 Android 调试密钥，能安装，但以后换了密钥，玩家要先卸载旧版。正式发布最好从第一版起就用自己的密钥，并且保管好它，不要放进 git：
+
+```bash
+A=/Applications/Unity/Hub/Editor/6000.6.7f1/PlaybackEngines/AndroidPlayer
+export JAVA_HOME=$A/OpenJDK
+$JAVA_HOME/bin/keytool -genkeypair -keystore ~/kart.jks -alias kart -keyalg RSA -keysize 2048 -validity 10000   # 只做一次
+$A/SDK/build-tools/36.0.0/apksigner sign --ks ~/kart.jks Builds/Android/KartClient.apk                          # 每次打包以后，release.py 以前
+```
+
+- **Windows**：程序没有签名，第一次运行时 SmartScreen 可能提示，点“更多信息 > 仍要运行”。
 
 ## 目录
 

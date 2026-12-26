@@ -120,6 +120,11 @@ KART_MAX_PLAYERS=auto
 KART_UPLINK_MBPS=
 KART_ANTICHEAT=kick
 
+# 官网提供的原生客户端：安装包与 latest.json 的目录、它要下载的资源包的目录。
+# 写绝对路径或以 ./ 开头；留空时用 docker-data/download 和 docker-data/kart-client，没有文件时那些地址是 404。
+KART_DOWNLOAD_DIR=
+KART_PACKS_DIR=
+
 # 密钥（随机生成）。KART_CLUSTER_SECRET 是数据服务与本机游戏节点的共享密钥；其他机器上的节点
 # 用后台“游戏节点 → 添加节点”给出的节点密钥，不用它。
 KART_CLUSTER_SECRET=$(New-Secret 32)
@@ -243,7 +248,7 @@ if ($admin -and $adminPassword) {
 
 Write-Host ""
 Write-Host "KartSim 已启动" -ForegroundColor Green
-Write-Host "  本机：      http://localhost:$httpPort"
+Write-Host "  本机：      http://localhost:$httpPort   （官网；游戏在 /play/）"
 foreach ($name in ($hostNames -split ',')) {
   if ($name.Trim()) { Write-Host "  局域网：    https://$($name.Trim()):$httpsPort   （自签名证书，第一次打开要在浏览器里点「继续访问」）" }
 }

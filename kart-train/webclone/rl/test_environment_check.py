@@ -42,6 +42,13 @@ class EnvironmentCheckTest(unittest.TestCase):
         self.assertIn("result_r01.ksv", placed["detail"])
         self.assertTrue(placed["fix"])
 
+    def test_a_page_that_is_not_the_games_is_reported(self):
+        self.setup.page_ok = lambda path: path.name != "index.html"
+        mirror = next(row for row in self.collect()["items"] if row["name"] == "资源镜像")
+        self.assertEqual(mirror["status"], "bad")
+        self.assertIn("网页文件 1", mirror["detail"])
+        self.assertTrue(mirror["fix"])
+
     def test_occupied_port_is_reported(self):
         result = self.collect(listening=lambda port: port == 8892)
         port = next(row for row in result["items"] if row["name"] == "端口 8892")
