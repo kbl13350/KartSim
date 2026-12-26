@@ -1,8 +1,8 @@
 /**
  * Whether any texel of a top mip level has alpha above 0. Tracks put
  * transparency.dds (DXT3, alpha 0 everywhere over an orange colour) on
- * invisible collision surfaces; this tells such textures apart. DXT1 is
- * uploaded as RGB, so it always shows.
+ * invisible collision surfaces; this tells such textures apart. DXT1 is not
+ * asked: no track hides a surface with it.
  */
 export function hasVisibleTexel(data: Uint8Array, layout: "rgba" | "dxt3" | "dxt5"): boolean {
   if (layout === "rgba") {

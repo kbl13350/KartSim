@@ -173,12 +173,23 @@ test("战队配饰的空 min 字段按最近点采样并保留 mip 选择", asyn
   }
 });
 
-test("DDS 压缩格式和 TGA 解码与发行版一致", async () => {
+test("DDS 压缩格式和 TGA 解码与发行版一致，DXT1 另外保留透明点", async () => {
   const original = await releaseLoader();
-  for (const input of [resource("dds", tinyDds(), "track/road.dds"),
-    resource("tga", tinyTga(), "track/map.tga")])
-    assert.deepEqual(snapshot(await loadLegacyTexture(input, sampler)),
-      snapshot(await original(input, sampler)));
+  const dds = resource("dds", tinyDds(), "track/road.dds");
+  assert.deepEqual(snapshot(await loadLegacyTexture(dds, sampler)),
+    { ...snapshot(await original(dds, sampler)), format: RGBA_S3TC_DXT1_Format });
+  const tga = resource("tga", tinyTga(), "track/map.tga");
+  assert.deepEqual(snapshot(await loadLegacyTexture(tga, sampler)),
+    snapshot(await original(tga, sampler)));
+});
+
+test("DXT1 按带透明的格式上传，铁丝网和栅栏的空隙不画成黑色", async () => {
+  // color0 <= color1: index 3 is a clear texel, here in the whole block.
+  const holes = [0, 0, 0xff, 0x7f, 0xff, 0xff, 0xff, 0xff];
+  const texture = await loadLegacyTexture(
+    resource("dds", tinyDds(undefined, holes), "theme_/jurassic/texture/net.dds"), sampler);
+  assert.equal(texture.format, RGBA_S3TC_DXT1_Format);
+  assert.equal(texture.userData.noVisibleTexel, undefined);
 });
 
 test("没有可见像素的贴图带 noVisibleTexel 标记（transparency.dds）", async () => {
