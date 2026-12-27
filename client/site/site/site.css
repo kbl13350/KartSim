@@ -21,9 +21,14 @@ body {
   font: 400 17px/1.75 "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
+:lang(en) body { font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+:lang(ko) body { font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; word-break: keep-all; }
+/* Nothing is shown in Chinese first to someone who reads another language; should site.js never come, the page shows anyway. */
+.translating body { visibility: hidden; animation: show 0s 3s forwards; }
+@keyframes show { to { visibility: visible; } }
 img, video, svg { display: block; }
 img { max-width: 100%; height: auto; }
-h1, h2, h3, p, ul, ol, dl, dd, table { margin: 0; padding: 0; }
+h1, h2, h3, p, ul, ol, table { margin: 0; padding: 0; }
 ul, .platforms { list-style: none; }
 h1, h2, h3 { line-height: 1.25; font-weight: 800; text-wrap: balance; }
 h2 { font-size: clamp(28px, 3.9vw, 50px); letter-spacing: -.01em; transform: skewX(-7deg); transform-origin: 0 100%; }
@@ -58,7 +63,15 @@ section > * { max-width: var(--wide); margin-inline: auto; }
 .brand { display: flex; align-items: center; min-height: 44px; color: var(--white); }
 .brand svg { width: 148px; height: 30px; }
 .top nav { display: flex; gap: 4px; margin-left: auto; }
-.top nav a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: 16px; font-weight: 600; text-decoration: none; }
+.top nav a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: 16px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.language { position: relative; flex: none; }
+.language svg { position: absolute; left: 11px; top: 11px; width: 22px; height: 22px; pointer-events: none; }
+.language select {
+  display: block; min-height: 44px; padding: 0 10px 0 40px; font: inherit; font-size: 16px; font-weight: 600; color: inherit;
+  background: none; border: 0; border-radius: 6px; appearance: none; field-sizing: content; cursor: pointer;
+}
+.language select:hover { background: rgb(255 255 255 / .16); }
+.language option { color: var(--text); background: var(--white); }
 .top nav a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; text-decoration-color: var(--line); }
 
 /* The film of a race fills the first screen. */
@@ -105,17 +118,6 @@ h1 span { display: block; }
 /* The kerb of a corner. */
 .curb { height: 18px; background: repeating-linear-gradient(115deg, var(--curb) 0 44px, var(--white) 44px 88px); }
 
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 3vw, 44px); margin-top: clamp(32px, 4vw, 56px); }
-.pair article:nth-child(2) { margin-top: clamp(0px, 5vw, 72px); }
-.pair img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
-.pair h3 { margin-top: 20px; font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; }
-.pair p { max-width: 32em; margin-top: 8px; }
-.more { display: grid; grid-template-columns: 1fr 1fr; gap: 40px clamp(24px, 3vw, 44px); margin-top: clamp(48px, 6vw, 84px); }
-.more dl { margin-top: 14px; border-top: 3px solid var(--text); }
-.more dl div { display: grid; grid-template-columns: 6.2em 1fr; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--rule); }
-.more dt { font-weight: 700; }
-.more dd { color: var(--soft); }
-
 /* A drive along the tracks, on tarmac. */
 .tracks { padding-inline: 0; background: var(--road); color: var(--white); }
 .tracks .head { display: flex; align-items: end; justify-content: space-between; gap: 24px; max-width: calc(var(--wide) + 2 * var(--side)); padding-inline: var(--side); }
@@ -147,7 +149,7 @@ h1 span { display: block; }
 .soon { text-align: center; font-weight: 600; color: var(--soft); }
 .sum { grid-column: 2 / -1; font-size: 13px; line-height: 1.5; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .platforms .yours { order: -1; background: var(--white); box-shadow: inset 6px 0 0 var(--line); }
-.yours h3::after { content: "你的设备"; display: inline-block; margin-left: 12px; padding: 1px 9px; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--line); border-radius: 4px; vertical-align: 4px; }
+.yours h3::after { content: attr(data-yours); display: inline-block; margin-left: 12px; padding: 1px 9px; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--line); border-radius: 4px; vertical-align: 4px; }
 .version { margin-top: 14px; color: var(--soft); font-size: 15px; }
 .first { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px clamp(24px, 3vw, 44px); margin-top: clamp(44px, 5vw, 72px); }
 .first ol { margin-top: 10px; padding-left: 1.4em; }
@@ -156,7 +158,7 @@ h1 span { display: block; }
 
 .keys { background: var(--white); }
 .how { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 40px clamp(32px, 6vw, 96px); margin-top: 36px; align-items: start; }
-table { width: 100%; border-collapse: collapse; }
+table { width: 100%; border-collapse: collapse; overflow-wrap: normal; }
 caption { caption-side: bottom; padding-top: 14px; font-size: 15px; text-align: left; color: var(--soft); }
 th, td { padding: 13px 16px 13px 0; text-align: left; border-bottom: 1px solid var(--rule); }
 thead th, thead td { border-bottom: 3px solid var(--text); font-weight: 700; }
@@ -167,7 +169,7 @@ td kbd { display: inline-block; min-width: 34px; margin-right: 4px; padding: 2px
 
 .asked { margin-top: 32px; border-top: 3px solid var(--text); }
 details { border-bottom: 1px solid var(--rule); }
-summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; font-size: 19px; font-weight: 700; cursor: pointer; list-style: none; }
+summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding-block: 12px; line-height: 1.5; font-size: 19px; font-weight: 700; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; flex: none; width: 11px; height: 11px; margin-right: 6px; border: solid var(--curb); border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform .2s; }
 details[open] summary::after { transform: rotate(225deg); }
@@ -193,6 +195,11 @@ footer { background: var(--ink); color: var(--white); }
   .cockpit p { grid-column: 1 / -1; max-width: 32em; padding-right: 0; }
 }
 
+@media (max-width: 900px) {
+  .top { gap: 14px; }
+  .top nav a { padding: 0 8px; }
+}
+
 /* Taller than wide: the words stand on the sky's own blue, the film below them. */
 @media (max-width: 760px), (max-width: 1080px) and (orientation: portrait) {
   .film { top: auto; height: 62%; }
@@ -207,9 +214,10 @@ footer { background: var(--ink); color: var(--white); }
   section { padding-block: 64px; }
   .top { gap: 12px; }
   .top nav { display: none; }
-  .top .button { margin-left: auto; }
+  .language { margin-left: auto; }
   .hero { min-height: min(100svh, 860px); padding-top: 92px; padding-bottom: 24px; }
   h1 { font-size: clamp(44px, 14vw, 64px); }
+  :lang(en) h1 { font-size: clamp(36px, 11.6vw, 64px); }
   .pitch p { margin-top: 16px; }
   .actions { margin-top: 22px; }
   .actions .button { flex: 1 1 100%; }
@@ -224,8 +232,7 @@ footer { background: var(--ink); color: var(--white); }
   .arrows kbd { height: 34px; }
   .cockpit p { font-size: 13px; padding-right: 100px; }
   .still { bottom: 20px; right: 16px; padding: 0 12px; font-size: 14px; }
-  .pair, .more, .first, .how { grid-template-columns: minmax(0, 1fr); }
-  .pair article:nth-child(2) { margin-top: 0; }
+  .first, .how { grid-template-columns: minmax(0, 1fr); }
   .turn { display: none; }
   .strip { grid-auto-columns: 86vw; gap: 14px; }
   .platforms li { gap: 4px 14px; padding-left: 12px; }
@@ -238,7 +245,13 @@ footer { background: var(--ink); color: var(--white); }
   .foot nav { justify-content: flex-start; }
 }
 
+/* No room for its name: the globe alone opens the list of languages. */
+@media (max-width: 480px) {
+  .language select { width: 44px; padding: 0; color: transparent; }
+}
+
 @media (max-width: 359px) {
+  .brand svg { width: 116px; }
   .cockpit { grid-template-columns: 1fr; }
   .caps { justify-self: start; }
 }

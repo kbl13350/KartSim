@@ -1,5 +1,39 @@
-// The web site's few moving parts. Everything on the page can be read and used without them.
+// The web site's few moving parts. Everything on the page can be read and used without them, in Chinese.
+import { texts } from "./texts.js";
+
 const $ = (name, from = document) => from.querySelector(`[data-${name}]`);
+
+// ---- the language, chosen by language.js before anything was shown
+
+const page = document.documentElement, column = { en: 0, ko: 1 }[page.lang];
+
+/** A Chinese text of the page in its language, with the values for its {places}. */
+function say(source, values = {}) {
+  const text = column === undefined ? source : texts[source]?.[column] ?? source;
+  return text.replace(/\{(\w+)\}/g, (place, name) => values[name] ?? place);
+}
+
+if (column !== undefined) {
+  const words = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+  while (words.nextNode()) {
+    const source = words.currentNode.data.trim();
+    if (Object.hasOwn(texts, source)) words.currentNode.data = say(source);
+  }
+  for (const name of ["alt", "aria-label", "content"])
+    for (const element of document.querySelectorAll(`[${name}]`)) element.setAttribute(name, say(element.getAttribute(name)));
+}
+page.classList.remove("translating");
+
+const picker = $("language");
+picker.value = page.lang;
+picker.addEventListener("change", () => {
+  const address = new URL(location.href);
+  address.searchParams.delete("lang");
+  // The game reads the same choice (client/src/i18n/locale.ts).
+  try { localStorage.setItem("kartsim.language", picker.value); } catch { address.searchParams.set("lang", picker.value); }
+  history.replaceState(null, "", address);
+  location.reload();
+});
 
 // ---- the film and the keys that were down while it was driven
 
@@ -22,15 +56,15 @@ function present() {
 
 function startFilm() {
   if (!film.src) film.src = matchMedia("(max-width: 760px)").matches ? film.dataset.small : film.dataset.wide;
-  film.play().catch(() => { if (film.paused) still.textContent = "播放画面"; });  // not allowed here: the picture stays, and so does the button
+  film.play().catch(() => { if (film.paused) still.textContent = say("播放画面"); });  // not allowed here: the picture stays, and so does the button
   still.hidden = false;
 }
 
-film.addEventListener("playing", () => { film.parentElement.classList.add("playing"); still.textContent = "暂停画面"; cancelAnimationFrame(frame); frame = requestAnimationFrame(present); });
-film.addEventListener("pause", () => { still.textContent = "播放画面"; });
+film.addEventListener("playing", () => { film.parentElement.classList.add("playing"); still.textContent = say("暂停画面"); cancelAnimationFrame(frame); frame = requestAnimationFrame(present); });
+film.addEventListener("pause", () => { still.textContent = say("播放画面"); });
 let stopped = matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData === true;
 still.addEventListener("click", () => { stopped = !film.paused; if (stopped) film.pause(); else startFilm(); });
-if (stopped) { still.hidden = false; still.textContent = "播放画面"; }
+if (stopped) { still.hidden = false; still.textContent = say("播放画面"); }
 let seen = false;
 const begin = () => { if (seen && !stopped) startFilm(); };
 new IntersectionObserver(([entry]) => {
@@ -61,7 +95,7 @@ const agent = navigator.userAgent, platform = navigator.userAgentData?.platform 
 const device = /Android/i.test(agent) ? "android"
   : /iPhone|iPad|iPod/.test(agent) || /mac/i.test(platform) && navigator.maxTouchPoints > 1 ? "ios"
   : /mac/i.test(platform) ? "macos" : /Win/.test(platform) ? "windows" : null;
-const names = { macos: " Mac ", android: "安卓", windows: " Windows " };
+const offers = { macos: "下载 Mac 客户端", android: "下载安卓客户端", windows: "下载 Windows 客户端" };
 
 /** The answer of the server's own files or services; null when there is none (or the page of something else). */
 async function read(path) {
@@ -80,17 +114,27 @@ for (const row of document.querySelectorAll("[data-platform]")) {
   const link = document.createElement("a");
   link.className = "button";
   link.href = `/download/${file.file}`;
-  link.textContent = "下载";
-  link.setAttribute("aria-label", `下载 ${row.querySelector("h3").textContent} 客户端`);
+  link.textContent = say("下载");
+  link.setAttribute("aria-label", say("下载 {name} 客户端", { name: row.querySelector("h3").textContent }));
   $("get", row).replaceWith(link);
-  if (typeof file.requires === "string") $("needs", row).textContent = [`${file.requires.replace(/^(macOS \d+)\.0$/, "$1")} 或更新`, chips[`${row.dataset.platform} ${file.arch}`]].filter(Boolean).join("，");
-  if (row.dataset.platform === device) { row.classList.add("yours"); $("client").textContent = `下载${names[device] ?? ""}客户端`; }
+  if (typeof file.requires === "string") {
+    const system = file.requires.replace(/^(macOS \d+)\.0$/, "$1"), chip = chips[`${row.dataset.platform} ${file.arch}`];
+    $("needs", row).textContent = chip ? say("{system} 或更新，{chip}", { system, chip: say(chip) }) : say("{system} 或更新", { system });
+  }
+  if (row.dataset.platform === device) {
+    row.classList.add("yours");
+    row.querySelector("h3").dataset.yours = say("你的设备");
+    $("client").textContent = say(offers[device] ?? "下载客户端");
+  }
   if (file.bytes > 0) $("size", row).textContent = `${Math.round(file.bytes / 1e6)} MB`;
   if (/^[0-9a-f]{64}$/.test(file.sha256)) { $("sum", row).textContent = `SHA-256 ${file.sha256}`; $("sum", row).hidden = false; }
 }
 if (Object.keys(packages).length && typeof release.version === "string") {
   const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(release.released ?? "");
-  $("version").textContent = `客户端版本 ${release.version}${day ? `，${+day[1]} 年 ${+day[2]} 月 ${+day[3]} 日发布` : ""}`;
+  $("version").textContent = day
+    ? say("客户端版本 {version}，{day}发布", { version: release.version,
+      day: new Intl.DateTimeFormat(page.lang, { dateStyle: "long", timeZone: "UTC" }).format(Date.UTC(day[1], day[2] - 1, day[3])) })
+    : say("客户端版本 {version}", { version: release.version });
   $("version").hidden = false;
 }
 
@@ -99,6 +143,6 @@ if (Object.keys(packages).length && typeof release.version === "string") {
 const servers = (await read("/multiplayer/game-servers"))?.servers;
 if (Array.isArray(servers) && servers.length) {
   const players = servers.reduce((sum, server) => sum + (Number.isInteger(server.players) ? server.players : 0), 0);
-  $("live").textContent = players > 0 ? `现在有 ${players} 人在线` : "服务器开着，等你来开第一局";
+  $("live").textContent = players > 0 ? say("现在有 {count} 人在线", { count: players }) : say("服务器开着，等你来开第一局");
   $("live").hidden = false;
 }
