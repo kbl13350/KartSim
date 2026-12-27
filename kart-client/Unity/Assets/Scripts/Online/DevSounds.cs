@@ -1,10 +1,11 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
+using Cell = KartBase.Cell;
+using Native = KartBase.Native;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace KartClient
@@ -23,11 +24,14 @@ namespace KartClient
 
         static string Value(string name) { var arguments = Environment.GetCommandLineArgs(); int at = Array.IndexOf(arguments, name); return at >= 0 ? arguments[at + 1] : null; }
 
-        [DllImport(KartPhysics.Library)] static extern void kc_step_events(IntPtr race, int[] pairs, int count);
-        [DllImport(KartPhysics.Library)] static extern void kc_set_scene_phase(IntPtr race, int ms);
+        static unsafe void kc_step_events(IntPtr race, int[] pairs, int count)
+        {
+            fixed (int* pPairs = pairs)
+                Native.Call("kc_step_events", race, Cell.In(pPairs, checked(pairs.Length * sizeof(int))), count);
+        }
+        static void kc_set_scene_phase(IntPtr race, int ms) => Native.Call("kc_set_scene_phase", race, ms);
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             if (Value("-dev-sound-log") is { } file) (log, wake, live) = (new StreamWriter(file) { AutoFlush = true }, new StreamWriter(file + ".wake") { AutoFlush = true }, true);
             if (Value("-dev-sound-wav") is { } wav) UnityEngine.Object.FindAnyObjectByType<AudioListener>().gameObject.AddComponent<DevRecorder>().File = wav;

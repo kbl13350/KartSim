@@ -88,6 +88,28 @@ namespace KartClient
 
         async void Start()
         {
+            try { await StartGame(); }
+            catch (Exception error) { PageError(error); }
+        }
+
+        bool firstPage = true;
+
+        internal void FirstPageReady()
+        {
+            if (!firstPage) return;
+            KartBase.Updates.Running();
+            firstPage = false;
+        }
+
+        void PageError(Exception error)
+        {
+            Debug.LogException(error);
+            if (firstPage) KartBase.Updates.Failed("游戏资源加载失败，请重启后重试");
+            else hud.Menus.ShowError("游戏加载失败，请重试", false);
+        }
+
+        async Awaitable StartGame()
+        {
             Application.targetFrameRate = Application.isMobilePlatform ? 60 : -1;
             QualitySettings.vSyncCount = Application.isMobilePlatform ? 0 : 1;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
@@ -107,19 +129,10 @@ namespace KartClient
             raceCamera.allowMSAA = false;
             follow = raceCamera.gameObject.AddComponent<DriveCamera>();
             if (Parts.Lobby != null) Parts.Lobby.RaceStarting += link => MultiRace.Begin(this, link);
-            try
-            {
-                hud.Menus.ShowLoading("正在读取资源目录", 0.1f);
-                await Content.Open();
-                try { await ItemPicture.Open(); }
-                catch (Exception missing) { Debug.LogWarning($"no item pictures: {missing.Message}"); }  // icons then
-            }
-            catch (Exception error)
-            {
-                Debug.LogException(error);
-                hud.Menus.ShowError(error.Message, false);
-                return;
-            }
+            hud.Menus.ShowLoading("正在读取资源目录", 0.1f);
+            await Content.Open();
+            try { await ItemPicture.Open(); }
+            catch (Exception missing) when (KartBase.Files.DevFolder != null) { Debug.LogWarning($"no item pictures: {missing.Message}"); }
             wanted = (WebUi.Wanted ? null : Content.Track(PlayerPrefs.GetString(TrackKey))) ?? Content.Track(FirstTrack) ?? Content.Tracks[0];
             hud.Menus.ShowLoading("正在登录", 0.2f);
             await online.Resume();
@@ -308,8 +321,14 @@ namespace KartClient
 
         Ksv Driven(int ms) => SoloGhost.Driven(race.track, driven.speed, ms, worn, online.DriverName, slot);
 
-        /// <summary>The start screen, with the kart on the start line behind it. Without a login it is the title instead.</summary>
         async void GoHome()
+        {
+            try { await ShowHome(); }
+            catch (Exception error) { PageError(error); }
+        }
+
+        /// <summary>The start screen, with the kart on the start line behind it. Without a login it is the title instead.</summary>
+        async Awaitable ShowHome()
         {
             if (Instead != null) { Instead(); return; }
             if (settingUp) return;
@@ -326,7 +345,11 @@ namespace KartClient
             if (online.Entered)
             {
                 await Ready(driven, false);
-                if (physics == null || physicsStale) return;  // the page tells why
+                if (physics == null || physicsStale)
+                {
+                    if (firstPage) KartBase.Updates.Failed("游戏资源加载失败，请重启后重试");
+                    return;  // the page tells why
+                }
                 ToStartLine();
                 phase = Phase.Home;
             }
@@ -340,6 +363,7 @@ namespace KartClient
                 hud.Menus.ShowHome(race, best = hud.Menus.Best(loaded.id));
                 ended?.Back?.Invoke(ended.outcome);
             }
+            FirstPageReady();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             DevAtTitle = !enter;
 #endif

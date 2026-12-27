@@ -57,8 +57,7 @@ namespace KartClient
         static RenderTexture target;
         static Texture2D picture;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             var arguments = Environment.GetCommandLineArgs();
             string Value(string name) { int at = Array.IndexOf(arguments, name); return at >= 0 && at + 1 < arguments.Length ? arguments[at + 1] : null; }

@@ -39,7 +39,10 @@ for index, tick in enumerate(file["ticks"]):
         first = first if first is not None else (index, list(xyz), tick["state"][:3])
 state = (c.c_byte * lib.kc_state_size())()
 lib.kc_get_state(race, state)
-done, rescues, race_ms, finish_ms = struct.unpack("<4i", bytes(state)[-16:])
+# KcState in native/kart_client.h has 55 four-byte fields before done; more presentation
+# fields have since been appended after finishMs.
+done, rescues, race_ms, finish_ms = struct.unpack_from("<4i", state, 55 * 4)
+lib.kc_destroy(race)
 print(f"ticks {len(file['ticks'])}, different {different}, done {done}, rescues {rescues}, "
       f"finish {finish_ms} ms, the web game's {file['race']['raceMs']} ms")
 if different:

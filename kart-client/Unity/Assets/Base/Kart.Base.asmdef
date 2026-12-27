@@ -1,0 +1,5 @@
+{
+    "name": "Kart.Base",
+    "references": ["Unity.InputSystem", "UnityEngine.UI", "HybridCLR.Runtime"],
+    "allowUnsafeCode": true
+}

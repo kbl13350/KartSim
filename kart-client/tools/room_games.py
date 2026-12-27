@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes Unity/Assets/StreamingAssets/Game/room-games.json: what the web client and the services know of the rooms' other games.
+"""Writes Game/room-games.json: what the web client and the services know of the rooms' other games.
    python3 tools/room_games.py
 Tracks each game is played on, the days, tasks and channels of the rotation, the rules of the tier races."""
 import json
@@ -8,7 +8,7 @@ import re
 import physics_scene
 
 SRC, SERVER = physics_scene.GAME / "src", physics_scene.GAME.parent / "server-go" / "internal" / "game" / "lobby"
-OUT = physics_scene.HERE.parent / "Unity" / "Assets" / "StreamingAssets" / "Game" / "room-games.json"
+OUT = physics_scene.HERE.parent / "Game" / "room-games.json"
 
 
 def read(name):

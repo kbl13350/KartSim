@@ -20,12 +20,12 @@ namespace KartClient
         static Font font;
 
         /// <summary>The game's own font, from tools/export.py. Phones' system fonts lack Simplified Chinese characters Unity can draw.</summary>
-        public static Font Font => font ? font : font = Resources.Load<Font>("GameFont") is { } own && own ? own : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        public static Font Font => font ? font : font = KartBase.Art.Load<Font>("GameFont") is { } own && own ? own : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
         /// <summary>A picture made by tools/touch_buttons.py, or null.</summary>
         public static Sprite Picture(string name)
         {
-            var texture = Resources.Load<Texture2D>(name);
+            var texture = KartBase.Art.Load<Texture2D>(name);
             return texture ? Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Center, 100, 0, SpriteMeshType.FullRect) : null;
         }
 

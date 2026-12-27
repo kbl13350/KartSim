@@ -2,7 +2,7 @@
 Draws every item of the shop with the web client's own shop renderer, for the shop and the inventory, and takes the
 pictures of all tracks:
     python3 tools/item_pictures.py [items] [cards] [places] [gifts]        (needs Pillow and numpy; some minutes)
-Writes items.pak and cards.pak into Unity/Assets/StreamingAssets/Game, which stay out of git like all game resources:
+Writes items.pak and cards.pak into Game, which stay out of git like all game resources:
 the number of pictures, then category, itemId, place and length of each (four bytes each), then the PNG files (for the tracks,
 whose itemId is their place in the web client's track list, JPEG where nothing shines through).
 "places" writes .work/places.pak, which tools/webui.py takes for the desktop's shop: where each item stands in the web client's square
@@ -23,7 +23,7 @@ import web_export
 from content import listing
 from physics_scene import GAME, HERE
 
-OUT = HERE.parent / "Unity" / "Assets" / "StreamingAssets" / "Game"
+OUT = HERE.parent / "Game"
 CATALOG = GAME.parent / "server-go" / "internal" / "data" / "economy" / "catalog.json"
 SIZE, BATCH = (240, 150), 250
 

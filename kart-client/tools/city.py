@@ -7,7 +7,7 @@ Writes kart-client/Content/music/radio-*.ogg, the songs of the radio, with their
 the people and their quests, the radio's list (tools/city/data.ts takes them out of the web client's own modules), the
 skies of the evening and the night, the small map, the fuel gauge and the two loading pictures; Content/items/citystory.kpk: the
 figures and backgrounds of the quests' talks, the pictures of their missions, the sounds of their results; the result's signs and
-clock into Unity/Assets/GameTouch/Resources/city (like the other pictures of the game not in git); and .work/city-art, the windows
+clock into Unity/Assets/GameTouch/Art/city (like the other pictures of the game not in git); and .work/city-art, the windows
 that tools/webui_city.py packs for the desktop interface. Set the variables of the other exporters.
 """
 from __future__ import annotations
@@ -34,7 +34,7 @@ import web_export
 PICTURES = {"dusk": "track_kartcity/kartcity_sky_dusk.png", "night": "track_kartcity/kartcity_sky_night.png", "minimap": "track_kartcity/xt_minimap.png", "snow": "theme_/ice/texture/snow.png",
             "tank": "stage_/bossgame/hpbox_0.png", "full": "stage_/bossgame/hp_1_1.png", "half": "stage_/bossgame/hp_1_2.png", "low": "stage_/bossgame/hp_1_3.png"}
 LOADING = web_export.SITE / "ui" / "loading"
-SIGNS = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Resources" / "city"
+SIGNS = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Art" / "city"
 
 
 def whole(path):

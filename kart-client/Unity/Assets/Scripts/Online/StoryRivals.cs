@@ -1,4 +1,6 @@
 using System;
+using Cell = KartBase.Cell;
+using Native = KartBase.Native;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -36,15 +38,28 @@ namespace KartClient
     /// </summary>
     sealed class StoryRivals
     {
-        const string Library = KartPhysics.Library;
-        [DllImport(Library)] static extern int kc_struct_size(int index);
-        [DllImport(Library)] static extern void kc_rivals_clear(IntPtr race);
-        [DllImport(Library)] static extern int kc_rival_add(IntPtr race, float[] points, int count, double speed, double accel, int laps);
-        [DllImport(Library)] static extern void kc_rival_reset(IntPtr race, int which);
-        [DllImport(Library)] static extern void kc_rival_halt(IntPtr race, int which);
-        [DllImport(Library)] static extern void kc_rival_advance(IntPtr race, int which, double ms, double factor, double elapsedMs);
-        [DllImport(Library)] static extern void kc_rival_state(IntPtr race, int which, out RivalPose pose);
-        [DllImport(Library)] static extern void kc_rival_ahead(IntPtr race, int which, double metres, out RivalSpot point);
+        static int kc_struct_size(int index) => unchecked((int)Native.Call("kc_struct_size", index));
+        static void kc_rivals_clear(IntPtr race) => Native.Call("kc_rivals_clear", race);
+        static unsafe int kc_rival_add(IntPtr race, float[] points, int count, double speed, double accel, int laps)
+        {
+            fixed (float* pPoints = points)
+                return unchecked((int)Native.Call("kc_rival_add", race, Cell.In(pPoints, checked(points.Length * sizeof(float))), count, speed, accel, laps));
+        }
+        static void kc_rival_reset(IntPtr race, int which) => Native.Call("kc_rival_reset", race, which);
+        static void kc_rival_halt(IntPtr race, int which) => Native.Call("kc_rival_halt", race, which);
+        static void kc_rival_advance(IntPtr race, int which, double ms, double factor, double elapsedMs) => Native.Call("kc_rival_advance", race, which, ms, factor, elapsedMs);
+        static unsafe void kc_rival_state(IntPtr race, int which, out RivalPose pose)
+        {
+            pose = default;
+            fixed (RivalPose* pPose = &pose)
+                Native.Call("kc_rival_state", race, which, Cell.Out(pPose, sizeof(RivalPose)));
+        }
+        static unsafe void kc_rival_ahead(IntPtr race, int which, double metres, out RivalSpot point)
+        {
+            point = default;
+            fixed (RivalSpot* pPoint = &point)
+                Native.Call("kc_rival_ahead", race, which, metres, Cell.Out(pPoint, sizeof(RivalSpot)));
+        }
 
         const double Boosting = 1.35, Slowed = 0.4, MagnetRange = 180;
         const int SpecialEtaMs = 900;
@@ -128,7 +143,7 @@ namespace KartClient
             this.race = race;
             kc_rivals_clear(race);
             for (int i = 0; i < All.Length; i++)
-                if (kc_rival_add(race, lines[i], lines[i].Length / 3, All[i].config.speed, All[i].config.accel, laps) == 0) throw new InvalidDataException(Marshal.PtrToStringUTF8(KartPhysics.kc_last_error()));
+                if (kc_rival_add(race, lines[i], lines[i].Length / 3, All[i].config.speed, All[i].config.accel, laps) == 0) throw new InvalidDataException(KartPhysics.kc_last_error());
             Reset();
         }
 

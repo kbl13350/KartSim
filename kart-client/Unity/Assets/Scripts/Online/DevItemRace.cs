@@ -42,8 +42,7 @@ namespace KartClient
         static string At(Vector3? at) => at is { } p ? $"({p.x:0.0} {p.y:0.0} {p.z:0.0})" : "-";
         static void Log(string text) => Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "Dev item race [{0:0.000}] {1}", (view?.RaceMs ?? 0) / 1000, text);
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Begin()
+        internal static void Begin()
         {
             var arguments = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(arguments, "-dev-use");

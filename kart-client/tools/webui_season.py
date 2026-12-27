@@ -1,5 +1,5 @@
 """跑跑通行证, 繁荣兑换所, 合成, 签到任务, 回归任务, 在线有礼, 天降财神, 像素娃娃机 and 任务: their windows in the desktop interface, Unity/DesktopOnly/webui/events, called by
-tools/webui.py; and what both interfaces take from them, bundled with the app: season.json (sentences) and season.pak (pictures). Source: .work/season-art
+tools/webui.py; and what both interfaces take from them, included in the update: season.json (sentences) and season.pak (pictures). Source: .work/season-art
 (tools/season.py). Alone: python3 tools/webui_season.py"""
 import io, json, re, shutil, struct
 from pathlib import Path
@@ -35,7 +35,7 @@ def badge(side=28, by=4):
     ring(13.25, fill=(30, 40, 60, 255))
     ring(10.75, fill=(40, 110, 200, 255))
     ring(10.25, outline=(230, 238, 247, 255), width=round(1.5 * by))
-    draw.text((middle, middle), "P", (255, 255, 255, 255), ImageFont.truetype(str(GAME.parents[1] / "GameFont" / "Resources" / "GameFont.otf"), 13 * by), anchor="mm", stroke_width=1)
+    draw.text((middle, middle), "P", (255, 255, 255, 255), ImageFont.truetype(str(GAME.parent / "Unity" / "Assets" / "GameFont" / "Art" / "GameFont.otf"), 13 * by), anchor="mm", stroke_width=1)
     return picture
 
 def phone(events, desktop, game):

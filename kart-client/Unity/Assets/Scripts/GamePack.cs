@@ -1,17 +1,17 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Newtonsoft.Json;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.Rendering;
 
 namespace KartClient
 {
     // The documents written by tools/export.py. Field names are the JSON's.
 #pragma warning disable 0649
-    [Serializable] public class PackBlob { public int at, bytes; }
+    // An omitted blob (e.g. weights of a rigid part) means an empty slice.
+    [Serializable] public struct PackBlob { public int at, bytes; }
     [Serializable] public class PackTexture { public string name; public int width, height, wrapU, wrapV; public bool point, mips; public PackBlob data, paint; public PackLevel[] levels; }
     /// <summary>A smaller picture of its own for a distance.</summary>
     [Serializable] public class PackLevel { public int width, height; public PackBlob data; }
@@ -30,7 +30,21 @@ namespace KartClient
     [Serializable] public class PackObject { public int mesh, material, node; public bool sky, shapeUv, outline, first; public PackCurve shape; public float[] box, origin; public float bias; public int turn; }
     [Serializable] public class PackCurve { public float periodMs, delayMs, spanMs; public bool loop, step; public int frames; public PackBlob times, values; }
     [Serializable] public class PackScene { public float[] matrix; public bool sky; }
-    [Serializable] public class PackSceneNode { public int scene, parent, billboard; public float[] matrix; public PackCurve move, seen; }
+    [Serializable] public class PackSceneNode
+    {
+        public int scene, parent, billboard;
+        // Some effects have an undefined axis exported as null. The old reader used zero for it.
+        [JsonProperty(ItemConverterType = typeof(Axis))]
+        public float[] matrix;
+        public PackCurve move, seen;
+
+        sealed class Axis : JsonConverter<float>
+        {
+            public override float ReadJson(JsonReader reader, Type type, float value, bool exists, JsonSerializer serializer) =>
+                reader.TokenType == JsonToken.Null ? 0f : Convert.ToSingle(reader.Value, System.Globalization.CultureInfo.InvariantCulture);
+            public override void WriteJson(JsonWriter writer, float value, JsonSerializer serializer) => writer.WriteValue(value);
+        }
+    }
     [Serializable] public class PackMaterialCurve { public int material, channel; public PackCurve curve; }
     [Serializable] public class PackBlind { public float[] corners, normal; public int[] edges; }
     [Serializable] public class PackWeather { public bool rain, rainOnStart, snow, flare; public int snowPicture, flarePicture; public float[] sun; }
@@ -143,37 +157,8 @@ namespace KartClient
             this.paint = paint;
         }
 
-        public static string Folder => Application.streamingAssetsPath + "/Game/";
-
-        /// <summary>Reads a file of StreamingAssets/Game; on Android those are inside the installed package.</summary>
-        public static async Awaitable<byte[]> Read(string path)
-        {
-            string source = Folder + path;
-            if (!source.Contains("://"))
-            {
-                if (!File.Exists(source)) throw new FileNotFoundException($"缺少游戏资源 {path}，请先运行 kart-client/tools/export.py。");
-                return await File.ReadAllBytesAsync(source);
-            }
-            using var request = UnityWebRequest.Get(source);
-            await request.SendWebRequest();
-            if (request.result != UnityWebRequest.Result.Success) throw new IOException($"缺少游戏资源 {path}：{request.error}");
-            return request.downloadHandler.data;
-        }
-
-        /// <summary>A real file path for the physics library, which opens its scene by itself.</summary>
-        public static async Awaitable<string> LocalFile(string path)
-        {
-            if (!Folder.Contains("://")) return Folder + path;
-            string target = Path.Combine(Application.persistentDataPath, Path.GetFileName(path));
-            // Copied once for each version of the app, straight to the disk.
-            string copied = "copied." + Path.GetFileName(path);
-            if (File.Exists(target) && PlayerPrefs.GetString(copied) == Application.buildGUID) return target;
-            using var request = new UnityWebRequest(Folder + path, "GET") { downloadHandler = new DownloadHandlerFile(target) { removeFileOnAbort = true } };
-            await request.SendWebRequest();
-            if (request.result != UnityWebRequest.Result.Success) throw new IOException($"{path}: {request.error}");
-            PlayerPrefs.SetString(copied, Application.buildGUID);
-            return target;
-        }
+        public static Awaitable<byte[]> Read(string path) => KartBase.Files.Read(path);
+        public static Awaitable<string> LocalFile(string path) => KartBase.Files.PathOf(path);
 
         public T[] Array<T>(PackBlob part) where T : struct =>
             MemoryMarshal.Cast<byte, T>(data.Bytes(part)).ToArray();
@@ -584,7 +569,7 @@ namespace KartClient
         public T Owned<T>(T made) where T : UnityEngine.Object { owned.Add(made); return made; }
 
         public static Shader LoadShader(string name) =>
-            Resources.Load<Shader>(name) ?? throw new InvalidOperationException($"missing shader {name}");
+            KartBase.Art.Load<Shader>(name) ?? throw new InvalidOperationException($"missing shader {name}");
 
         /// <summary>Destroys everything this pack made.</summary>
         public void Dispose() { foreach (var item in owned) UnityEngine.Object.Destroy(item); }

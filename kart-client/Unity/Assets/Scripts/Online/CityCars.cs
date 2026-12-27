@@ -128,7 +128,7 @@ namespace KartClient
             (colors, shown) = (new Color[places.Count], Enumerable.Repeat(-1, streets.lamps.Count).ToArray());
             mesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = places.ToArray(), triangles = triangles.ToArray(), uv = new Vector2[places.Count], colors = colors };
             mesh.RecalculateBounds();
-            look = new Material(Resources.Load<Shader>("KartScenery"));
+            look = new Material(KartBase.Art.Load<Shader>("KartScenery"));
             look.SetVector("_Stage", new Vector4(0, 0, 1, 1));
             look.SetVector("_Extra", new Vector4(1, 1, 0, -1));
             look.SetFloat("_Cull", 0);

@@ -1,9 +1,9 @@
 """Turns the built apps in kart-client/Builds/ into the files behind the site's download page.
 
-    python3 tools/release.py [--macos KartClient.app] [--android KartClient.apk] [--windows folder] [--out folder] [--clean]
+    python3 tools/release.py [--macos KartClient.app] [--android KartClient.apk] [--windows folder] [--ios KartClient.ipa] [--out folder] [--clean]
 
 Writes into docker-data/download/, which the web server shows as /download/:
-    KartSim-<version>-macOS-arm64.zip, KartSim-<version>-Android-arm64.apk, KartSim-<version>-Windows-x64.zip
+    KartSim-<version>-macOS-arm64.zip, KartSim-<version>-Android-arm64.apk, KartSim-<version>-Windows-x64.zip, KartSim-<version>-iOS-arm64.ipa
     latest.json   what the page offers. It is written last; a platform without a build is not in it.
 Version, architecture and oldest system are read from the apps. Development builds and builds for a server without https are
 refused. --clean deletes the packages of other versions afterwards. The macOS package can only be made on a Mac.
@@ -28,9 +28,10 @@ from pathlib import Path
 
 CLIENT = Path(__file__).resolve().parent.parent
 SETTINGS = CLIENT / "Unity" / "ProjectSettings"
-BUILDS = {"macos": CLIENT / "Builds/macOS/KartClient.app", "windows": CLIENT / "Builds/Windows", "android": CLIENT / "Builds/Android/KartClient.apk"}
-NAMES = {"macos": ("macOS", "zip"), "windows": ("Windows", "zip"), "android": ("Android", "apk")}
-PACKAGE = re.compile(r"KartSim-.+-(?:macOS|Windows|Android)-[A-Za-z0-9_]+\.(?:zip|apk)")
+BUILDS = {"macos": CLIENT / "Builds/macOS/KartClient.app", "windows": CLIENT / "Builds/Windows",
+          "android": CLIENT / "Builds/Android/KartClient.apk", "ios": CLIENT / "Builds/iOS/KartClient.ipa"}
+NAMES = {"macos": ("macOS", "zip"), "windows": ("Windows", "zip"), "android": ("Android", "apk"), "ios": ("iOS", "ipa")}
+PACKAGE = re.compile(r"KartSim-.+-(?:macOS|Windows|Android|iOS)-[A-Za-z0-9_]+\.(?:zip|apk|ipa)")
 
 ANDROID_VERSIONS = {26: "8.0", 27: "8.1", 28: "9", 29: "10", 30: "11", 31: "12", 32: "12L", 33: "13", 34: "14", 35: "15", 36: "16"}
 MAC_CPUS = {0x0100000C: "arm64", 0x01000007: "x86_64"}
@@ -107,10 +108,21 @@ def check(name, boot_config, assembly=None):
         stop(f"{name}连接的服务器是 {plain[0]}，不是 https")
 
 
+def desktop_code(data):
+    folder = data / "Managed"
+    names = [folder / name for name in ("Kart.Base.dll", "Kart.Game.dll", "Assembly-CSharp.dll")]
+    if names[0].is_file() != names[1].is_file():
+        stop(f"{folder} 需要同时包含 Kart.Base.dll 和 Kart.Game.dll")
+    code = b"".join(path.read_bytes() for path in names if path.is_file())
+    if not code:
+        stop(f"{folder} 里没有游戏程序集")
+    return code
+
+
 def read_mac(path):
     info = plistlib.loads((path / "Contents/Info.plist").read_bytes())
     data = path / "Contents/Resources/Data"
-    check("macOS 版", (data / "boot.config").read_text("utf-8"), (data / "Managed/Assembly-CSharp.dll").read_bytes())
+    check("macOS 版", (data / "boot.config").read_text("utf-8"), desktop_code(data))
     app = App("macos", path, info["CFBundleShortVersionString"], mac_arch((path / "Contents/MacOS" / info["CFBundleExecutable"]).read_bytes()),
               "macOS " + info["LSMinimumSystemVersion"])
     if sys.platform != "darwin":
@@ -128,9 +140,10 @@ def read_windows(path):
     if not program:
         stop(f"{folder} 里没有 Unity 打出来的 Windows 版")
     data = folder / f"{program.stem}_Data"
-    check("Windows 版", (data / "boot.config").read_text("utf-8"), (data / "Managed/Assembly-CSharp.dll").read_bytes())
+    check("Windows 版", (data / "boot.config").read_text("utf-8"), desktop_code(data))
     # The .exe only has Unity's own version, and the game's stands without a name among the settings of the build.
-    version = project_setting("bundleVersion")
+    stamp = data / "StreamingAssets/base.json"
+    version = json.loads(stamp.read_bytes())["version"] if stamp.exists() else project_setting("bundleVersion")
     if struct.pack("<I", len(version)) + version.encode() not in (data / "globalgamemanagers").read_bytes():
         stop(f"Windows 版不是用现在的版本号 {version} 打的，请重新打包")
     return App("windows", folder, version, windows_arch(program.read_bytes()), OLDEST_WINDOWS)
@@ -140,10 +153,11 @@ def read_android(path):
     with zipfile.ZipFile(path) as package:
         check("安卓版", package.read("assets/bin/Data/boot.config").decode("utf-8"))
         arch = android_arch(package.namelist())
+        version = json.loads(package.read("assets/base.json"))["version"] if "assets/base.json" in package.namelist() else None
     tools, java = android_tools()
     if not tools:
-        app = App("android", path, project_setting("bundleVersion"), arch, android_requires(int(project_setting("AndroidMinSdkVersion"))))
-        app.warnings.append("没有找到 Unity 的 Android SDK：安卓版的版本号和最低系统取自 ProjectSettings，签名和服务器地址没有检查")
+        app = App("android", path, version or project_setting("bundleVersion"), arch, android_requires(int(project_setting("AndroidMinSdkVersion"))))
+        app.warnings.append("没有找到 Unity 的 Android SDK，使用基础包或工程里的版本信息，签名和服务器地址没有检查")
         return app
     aapt2 = next(tools.glob("aapt2*"))
     badging = run(aapt2, "dump", "badging", path)[1]
@@ -154,6 +168,8 @@ def read_android(path):
         stop("安卓版连接的服务器不是 https")
     app = App("android", path, re.search(r" versionName='([^']*)'", badging)[1], arch,
               android_requires(int(re.search(r"^minSdkVersion:'(\d+)'", badging, re.M)[1])))
+    if version and app.version != version:
+        stop(f"APK 版本号 {app.version} 与基础包版本号 {version} 不符")
     failed, signature = run(java, "-jar", tools / "lib/apksigner.jar", "verify", "--print-certs", path)
     if failed:
         stop("安卓版的签名不对，手机会拒绝安装：\n" + signature)
@@ -162,7 +178,30 @@ def read_android(path):
     return app
 
 
-READERS = {"macos": read_mac, "windows": read_windows, "android": read_android}
+def read_ios(path):
+    """Keep the exact IPA signed by the owner. The catalog does not grant a device permission to install it."""
+    with zipfile.ZipFile(path) as package:
+        names = package.namelist()
+        plists = [name for name in names if re.fullmatch(r"Payload/[^/]+\.app/Info.plist", name)]
+        if len(plists) != 1:
+            stop("IPA 中需要一个 iOS 应用")
+        root = plists[0][:-len("Info.plist")]
+        info = plistlib.loads(package.read(plists[0]))
+        if "iPhoneOS" not in info.get("CFBundleSupportedPlatforms", []):
+            stop("需要真机 iOS 版，不能用模拟器包")
+        if root + "_CodeSignature/CodeResources" not in names:
+            stop("IPA 缺少签名文件")
+        boot = next((name for name in names if name.startswith(root) and name.endswith("/Data/boot.config")), None)
+        if not boot:
+            stop("IPA 中缺少 Unity 的 boot.config")
+        check("iOS 版", package.read(boot).decode("utf-8"))
+        if info.get("NSAppTransportSecurity", {}).get("NSAllowsArbitraryLoads"):
+            stop("iOS 版允许普通 http，请重新打正式版")
+        return App("ios", path, info["CFBundleShortVersionString"], "arm64", "iOS " + info["MinimumOSVersion"],
+                   ["IPA 保留原签名。这里只检查包结构，未验证签名和设备安装资格"])
+
+
+READERS = {"macos": read_mac, "windows": read_windows, "android": read_android, "ios": read_ios}
 
 
 def run(*command):
@@ -174,14 +213,15 @@ def android_tools():
     """Unity's own Android build tools and Java, or nothing."""
     version = re.search(r"^m_EditorVersion: (\S+)", (SETTINGS / "ProjectVersion.txt").read_text("utf-8"), re.M)[1]
     places = [Path("/Applications/Unity/Hub/Editor") / version / "PlaybackEngines",
+              CLIENT / ".work/mobile-root" / version / "PlaybackEngines",
               Path("C:/Program Files/Unity/Hub/Editor") / version / "Editor/Data/PlaybackEngines"]
     if os.environ.get("UNITY"):  # as for build_android.sh: the editor's program
         unity = Path(os.environ["UNITY"])
         places[:0] = [folder / "PlaybackEngines" for folder in (*unity.parents[:4], unity.parent / "Data")]
     for place in places:
         tools = [folder for folder in place.glob("AndroidPlayer/SDK/build-tools/*") if (folder / "lib/apksigner.jar").exists()]
-        java = next(place.glob("AndroidPlayer/OpenJDK/bin/java*"), None)
-        if tools and java:
+        java = place / "AndroidPlayer/OpenJDK/bin" / ("java.exe" if os.name == "nt" else "java")
+        if tools and java.is_file():
             return max(tools, key=lambda folder: [int(part) for part in re.findall(r"\d+", folder.name)]), java
     return None, None
 
@@ -216,7 +256,11 @@ def pack_windows(app, target):
             package.write(path, f"KartSim-{app.version}/{path.relative_to(app.source).as_posix()}")
 
 
-PACKERS = {"macos": pack_mac, "windows": pack_windows, "android": lambda app, target: shutil.copyfile(app.source, target)}
+def copy_mobile(app, target):
+    shutil.copyfile(app.source, target)
+
+
+PACKERS = {"macos": pack_mac, "windows": pack_windows, "android": copy_mobile, "ios": copy_mobile}
 
 
 def write(target, make):

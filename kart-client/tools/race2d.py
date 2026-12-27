@@ -1,6 +1,6 @@
 """Takes what races against others show in 2D out of the game (tools/export/race2d.js) into .work/race2d:  python3 tools/race2d.py
 "race2d.py check [scene,scene]" lets the web client's own code draw the made-up races of race2d_scenes.json into .work/race2d/web,
-to hold the client's -dev-display against. "race2d.py pack" writes it for the client: Unity/Assets/GameTouch/Resources/race
+to hold the client's -dev-display against. "race2d.py pack" writes it for the client: Unity/Assets/GameTouch/Art/race
 (like the other pictures of the game not in git). Set KART_RESOURCE_ROOT as for the other exporters."""
 import gzip
 import hashlib
@@ -17,7 +17,7 @@ from physics_scene import HERE, WORK
 OUT = WORK / "race2d"
 ENDINGS = {"race2d": ".json", "cover": ".bytes", "places": ".json"}
 
-PACK = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Resources" / "race"
+PACK = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Art" / "race"
 # File names that every system takes.
 NAMES = {"board/rank_slot_observer2": "spot", "board/rank_slot_observer": "spot-line", "board/내순위표시_2": "own", "board/내순위표시_1": "own-line", "board/digit_rank_basic": "rank", "board/out@zz": "out",
     "board/big_num": "big", "board/small_num": "count", "board/st": "st", "board/diagonal": "diagonal", "item/공격당함@zz": "attacked", "item/효과적용@zz": "applied",

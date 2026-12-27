@@ -171,7 +171,7 @@ namespace KartClient
 
         // ---- the phone's look
 
-        static Texture2D TierArt(string name) => Resources.Load<Texture2D>("tier/" + name);
+        static Texture2D TierArt(string name) => KartBase.Art.Load<Texture2D>("tier/" + name);
         static void Emblem(Transform parent, Vector2 corner, Vector2 at, Vector2 size, string name)
         {
             var image = At("Emblem", parent, corner, at, size).gameObject.AddComponent<UnityEngine.UI.RawImage>();

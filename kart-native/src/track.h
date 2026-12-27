@@ -209,6 +209,8 @@ struct Scene {
 
 /** Reads a scene file; throws std::exception when it cannot. */
 void readScene(const char* path, Scene& scene);
+/** The same from the file's bytes, where there are no files (the WebAssembly build). */
+void readScene(const unsigned char* bytes, size_t size, Scene& scene);
 /** Puts another kart into a scene: the part of a file from the kart's number up to the track's descriptors. */
 void readSceneKart(const unsigned char* bytes, size_t size, Scene& scene);
 /** The same for programs that are of no use without it: says why and ends with 2. */

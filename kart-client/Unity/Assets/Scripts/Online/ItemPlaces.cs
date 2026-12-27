@@ -32,7 +32,7 @@ namespace KartClient
             if ((other == 0 || !squares.TryGetValue((other + category, itemId), out at)) && (!squares.TryGetValue((category, itemId), out at) || (seen != Seen.AsGift || at.length == 0) && !drawn))
             {
                 string name = "item_" + kind switch { "headPhone" => "headBand", "ridColor" => "color", _ => kind };
-                var icon = UiKit.Icon(Resources.Load<Texture2D>(name) ? name : "item_etc", rect, UiKit.Center, Vector2.zero, 53.33f);
+                var icon = UiKit.Icon(KartBase.Art.Load<Texture2D>(name) ? name : "item_etc", rect, UiKit.Center, Vector2.zero, 53.33f);
                 (icon.color, icon.rectTransform.sizeDelta) = (WebUi.Hex(0x7c8aa0, 0.8f), new Vector2(53.33f, 40));  // Unity made the picture square
                 return false;
             }

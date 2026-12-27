@@ -72,26 +72,37 @@ server {
     }
 
     # 原生客户端的安装包与 latest.json、它要下载的资源包：都是挂载进来的目录（docker-compose.yml 的
-    # KART_DOWNLOAD_DIR 与 KART_PACKS_DIR），没有的文件就是 404。文件名不随内容变，所以每次确认。
+    # KART_DOWNLOAD_DIR 与 KART_PACKS_DIR），没有的文件就是 404。只有带内容摘要的更新文件可长期缓存。
     location ^~ /download/ {
         types {
             application/json                         json;
             application/vnd.android.package-archive  apk;
+            application/octet-stream                 ipa;
             application/zip                          zip;
         }
         default_type application/octet-stream;
         add_header Cache-Control "no-cache";
-        location ~ \.(apk|zip)$ {
+        location ~ \.(apk|ipa|zip)$ {
             add_header Cache-Control "no-cache";
             add_header Content-Disposition "attachment";
         }
     }
     location ^~ /kart-client/ {
+        gzip off;
+        gzip_static off;
         types {
             audio/ogg  ogg;
         }
         default_type application/octet-stream;
         add_header Cache-Control "no-cache";
+        location = /kart-client/latest {
+            etag off;
+            if_modified_since off;
+            add_header Cache-Control "no-store" always;
+        }
+        location /kart-client/files/ {
+            add_header Cache-Control "public, max-age=31536000, immutable";
+        }
     }
 
     # 资源清单是没有扩展名的 JSON。

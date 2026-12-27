@@ -333,6 +333,8 @@ void readSceneKart(const unsigned char* bytes, size_t size, Scene& scene) {
   readKart(r, scene);
 }
 
+static void readScene(Reader& r, Scene& scene);
+
 void readScene(const char* path, Scene& scene) {
   Reader r;
   r.path = path;
@@ -345,7 +347,17 @@ void readScene(const char* path, Scene& scene) {
   const size_t got = std::fread(r.data.data(), 1, r.data.size(), file);
   std::fclose(file);
   if (got != r.data.size()) r.bad("read");
+  readScene(r, scene);
+}
 
+void readScene(const unsigned char* bytes, size_t size, Scene& scene) {
+  Reader r;
+  r.path = "in memory";
+  r.data.assign(bytes, bytes + size);
+  readScene(r, scene);
+}
+
+static void readScene(Reader& r, Scene& scene) {
   r.tag("KNS1");
   if (r.i32() != kSceneVersion) r.bad("version");
 

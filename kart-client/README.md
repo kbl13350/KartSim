@@ -1,24 +1,26 @@
 # kart-client
 
 用 Unity 做的原生客户端（macOS、Windows、iOS、Android），和网页版用同一个服务端、同一个账号，能互相联机。
-还没做的部分见 [PLAN.md](PLAN.md)。
+构建基础包、发布签名更新和部署静态文件请看 [四端热更新发布](UPDATES.md)。其他开发计划见 [PLAN.md](PLAN.md)。
 
-- 驾驶手感：直接用 `../kart-native/src` 的 C++ 物理（计时赛、联机、道具赛、传送点、机关、会动的路面都在里面），编成 Unity 插件，不在 C# 里重写。
-- 画面：Unity 6000.6.7f1，URP。
-- 界面：电脑版照网页版 1:1 做（1600 × 900 的画布，等比缩放）；手机版照手游 KartRider Rush+ 的风格做。
-- 游戏资源：不进 git。用网页版自己的加载代码离线转换，两边的数据来源相同。
+- 驾驶使用 `../kart-native/src` 的 C++ 物理。初始版本通过原生插件运行，物理更新通过四端共用的 WebAssembly 模块运行。
+- 四端正式构建统一使用 Unity 6000.7.1f1、URP。移动端 C# 更新使用 HybridCLR 10.0.0。
+- 电脑版按网页版 1600 × 900 画布等比缩放，手机版使用触屏界面。
+- 资源由网页版的加载代码离线转换。导出内容不进 git。
 
 ## 第一次运行
 
-需要 Unity 6000.6.7f1、Node 22.18 以上、Google Chrome、Python 3.10 以上（带 Pillow 和 numpy），以及已经装好的 `kart-train`（提供游戏资源）。
+从 `kart-client/` 目录执行。需要 Unity 和目标平台模块、Node 22.18 以上、Google Chrome、Python 3.12 以上（带 Pillow、numpy、fonttools 和 cryptography），以及提供游戏资源的 `kart-train`。
 
-1. 编物理插件：
+1. 关闭 Unity，准备 HybridCLR 和本机的物理插件。下面以 macOS 为例。已有旧版资源时，迁移脚本把原件保存在 `.work/prehot/`，遇到冲突会停下并列出文件。首次导出前也可直接执行。
 
 ```bash
+python3 tools/migrate_hot_resources.py
+python3 tools/hybrid.py
 sh native/build.sh mac
 ```
 
-2. 导出资源。全部导出约 5.5 GB，写到 `Content/`；中断了可以接着跑，已经有的不会重做：
+2. 导出资源。已完整迁移的资源可以复用。约 6 GB 的赛道、车辆、角色、音频等写入 `Content/`，索引、通用图片包和数据表写入 `Game/`。
 
 ```bash
 python3 tools/content.py && python3 tools/item_content.py && python3 tools/wear.py && python3 tools/driving_content.py && python3 tools/items.py && python3 tools/solo_content.py && python3 tools/brave_course.py && python3 tools/school_content.py && python3 tools/city.py && python3 tools/myroom.py && python3 tools/social.py && python3 tools/season.py && python3 tools/lottery.py && python3 tools/sound_content.py && python3 tools/music.py && python3 tools/item_pictures.py && python3 tools/export.py && python3 tools/room_games.py
@@ -46,29 +48,34 @@ python3 tools/hud.py && python3 tools/lobby.py && python3 tools/solo_pictures.py
 python3 tools/webui.py && python3 tools/webui_rooms.py
 ```
 
-5. 用 Unity 打开 `Unity/`，运行 `Assets/Scenes/Race.unity`。
+5. 根据 `Unity/Assets/GameFont/Art/GameFont.otf` 生成更新页用的小字体。用 Unity 打开 `Unity/`，运行 `Assets/Scenes/Race.unity`。编辑器直接读取本机的导出目录和 Unity 项目中的美术资源。
 
-`kart-train` 里的资源比仓库旧时，用环境变量 `KART_RESOURCE_ROOT` 指定另一份资源；`KARTSIM_CONTENT` 可以把 `Content/` 放到别处。
+```bash
+python3 tools/boot_font.py
+```
+
+`kart-train` 的资源比仓库旧时，用环境变量 `KART_RESOURCE_ROOT` 指定另一份资源。用 `KARTSIM_CONTENT` 指定其他 `Content/` 目录时，导出、运行和发布应使用相同的值。
+
+开发版可以加 `-dev-files <kart-client 的绝对路径>` 读取本机导出文件。先用 Unity 菜单 `Kart/Build/Update art for active target` 为对应平台生成 `Builds/art/<平台>`。运行 `python3 tests/test_hot_resources.py` 可检查资源迁移和加载入口，Unity 导入后还会解析本机所有 KPK 的元数据。
 
 ## 资源从哪里下载
 
-安装包里只带 5 张赛道、2 辆车和 4 个角色。其余在用到时从 `https://kartweb.app/kart-client/` 下载，下载过的留在本机，离线也能用。
-也就是说，要玩全部内容，网站上要能访问到 `Content/` 这个文件夹（约 6 GB）。镜像里**没有**它：Docker 部署时把它放进 `docker-data/kart-client/`，
-或在 `.env` 里用 `KART_PACKS_DIR` 指向它；自己的 Nginx 见 [`server-go/README.md`](../server-go/README.md) 的“官网、游戏页与下载”。
-没有时游戏能进，但选到安装包以外的赛道、车辆和外观会提示“服务器上没有这个资源包”。
+支持热更新的基础包首次启动需要联网。它从 `https://kartweb.app/kart-client/latest` 读取并验证签名清单，下载本次启动所需的资源、平台美术包，以及与内置版本不同的游戏代码和物理模块。
+登录页或首页加载成功后，客户端在后台预取其余常用资源。赛道、车辆和角色等按需下载并缓存。已安装的版本在更新服务暂时不可用时可从缓存启动，登录和联机仍需连接游戏服务器。
+
+服务器在 `/kart-client/` 下提供发布工具生成的 `latest` 和 `files/`。Docker 的静态目录默认在 `docker-data/kart-client/`，可用 `KART_PACKS_DIR` 修改。发布顺序与历史版本保留方式见 [UPDATES.md](UPDATES.md)。
 
 ## 换成自己的服务器
 
-客户端只连一台服务器，登录页不问地址。要连自己的，改 `Unity/Assets/Scripts/Server.cs` 里的 `Server.Home` 再打包。
-密码随请求发送，公网服务器要用 `https`，证书要有效（自签名的不行）；`http://` 只适合家里或本机的服务器，这时打出来的包才允许普通 http。
+账号和更新服务共用 `Unity/Assets/Base/Release.cs` 中的 `KartBase.Home.Address`。要更换生产服务器，修改该地址后重新打基础包。公网使用有有效证书的 HTTPS 服务。
 
-自己电脑上可以用这个小程序：它提供 `Content/`，其他请求转给原来的服务器（`docker-start.sh` 默认 `http://127.0.0.1:8780`）：
+本机测试更新时，按 [UPDATES.md](UPDATES.md) 生成签名更新目录，运行以下命令启动本地服务。
 
 ```bash
-python3 tools/serve_content.py http://127.0.0.1:8780 --lan
+python3 tools/serve_content.py http://127.0.0.1:8787 --port 8795 --updates Builds/update/kart-client
 ```
 
-然后把 `Server.Home` 改成 `http://这台电脑的地址:8788`。
+开发版启动参数 `-dev-update http://127.0.0.1:8795/kart-client` 只切换更新地址。要同时测试账号服务，请在开发包中将 `Home.Address` 指向自己的服务。
 
 ## 账号
 
@@ -106,40 +113,30 @@ GO 前后 0.1 秒内按下油门有起步加速，一直按住则没有。
 
 ## 打包
 
-Unity 菜单 `Kart/Build/…`，结果在 `Builds/`。先编对应平台的插件：
+先按 [UPDATES.md](UPDATES.md) 准备发行公钥和更新序号。打基础包时，使用同一份物理源码编译目标平台的原生插件和 WebAssembly 模块。工具链和各平台的命令见 [物理构建说明](native/README.md)。
+
+下面以 Android 为例，`101` 是示例更新序号。只重新编译更新内容时，在第二条命令后加 `--only update`。
 
 ```bash
-sh native/build.sh mac ios android
+sh native/build.sh wasm android
+python3 tools/build_hot.py --serial 101 --version 1.1 --systems android
 ```
 
-安卓的打包工具不接受带中文的路径。工程放在中文文件夹里时，用这个脚本代替菜单（它在别处复制一份再打）：
-
-```bash
-sh tools/build_android.sh
-```
-
-Windows 的插件在 Windows 上用 `native/build.bat` 编（VS 的 x64 Native Tools 命令行），或者在 Mac 上装好 MinGW-w64 后用 `sh native/build.sh windows`。
+构建结果在 `Builds/`。四个平台都准备好后，按 [UPDATES.md](UPDATES.md) 生成并核验签名更新。仅更新游戏内容时可复用原来的基础包。
 
 ## 发布下载包
 
-`tools/release.py` 把 `Builds/` 里打好的包做成官网下载页用的文件：各平台的安装包和写着版本、大小、SHA-256 的 `latest.json`。
-
-1. 改版本号：Unity 的 Player Settings 里的 Version，各平台必须相同；安卓的 Bundle Version Code 每次加一，比手机上装的小就装不上。
-2. 按上面的“打包”打正式版：菜单 `Kart/Build/macOS`、`Kart/Build/Windows`，安卓用 `sh tools/build_android.sh`。没打的平台不会出现在 `latest.json` 里。
-3. 整理：
+1. 在 Unity Player Settings 中设置四端相同的版本号。安卓的 Bundle Version Code 每次递增。
+2. 构建正式版。iOS 的 Xcode 工程需签名并导出真机 IPA，默认路径为 `Builds/iOS/KartClient.ipa`。缺少安装包的平台不会出现在 `latest.json` 里。
+3. 整理供官网下载的安装包和包含版本、大小、SHA-256 的 `latest.json`。
 
 ```bash
 python3 tools/release.py
 ```
 
-结果写到仓库根目录的 `docker-data/download/`（不进 git）。包在别处时用 `--macos`、`--android`、`--windows` 指定（Windows 给文件夹），`--out` 换输出位置，
-`--clean` 删掉其他版本的旧安装包。版本、架构和最低系统从包里读出；开发版、连接的服务器不是 https 的包会被拒绝。macOS 的包只能在 Mac 上整理，
-它解压一遍，确认签名仍然有效。检查用的例子在 `tests/test_release.py`。
+结果写到仓库根目录的 `docker-data/download/`（不进 git）。包在别处时用 `--macos`、`--android`、`--windows`（指定文件夹）、`--ios` 指定。`--out` 可换输出目录，`--clean` 会删掉其他版本的旧安装包。macOS 的包只能在 Mac 上整理，脚本会解压并检查签名。检查用例在 `tests/test_release.py`。
 
-4. 放到网站上：
-   - 安装包放到 `/download/`。Docker 部署直接读 `docker-data/download/`；其他服务器自己上传，先传安装包，最后传 `latest.json`。
-   - 资源包，即 `Content/` 里的全部内容，放到 `/kart-client/`。安装包按哈希值认资源包，所以两者要来自同一次导出：重新导出过资源，就要重新打包并一起更新，
-     旧版安装包会下载不到改过的资源包。
+4. 确认对应的签名更新已就绪。官网安装包放到 `/download/`，最后上传 `latest.json`。Docker 默认读取 `docker-data/download/`。游戏内更新使用独立的 `/kart-client/latest`。
 
 签名：
 
@@ -148,7 +145,7 @@ python3 tools/release.py
 - **安卓**：默认用这台电脑的 Android 调试密钥，能安装，但以后换了密钥，玩家要先卸载旧版。正式发布最好从第一版起就用自己的密钥，并且保管好它，不要放进 git：
 
 ```bash
-A=/Applications/Unity/Hub/Editor/6000.6.7f1/PlaybackEngines/AndroidPlayer
+A=/Applications/Unity/Hub/Editor/6000.7.1f1/PlaybackEngines/AndroidPlayer
 export JAVA_HOME=$A/OpenJDK
 $JAVA_HOME/bin/keytool -genkeypair -keystore ~/kart.jks -alias kart -keyalg RSA -keysize 2048 -validity 10000   # 只做一次
 $A/SDK/build-tools/36.0.0/apksigner sign --ks ~/kart.jks Builds/Android/KartClient.apk                          # 每次打包以后，release.py 以前
@@ -167,14 +164,18 @@ $A/SDK/build-tools/36.0.0/apksigner sign --ks ~/kart.jks Builds/Android/KartClie
 | `tools/solo_content.py`、`school_content.py`、`school2d.py` | 计时赛的其他玩法；驾照考试、故事模式、挑战赛 |
 | `tools/city.py`、`tools/city/` | 卡丁城：地图、路网、路人、任务、油量表、天空和收音机的歌（场景本身由 `content.py` 导出）；`tools/city/traffic.py`、`words.py` 拿网页版核对车流和任务的文字 |
 | `tools/sound_content.py`、`music.py` | 车和赛道的声音；音乐和界面的声音 |
-| `tools/export.py` | 做资源目录 `catalog.json`，选出随安装包带的那几个 |
+| `tools/export.py` | 写出 `Game/catalog.json`、音频索引和界面音效，导出游戏字体 |
+| `tools/migrate_hot_resources.py` | 迁移旧版 Unity 工程中已导出的本地资源 |
+| `tools/build_hot.py`、`tools/update.py` | 构建各平台基础包和更新内容，生成并验证签名清单 |
 | `tools/serve_content.py` | 本机提供资源包的小服务器 |
 | `tools/webui*.py`、`tools/webui/` | 电脑版界面的图片；`webui_arena.py` 是等级赛和模式信息窗口（手机版的图也由它做） |
 | `tools/arena2d.py`、`room_games.py`、`item_content.py arena`、`brave_course.py` | 特殊玩法：比赛画面的图、规则数据 `room-games.json`、场景里的东西、勇者的反方向赛道 |
 | `tools/touch_buttons.py`、`race_dash.py`、`ui_art.py`、`item_pictures.py`、`item_icons.py` | 手机版按键、时速表和氮气条、标题画面、商品图片、图标 |
 | `Unity/Assets/Scripts/` | 比赛流程 `RaceGame`，画面 `TrackView` / `TrackShow` / `KartView`，物理接口 `KartPhysics`，电脑版页面 `Desktop*`，手机版页面 `Lobby` / `Menus` / `OnlinePages` |
 | `Unity/Assets/Scripts/Online/` | 联机：连接 `LobbyClient` / `RaceLink`，运动帧 `MotionCodec` / `RemoteFleet`，比赛 `MultiRace`，道具赛 `Item*`，页面 `Desktop*` / `Mobile*`；特殊玩法 `RoomGames` / `MultiRaceGames` / `*Show`，等级赛 `Tier*`；车手动作 `Rider*`，驾驶特效 `Kart*`；`Dev*` 只在开发版里 |
-| `Unity/Assets/Shaders/Resources/` | 着色器 |
+| `Unity/Assets/Base/` | 启动、验签、缓存、回退、资源读取和物理调用 |
+| `Unity/Assets/{Shaders,Icons,GameTouch,GameFont}/Art/` | 四端美术包的源文件 |
+| `Unity/Assets/Editor/HotArt.cs`、`HotBuild.cs` | 按目标平台打美术包、编译更新代码、准备基础包 |
 | `Unity/Assets/Editor/ProjectSetup.cs` | 工程设置和打包（菜单 `Kart`） |
 | `tests/` | 和网页版的对照测试，用法写在各文件开头 |
 

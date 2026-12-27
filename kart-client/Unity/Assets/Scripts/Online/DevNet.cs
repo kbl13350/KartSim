@@ -33,8 +33,7 @@ namespace KartClient
             return at >= 0 && at + 1 < arguments.Length ? arguments[at + 1] : null;
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             if (Value("-dev-net") is not { } how) return;
             Server.Place = $"dev{System.Diagnostics.Process.GetCurrentProcess().Id}";

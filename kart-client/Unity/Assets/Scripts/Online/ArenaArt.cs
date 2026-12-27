@@ -34,7 +34,7 @@ namespace KartClient
             get
             {
                 if (data != null) return data;
-                data = JsonConvert.DeserializeObject<ArenaData>(Resources.Load<TextAsset>("arena/arena").text);
+                data = JsonConvert.DeserializeObject<ArenaData>(KartBase.Art.Load<TextAsset>("arena/arena").text);
                 foreach (var cover in data.covers) cover.home = "arena";
                 return data;
             }

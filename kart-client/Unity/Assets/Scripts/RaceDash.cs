@@ -29,7 +29,7 @@ namespace KartClient
         static RawImage Draw(string picture, Transform parent, float x, float y, float width, float height)
         {
             var image = At(picture, parent, Bottom, new Vector2(x, y), new Vector2(width, height)).gameObject.AddComponent<RawImage>();
-            image.texture = Resources.Load<Texture2D>("dash_" + picture);
+            image.texture = KartBase.Art.Load<Texture2D>("dash_" + picture);
             image.raycastTarget = false;
             image.enabled = image.texture;
             return image;

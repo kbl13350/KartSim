@@ -1,10 +1,10 @@
 """The windows of the 等级赛 and of the 轮换模式 for the desktop interface: Unity/DesktopOnly/webui/garage/tier, called by tools/webui.py, and the pictures of the
-grades for the phone: Unity/Assets/GameTouch/Resources/tier. "python3 tools/webui_arena.py" makes only these two anew. Source: .work/tier-art,
+grades for the phone: Unity/Assets/GameTouch/Art/tier. "python3 tools/webui_arena.py" makes only these two anew. Source: .work/tier-art,
 which "python3 tools/webui_arena.py art" takes from the web client (tools/export/tier.js, needs the game's resources and Chrome)."""
 import json, pathlib, re, shutil, struct, sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
-ART, PHONE = HERE / ".work/tier-art", HERE / "Unity/Assets/GameTouch/Resources/tier"
+ART, PHONE = HERE / ".work/tier-art", HERE / "Unity/Assets/GameTouch/Art/tier"
 CLASSES = ["주니어", "시니어", "아마추어", "프로", "마스터", "레전드"]
 
 
@@ -22,7 +22,7 @@ def art():
 def goods():
     """The rewards of the seasons that are not in items.pak."""
     from webui_garage import GAME
-    data = (HERE / "Unity/Assets/StreamingAssets/Game/items.pak").read_bytes()
+    data = (HERE / "Game/items.pak").read_bytes()
     known = {struct.unpack_from("<2I", data, 4 + 16 * i) for i in range(struct.unpack_from("<I", data)[0])}
     rewards = json.loads((GAME.parent / "server-go/internal/data/season/tier.json").read_text("utf-8"))["rewards"]
     return sorted({(item["category"], item["itemId"]) for reward in rewards.values() for item in reward["items"]} - known)

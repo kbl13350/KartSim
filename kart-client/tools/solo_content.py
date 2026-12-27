@@ -45,7 +45,7 @@ def speeds(check=None):
     out = WORK / "speeds.json"
     pets = WORK / "speeds-pets.json"
     pets.write_text(json.dumps(export.document(export.CONTENT / "wear" / "petDriving.kpk")["petDriving"]))
-    print(run(["node", head("speeds.ts", "speeds.mjs", "generated/vehicle.js:c40"), out, RESOURCES / "webclone" / "KartSim-src" / "client", *([check, pets, HERE.parent / "Unity" / "Assets" / "StreamingAssets" / "Game" / "garage.json"] if check else [])]).strip())
+    print(run(["node", head("speeds.ts", "speeds.mjs", "generated/vehicle.js:c40"), out, RESOURCES / "webclone" / "KartSim-src" / "client", *([check, pets, HERE.parent / "Game" / "garage.json"] if check else [])]).strip())
     if not check: write("speeds", {"speeds": json.loads(out.read_text())})
 
 

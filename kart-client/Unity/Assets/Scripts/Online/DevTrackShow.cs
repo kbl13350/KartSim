@@ -1,10 +1,11 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
+using Cell = KartBase.Cell;
+using Native = KartBase.Native;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace KartClient
@@ -20,8 +21,13 @@ namespace KartClient
     /// </summary>
     static class DevTrackShow
     {
-        [DllImport("kartclient")] static extern int kc_route_ahead(IntPtr race, float metres, out Vector3 point, IntPtr direction, IntPtr up);
-        [DllImport("kartclient")] static extern int kc_test_place(IntPtr race, int kind, int index, float away, float speed);
+        static unsafe int kc_route_ahead(IntPtr race, float metres, out Vector3 point, IntPtr direction, IntPtr up)
+        {
+            point = default;
+            fixed (Vector3* pPoint = &point)
+                return unchecked((int)Native.Call("kc_route_ahead", race, metres, Cell.Out(pPoint, sizeof(Vector3)), direction, up));
+        }
+        static int kc_test_place(IntPtr race, int kind, int index, float away, float speed) => unchecked((int)Native.Call("kc_test_place", race, kind, index, away, speed));
 
         // Milliseconds after the beginning of each kind of thing.
         static readonly int[] warp = { 40, 150, 250, 450, 700, 1500, 2450, 2700, 2950, 3100, 3500, 3900, 4100, 4300, 4450 },
@@ -45,8 +51,7 @@ namespace KartClient
         static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
         static void Log(string text) => Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "Dev show: {0}", text);
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             if (Value("-dev-tour") is not { } what) return;
             folder = Value("-dev-out");

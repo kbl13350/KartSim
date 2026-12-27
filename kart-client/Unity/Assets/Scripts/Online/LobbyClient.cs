@@ -25,8 +25,7 @@ namespace KartClient
             ["bokbulbokSpeedIndi"] = ("rpSpeed", "individual", 7), ["bokbulbokItemNewItemIndi"] = ("rpItem", "individual", 7), ["flagTeam"] = ("flagTeam", "team", 7),
         };
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Register() => Parts.NewLobby = () => new Lobby();
+        internal static void Register() => Parts.NewLobby = () => new Lobby();
 
         [DefaultExecutionOrder(-1000)]
         sealed class Pump : MonoBehaviour
@@ -65,6 +64,7 @@ namespace KartClient
         public async Awaitable Open(string address, string token, string nickname, RoomEquipment equipment)
         {
             Close();
+            if (await KartBase.Updates.Newer()) throw new LobbyException("CLIENT_UPDATE_REQUIRED");
             origin = OriginOf(address);
             (this.token, this.nickname, worn) = (token, nickname, equipment);
             if (pump == null)

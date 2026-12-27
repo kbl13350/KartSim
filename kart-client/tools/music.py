@@ -7,7 +7,7 @@ Writes into kart-client/Content/music/:
     voice-<hash>.ogg      what the drivers in a room say with the expressions
     interface.kpk         clicks and the like
     songs.json            their titles, the songs of each theme, the theme of each track, the songs of the pages, the voices by character and motion
-tools/export.py puts them into the catalogue and the songs of the pages into the app; the others are fetched when they are to be played.
+The catalogue and interface sounds go in the update. The client fetches all other files on demand.
 """
 from __future__ import annotations
 
@@ -27,21 +27,16 @@ def radio():
     return json.loads((MUSIC / "radio.json").read_text("utf-8")) if (MUSIC / "radio.json").exists() else {}
 
 
-def into_app(folder):
-    """The songs of the pages and the sounds of the interface, which come with the app, and a list of all songs."""
+def into_update(folder):
+    """Interface effects and the list of songs. Clips remain in Content/music."""
     about = json.loads((MUSIC / "songs.json").read_text("utf-8"))
     about["songs"].update(radio())
-    inside = set(about["pages"].values())
     folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob("*.ogg"):
-        if old.stem not in inside:
-            old.unlink()
-    for file in ("interface.kpk", *(f"{song}.ogg" for song in inside)):
-        shutil.copyfile(MUSIC / file, folder / file)
+    shutil.copyfile(MUSIC / "interface.kpk", folder / "interface.kpk")
 
     def row(song):
         data = (MUSIC / f"{song}.ogg").read_bytes()
-        return {"id": song, "title": about["songs"][song]["title"], "bytes": len(data), "hash": hashlib.sha256(data).hexdigest()[:32], "bundled": song in inside}
+        return {"id": song, "title": about["songs"][song]["title"], "bytes": len(data), "hash": hashlib.sha256(data).hexdigest()[:32]}
     choices = {}
     for choice in about["choices"]:
         label = choice["label"]
@@ -61,7 +56,7 @@ def main():
         if kind == "song":
             (MUSIC / f"{song}.ogg").write_bytes(body)
         elif kind == "voice":  # many characters speak alike
-            name = hashlib.sha256(body).hexdigest()[:16]
+            name = hashlib.sha256(body).hexdigest()[:32]
             (MUSIC / f"voice-{name}.ogg").write_bytes(body)
             voices[song] = f"{len(body)} {name}"
         else:

@@ -6,13 +6,14 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Networking;
 
 namespace KartClient
 {
-#pragma warning disable 0649  // filled in by JsonUtility from catalog.json (tools/export.py)
-    [Serializable] public class PackEntry { public string id, hash; public int bytes; public bool bundled; }
+#pragma warning disable 0649  // filled in from catalog.json (tools/export.py)
+    [Serializable] public class PackEntry { public string id, hash; public int bytes; }
     [Serializable] public class TrackEntry : PackEntry
     {
         public string title, theme, category;
@@ -30,7 +31,7 @@ namespace KartClient
     [Serializable] public class OwnDye { public int id, dye; }
 #pragma warning restore 0649
 
-    /// <summary>What can be raced: the catalogue, and its packs out of the app, the cache or from the server.</summary>
+    /// <summary>What can be raced: the catalogue, and its packs in the cache or on the update server.</summary>
     public static partial class Content
     {
         [Serializable] class Catalog { public TrackEntry[] tracks, more, doubles; public ThemeEntry[] themes; public KartEntry[] karts; public RiderEntry[] riders; public PackEntry[] items, itemTracks, wear, driving, sounds, solo; public ColorEntry[] paints, dyes; public OwnDye[] ownDyes; }
@@ -87,7 +88,7 @@ namespace KartClient
             _ = Cache;
             byte[] file = await GamePack.Read("catalog.json");
             Reading?.Invoke("catalog.json", file.Length, file.Length);
-            var read = JsonUtility.FromJson<Catalog>(Encoding.UTF8.GetString(file));
+            var read = JsonConvert.DeserializeObject<Catalog>(Encoding.UTF8.GetString(file));
             if (read.tracks is not { Length: > 0 }) throw new InvalidDataException("catalog.json 里没有赛道，请先运行 kart-client/tools/export.py。");
             // Doubles are second names of tracks that the picker hides, as the web's: a room, a replay or a random pick can name one.
             tracks = read.tracks.Concat(read.doubles ?? Array.Empty<TrackEntry>()).ToDictionary(entry => entry.id);
@@ -95,6 +96,7 @@ namespace KartClient
             riders = read.riders.ToDictionary(entry => entry.id);
             wear = (read.wear ?? Array.Empty<PackEntry>()).ToDictionary(entry => entry.id);
             sounds = (read.sounds ?? Array.Empty<PackEntry>()).ToDictionary(entry => entry.id);
+            await ItemCatalog.Load();
             await OpenMusic();
             catalog = read;
         }
@@ -108,13 +110,19 @@ namespace KartClient
         static string cache;
         /// <summary>Asked for on the main thread first (Open); the unpacking runs beside it.</summary>
         static string Cache => cache ??= Path.Combine(Application.persistentDataPath, "packs");
-        static string Cached(PackEntry entry) => Path.Combine(Cache, entry.hash);
+        static string Cached(PackEntry entry)
+        {
+            string hash = entry?.hash;
+            if (hash == null || hash.Length is not (16 or 32) || !hash.All(Uri.IsHexDigit))
+                throw new InvalidDataException("资源目录中的文件校验码无效");
+            return Path.Combine(Cache, hash);
+        }
 
         /// <summary>It can be opened without the server.</summary>
-        public static bool Here(PackEntry entry) => entry.bundled || File.Exists(Cached(entry));
+        public static bool Here(PackEntry entry) => File.Exists(Cached(entry));
 
         /// <summary>
-        /// Opens a pack of `folder` (tracks, karts, riders, items, items/tracks, wear, driving, sounds, solo). One that is not here comes from the server's kart-client folder;
+        /// Opens a pack of `folder` (tracks, karts, riders, items, items/tracks, wear, driving, sounds, solo). One that is not here comes from the update by its hash;
         /// what arrives must be exactly the file the catalogue names. Whoever needs it no more (`stop`) still lets it come here, for the next time,
         /// but does not have it opened.
         /// </summary>
@@ -123,16 +131,13 @@ namespace KartClient
             string place = Cached(entry);
             for (bool again = false; ; again = true)
             {
-                await Bring(folder, entry, server, progress);
+                await Bring(folder, entry, progress);
                 stop.ThrowIfCancellationRequested();
-                byte[] packed = entry.bundled ? await GamePack.Read($"{folder}/{entry.id}.kpk") : null;
-                long size = packed?.Length ?? entry.bytes;
-                Reading?.Invoke($"{entry.id}.kpk", size, size);
+                Reading?.Invoke($"{entry.id}.kpk", entry.bytes, entry.bytes);
                 await Awaitable.BackgroundThreadAsync();
                 try
                 {
-                    if (packed != null) return new PackData(packed);
-                    packed = File.ReadAllBytes(place);
+                    byte[] packed = File.ReadAllBytes(place);
                     // Files are damaged where they lie, too, and the physics would open many a damaged road without a word.
                     using (var hash = SHA256.Create())
                         if (Names(entry, hash.ComputeHash(packed)))
@@ -151,20 +156,32 @@ namespace KartClient
         static bool Names(PackEntry entry, byte[] hash) => BitConverter.ToString(hash).Replace("-", "").StartsWith(entry.hash, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Fetches it when it is not here yet.</summary>
-        static async Awaitable Bring(string folder, PackEntry entry, string server, Action<float> progress = null)
+        static async Awaitable Bring(string folder, PackEntry entry, Action<float> progress = null)
         {
             string place = Cached(entry);
             if (Here(entry)) return;
             while (!coming.Add(entry.hash)) await Awaitable.NextFrameAsync();  // two racers may wear the same
-            try { if (!File.Exists(place)) await Download(AddressOf(folder, entry, server), entry, place, server, progress); }
+            try { if (!File.Exists(place)) await Download(AddressOf(folder, entry), entry, place, progress); }
             finally { coming.Remove(entry.hash); }
         }
 
-        static string AddressOf(string folder, PackEntry entry, string server) => $"{server}/kart-client/{folder}/{Uri.EscapeDataString(entry.id)}{(entry is SongEntry ? ".ogg" : ".kpk")}";
-
-        static async Awaitable Download(string address, PackEntry entry, string place, string server, Action<float> progress)
+        static string AddressOf(string folder, PackEntry entry)
         {
-            if (string.IsNullOrEmpty(server)) throw new IOException("这个资源需要连接服务器下载");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Exercise the same download, verification and cache eviction paths without a running server.
+            if (!string.IsNullOrEmpty(KartBase.Files.DevFolder))
+            {
+                string file = entry.id + (entry is SongEntry ? ".ogg" : ".kpk");
+                string content = Environment.GetEnvironmentVariable("KARTSIM_CONTENT");
+                if (string.IsNullOrEmpty(content)) content = Path.Combine(KartBase.Files.DevFolder, "Content");
+                return new Uri(Path.GetFullPath(Path.Combine(content, folder, file))).AbsoluteUri;
+            }
+#endif
+            return KartBase.Files.AddressOf(entry.hash);
+        }
+
+        static async Awaitable Download(string address, PackEntry entry, string place, Action<float> progress)
+        {
             Directory.CreateDirectory(Cache);
 #if UNITY_IOS && !UNITY_EDITOR
             UnityEngine.iOS.Device.SetNoBackupFlag(Cache);
@@ -197,7 +214,7 @@ namespace KartClient
             {
                 using (var hash = SHA256.Create())
                 using (var file = File.OpenRead(part))
-                    if (!Names(entry, hash.ComputeHash(file)))
+                    if (file.Length != entry.bytes || !Names(entry, hash.ComputeHash(file)))
                     {
                         file.Close();
                         File.Delete(part);
@@ -256,7 +273,7 @@ namespace KartClient
             if (bytes.Length < 8 || Encoding.ASCII.GetString(bytes, 0, 4) != "KPK1") throw new InvalidDataException("not a resource pack");
             int length = BitConverter.ToInt32(bytes, 4);
             blob = 8 + length;
-            Document = JsonUtility.FromJson<PackDocument>(Encoding.UTF8.GetString(bytes, 8, length));
+            Document = JsonConvert.DeserializeObject<PackDocument>(Encoding.UTF8.GetString(bytes, 8, length));
         }
 
         public ReadOnlySpan<byte> Bytes(PackBlob part) => new(bytes, blob + part.at, part.bytes);

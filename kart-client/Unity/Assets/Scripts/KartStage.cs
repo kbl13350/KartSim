@@ -16,8 +16,7 @@ namespace KartClient
 
         /// <summary>The fog that a race has left does not lie over what pages show: the scenes of the web client's pages have none. Only the
         /// cameras of races see the first layer.</summary>
-        [RuntimeInitializeOnLoadMethod]
-        static void ClearPages()
+        internal static void ClearPages()
         {
             RenderPipelineManager.beginCameraRendering += (_, camera) => { raceFog = Shader.GetGlobalVector(fog); if ((camera.cullingMask & 1) == 0) Shader.SetGlobalVector(fog, Vector4.zero); };
             RenderPipelineManager.endCameraRendering += (_, _) => Shader.SetGlobalVector(fog, raceFog);

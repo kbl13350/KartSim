@@ -1,5 +1,5 @@
 """寻宝, 精品道具场 and BINGO2: their stages and windows in the desktop interface, Unity/DesktopOnly/webui/lottery, called by tools/webui.py; and what both
-interfaces show of them, bundled with the app: Resources/lottery (the moving scene behind the 精品道具场, the phone's pictures, the original's sentences).
+interfaces show of them, included in the update: Art/lottery (the moving scene behind the 精品道具场, the phone's pictures, the original's sentences).
 Source: .work/lottery-art (tools/lottery.py, also with `films` and `ground ms=30000`). Alone: python3 tools/webui_lottery.py"""
 import gzip, json, shutil
 from pathlib import Path
@@ -8,7 +8,7 @@ from PIL import Image, ImageFilter
 from webui_garage import frame
 
 HERE = Path(__file__).resolve().parent.parent
-WORK, DESKTOP, GAME = HERE / ".work", HERE / "Unity" / "DesktopOnly" / "webui", HERE / "Unity" / "Assets" / "GameTouch" / "Resources" / "lottery"
+WORK, DESKTOP, GAME = HERE / ".work", HERE / "Unity" / "DesktopOnly" / "webui", HERE / "Unity" / "Assets" / "GameTouch" / "Art" / "lottery"
 # What the web client greys out (grayscale .6, brightness .8) while an activity is closed.
 DIMMED = ["newgacha_Use1_01@zz", "newgacha_Use10_01@zz", "newgacha_Use10con_01@zz", "multiUse_01", "num", "count@zz", "use@zz"]
 # The two arrows of the 精品道具场, brighter under the mouse (brightness 1.25).
@@ -123,6 +123,6 @@ def common(art, game, found, glows):
     words = {}
     for tree in found["trees"].values(): words |= {key: tree["strings"][key] for key in WORDS if key in tree.get("strings", {})}
     (game / "lottery.json").write_text(json.dumps({"ground": ground, "words": words}, ensure_ascii=False, separators=(",", ":")))
-    print(f"lottery: {len(list(art.glob('w-*.png')))} pictures, the scene's round {ground['durationMs']} ms of {len(ground['pieces'])} pieces, {sum(file.stat().st_size for file in game.rglob('*') if file.is_file()) / 1e6:.1f} MB bundled")
+    print(f"lottery: {len(list(art.glob('w-*.png')))} pictures, the scene's round {ground['durationMs']} ms of {len(ground['pieces'])} pieces, {sum(file.stat().st_size for file in game.rglob('*') if file.is_file()) / 1e6:.1f} MB in the art bundle")
 
 if __name__ == "__main__": make(WORK / "lottery-art", DESKTOP)

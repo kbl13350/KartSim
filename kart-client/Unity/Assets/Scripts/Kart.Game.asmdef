@@ -1,0 +1,12 @@
+{
+    "name": "Kart.Game",
+    "references": [
+        "Kart.Base",
+        "Unity.InputSystem",
+        "UnityEngine.UI",
+        "Unity.Collections",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "allowUnsafeCode": true
+}

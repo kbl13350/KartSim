@@ -200,8 +200,8 @@ const references = [...["System.Runtime", "System.Private.CoreLib", "System.Coll
   .map(name => join(runtime[2], runtime[1], `${name}.dll`)), join(engine, "UnityEngine.CoreModule.dll"), join(engine, "UnityEngine.MathematicsModule.dll"), join(unity, "Resources/Scripting/Managed/Newtonsoft.Json.dll")];
 const out = join(work, "check.dll");
 try {
-  ask(join(sdk, "sdk", version, "Roslyn/bincore/csc.dll"), "-nologo", "-nostdlib", "-langversion:preview", "-optimize", "-nowarn:CS0649,CS0169,CS0067", `-out:${out}`, ...references.map(path => `-r:${path}`),
-    join(here, "RemoteFleetCheck.cs"), ...["Online/RemoteFleetMotion.cs", "Online/RemoteFleet.cs", "Online/MultiRaceRules.cs", "Online/RacePhysics.cs", "Online/RacePhysicsModes.cs", "Online/Contract.cs", "KartPhysics.cs", "TrackState.cs"].map(name => join(scripts, name)));
+  ask(join(sdk, "sdk", version, "Roslyn/bincore/csc.dll"), "-nologo", "-unsafe+", "-nostdlib", "-langversion:preview", "-optimize", "-nowarn:CS0649,CS0169,CS0067", `-out:${out}`, ...references.map(path => `-r:${path}`),
+    join(here, "RemoteFleetCheck.cs"), ...["../Base/Native.cs", "Online/RemoteFleetMotion.cs", "Online/RemoteFleet.cs", "Online/MultiRaceRules.cs", "Online/RacePhysics.cs", "Online/RacePhysicsModes.cs", "Online/Contract.cs", "KartPhysics.cs", "TrackState.cs"].map(name => join(scripts, name)));
 } catch (error) { console.error(error.stdout); process.exit(1); }
 writeFileSync(join(work, "check.runtimeconfig.json"), JSON.stringify({ runtimeOptions: { tfm: "net8.0", framework: { name: "Microsoft.NETCore.App", version: runtime[1] } } }));
 for (const path of references.slice(-3)) writeFileSync(join(work, path.split("/").pop()), readFileSync(path));

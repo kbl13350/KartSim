@@ -1,4 +1,6 @@
 using System;
+using Cell = KartBase.Cell;
+using Native = KartBase.Native;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
@@ -28,16 +30,33 @@ namespace KartClient
     public sealed partial class RacePhysics
     {
         const int OwnKart = -1;
-        [DllImport(Library)] static extern void kc_race_starts(IntPtr race, double[] frames, int count);
-        [DllImport(Library)] static extern int kc_giant_receive(IntPtr race, int slot, int main, int extra, int status, double nowMs);
-        [DllImport(Library)] static extern void kc_giant_flatten(IntPtr race, int slot, int mode);
-        [DllImport(Library)] static extern void kc_giant_behind(IntPtr race, int behind);
-        [DllImport(Library)] static extern void kc_giant_over(IntPtr race);
-        [DllImport(Library)] static extern int kc_giant_state(IntPtr race, int slot, out GiantState state);
-        [DllImport(Library)] static extern int kc_giant_packets(IntPtr race, [Out] int[] packets, int capacity);
-        [DllImport(Library)] static extern int kc_giant_visuals(IntPtr race, int slot, [Out] GiantVisual[] visuals, int capacity);
-        [DllImport(Library)] static extern void kc_race_life(IntPtr race, int alive, int ended, double fallY, int respawnSlot);
-        [DllImport(Library)] static extern int kc_race_fallen(IntPtr race);
+        static unsafe void kc_race_starts(IntPtr race, double[] frames, int count)
+        {
+            fixed (double* pFrames = frames)
+                Native.Call("kc_race_starts", race, Cell.In(pFrames, checked(frames.Length * sizeof(double))), count);
+        }
+        static int kc_giant_receive(IntPtr race, int slot, int main, int extra, int status, double nowMs) => unchecked((int)Native.Call("kc_giant_receive", race, slot, main, extra, status, nowMs));
+        static void kc_giant_flatten(IntPtr race, int slot, int mode) => Native.Call("kc_giant_flatten", race, slot, mode);
+        static void kc_giant_behind(IntPtr race, int behind) => Native.Call("kc_giant_behind", race, behind);
+        static void kc_giant_over(IntPtr race) => Native.Call("kc_giant_over", race);
+        static unsafe int kc_giant_state(IntPtr race, int slot, out GiantState state)
+        {
+            state = default;
+            fixed (GiantState* pState = &state)
+                return unchecked((int)Native.Call("kc_giant_state", race, slot, Cell.Out(pState, sizeof(GiantState))));
+        }
+        static unsafe int kc_giant_packets(IntPtr race, int[] packets, int capacity)
+        {
+            fixed (int* pPackets = packets)
+                return unchecked((int)Native.Call("kc_giant_packets", race, Cell.Out(pPackets, checked(packets.Length * sizeof(int))), capacity));
+        }
+        static unsafe int kc_giant_visuals(IntPtr race, int slot, GiantVisual[] visuals, int capacity)
+        {
+            fixed (GiantVisual* pVisuals = visuals)
+                return unchecked((int)Native.Call("kc_giant_visuals", race, slot, Cell.Out(pVisuals, checked(visuals.Length * sizeof(GiantVisual))), capacity));
+        }
+        static void kc_race_life(IntPtr race, int alive, int ended, double fallY, int respawnSlot) => Native.Call("kc_race_life", race, alive, ended, fallY, respawnSlot);
+        static int kc_race_fallen(IntPtr race) => unchecked((int)Native.Call("kc_race_fallen", race));
 
         readonly int[] packetBuffer = new int[48];
         readonly GiantVisual[] visualBuffer = new GiantVisual[16];

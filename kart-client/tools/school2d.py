@@ -1,5 +1,5 @@
 """Takes what races of 驾照 and 故事 show in 2D (tools/export/school2d.js) into .work/school2d and writes it for the client:
-Unity/Assets/GameTouch/Resources/school (like the other pictures of the game not in git):  python3 tools/school2d.py
+Unity/Assets/GameTouch/Art/school (like the other pictures of the game not in git):  python3 tools/school2d.py
 Set KART_RESOURCE_ROOT and KART_GAME_CLIENT as for the other exporters. "school2d.py pack" writes it again from what was taken."""
 import gzip
 import hashlib
@@ -15,8 +15,8 @@ import web_export
 from physics_scene import GAME, HERE, WORK
 
 OUT = WORK / "school2d"
-PACK = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Resources" / "school"
-FONT = HERE.parent / "Unity" / "Assets" / "GameFont" / "Resources" / "GameFont.otf"
+PACK = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Art" / "school"
+FONT = HERE.parent / "Unity" / "Assets" / "GameFont" / "Art" / "GameFont.otf"
 SCHOOL = GAME.parent / "server-go" / "internal" / "data" / "license" / "license.json"
 # The hints that show a key: which of their pictures has it twice, one plate above the other, and what a phone's button is called.
 BUTTONS = {"아이템_미사일": (2, "道具"), "아이템_물폭탄": (2, "道具"), "아이템": (1, "加速"), "아이템_실드": (2, "道具"), "아이템_날개": (2, "道具"), "아이템_우주선날림": (2, "道具"), "우드립": (1, "DRIFT"), "좌드립": (1, "DRIFT")}

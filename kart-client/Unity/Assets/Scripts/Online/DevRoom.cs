@@ -18,8 +18,7 @@ namespace KartClient
     /// </summary>
     static class DevRoom
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             var arguments = Environment.GetCommandLineArgs();
             int given = Array.IndexOf(arguments, "-dev-steps");

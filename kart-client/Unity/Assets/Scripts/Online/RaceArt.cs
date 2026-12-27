@@ -76,14 +76,12 @@ namespace KartClient
                 for (int i = 0; i < pieces.Length; i++) { corners[i] = at; at += pieces[i].count * 4; }
                 for (int i = 0; i < pieces.Length; i++) if (pieces[i].moves) { places[i] = at; at += pieces[i].count * 8; }
                 frameBytes = at;
-                var packed = Resources.Load<TextAsset>($"{home}/cover/{file}").bytes;
+                var packed = KartBase.Art.Load<TextAsset>($"{home}/cover/{file}").bytes;
                 var pictures = new Texture2D[this.pictures];
                 for (int i = 0; i < pictures.Length; i++)
                 {
-                    var request = Resources.LoadAsync<Texture2D>($"{home}/cover/{name}-{i}");
-                    await request;
-                    pictures[i] = (Texture2D)request.asset;
-                    if (home == "school" && !WebUi.Wanted && Resources.Load<Texture2D>($"{home}/cover/{name}-{i}-touch") is { } touch && touch) pictures[i] = touch;  // it names the button, not the key
+                    pictures[i] = await KartBase.Art.LoadAsync<Texture2D>($"{home}/cover/{name}-{i}");
+                    if (home == "school" && !WebUi.Wanted && KartBase.Art.Load<Texture2D>($"{home}/cover/{name}-{i}-touch") is { } touch && touch) pictures[i] = touch;  // it names the button, not the key
                     pictures[i].wrapMode = TextureWrapMode.Repeat;
                 }
                 var read = await Task.Run(() =>
@@ -105,22 +103,22 @@ namespace KartClient
         }
     }
 
-    /// <summary>The pictures of races against others, from Resources/race (tools/race2d.py). Computers and phones both use them.</summary>
+    /// <summary>The pictures of races against others, from the race art bundle (tools/race2d.py). Computers and phones both use them.</summary>
     static class RaceArt
     {
         static ArtData data;
         static readonly Dictionary<string, Texture2D> pictures = new();
         static readonly Dictionary<string, Cover> covers = new();
 
-        public static bool There => Resources.Load<TextAsset>("race/race");
-        public static ArtData Data => data ??= JsonConvert.DeserializeObject<ArtData>(Resources.Load<TextAsset>("race/race").text);
+        public static bool There => KartBase.Art.Load<TextAsset>("race/race");
+        public static ArtData Data => data ??= JsonConvert.DeserializeObject<ArtData>(KartBase.Art.Load<TextAsset>("race/race").text);
         /// <summary>A picture, or null when the game has none of that name.</summary>
         public static Texture2D Picture(string name)
         {
             if (pictures.TryGetValue(name, out var known)) return known;
-            var found = Resources.Load<Texture2D>("race/" + name);
-            if (!found) found = Resources.Load<Texture2D>("arena/" + name);
-            return pictures[name] = found ? found : Resources.Load<Texture2D>("school/" + name);
+            var found = KartBase.Art.Load<Texture2D>("race/" + name);
+            if (!found) found = KartBase.Art.Load<Texture2D>("arena/" + name);
+            return pictures[name] = found ? found : KartBase.Art.Load<Texture2D>("school/" + name);
         }
 
         public static Cover Cover(string name)

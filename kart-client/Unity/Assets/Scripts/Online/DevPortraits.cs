@@ -19,8 +19,7 @@ namespace KartClient
 #pragma warning restore 0649
         const float Step = 0.016f;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             var arguments = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(arguments, "-dev-portraits");

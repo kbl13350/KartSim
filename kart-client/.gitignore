@@ -24,5 +24,17 @@
 # All tracks, karts and riders (tools/content.py)
 /Content/
 
+# The other files of the game that an update brings (tools/export.py), the art bundles and HybridCLR's own files
+/Game/
+/Unity/HybridCLRData/
+/Unity/Assets/HybridCLRGenerate/
+/Unity/Assets/HybridCLRGenerate.meta
+
 # The web interface for the desktop version (tools/webui.py)
 /Unity/DesktopOnly/
+
+# Pinned embedded UPM dependency, installed by tools/hybrid.py
+/Unity/Packages/com.code-philosophy.hybridclr/
+/Unity/Assets/HybridCLR/
+/Unity/Assets/HybridCLR.meta
+/Unity/ProjectSettings/HybridCLRSettings.asset

@@ -9,7 +9,7 @@ using UnityEngine.Networking;
 
 namespace KartClient
 {
-#pragma warning disable 0649  // filled in by JsonUtility
+#pragma warning disable 0649  // filled in from server JSON
     [Serializable] public class AccountInfo { public string username, nickname; public bool admin; public long createdAt; }
     [Serializable] public class Progress { public int level, maxLevel; public long exp, levelExp, nextLevelExp; public string glove, gloveName; }
     [Serializable] public class Wallet { public long coupon, lucci, koin; }
@@ -104,7 +104,7 @@ namespace KartClient
     public sealed partial class Server
     {
         /// <summary>The one server this client plays on. Passwords travel to it, so it has to be https, but for one at home.</summary>
-        public const string Home = "https://kartweb.app";
+        public const string Home = KartBase.Home.Address;
         /// <summary>Where the login is kept; the development test keeps its own elsewhere.</summary>
         internal static string Place = "server";
         static string AddressKey => Place + ".address";
@@ -156,7 +156,7 @@ namespace KartClient
             using var request = new UnityWebRequest(Address + path, method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15, redirectLimit = 0 };
             if (body != null)
             {
-                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body as string ?? JsonUtility.ToJson(body)));
+                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body as string ?? JsonConvert.SerializeObject(body)));
                 request.SetRequestHeader("Content-Type", "application/json");
             }
             if (token != "") request.SetRequestHeader("Authorization", "Bearer " + token);
@@ -174,10 +174,13 @@ namespace KartClient
             throw refused;
         }
 
+        // For example the service sends expiresAt: null for a permanent item. The game uses zero.
+        static readonly JsonSerializerSettings responses = new() { NullValueHandling = NullValueHandling.Ignore };
+
         static T Read<T>(string text, bool required = true) where T : class
         {
-            try { if (JsonUtility.FromJson<T>(text) is { } value) return value; }
-            catch (ArgumentException) { }
+            try { if (JsonConvert.DeserializeObject<T>(text, responses) is { } value) return value; }
+            catch (Exception error) when (error is ArgumentException or JsonException) { }
             return required ? throw new ServerException("INVALID_RESPONSE", true) : null;
         }
 
@@ -241,7 +244,7 @@ namespace KartClient
         {
             var items = Read<Inventory>(await Ask("/api/inventory")).items;
             string text = await Ask("/api/account/profile");
-            Owned = items.ToList();
+            Owned = items?.ToList() ?? new();
             ReadProfile(text);
         }
 

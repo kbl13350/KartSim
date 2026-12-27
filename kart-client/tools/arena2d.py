@@ -1,5 +1,5 @@
 """Takes what the rooms' other games show in 2D out of the game (tools/export/arena2d.js) into .work/arena2d and writes it for the
-client: Unity/Assets/GameTouch/Resources/arena (like the other pictures of the game not in git):  python3 tools/arena2d.py
+client: Unity/Assets/GameTouch/Art/arena (like the other pictures of the game not in git):  python3 tools/arena2d.py
 Set KART_RESOURCE_ROOT as for the other exporters. "arena2d.py pack" writes it again from what was taken."""
 import gzip
 import json
@@ -13,7 +13,7 @@ import web_export
 from physics_scene import HERE, WORK
 
 OUT = WORK / "arena2d"
-PACK = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Resources" / "arena"
+PACK = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Art" / "arena"
 
 def pack():
     found = json.loads((OUT / "arena2d.json").read_text())

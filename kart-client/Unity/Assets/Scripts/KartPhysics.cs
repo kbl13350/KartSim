@@ -1,8 +1,9 @@
 using System;
+using Cell = KartBase.Cell;
+using Native = KartBase.Native;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 using UnityEngine;
 
 namespace KartClient
@@ -58,35 +59,72 @@ namespace KartClient
     /// <summary>One solo race driven by the C++ physics. It only moves in whole ticks.</summary>
     public sealed class KartPhysics : IDisposable
     {
-#if UNITY_IOS && !UNITY_EDITOR
-        internal const string Library = "__Internal";
-#else
-        internal const string Library = "kartclient";
-#endif
-        [DllImport(Library)] static extern int kc_state_size();
-        [DllImport(Library)] static extern IntPtr kc_create(byte[] path);
-        [DllImport(Library)] static extern void kc_destroy(IntPtr race);
-        [DllImport(Library)] internal static extern IntPtr kc_last_error();
-        [DllImport(Library)] static extern IntPtr kc_fault(IntPtr race);
-        [DllImport(Library)] static extern void kc_reset(IntPtr race);
-        [DllImport(Library)] static extern void kc_start(IntPtr race, int[] held, int count);
-        [DllImport(Library)] static extern void kc_step(IntPtr race, uint keys);
-        [DllImport(Library)] static extern void kc_rescue(IntPtr race);
-        [DllImport(Library)] static extern void kc_get_state(IntPtr race, out KartState state);
-        [DllImport(Library)] static extern void kc_set_auto_dual_boost(IntPtr race, int on);
-        [DllImport(Library)] static extern float kc_tick_ms(IntPtr race);
-        [DllImport(Library)] static extern int kc_lap_times(IntPtr race, int[] times, int capacity);
-        [DllImport(Library)] static extern int kc_best_lap(IntPtr race);
-        [DllImport(Library)] static extern float kc_solo_team_gauge(IntPtr race);
-        [DllImport(Library)] static extern void kc_set_start_slot(IntPtr race, int slot);
-        [DllImport(Library)] static extern void kc_follow_begin(IntPtr race, int which, in Vector3 point);
-        [DllImport(Library)] static extern float kc_follow(IntPtr race, int which, in Vector3 point);
-        [DllImport(Library)] static extern int kc_follow_lap(IntPtr race, int which);
-        [DllImport(Library)] static extern int kc_ray(IntPtr race, in Vector3 origin, in Vector3 movement, int includeWalls, out Vector3 point, out Vector3 normal);
-        [DllImport(Library)] static extern int kc_struct_size(int index);
-        [DllImport(Library)] static extern void kc_set_scene_phase(IntPtr race, int ms);
-        [DllImport(Library)] static extern void kc_track_state(IntPtr race, out TrackState state);
-        [DllImport(Library)] static extern void kc_set_camera(IntPtr race, float[] axes);
+        static int kc_state_size() => unchecked((int)Native.Call("kc_state_size"));
+        static unsafe IntPtr kc_create_from(byte[] scene, int size)
+        {
+            fixed (byte* pScene = scene)
+                return new IntPtr(unchecked((long)Native.Call("kc_create_from", Cell.In(pScene, checked(scene.Length * sizeof(byte))), size)));
+        }
+        static void kc_destroy(IntPtr race) => Native.Call("kc_destroy", race);
+        internal static string kc_last_error() => Native.Text("kc_last_error");
+        static string kc_fault(IntPtr race) => Native.Text("kc_fault", race, count: 1);
+        static void kc_reset(IntPtr race) => Native.Call("kc_reset", race);
+        static unsafe void kc_start(IntPtr race, int[] held, int count)
+        {
+            fixed (int* pHeld = held)
+                Native.Call("kc_start", race, Cell.In(pHeld, checked(held.Length * sizeof(int))), count);
+        }
+        static void kc_step(IntPtr race, uint keys) => Native.Call("kc_step", race, keys);
+        static void kc_rescue(IntPtr race) => Native.Call("kc_rescue", race);
+        static unsafe void kc_get_state(IntPtr race, out KartState state)
+        {
+            state = default;
+            fixed (KartState* pState = &state)
+                Native.Call("kc_get_state", race, Cell.Out(pState, sizeof(KartState)));
+        }
+        static void kc_set_auto_dual_boost(IntPtr race, int on) => Native.Call("kc_set_auto_dual_boost", race, on);
+        static float kc_tick_ms(IntPtr race) => BitConverter.Int32BitsToSingle(unchecked((int)Native.Call("kc_tick_ms", race)));
+        static unsafe int kc_lap_times(IntPtr race, int[] times, int capacity)
+        {
+            fixed (int* pTimes = times)
+                return unchecked((int)Native.Call("kc_lap_times", race, Cell.Out(pTimes, checked(times.Length * sizeof(int))), capacity));
+        }
+        static int kc_best_lap(IntPtr race) => unchecked((int)Native.Call("kc_best_lap", race));
+        static float kc_solo_team_gauge(IntPtr race) => BitConverter.Int32BitsToSingle(unchecked((int)Native.Call("kc_solo_team_gauge", race)));
+        static void kc_set_start_slot(IntPtr race, int slot) => Native.Call("kc_set_start_slot", race, slot);
+        static unsafe void kc_follow_begin(IntPtr race, int which, in Vector3 point)
+        {
+            fixed (Vector3* pPoint = &point)
+                Native.Call("kc_follow_begin", race, which, Cell.In(pPoint, sizeof(Vector3)));
+        }
+        static unsafe float kc_follow(IntPtr race, int which, in Vector3 point)
+        {
+            fixed (Vector3* pPoint = &point)
+                return BitConverter.Int32BitsToSingle(unchecked((int)Native.Call("kc_follow", race, which, Cell.In(pPoint, sizeof(Vector3)))));
+        }
+        static int kc_follow_lap(IntPtr race, int which) => unchecked((int)Native.Call("kc_follow_lap", race, which));
+        static unsafe int kc_ray(IntPtr race, in Vector3 origin, in Vector3 movement, int includeWalls, out Vector3 point, out Vector3 normal)
+        {
+            point = default; normal = default;
+            fixed (Vector3* pOrigin = &origin)
+            fixed (Vector3* pMovement = &movement)
+            fixed (Vector3* pPoint = &point)
+            fixed (Vector3* pNormal = &normal)
+                return unchecked((int)Native.Call("kc_ray", race, Cell.In(pOrigin, sizeof(Vector3)), Cell.In(pMovement, sizeof(Vector3)), includeWalls, Cell.Out(pPoint, sizeof(Vector3)), Cell.Out(pNormal, sizeof(Vector3))));
+        }
+        static int kc_struct_size(int index) => unchecked((int)Native.Call("kc_struct_size", index));
+        static void kc_set_scene_phase(IntPtr race, int ms) => Native.Call("kc_set_scene_phase", race, ms);
+        static unsafe void kc_track_state(IntPtr race, out TrackState state)
+        {
+            state = default;
+            fixed (TrackState* pState = &state)
+                Native.Call("kc_track_state", race, Cell.Out(pState, sizeof(TrackState)));
+        }
+        static unsafe void kc_set_camera(IntPtr race, float[] axes)
+        {
+            fixed (float* pAxes = axes)
+                Native.Call("kc_set_camera", race, Cell.In(pAxes, checked(axes.Length * sizeof(float))));
+        }
 
         readonly float[] axes = new float[9];
         IntPtr race;
@@ -98,9 +136,10 @@ namespace KartClient
         {
             if (kc_state_size() != Marshal.SizeOf<KartState>() || kc_struct_size(10) != Marshal.SizeOf<TrackState>())
                 throw new InvalidOperationException("The kartclient library does not match KartPhysics.cs; run native/build.sh again.");
-            race = kc_create(Encoding.UTF8.GetBytes(scenePath + "\0"));
+            var scene = File.ReadAllBytes(scenePath);
+            race = kc_create_from(scene, scene.Length);
             File.Delete(scenePath);
-            if (race == IntPtr.Zero) throw new InvalidOperationException(Marshal.PtrToStringUTF8(kc_last_error()));
+            if (race == IntPtr.Zero) throw new InvalidOperationException(kc_last_error());
             kc_set_scene_phase(race, (int)TrackView.SceneAtGo);
             TickSeconds = kc_tick_ms(race) / 1000f;
         }
@@ -126,7 +165,7 @@ namespace KartClient
         /// Why the race stands for good, null while it runs: the web's route gives up on a few ways (on tomb_F01 over the corner before the start gate),
         /// and its game stops there. Asked for after every tick, before the states, which are those of half a tick then. Reset and Start begin anew.
         /// </summary>
-        public string Fault => Marshal.PtrToStringUTF8(kc_fault(race));
+        public string Fault => kc_fault(race);
 
         /// <summary>What the track has done to the kart.</summary>
         public TrackState Track { get { kc_track_state(race, out var state); return state; } }
@@ -180,6 +219,11 @@ namespace KartClient
             GC.SuppressFinalize(this);
         }
 
-        ~KartPhysics() => Dispose();
+        ~KartPhysics()
+        {
+            // A trapped module can no longer release a handle. Never propagate a fault on the finalizer thread.
+            try { Dispose(); }
+            catch (KartBase.PhysicsException) { }
+        }
     }
 }

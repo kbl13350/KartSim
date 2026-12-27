@@ -40,8 +40,7 @@ namespace KartClient
             }
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             if (Value("-dev-race") is not { } how) return;
             DriveInput.ForceTouch = Array.IndexOf(Environment.GetCommandLineArgs(), "-dev-touch") >= 0;

@@ -76,7 +76,7 @@ def orders(name):
         rows = [{"id": f"room-{at}", "race": False, "room": True, "worn": {SLOTS[kind]: some.choice(packs(kind)) for kind in SLOTS if kind != "balloon"}, "times": [496, 1296], "views": wide(40)} for at in range(20)]
         rows += [{"id": f"room-aura-{item}", "race": False, "room": True, "worn": {26: item}, "times": [496, 1296], "views": wide(40)} for item in packs("aura")]
     elif name in ("home", "page"):
-        some, karts = random.Random(4), random.Random(5).sample(json.loads((HERE / "Unity/Assets/StreamingAssets/Game/catalog.json").read_text("utf-8"))["karts"], 20)
+        some, karts = random.Random(4), random.Random(5).sample(json.loads((HERE / "Game/catalog.json").read_text("utf-8"))["karts"], 20)
         rows = [{"id": f"{name}-{at}", "kart": int(kart["id"]), "dye": some.randint(1, 90), "paint": some.randint(1, 90), "race": False, "body": True, name: True,
                  "worn": {SLOTS[kind]: some.choice(packs(kind)) for kind in SLOTS}, "times": [496, 1296], "views": wide(44)} for at, kart in enumerate(karts)]
         if name == "home":
@@ -85,7 +85,7 @@ def orders(name):
             rows += [{**row, "id": f"page-own-{kart}", "kart": kart} for row, kart in zip(rows, OWN)]
             rows = [{**row, "page": [[25, 39, 59], [84, 105, 147], [230, 236, 244]][at % 3], "alone": at < 20 and at % 4 == 3} for at, row in enumerate(rows)]
     elif name in ("mixed", "ghost"):
-        some, catalog = random.Random(3), json.loads((HERE / "Unity/Assets/StreamingAssets/Game/catalog.json").read_text("utf-8"))
+        some, catalog = random.Random(3), json.loads((HERE / "Game/catalog.json").read_text("utf-8"))
         riders = {entry["id"] for entry in catalog["riders"]}
         both = sorted({int(entry.split("-")[0]) for entry in riders if entry.endswith("-0") and entry.split("-")[0].isdigit() and entry[:-1] + "1" in riders})
         karts = [some.choice(catalog["karts"]) for _ in range(24)] + [some.choice([kart for kart in catalog["karts"] if kart["pose"] == 1]) for _ in range(3)]
@@ -138,7 +138,7 @@ def native(name, ids):
     folder = LOOK / "native"
     folder.mkdir(parents=True, exist_ok=True)
     app = HERE / "Builds/macOS/KartClient.app/Contents"
-    built = max((app / "Resources/Data" / file).stat().st_mtime for file in ("Managed/Assembly-CSharp.dll", "resources.assets"))  # the code, the shaders
+    built = max((app / "Resources/Data/Managed/Kart.Game.dll").stat().st_mtime, (HERE / "Builds/art/macos").stat().st_mtime)
 
     def drawn(row):  # by this build
         picture = folder / f"{row['id']}.png"
@@ -152,7 +152,7 @@ def native(name, ids):
     listed.write_text(json.dumps(left))
     program = next((app / "MacOS").iterdir())
     log = LOOK / f"native-{name}.log"
-    subprocess.run(["perl", "-e", "alarm shift; exec @ARGV", "900", str(program), "-screen-width", "640", "-screen-height", "360", "-screen-fullscreen", "0", "-logFile", str(log), "-dev-wear", str(listed),
+    subprocess.run(["perl", "-e", "alarm shift; exec @ARGV", "900", str(program), "-screen-width", "640", "-screen-height", "360", "-screen-fullscreen", "0", "-logFile", str(log), "-dev-files", str(HERE), "-dev-wear", str(listed),
                     "-dev-out", str(folder), "-dev-content", ";".join(map(str, CONTENT)), "-dev-size", str(SIZE)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     print("\n".join([line[:300] for line in log.read_text("utf-8", "replace").splitlines() if "Dev wear" in line or "Exception" in line][-8:]), flush=True)
 

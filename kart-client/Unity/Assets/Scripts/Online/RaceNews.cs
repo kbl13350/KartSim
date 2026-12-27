@@ -10,8 +10,7 @@ namespace KartClient
     /// <summary>What a race with others has to tell, whatever draws it: who arrived, how it ends, what is said.</summary>
     sealed class RaceNews
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Register()
+        internal static void Register()
         {
             Parts.NewDisplay = () => WebUi.Wanted ? new DesktopRaceDisplay() : new MobileRaceDisplay();
             Parts.NewItemDisplay = () => WebUi.Wanted ? new DesktopItemDisplay() : new MobileItemDisplay();

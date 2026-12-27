@@ -29,7 +29,7 @@ namespace KartClient
             get
             {
                 if (data != null) return data;
-                data = JsonConvert.DeserializeObject<SchoolPictures>(Resources.Load<TextAsset>("school/school").text);
+                data = JsonConvert.DeserializeObject<SchoolPictures>(KartBase.Art.Load<TextAsset>("school/school").text);
                 foreach (var cover in data.covers) cover.home = "school";
                 return data;
             }

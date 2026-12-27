@@ -1,5 +1,5 @@
 """奖励箱, 车手信息, 聊天, 好友 and 俱乐部: their windows in the desktop interface, Unity/DesktopOnly/webui/social, called by tools/webui.py; and what both
-interfaces show of them, bundled with the app: social.json (sentences, faces, the order of characters in names) and clubs.pak (the signs of the clubs, the faces). Source: .work/social-art
+interfaces show of them, included in the update: social.json (sentences, faces, the order of characters in names) and clubs.pak (the signs of the clubs, the faces). Source: .work/social-art
 (tools/social.py). Alone: python3 tools/webui_social.py"""
 import json, shutil, struct, subprocess
 from pathlib import Path

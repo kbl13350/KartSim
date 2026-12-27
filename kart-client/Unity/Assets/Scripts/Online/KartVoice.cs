@@ -1,4 +1,6 @@
 using System;
+using Cell = KartBase.Cell;
+using Native = KartBase.Native;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
@@ -17,9 +19,14 @@ namespace KartClient
         public RaceEvent events;
         public int backwards;
 
-        [DllImport(KartPhysics.Library)] static extern int kc_struct_size(int index);
-        [DllImport(KartPhysics.Library)] static extern void kc_sound_state(IntPtr race, out SoundState state);
-        [DllImport(KartPhysics.Library)] static extern IntPtr kc_road_sound(IntPtr race, int road);
+        static int kc_struct_size(int index) => unchecked((int)Native.Call("kc_struct_size", index));
+        static unsafe void kc_sound_state(IntPtr race, out SoundState state)
+        {
+            state = default;
+            fixed (SoundState* pState = &state)
+                Native.Call("kc_sound_state", race, Cell.Out(pState, sizeof(SoundState)));
+        }
+        static string kc_road_sound(IntPtr race, int road) => Native.Text("kc_road_sound", race, road, count: 2);
 
         static SoundState()
         {
@@ -30,7 +37,7 @@ namespace KartClient
         /// <summary>The kart on the start line, before the race that the physics is ready for.</summary>
         public static SoundState Waiting(IntPtr race) { var state = Of(race); (state.crash, state.scrape, state.landed, state.events, state.backwards) = (0, 0, 0, 0, -1); return state; }
         /// <summary>What the track calls the sound of a road, or null.</summary>
-        public static string RoadName(IntPtr race, int road) => road < 0 ? null : Marshal.PtrToStringUTF8(kc_road_sound(race, road)) is { Length: > 0 } name ? name : null;
+        public static string RoadName(IntPtr race, int road) => road < 0 ? null : kc_road_sound(race, road) is { Length: > 0 } name ? name : null;
     }
 #pragma warning restore 0649
 

@@ -38,7 +38,7 @@ namespace KartClient
         static RawImage Bundled(string name, Transform on, Vector2 corner, Vector2 position, Vector2 size)
         {
             var picture = At(name, on, corner, position, size).gameObject.AddComponent<RawImage>();
-            (picture.texture, picture.raycastTarget) = (Resources.Load<Texture2D>("lottery/" + name), false);
+            (picture.texture, picture.raycastTarget) = (KartBase.Art.Load<Texture2D>("lottery/" + name), false);
             return picture;
         }
 

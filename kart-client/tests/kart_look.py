@@ -164,7 +164,7 @@ def native(ids, options):
     program = HERE / "Builds" / "macOS" / "KartClient.app" / "Contents" / "MacOS"
     program = next(program.iterdir())
     if left:
-        subprocess.run(["perl", "-e", "alarm shift; exec @ARGV", str(options.limit), str(program), "-screen-width", "640", "-screen-height", "360",
+        subprocess.run(["perl", "-e", "alarm shift; exec @ARGV", str(options.limit), str(program), "-dev-files", str(HERE), "-screen-width", "640", "-screen-height", "360",
                         "-screen-fullscreen", "0", "-logFile", str(LOOK / "native.log"), "-dev-portraits", f"http://127.0.0.1:{server.server_address[1]}"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     server.shutdown()

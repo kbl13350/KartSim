@@ -24,9 +24,9 @@ namespace KartClient
             get
             {
                 if (book != null) return book;
-                book = JsonConvert.DeserializeObject<Book>(Resources.Load<TextAsset>("city/city").text);
+                book = JsonConvert.DeserializeObject<Book>(KartBase.Art.Load<TextAsset>("city/city").text);
                 foreach (var cover in book.covers) { cover.home = "city"; RaceArt.Learn(cover); }
-                foreach (string name in new[] { "panel0", "panel1" }) RaceArt.Learn("city-" + name, Resources.Load<Texture2D>("city/" + name));
+                foreach (string name in new[] { "panel0", "panel1" }) RaceArt.Learn("city-" + name, KartBase.Art.Load<Texture2D>("city/" + name));
                 return book;
             }
         }
@@ -34,7 +34,7 @@ namespace KartClient
         /// <summary>A golden !, ? or ★ that stands on a point, `size` as its letter's (city-quest-markers.ts paintMark).</summary>
         public static void Sign(Sheet on, char sign, float x, float foot, float size, float alpha = 1) =>
             on.Draw(Mark(sign), x - size, foot - size * 1.4f, size * 2, size * 2, null, alpha);
-        public static Texture2D Mark(char sign) => Resources.Load<Texture2D>(sign switch { '!' => "city/offer", '?' => "city/target", _ => "city/stop" });
+        public static Texture2D Mark(char sign) => KartBase.Art.Load<Texture2D>(sign switch { '!' => "city/offer", '?' => "city/target", _ => "city/stop" });
 
         /// <summary>The clock of a mission, red in its last ten seconds (missionTimer.bml), on the stage of 1600 x 900.</summary>
         public static void Clock(Sheet on, double left, float dx, float dy)

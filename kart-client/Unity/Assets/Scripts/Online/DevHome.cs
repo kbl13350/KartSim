@@ -166,7 +166,7 @@ namespace KartClient
             PackStore.Look();
             var before = Content.Held();
             await PressName("资源下载", 0);
-            Must(Sees("随游戏安装：界面"), "no window for the resources");
+            Must(Sees("由游戏更新管理：界面"), "no window for the resources");
             await picture("fetch.png");
             await PressName("▤赛道", 0);
             await picture("fetch-tracks.png");
@@ -208,7 +208,7 @@ namespace KartClient
             await PressName("关闭", 0);
             await Until(() => Sees("资源下载"), "the old words in the top line");
             foreach (var pack in PackStore.Groups.SelectMany(group => group.packs))
-                if (!pack.bundled && !before.Contains(pack.hash)) System.IO.File.Delete(Content.PlaceOf(pack));
+                if (pack.hash != null && !before.Contains(pack.hash)) System.IO.File.Delete(Content.PlaceOf(pack));
             PackStore.Look();
         }
 

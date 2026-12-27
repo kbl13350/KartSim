@@ -28,8 +28,7 @@ namespace KartClient
         static Texture2D picture;
         static RenderTexture small, large;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             var arguments = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(arguments, "-dev-tracks");

@@ -53,7 +53,7 @@ def main():
     if tool("web", given.site, given.karts, given.work / "jobs.json", out):
         return 1
     program = next((given.app / "Contents/MacOS").iterdir())
-    subprocess.run([program, "-batchmode", "-logFile", out / "player.log", "-dev-sounds", out, *(["-dev-address", given.address] if given.address else [])], timeout=900)
+    subprocess.run([program, "-dev-files", str(HERE.parent.parent), "-batchmode", "-logFile", out / "player.log", "-dev-sounds", out, *(["-dev-address", given.address] if given.address else [])], timeout=900)
     if not (out / "done.txt").exists():
         print("our game did not get to the end: see", out / "player.log")
         return 1

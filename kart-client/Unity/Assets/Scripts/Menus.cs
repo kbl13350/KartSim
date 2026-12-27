@@ -137,7 +137,7 @@ namespace KartClient
 
         static void Art(RectTransform cover)
         {
-            var texture = Resources.Load<Texture2D>("ui_loading");
+            var texture = KartBase.Art.Load<Texture2D>("ui_loading");
             if (texture)
             {
                 var art = At("Art", cover, Center, Vector2.zero, Vector2.zero).gameObject.AddComponent<RawImage>();

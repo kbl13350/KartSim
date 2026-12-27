@@ -21,8 +21,7 @@ namespace KartClient
         sealed class Step { public string name; public string[] only; public float ms, boost; public Dictionary<string, float> set, to; public bool wall, refill; public int[] shots; }
 #pragma warning restore 0649
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             var arguments = Environment.GetCommandLineArgs();
             string Value(string name) { int at = Array.IndexOf(arguments, name); return at >= 0 && at + 1 < arguments.Length ? arguments[at + 1] : null; }

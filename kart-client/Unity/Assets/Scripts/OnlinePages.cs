@@ -99,8 +99,15 @@ namespace KartClient
         public virtual async Awaitable Resume()
         {
             if (!server.HasToken) return;
+            // Reconnecting and downloading the last track are independent of installing an update.
+            ShowTitle();
+            var shade = new Color(0.04f, 0.07f, 0.18f, 0.68f);
+            var wait = Over(shade, shade, false);
+            Label("正在恢复登录…", wait, Center, Vector2.zero, new Vector2(520, 80), 34, TextAnchor.MiddleCenter, Color.white);
+            RaceGame.Current.FirstPageReady();
             try { await Arrive(); }
             catch (ServerException refused) { Tell(refused.Message); }
+            finally { if (wait) UnityEngine.Object.Destroy(wait.gameObject); }
         }
 
         private protected async Awaitable Arrive()

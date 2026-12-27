@@ -1,6 +1,10 @@
 // The plugin with one function more, for Online/DevTrackShow.cs: puts the kart before a warp, an event or a trap, as
 // tests/tracks/web_show.js does in the web client. Never for the app that players get.
-//   a file that defines PLUGIN as the path of native/kart_client.cpp and includes this one, in its place in native/build.sh
+// In a disposable development copy, rename kart_client.cpp to kart_client.inc and replace it with:
+//   #define PLUGIN "../../native/kart_client.inc"
+//   #include "../tests/tracks/plugin_with_places.cpp"
+// Append the kc_test_place declaration below to kart_client.h so build.sh includes it in the gateway.
+// Build both mac and wasm in that copy.
 #include PLUGIN
 
 namespace {

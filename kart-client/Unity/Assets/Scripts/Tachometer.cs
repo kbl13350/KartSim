@@ -50,7 +50,7 @@ namespace KartClient
         /// <summary>The pictures' alpha is already in their colours. Nearly clear spots are left out, as in the original.</summary>
         static Material Paint(float least, int where = 8, int leave = 0)
         {
-            var material = new Material(Resources.Load<Shader>("KartGauge"));
+            var material = new Material(KartBase.Art.Load<Shader>("KartGauge"));
             material.SetFloat("_Least", least); material.SetFloat("_Where", where); material.SetFloat("_Leave", leave);
             return material;
         }

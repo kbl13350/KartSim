@@ -15,7 +15,7 @@ namespace KartClient
     sealed partial class DesktopPages
     {
         const int Cells = 10, FileRows = 6, Faint = 0x465064;
-        const string ResourceTip = "首页资源随游戏安装；赛道在比赛加载时下载，车辆与角色在第一次用到时下载。也可以在这里提前下载，或删除不用的资源。";
+        const string ResourceTip = "首页资源会自动更新。赛道在比赛加载时下载，车辆与角色在第一次用到时下载。也可以在这里提前下载，或删除不用的资源。";
 
         /// <summary>What the button of the top line says; nothing once all is here.</summary>
         static string ResourceLabel()
@@ -87,7 +87,7 @@ namespace KartClient
                 WebUi.Say(live, $"{PackStore.Size(state.done)} / {PackStore.Size(state.whole)}（{state.Share}）", 826, 320, 274, 22, 12, 0xffffff, TextAnchor.MiddleCenter).Outlined(new Color(0, 0, 0, 0.75f), 1);
                 InLines(WebUi.Say(live, "", 803, 345.5f, 320, 15, 12, Navy, TextAnchor.UpperCenter, false), Coming(group, state), 320, 15);
                 if (state.queued) Button("暂停", "home-fetch-do", 848, 386, 110, 28, 14, true, () => PackStore.Stop(group));
-                else Button(state.Complete ? "已下载" : state.here > 0 ? "继续下载" : "下载", "home-fetch-do", 848, 386, 110, 28, 14, !state.Complete, () => PackStore.Want(group, server.Address));
+                else Button(state.Complete ? "已下载" : state.here > 0 ? "继续下载" : "下载", "home-fetch-do", 848, 386, 110, 28, 14, !state.Complete, () => PackStore.Want(group));
                 long freed = group.folder == null ? 0 : PackStore.Freed(group);
                 Button("删除", "home-fetch-do", 970, 386, 110, 28, 14, freed > 0 && !state.queued, () => Ask(group, freed, state.here - freed));
                 var parts = chosen.parts;
@@ -116,7 +116,7 @@ namespace KartClient
                 var jobs = PackStore.Jobs;
                 going = jobs.Count > 0;
                 WebUi.Say(live, $"已下载 {PackStore.Size(all.Sum(one => one.here))} / {PackStore.Size(all.Sum(one => one.whole))}　{(free >= 0 ? $"磁盘可用空间 {PackStore.Size(free)}" : "")}", 434, 653, 520, 24, 13, Navy);
-                Button("全部下载", "home-fetch-all", 974, 653, 96, 28, 14, true, () => { foreach (var one in PackStore.Groups) if (!PackStore.Of(one).Complete) PackStore.Want(one, server.Address); });
+                Button("全部下载", "home-fetch-all", 974, 653, 96, 28, 14, true, () => { foreach (var one in PackStore.Groups) if (!PackStore.Of(one).Complete) PackStore.Want(one); });
                 Button("暂停全部", "home-fetch-all", 1076, 653, 96, 28, 14, jobs.Count > 0, () => PackStore.Stop());
                 string doing = jobs.Count > 0 ? "下载任务：" + string.Join(", ", jobs.Take(3).Select(job => { var now = PackStore.Of(job); return $"{job.title} {PackStore.Size(now.done)}/{PackStore.Size(now.whole)}"; })) + (jobs.Count > 3 ? $" 等 {jobs.Count} 个" : "")
                     : PackStore.Failure != null ? "下载失败：" + PackStore.Failure : "当前没有下载任务。";
@@ -131,7 +131,7 @@ namespace KartClient
                 var row = WebUi.Box("File", live, 771, y, 386, 19);
                 if (light) WebUi.Fill(row, 0, 0, 386, 19, new Color(1, 1, 1, 0.45f));
                 bool here = PackStore.Here(entry), coming = PackStore.Loading.TryGetValue(entry, out long some);
-                Shortened(WebUi.Say(row, entry.bundled && chosen.folder == null ? entry.id : entry.id + (entry is SongEntry ? ".ogg" : ".kpk"), 8, 0, 10, 20, 12, 0, heavy: false), 236);
+                Shortened(WebUi.Say(row, chosen.folder == null ? entry.id : entry.id + (entry is SongEntry ? ".ogg" : ".kpk"), 8, 0, 10, 20, 12, 0, heavy: false), 236);
                 WebUi.Say(row, PackStore.Size(entry.bytes), 184, 0, 120, 20, 12, Faint, TextAnchor.MiddleRight, false);
                 WebUi.Say(row, here ? "已下载" : coming ? $"下载中 {some * 100 / Math.Max(1, entry.bytes)}%" : "未下载", 278, 0, 100, 20, 12, here ? 0x288c3c : coming ? 0x1e64c8 : 0x96503c, TextAnchor.MiddleRight);
             }
@@ -140,7 +140,7 @@ namespace KartClient
                 var flying = PackStore.Loading.Where(one => group.packs.Contains(one.Key)).ToArray();
                 if (flying.Length > 0)
                     return "正在下载：" + string.Join(", ", flying.Take(2).Select(one => $"{one.Key.id}.kpk {PackStore.Size(one.Value)}/{PackStore.Size(one.Key.bytes)}")) + (flying.Length > 2 ? $" 等 {flying.Length} 个" : "");
-                return group.folder == null ? "随游戏安装，不能删除。" : state.Complete ? "已全部下载，可删除以释放空间（之后用到时会重新下载）。" : $"还需下载 {PackStore.Size(state.whole - state.done)}。";
+                return group.folder == null ? "由游戏更新管理，不能单独删除。" : state.Complete ? "已全部下载，可删除以释放空间（之后用到时会重新下载）。" : $"还需下载 {PackStore.Size(state.whole - state.done)}。";
             }
             void Ask(PackStore.Group group, long freed, long kept)
             {

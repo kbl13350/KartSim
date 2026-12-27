@@ -19,8 +19,7 @@ namespace KartClient
         sealed class Way { public string name, chapter, track; public int step; }
 #pragma warning restore 0649
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             var arguments = Environment.GetCommandLineArgs();
             string Value(string name) { int at = Array.IndexOf(arguments, name); return at >= 0 ? arguments[at + 1] : null; }

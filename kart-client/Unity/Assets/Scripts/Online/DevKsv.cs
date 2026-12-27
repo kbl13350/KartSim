@@ -16,8 +16,7 @@ namespace KartClient
     {
         const int Step = 37;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Run()
+        internal static void Run()
         {
             var arguments = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(arguments, "-dev-ksv");

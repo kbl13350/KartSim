@@ -1,5 +1,5 @@
 """Writes the item race's tables, read with the web client's own loaders: Content/items/catalog.json and the copy that
-comes with the app, Unity/Assets/StreamingAssets/Game/items/catalog.json (Online/ItemCatalog.cs reads it).
+is published with the update, Game/items/catalog.json (Online/ItemCatalog.cs reads it).
 
     python3 tools/items.py
 
@@ -11,17 +11,17 @@ from __future__ import annotations
 import json
 
 import web_export
-from physics_scene import HERE
+from export import CONTENT as PACKS, OUT
 
-CONTENT = HERE.parent / "Content" / "items"
-BUNDLED = HERE.parent / "Unity" / "Assets" / "StreamingAssets" / "Game" / "items"
+CONTENT = PACKS / "items"
+GAME = OUT / "items"
 
 
 def main():
     catalog = json.loads(web_export.export("items.js", {}, "items"))
     missing = catalog.pop("missing")
     text = json.dumps(catalog, ensure_ascii=False, separators=(",", ":"))
-    for folder in (CONTENT, BUNDLED):
+    for folder in (CONTENT, GAME):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "catalog.json").write_text(text, "utf-8")
     abilities = sum(len(rows) for rows in catalog["passives"].values())

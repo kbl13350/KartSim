@@ -24,8 +24,7 @@ namespace KartClient
 
         public static bool Wanted => Array.IndexOf(Environment.GetCommandLineArgs(), "-dev-sound") >= 0;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Begin()
+        internal static void Begin()
         {
             var arguments = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(arguments, "-dev-sound");

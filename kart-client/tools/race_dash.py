@@ -2,14 +2,14 @@
 
 Shapes, places and colours are measured on a race picture of the mobile game (KartRider Rush+, 1920 x 1080), in the units
 of the client's interface (900 to the screen's height); nothing is copied from it. Writes dash_*.png into
-Unity/Assets/GameTouch/Resources, where RaceDash.cs expects them. Needs Pillow and numpy.
+Unity/Assets/GameTouch/Art, where RaceDash.cs expects them. Needs Pillow and numpy.
 """
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-OUT = Path(__file__).resolve().parent.parent / "Unity/Assets/GameTouch/Resources"
+OUT = Path(__file__).resolve().parent.parent / "Unity/Assets/GameTouch/Art"
 FINE, KEPT = 10, 2.5  # pixels to a unit while drawing, and in the file
 
 

@@ -3,7 +3,7 @@
 The mobile game's button files are not published, so the buttons are cut out of the publisher's App Store screenshots
 (KartRider Rush+): the see-through plates are rebuilt, the symbols are the original pixels freed from the road behind
 them, and what a banner or a light streak covers is completed from the symmetric half. The booster symbol is the PC
-game's own item picture. Writes Unity/Assets/GameTouch/Resources/touch_<name>[_down].png; like all game resources they
+game's own item picture. Writes Unity/Assets/GameTouch/Art/touch_<name>[_down].png; like all game resources they
 stay out of git. Needs Python 3.10+ with Pillow and numpy, and what tools/export.py needs.
 """
 import io
@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 import web_export
 
-OUT = Path(__file__).resolve().parent.parent / "Unity/Assets/GameTouch/Resources"
+OUT = Path(__file__).resolve().parent.parent / "Unity/Assets/GameTouch/Art"
 STORE = "https://itunes.apple.com/lookup?id=1466736988&country=sg"  # KartRider Rush+, Nexon
 SIZE, BIG = 512, 1024  # drawn at twice the size, then shrunk
 BLUE = np.array([96, 190, 240.0])

@@ -182,18 +182,26 @@ static void beginSolo(Race& r, const int32_t* held, int32_t count) {
 KC_API int32_t kc_state_size() { return static_cast<int32_t>(sizeof(KcState)); }
 KC_API const char* kc_last_error() { return lastError.c_str(); }
 
-KC_API void* kc_create(const char* path) {
+template <typename Read> static void* create(Read read) {
   lastError.clear();
-#ifdef _WIN32
-  std::setlocale(LC_CTYPE, ".UTF-8");  // fopen() takes the UTF-8 path Unity passes
-#endif
   std::unique_ptr<Race> race(new Race());
   try {
-    readScene(path, race->scene);
+    read(race->scene);
     if (!race->scene.supported) { lastError = "this track is not supported: " + race->scene.unsupportedReason; return nullptr; }
     beginSolo(*race, nullptr, 0);
   } catch (const std::exception& error) { lastError = error.what(); return nullptr; }
   return race.release();
+}
+
+KC_API void* kc_create(const char* path) {
+#ifdef _WIN32
+  std::setlocale(LC_CTYPE, ".UTF-8");  // fopen() takes the UTF-8 path Unity passes
+#endif
+  return create([&](Scene& scene) { readScene(path, scene); });
+}
+
+KC_API void* kc_create_from(const uint8_t* bytes, int32_t size) {
+  return create([&](Scene& scene) { readScene(bytes, static_cast<size_t>(size > 0 ? size : 0), scene); });
 }
 
 KC_API void kc_destroy(void* race) { delete static_cast<Race*>(race); }

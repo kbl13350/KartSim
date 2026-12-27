@@ -4,8 +4,7 @@ using UnityEngine;
 namespace KartClient
 {
     /// <summary>
-    /// Where the parts of the multiplayer game find each other. Each part puts its own factory in, from a method of its own with
-    /// [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]; a part that is missing stays null.
+    /// GameStart registers the factories belonging to the running version of the multiplayer game.
     /// </summary>
     public static class Parts
     {

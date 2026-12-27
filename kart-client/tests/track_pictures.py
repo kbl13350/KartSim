@@ -82,7 +82,7 @@ def native(ids, kind=""):
         listing.write_text("\n".join(jobs), "utf-8")
         log = OUT / f"{folder.name}.log"
         try:
-            subprocess.run([app, "-batchmode", "-logFile", log, "-dev-tracks", listing, *(["-dev-flat"] if kind == "-flat" else []), *(["-dev-address", ADDRESS] if ADDRESS else [])], timeout=60 + 30 * len(some), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run([app, "-dev-files", str(HERE.parent), "-batchmode", "-logFile", log, "-dev-tracks", listing, *(["-dev-flat"] if kind == "-flat" else []), *(["-dev-address", ADDRESS] if ADDRESS else [])], timeout=60 + 30 * len(some), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             print("  the client hung", flush=True)
         with (OUT / f"{folder.name}-times.txt").open("a", encoding="utf-8") as times:

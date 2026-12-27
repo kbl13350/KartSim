@@ -1,8 +1,9 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
+using Cell = KartBase.Cell;
+using Native = KartBase.Native;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace KartClient
@@ -10,7 +11,13 @@ namespace KartClient
     /// <summary>Development builds only: drives lessons and missions. "lesson:drift" in the steps of -dev-online: from now on it drives, "lesson:calm": without a crash if it can, "lesson:lazy" stands still, "lesson:until,seconds" waits for the end of the race.</summary>
     static class DevSchool
     {
-        [DllImport("kartclient")] static extern int kc_route_ahead(IntPtr race, float metres, out Vector3 point, out Vector3 direction, IntPtr up);
+        static unsafe int kc_route_ahead(IntPtr race, float metres, out Vector3 point, out Vector3 direction, IntPtr up)
+        {
+            point = default; direction = default;
+            fixed (Vector3* pPoint = &point)
+            fixed (Vector3* pDirection = &direction)
+                return unchecked((int)Native.Call("kc_route_ahead", race, metres, Cell.Out(pPoint, sizeof(Vector3)), Cell.Out(pDirection, sizeof(Vector3)), up));
+        }
 
         internal static void Drive(RaceGame game, string how)
         {

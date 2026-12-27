@@ -318,7 +318,7 @@ def draw(side, names):
         web_export.session("effects.js", script, {"data": address}, "done", lambda *_: None, 280)
     else:
         program = next((HERE / "Builds" / "macOS" / "KartClient.app" / "Contents" / "MacOS").iterdir())
-        subprocess.run(["perl", "-e", "alarm shift; exec @ARGV", "280", str(program), "-screen-width", "640", "-screen-height", "360", "-screen-fullscreen", "0",
+        subprocess.run(["perl", "-e", "alarm shift; exec @ARGV", "280", str(program), "-dev-files", str(HERE), "-screen-width", "640", "-screen-height", "360", "-screen-fullscreen", "0",
                         "-logFile", str(LOOK / "native.log"), "-dev-effects", address], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     server.shutdown()
     print(f"{waiting.qsize()} left, {len(failed)} failed: {' '.join(failed)}" if failed or not waiting.empty() else "all drawn", flush=True)

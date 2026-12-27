@@ -1,5 +1,5 @@
 """The windows of the player's room (小屋) in the desktop interface, Unity/DesktopOnly/webui/myroom, called by tools/webui.py; and what both interfaces know of the
-rooms, bundled with the app: myroom.json and signs.pak (careers, emblems, gloves). Source: .work/myroom-art and Content/rooms (tools/myroom.py).
+rooms, included in the update: myroom.json and signs.pak (careers, emblems, gloves). Source: .work/myroom-art and Content/rooms (tools/myroom.py).
 Alone: python3 tools/webui_myroom.py"""
 import hashlib, json, re, shutil, struct
 from pathlib import Path

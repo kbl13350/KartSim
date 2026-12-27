@@ -1,0 +1,5 @@
+<linker>
+  <assembly fullname="Kart.Base" preserve="all" />
+  <assembly fullname="Kart.Game" preserve="all" />
+  <assembly fullname="HybridCLR.Runtime" preserve="all" />
+</linker>

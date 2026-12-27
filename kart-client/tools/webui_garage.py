@@ -1,6 +1,6 @@
 """The garage and the window 我的物品 of the desktop interface: Unity/DesktopOnly/webui/garage, called by tools/webui.py.
 Sources: .work/garage-art (tools/export/garage.js: pictures, places, words, karts, films) and the pages garage-*.json in .work/plates (tools/webui/capture.mjs).
-What the phone's garage takes from it is bundled with the app: garage.json and garage.pak. These alone: python3 tools/webui_garage.py"""
+What the phone's garage takes from it is included in the update: garage.json and garage.pak. These alone: python3 tools/webui_garage.py"""
 import io, json, re, shutil, struct
 from PIL import Image
 import webui_solo
@@ -149,4 +149,4 @@ def make(plates, art, out):
     (out / "garage.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     phone(out, OUT)
 
-if __name__ == "__main__": phone(OUT.parents[2] / "DesktopOnly/webui/garage", OUT)
+if __name__ == "__main__": phone(OUT.parent / "Unity" / "DesktopOnly/webui/garage", OUT)

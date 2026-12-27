@@ -13,8 +13,7 @@ namespace KartClient
     /// </summary>
     public sealed partial class ItemRace : IItemRace
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Register() => Parts.NewItemRace = (race, physics, scene, display) => new ItemRace(race, physics, scene, display, ItemCatalog.Current);
+        internal static void Register() => Parts.NewItemRace = (race, physics, scene, display) => new ItemRace(race, physics, scene, display, ItemCatalog.Current);
 
         sealed class Aiming { public int item; public string phase = "aiming", target, sounding; public double since; public double? lostAt; }
 

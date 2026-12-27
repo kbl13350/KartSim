@@ -1,4 +1,4 @@
-"""Makes the catalogue of the exported game resources and puts the first of them into the Unity project.
+"""Makes the hot-update catalogue. The client fetches packs by their hashes on demand.
 
     python3 tools/content.py        first: every track, kart and rider into kart-client/Content/
     python3 tools/item_content.py   and what item races need, into kart-client/Content/items/
@@ -9,12 +9,10 @@
     python3 tools/music.py          the songs and the sounds of the interface, into Content/music/
     python3 tools/export.py         then this
 
-Writes into Unity/Assets/StreamingAssets/Game/:
+Writes into Game/:
     catalog.json                all tracks, karts and riders there are, the paints and dyes
-    tracks/ karts/ riders/      the packs that come with the app (BUNDLED); the others are downloaded when they are needed,
-                                from <server>/kart-client/, which is the Content folder (tools/serve_content.py)
-    music/                      the list of the songs, those of the pages and the sounds of the interface
-and once the font of the game's menus, as Unity/Assets/GameFont/Resources/GameFont.otf.
+    music/                      the song list and the sounds of the interface
+and once the font of the game's menus, as Unity/Assets/GameFont/Art/GameFont.otf.
 
 The originals are read from kart-train/webclone/site with the web client's own loaders, so both clients show and
 drive the same data. Needs Node, Google Chrome and a finished kart-train setup; Python 3.10 or newer.
@@ -25,7 +23,6 @@ import gzip
 import hashlib
 import json
 import os
-import shutil
 import struct
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -36,10 +33,7 @@ import web_export
 from physics_scene import HERE
 
 CONTENT = Path(os.environ.get("KARTSIM_CONTENT") or HERE.parent / "Content")
-OUT = HERE.parent / "Unity" / "Assets" / "StreamingAssets" / "Game"
-# Enough for a new account to race without waiting: the starter drivers, the practice kart, 疾影 迅 and a few tracks.
-BUNDLED = {"tracks": ["village_R01", "forest_R02", "desert_R01", "ice_R02", "northeu_R01"], "karts": ["0", "1587"],
-           "riders": ["2-0", "3-0", "2-1", "3-1"]}
+OUT = HERE.parent / "Game"
 
 
 def png(width, height, rgba):
@@ -96,16 +90,13 @@ def font(path):
         path.write_bytes(data)
 
 
-def entries(kind, bundled):
+def entries(kind):
     """What is in Content of this kind, by id: the pack's length and the start of its SHA-256."""
     def entry(path):
         data = path.read_bytes()
-        return {"id": path.stem, "bytes": len(data), "hash": hashlib.sha256(data).hexdigest()[:32], "bundled": path.stem in bundled}
+        return {"id": path.stem, "bytes": len(data), "hash": hashlib.sha256(data).hexdigest()[:32]}
     with ThreadPoolExecutor(6) as pool:
         found = {row["id"]: row for row in pool.map(entry, sorted((CONTENT / kind).glob("*.kpk")))}
-    missing = [name for name in bundled if name not in found]
-    if missing:
-        raise SystemExit(f"{kind} for the app are missing in Content: {', '.join(missing)}; run tools/content.py")
     return found
 
 
@@ -125,14 +116,16 @@ def track_rows(rows, packs):
 
 def main():
     from content import listing
-    from music import into_app
+    from music import into_update
     rows = listing()
-    font(OUT.parents[1] / "GameFont" / "Resources" / "GameFont.otf")
-    BUNDLED["driving"] = ["common", "karts", "roads", *sorted({booster["type"] for row in document(CONTENT / "driving" / "karts.kpk")["drivingKarts"]
-                                                               if str(row["id"]) in BUNDLED["karts"] for booster in row["boosters"]})]
-    BUNDLED["sounds"] = ["common", "karts", "tracks", "engine-common", *(row["id"] for row in document(CONTENT / "sounds" / "karts.kpk")["engines"]
-                                                                         if {str(kart) for kart in row["karts"]} & set(BUNDLED["karts"]))]
-    packs = {kind: entries(kind, bundled) for kind, bundled in BUNDLED.items()}
+    OUT.mkdir(parents=True, exist_ok=True)
+    font(HERE.parent / "Unity" / "Assets" / "GameFont" / "Art" / "GameFont.otf")
+    packs = {kind: entries(kind) for kind in ("tracks", "karts", "riders", "driving", "sounds")}
+    for kind, required in {"tracks": ["village_R01"], "karts": ["0", "1587"], "riders": ["2-0", "3-0", "2-1", "3-1"],
+                           "driving": ["common", "karts", "roads"], "sounds": ["common", "karts", "tracks", "engine-common"]}.items():
+        missing = [key for key in required if key not in packs[kind]]
+        if missing:
+            raise SystemExit(f"{kind} for the game are missing in Content: {', '.join(missing)}")
     tracks, more = track_rows(rows["tracks"], packs["tracks"])
     cards = {row["id"]: place for place, row in enumerate(rows["tracks"])}
     doubles = [{**track, "card": cards[of]} for track, of in ((row, next(one["of"] for one in rows["doubles"] if one["id"] == row["id"]))
@@ -152,23 +145,14 @@ def main():
     own = rows["colors"]["characters"]
     catalog = {"tracks": tracks, "more": more, "doubles": doubles, "themes": [{"id": key, "title": title} for key, title in rows["themes"].items() if key in present],
                "karts": karts, "riders": riders, "paints": colors("paints"), "dyes": colors("dyes"),
-               "items": list(entries("items", []).values()), "itemTracks": list(entries("items/tracks", []).values()), "wear": list(entries("wear", []).values()),
-               "driving": list(packs["driving"].values()), "sounds": list(packs["sounds"].values()), "solo": list(entries("solo", []).values()),
+               "items": list(entries("items").values()), "itemTracks": list(entries("items/tracks").values()), "wear": list(entries("wear").values()),
+               "driving": list(packs["driving"].values()), "sounds": list(packs["sounds"].values()), "solo": list(entries("solo").values()),
                "ownDyes": [{"id": row["itemId"], "dye": own[row["internalId"].lower()]} for row in rows["characters"] if row["internalId"].lower() in own]}
     text = json.dumps(catalog, ensure_ascii=False, separators=(",", ":"))
-    for kind, bundled in BUNDLED.items():
-        folder = OUT / kind
-        folder.mkdir(parents=True, exist_ok=True)
-        for old in folder.glob("*.kpk"):
-            if old.stem not in bundled:
-                old.unlink()
-        for name in bundled:
-            shutil.copyfile(CONTENT / kind / f"{name}.kpk", folder / f"{name}.kpk")
     (OUT / "catalog.json").write_text(text, "utf-8")
-    into_app(OUT / "music")
-    inside = sum(entry["bytes"] for kind in packs.values() for entry in kind.values() if entry["bundled"])
+    into_update(OUT / "music")
     everything = sum(entry["bytes"] for kind in packs.values() for entry in kind.values())
-    print(f"{len(tracks)} tracks and {len(doubles)} doubles, {len(karts)} karts, {len(packs['riders'])} riders: {everything / 1e9:.2f} GB, in the app {inside / 1e6:.1f} MB, catalogue {len(text) / 1e6:.1f} MB")
+    print(f"{len(tracks)} tracks and {len(doubles)} doubles, {len(karts)} karts, {len(packs['riders'])} riders: {everything / 1e9:.2f} GB on demand, catalogue {len(text) / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

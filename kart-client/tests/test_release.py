@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import io
 import json
+import plistlib
 import struct
 import sys
 import tempfile
@@ -81,6 +82,17 @@ class ReleaseTest(unittest.TestCase):
             package.writestr("lib/arm64-v8a/libunity.so", b"")
         return path
 
+    def ios(self, boot=BOOT, platform="iPhoneOS", signed=True):
+        path = self.root / "KartClient.ipa"
+        folder = "Payload/KartClient.app/"
+        with zipfile.ZipFile(path, "w") as package:
+            package.writestr(folder + "Info.plist", plistlib.dumps({"CFBundleShortVersionString": VERSION,
+                             "CFBundleSupportedPlatforms": [platform], "MinimumOSVersion": "15.0"}))
+            package.writestr(folder + "Data/boot.config", boot)
+            if signed:
+                package.writestr(folder + "_CodeSignature/CodeResources", b"fixture")
+        return path
+
     def run_tool(self, *arguments):
         """With these builds only, and as on a computer without Unity."""
         nowhere = {platform: self.root / "none" / platform for platform in release.BUILDS}
@@ -124,10 +136,39 @@ class ReleaseTest(unittest.TestCase):
         self.run_tool("--windows", folder, "--clean")
         self.assertEqual({path.name for path in self.out.iterdir()}, {"latest.json", "notes.zip", f"KartSim-{VERSION}-Windows-x64.zip"})
 
+    def test_ios_and_split_desktop_assemblies(self):
+        folder = self.windows()
+        code = folder / "KartClient_Data/Managed"
+        (code / "Assembly-CSharp.dll").rename(code / "Kart.Base.dll")
+        self.refused("Kart.Game.dll", "--windows", folder)
+        (code / "Kart.Game.dll").write_bytes(texts("游戏"))
+        source = self.ios()
+        self.run_tool("--ios", source, "--windows", folder)
+        ios = json.loads((self.out / "latest.json").read_bytes())["packages"]["ios"]
+        self.assertEqual(ios["requires"], "iOS 15.0")
+        self.assertEqual(ios["file"], f"KartSim-{VERSION}-iOS-arm64.ipa")
+        self.assertEqual(source.read_bytes(), (self.out / ios["file"]).read_bytes())
+
+    def test_base_version_from_isolated_build(self):
+        version = VERSION + ".12"
+        stamp = json.dumps({"version": version})
+        folder = self.windows(version=version)
+        data = folder / "KartClient_Data/StreamingAssets"
+        data.mkdir()
+        (data / "base.json").write_text(stamp, "utf-8")
+        apk = self.android()
+        with zipfile.ZipFile(apk, "a") as archive:
+            archive.writestr("assets/base.json", stamp)
+        self.run_tool("--windows", folder, "--android", apk)
+        self.assertEqual(json.loads((self.out / "latest.json").read_bytes())["version"], version)
+
     def test_refusals(self):
         development = "player-connection-mode=Listen\n" + BOOT
         self.refused("开发版", "--windows", self.windows(boot=development))
         self.refused("开发版", "--android", self.android(boot=development))
+        self.refused("开发版", "--ios", self.ios(boot=development))
+        self.refused("模拟器", "--ios", self.ios(platform="iPhoneSimulator"))
+        self.refused("签名", "--ios", self.ios(signed=False))
         self.refused("不是 https", "--windows", self.windows(server="http://192.168.1.5:8788"))
         self.refused("不是用现在的版本号", "--windows", self.windows(version="0.0.1"))
         self.refused("没有 ", "--macos", self.root / "missing.app")

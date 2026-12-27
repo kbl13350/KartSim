@@ -55,7 +55,7 @@ namespace KartClient
             // Small things are not blown up to the size of a kart.
             if (Put(rect, UiKit.Center, items, category, itemId, 1.5f) || Put(rect, UiKit.Center, gifts, category, itemId, 1.5f)) return;
             string name = "item_" + kind;
-            var icon = UiKit.Icon(Resources.Load<Texture2D>(name) ? name : "item_etc", rect, UiKit.Center, Vector2.zero, Mathf.Min(size.x, size.y) * 0.8f);
+            var icon = UiKit.Icon(KartBase.Art.Load<Texture2D>(name) ? name : "item_etc", rect, UiKit.Center, Vector2.zero, Mathf.Min(size.x, size.y) * 0.8f);
             icon.preserveAspect = true;
         }
 

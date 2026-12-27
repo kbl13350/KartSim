@@ -14,12 +14,12 @@ namespace KartClient
         internal static HashSet<string> Held() => Directory.Exists(Cache) ? new DirectoryInfo(Cache).GetFiles().Where(file => file.Extension == "").Select(file => file.Name).ToHashSet() : new();
 
         /// <summary>Fetches a pack without opening it. It has a name of its own until it is whole: a race may want the same one.</summary>
-        internal static async Awaitable Fetch(string folder, PackEntry entry, string server, Action<float> progress)
+        internal static async Awaitable Fetch(string folder, PackEntry entry, Action<float> progress)
         {
             string place = Cached(entry), ahead = place + ".ahead";
             try
             {
-                await Download(AddressOf(folder, entry, server), entry, ahead, server, progress);
+                await Download(AddressOf(folder, entry), entry, ahead, progress);
                 if (File.Exists(place)) File.Delete(ahead); else File.Move(ahead, place);
             }
             catch
@@ -33,7 +33,7 @@ namespace KartClient
     /// <summary>The packs of the window 资源下载, group by group: how much of them is here, fetching them ahead and deleting them.</summary>
     static class PackStore
     {
-        /// <summary>`folder` is null for what came with the game.</summary>
+        /// <summary>`folder` is null for the running update, which cannot be evicted.</summary>
         public sealed class Group { public string id, title, about, folder; public PackEntry[] packs; public Group[] parts = Array.Empty<Group>(); public long bytes; }
         public struct State
         {
@@ -50,7 +50,6 @@ namespace KartClient
         static readonly List<(string folder, PackEntry entry)> queue = new();
         static readonly List<Group> jobs = new();
         static int workers, misses;
-        static string address;
 
         /// <summary>What is on its way, with the bytes that are here already.</summary>
         public static readonly Dictionary<PackEntry, long> Loading = new();
@@ -65,12 +64,12 @@ namespace KartClient
                 var all = packs.OrderByDescending(pack => pack.bytes).ToArray();
                 return new Group { id = id, title = title, about = about, folder = folder, packs = all, bytes = all.Sum(pack => (long)pack.bytes) };
             }
-            var own = Directory.Exists(Application.streamingAssetsPath) ? new DirectoryInfo(Application.streamingAssetsPath).GetFiles("*", SearchOption.AllDirectories).Where(file => file.Directory.Name is not ("tracks" or "karts" or "riders")) : Array.Empty<FileInfo>();
+            var update = new PackEntry { id = $"游戏更新 {KartBase.BaseInfo.Version}", bytes = (int)Math.Min(KartBase.Files.Bytes, int.MaxValue) };
             var tracks = Of("tracks", "赛道", "按主题下载：赛道模型、主题贴图与主题音乐", "tracks", Content.Tracks.Concat(Content.Songs));
             tracks.parts = Content.Themes.Select(theme => Of("track:" + theme.id, theme.title, $"{theme.title}主题的赛道", "tracks", Content.Tracks.Where(track => track.theme == theme.id).SelectMany(track => Content.SongsOn(track.id).Prepend<PackEntry>(track)).Distinct())).Where(theme => theme.packs.Length > 0).ToArray();
             return new[]
             {
-                Of("home", "首页（基础资源）", "随游戏安装：界面、字体、首页场景、主菜单音乐、道具图片、道具与赛道目录、最初的赛道与车辆", null, own.Select(file => new PackEntry { id = Path.GetRelativePath(Application.streamingAssetsPath, file.FullName).Replace('\\', '/'), bytes = (int)file.Length, bundled = true })),
+                Of("home", "首页（基础资源）", "由游戏更新管理：界面、字体、道具图片、道具与赛道目录等。", null, new[] { update }),
                 tracks,
                 Of("karts", "车辆", "全部车辆模型与贴图（选车、比赛、车库、商城预览）", "karts", Content.Karts),
                 Of("characters", "角色", "全部角色模型（比赛、房间与车库）", "riders", Content.Riders),
@@ -79,7 +78,7 @@ namespace KartClient
 
         /// <summary>Looks anew what is here: races and pages fetch their packs by themselves.</summary>
         public static void Look() => held = Content.Held();
-        public static bool Here(PackEntry entry) => entry.bundled || held.Contains(entry.hash);
+        public static bool Here(PackEntry entry) => entry.hash == null || held.Contains(entry.hash);
 
         public static State Of(Group group)
         {
@@ -97,9 +96,9 @@ namespace KartClient
         /// <summary>The groups that are being fetched.</summary>
         public static List<Group> Jobs { get { jobs.RemoveAll(job => !Of(job).queued); return jobs; } }
 
-        public static void Want(Group group, string server)
+        public static void Want(Group group)
         {
-            (address, Failure, misses) = (server, null, 0);
+            (Failure, misses) = (null, 0);
             if (!jobs.Contains(group)) jobs.Add(group);
             foreach (var entry in group.packs) if (!Here(entry) && wanted.Add(entry) && !Loading.ContainsKey(entry)) queue.Add((entry is SongEntry ? "music" : group.folder, entry));
             for (int more = Mathf.Min(AtOnce - workers, queue.Count); more > 0; more--) Work();
@@ -121,7 +120,7 @@ namespace KartClient
                 Loading[entry] = 0;
                 try
                 {
-                    await Content.Fetch(folder, entry, address, share => Loading[entry] = wanted.Contains(entry) ? (long)(share * entry.bytes) : throw new OperationCanceledException());
+                    await Content.Fetch(folder, entry, share => Loading[entry] = wanted.Contains(entry) ? (long)(share * entry.bytes) : throw new OperationCanceledException());
                     held.Add(entry.hash);
                     misses = 0;
                 }
@@ -133,7 +132,7 @@ namespace KartClient
             workers--;
         }
 
-        static IEnumerable<PackEntry> Removable(Group group) => group.packs.Where(entry => !entry.bundled && Here(entry));
+        static IEnumerable<PackEntry> Removable(Group group) => group.packs.Where(entry => entry.hash != null && Here(entry));
         public static long Freed(Group group) => Removable(group).Sum(entry => (long)entry.bytes);
 
         public static void Delete(Group group)

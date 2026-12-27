@@ -83,12 +83,8 @@ namespace KartClient
         /// <summary>The app's catalogue. It is read when the app starts, long before a race.</summary>
         public static ItemCatalog Current => current ?? throw new InvalidOperationException("道具目录尚未载入。");
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static async void Load()
-        {
-            try { current = new ItemCatalog(JObject.Parse(Encoding.UTF8.GetString(await GamePack.Read("items/catalog.json")))); }
-            catch (Exception error) { Debug.LogException(error); }
-        }
+        internal static async System.Threading.Tasks.Task Load() =>
+            current ??= new ItemCatalog(JObject.Parse(Encoding.UTF8.GetString(await GamePack.Read("items/catalog.json"))));
 
         public ItemCatalog(JObject from)
         {

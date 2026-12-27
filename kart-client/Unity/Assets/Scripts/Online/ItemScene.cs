@@ -12,8 +12,7 @@ namespace KartClient
     /// </summary>
     public sealed partial class ItemScene : IItemScene
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Register()
+        internal static void Register()
         {
             Parts.LoadItemScene = ItemFiles.Load;
             Parts.NewItemScene = (race, track) => new ItemScene(race, track, ItemFiles.Current ?? throw new InvalidOperationException("ItemFiles.Load comes first"));

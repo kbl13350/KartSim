@@ -53,6 +53,8 @@ struct KcState {
 KC_API int32_t kc_state_size();
 /** Loads a scene file (.kns). Returns null and leaves a message in kc_last_error() when it cannot be used. */
 KC_API void* kc_create(const char* scenePathUtf8);
+/** The same from the bytes of a scene file. */
+KC_API void* kc_create_from(const uint8_t* scene, int32_t size);
 KC_API void kc_destroy(void* race);
 KC_API const char* kc_last_error();
 /**

@@ -96,7 +96,7 @@ def item_tracks():
     """The tracks that the service takes in a room for items; for the phone too."""
     known = "server-go/internal/game/itemmode/itemmode.json"
     source = next(place / known for folder in (HERE, *HERE.parents) for place in (folder / ".work/head", folder) if (place / known).is_file())
-    (HERE / "Unity/Assets/StreamingAssets/Game/item-tracks.json").write_text(json.dumps([track["id"] for track in json.loads(source.read_text())["tracks"]]))
+    (HERE / "Game/item-tracks.json").write_text(json.dumps([track["id"] for track in json.loads(source.read_text())["tracks"]]))
 
 def main():
     item_tracks()

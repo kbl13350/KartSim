@@ -764,22 +764,32 @@ server {
         types {
             application/json                         json;
             application/vnd.android.package-archive  apk;
+            application/octet-stream                 ipa;
             application/zip                          zip;
         }
         default_type application/octet-stream;
         add_header Cache-Control "no-cache";
-        location ~ \.(apk|zip)$ {
+        location ~ \.(apk|ipa|zip)$ {
             add_header Cache-Control "no-cache";
             add_header Content-Disposition "attachment";
         }
     }
     location ^~ /kart-client/ {
-        root /srv/kartsim/files;       # /srv/kartsim/files/kart-client/tracks/… = kart-client/Content
+        root /srv/kartsim/files;       # /srv/kartsim/files/kart-client/latest 和 files/
+        gzip off;
         types {
             audio/ogg  ogg;
         }
         default_type application/octet-stream;
         add_header Cache-Control "no-cache";
+        location = /kart-client/latest {
+            etag off;
+            if_modified_since off;
+            add_header Cache-Control "no-store" always;
+        }
+        location /kart-client/files/ {
+            add_header Cache-Control "public, max-age=31536000, immutable";
+        }
     }
 
     # 资源清单是没有扩展名的 JSON。它和档案索引（__p3553/archive-index，约 6 MB）每次进入游戏都向服务器确认，
@@ -880,7 +890,7 @@ server {
 | `/play/` | 游戏，`dist/play/index.html` | `no-cache`；必须是这个文件，不能是官网首页：游戏向自己的地址查有没有新版本，地图工坊从这里打开试跑 |
 | `/editor.html`、`/assets/`、`/sw.js`、`/p3553/`、`/__p3553/`、`/ui/`、`/classic-hud/` | 和以前一样 | |
 | `/download/` | 原生客户端的安装包与 `latest.json` | 没有的文件回 404 |
-| `/kart-client/` | 原生客户端按需下载的资源包，即 `kart-client/Content/` 的内容（约 6 GB） | 没有的文件回 404 |
+| `/kart-client/` | [热更新发布工具](../kart-client/UPDATES.md)生成的 `latest` 和 `files/`，可保留旧版 `Content/` 中的分类目录 | 清单禁用缓存，文件允许断点下载，缺少文件回 404 |
 | `/multiplayer/`、`/api/` | 转给数据服务与游戏节点，和以前一样 | |
 
 - 如果配置里有 `try_files $uri /index.html` 这类回退，不要让它作用到 `/play/`、`/download/` 和 `/kart-client/`：缺文件时回一个 200 的网页，客户端会把它当成安装包信息或资源包来读。

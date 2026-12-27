@@ -49,7 +49,7 @@ namespace KartClient
         }
 
         static Dictionary<string, string> modeWords;
-        static string ModeWord(string key) => (modeWords ??= JsonConvert.DeserializeObject<Dictionary<string, string>>(Resources.Load<TextAsset>("tier/rotation").text)).TryGetValue(key, out string text) ? text : "";
+        static string ModeWord(string key) => (modeWords ??= JsonConvert.DeserializeObject<Dictionary<string, string>>(KartBase.Art.Load<TextAsset>("tier/rotation").text)).TryGetValue(key, out string text) ? text : "";
 
         private protected virtual void ShowMode(string gameplay)
         {

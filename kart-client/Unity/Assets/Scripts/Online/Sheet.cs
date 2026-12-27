@@ -74,7 +74,7 @@ namespace KartClient
                 if (Face) cell.words.font = Face;
                 (cell.words.rectTransform.anchorMin, cell.words.rectTransform.anchorMax, cell.words.supportRichText) = (Vector2.zero, Vector2.one, false);
                 cell.words.fontStyle = FontStyle.Normal;  // the game's font is bold by itself
-                cell.words.material = letters ? letters : letters = new Material(Resources.Load<Shader>("KartLetters"));
+                cell.words.material = letters ? letters : letters = new Material(KartBase.Art.Load<Shader>("KartLetters"));
                 cell.rim = cell.words.gameObject.AddComponent<Rim>();
             }
             if (kind == Kind.Slices && !cell.slices) cell.slices = Slices.On(cell.rect);
@@ -372,7 +372,7 @@ namespace KartClient
 
         static Material Like(BlendMode to, CompareFunction test, bool deep, ColorWriteMask seen = ColorWriteMask.All)
         {
-            var kind = new Material(Resources.Load<Shader>("KartCover"));
+            var kind = new Material(KartBase.Art.Load<Shader>("KartCover"));
             kind.SetFloat("_To", (float)to);
             kind.SetFloat("_Test", (float)test);
             kind.SetFloat("_Deep", deep ? 1 : 0);

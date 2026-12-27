@@ -47,8 +47,7 @@ namespace KartClient
         /// <summary>The room takes commands: nothing is under way, nobody is looked at and no race runs.</summary>
         private protected bool Free => !working && looked == null && lobby.Connected && Room is { phase: "open" };
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void RegisterRooms() => KartClient.Parts.BackToRoom = text => lobbyPages?.FromRace(text);
+        internal static void RegisterRooms() => KartClient.Parts.BackToRoom = text => lobbyPages?.FromRace(text);
 
         // ---- in and out
 
@@ -94,6 +93,7 @@ namespace KartClient
             if (opening) return;
             opening = true;
             string trouble = null;
+            bool update = false;
             try
             {
                 await RoomModes.Load();
@@ -103,13 +103,15 @@ namespace KartClient
                 await lobby.Open(server.Address, server.Token, server.Me.account.nickname, worn);
             }
             catch (ServerException refused) { trouble = refused.Message; }
-            catch (LobbyException refused) { trouble = Lobby.Tell(refused); }
+            catch (LobbyException refused) { update = refused.Message == "CLIENT_UPDATE_REQUIRED"; trouble = Lobby.Tell(refused); }
+            catch (System.IO.IOException error) { trouble = error.Message; }
             finally { opening = false; }
             if (!multi) { lobby.Close(); return; }  // left meanwhile
             if (trouble == null) { LoadList(); return; }
             multi = false;
             home();
-            Tell(trouble);
+            if (update) AskFirst("更新游戏", "联机需要更新。现在退出游戏以便重新打开吗？", KartBase.Updates.Restart);
+            else Tell(trouble);
         }
 
         /// <summary>Back from the garage, the items or the tracks: the room hears what is worn now, and that nothing is being changed any more.</summary>

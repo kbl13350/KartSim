@@ -1,10 +1,9 @@
 """Serves kart-client/Content/ at /kart-client/ and passes everything else on to a KartSim server: for playing at home
 and for tests, where the server's own web address does not have the resources.
 
-    python3 tools/serve_content.py http://127.0.0.1:8787 [--port 8788] [--lan]
+    python3 tools/serve_content.py http://127.0.0.1:8787 [--port 8788] [--lan] [--updates Builds/update/kart-client]
 
-Server.Home (Unity/Assets/Scripts/Server.cs) has to be http://<this computer>:8788 when the app is built. Without --lan only this
-computer can connect.
+Without --lan only this computer can connect. The update files and the old packs can coexist.
 """
 import argparse
 import http.client
@@ -19,32 +18,49 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 CONTENT = Path(os.environ.get("KARTSIM_CONTENT") or Path(__file__).resolve().parent.parent / "Content")
-PACK = re.compile(r"/kart-client/((?:tracks|karts|riders|items|items/tracks|wear|driving|rooms|sounds|solo)/[A-Za-z0-9_-]+\.kpk|music/[A-Za-z0-9_-]+\.ogg)")
+PACK = re.compile(r"/kart-client/((?:tracks|karts|riders|items|items/tracks|wear|driving|rooms|sounds|solo)/[A-Za-z0-9_~-]+\.kpk|music/[A-Za-z0-9_-]+\.ogg)")
+UPDATE = re.compile(r"/kart-client/(latest|files/([0-9a-f]{2})/\2[0-9a-f]{30})")
 ONE_HOP = {"connection", "keep-alive", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization", "proxy-authenticate", "content-length", "host"}
 
 
-def handler(target):
+def handler(target, updates=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
 
-        def pack(self, name):
-            path = CONTENT / name if name else None
+        def pack(self, path):
             if not path or not path.is_file():
                 return self.send_error(404)
-            self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Content-Length", str(path.stat().st_size))
-            self.end_headers()
-            if self.command != "HEAD":
-                with path.open("rb") as source:
+            with path.open("rb") as source:
+                size = os.fstat(source.fileno()).st_size
+                # The launcher resumes a .part file with a single open-ended range.
+                resume = re.fullmatch(r"bytes=(\d{1,19})-", self.headers.get("Range", "")) if path.name != "latest" else None
+                offset = int(resume[1]) if resume else 0
+                if resume and offset >= size:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.end_headers()
+                    return
+                self.send_response(206 if resume else 200)
+                if resume:
+                    self.send_header("Content-Range", f"bytes {offset}-{size - 1}/{size}")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(size - offset))
+                self.end_headers()
+                if self.command != "HEAD":
+                    source.seek(offset)
                     shutil.copyfileobj(source, self.wfile)
 
         def forward(self):
             route = unquote(urlsplit(self.path).path)
             if route.startswith("/kart-client/"):
+                update = UPDATE.fullmatch(route)
+                if update and updates:
+                    return self.pack(updates / update[1])
                 match = PACK.fullmatch(route)
-                return self.pack(match and match[1])
+                return self.pack(CONTENT / match[1] if match else None)
             if self.headers.get("Upgrade", "").lower() == "websocket":
                 return self.line()
             size = int(self.headers.get("Content-Length") or 0)
@@ -111,8 +127,9 @@ def main():
     parser.add_argument("server")
     parser.add_argument("--port", type=int, default=8788)
     parser.add_argument("--lan", action="store_true")
+    parser.add_argument("--updates", type=Path, default=Path(__file__).resolve().parent.parent / "Builds/update/kart-client")
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("0.0.0.0" if args.lan else "127.0.0.1", args.port), handler(urlsplit(args.server)))
+    server = ThreadingHTTPServer(("0.0.0.0" if args.lan else "127.0.0.1", args.port), handler(urlsplit(args.server), args.updates))
     print(f"http://{'<this computer>' if args.lan else '127.0.0.1'}:{args.port}  ->  {args.server}", flush=True)
     server.serve_forever()
 

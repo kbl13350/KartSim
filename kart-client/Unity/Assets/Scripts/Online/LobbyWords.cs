@@ -13,6 +13,7 @@ namespace KartClient
         /// <summary>The words for a refusal (errors.ts of the web client).</summary>
         public static string Tell(string code, JObject body = null) => code switch
         {
+            "CLIENT_UPDATE_REQUIRED" => "有新版本可用。请重新打开游戏完成更新后再联机。",
             "ACCOUNT_BANNED" => Banned(body),
             "ITEM_NOT_OWNED" when (string)body?["command"] == "ready" => "你的装备中有已过期或未拥有的物品，已换回默认装备。请在「选择赛车」中确认装备后再准备。",
             "ITEM_NOT_OWNED" when (string)body?["command"] == "start" => "有玩家的装备中有已过期或未拥有的物品，已取消其准备。请等待更换装备后再开始比赛。",

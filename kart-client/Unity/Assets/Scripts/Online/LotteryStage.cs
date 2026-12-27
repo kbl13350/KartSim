@@ -101,7 +101,7 @@ namespace KartClient
             26 => "aura", 27 => "skidMark", 52 => "flyingPet", 70 => "dye", 71 => "slotBg", _ => "etc",
         };
 
-        static Texture2D Sign(int category) { string name = "item_" + Kind(category); return Resources.Load<Texture2D>(name) is { } own ? own : Resources.Load<Texture2D>("item_etc"); }
+        static Texture2D Sign(int category) { string name = "item_" + Kind(category); return KartBase.Art.Load<Texture2D>(name) is { } own ? own : KartBase.Art.Load<Texture2D>("item_etc"); }
 
         static Rect Grown(Rect at, float grow) => new(at.center.x - at.width * grow / 2, at.center.y - at.height * grow / 2, at.width * grow, at.height * grow);
         static Rect Less(Rect at, float part) => new(at.x + at.width * part, at.y + at.height * part, at.width * (1 - 2 * part), at.height * (1 - 2 * part));

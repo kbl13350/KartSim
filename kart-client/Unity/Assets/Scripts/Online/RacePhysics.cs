@@ -1,4 +1,6 @@
 using System;
+using Cell = KartBase.Cell;
+using Native = KartBase.Native;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Newtonsoft.Json.Linq;
@@ -110,38 +112,121 @@ namespace KartClient
         [StructLayout(LayoutKind.Sequential)] struct ItemEvent { public int kind, phase, atMs, reason; }
         [StructLayout(LayoutKind.Sequential)] struct ItemPress { public int direction, atMs; }
 
-        const string Library = KartPhysics.Library;
-        [DllImport(Library)] static extern int kc_struct_size(int index);
-        [DllImport(Library)] static extern int kc_kart_parameters(byte[] bytes, int size, out KartParameters parameters);
-        [DllImport(Library)] static extern int kc_race_begin(IntPtr race, in RaceOptions options);
-        [DllImport(Library)] static extern int kc_race_start_pose(IntPtr race, int slot, out Vector3 position, out Vector3 right, out Vector3 up, out Vector3 forward);
-        [DllImport(Library)] static extern int kc_ray(IntPtr race, in Vector3 origin, in Vector3 movement, int includeWalls, out Vector3 point, out Vector3 normal);
-        [DllImport(Library)] static extern int kc_route_ahead(IntPtr race, float metres, out Vector3 point, out Vector3 direction, out Vector3 up);
-        [DllImport(Library)] static extern int kc_race_schedule(IntPtr race, double startAtMs);
-        [DllImport(Library)] static extern void kc_race_end(IntPtr race, double finishDeadlineMs, double raceOverAtMs, int resultsReady);
-        [DllImport(Library)] static extern void kc_race_keys(IntPtr race, double nowMs, uint keys);
-        [DllImport(Library)] static extern void kc_race_cancel_keys(IntPtr race);
-        [DllImport(Library)] static extern void kc_race_peers(IntPtr race, RacePeer[] peers, int count);
-        [DllImport(Library)] static extern int kc_race_scales(IntPtr race, float catchupDrag, float catchupSteering, float draftAcceleration, float chargerDuration);
-        [DllImport(Library)] static extern int kc_race_step(IntPtr race, double nowMs);
-        [DllImport(Library)] static extern void kc_race_state(IntPtr race, double nowMs, out RaceState state);
-        [DllImport(Library)] static extern double kc_race_distance64(IntPtr race);
-        [DllImport(Library)] static extern void kc_race_network(IntPtr race, out RaceNetwork network);
-        [DllImport(Library)] static extern float kc_team_charge(IntPtr race);
-        [DllImport(Library)] static extern void kc_team_gauge(IntPtr race, float target);
-        [DllImport(Library)] static extern void kc_item_options(out ItemOptions options);
-        [DllImport(Library)] static extern int kc_item_slots(IntPtr race, int[] items, int count);
-        [DllImport(Library)] static extern int kc_item_apply(IntPtr race, int kind, float durationMs, in ItemOptions options);
-        [DllImport(Library)] static extern void kc_item_pull_target(IntPtr race, float[] position);
-        [DllImport(Library)] static extern int kc_item_end(IntPtr race, int kind, int source);
-        [DllImport(Library)] static extern int kc_item_has_source(IntPtr race, int kind, int source);
-        [DllImport(Library)] static extern int kc_item_running(IntPtr race, int kind, out double sinceMs, out double lengthMs);
-        [DllImport(Library)] static extern int kc_item_escape_hold(IntPtr race, int delayMs, int useId);
-        [DllImport(Library)] static extern int kc_item_booster(IntPtr race, int kind, float durationMs);
-        [DllImport(Library)] static extern int kc_item_cancel_booster(IntPtr race);
-        [DllImport(Library)] internal static extern void kc_item_state(IntPtr race, out RaceItems state);
-        [DllImport(Library)] static extern int kc_item_events(IntPtr race, [Out] ItemEvent[] events, int capacity);
-        [DllImport(Library)] static extern int kc_item_presses(IntPtr race, [Out] ItemPress[] presses, int capacity);
+        static int kc_struct_size(int index) => unchecked((int)Native.Call("kc_struct_size", index));
+        static unsafe int kc_kart_parameters(byte[] bytes, int size, out KartParameters parameters)
+        {
+            parameters = default;
+            fixed (byte* pBytes = bytes)
+            fixed (KartParameters* pParameters = &parameters)
+                return unchecked((int)Native.Call("kc_kart_parameters", Cell.In(pBytes, checked(bytes.Length * sizeof(byte))), size, Cell.Out(pParameters, sizeof(KartParameters))));
+        }
+        static unsafe int kc_race_begin(IntPtr race, in RaceOptions options)
+        {
+            fixed (RaceOptions* pOptions = &options)
+                return unchecked((int)Native.Call("kc_race_begin", race, Cell.In(pOptions, sizeof(RaceOptions))));
+        }
+        static unsafe int kc_race_start_pose(IntPtr race, int slot, out Vector3 position, out Vector3 right, out Vector3 up, out Vector3 forward)
+        {
+            position = default; right = default; up = default; forward = default;
+            fixed (Vector3* pPosition = &position)
+            fixed (Vector3* pRight = &right)
+            fixed (Vector3* pUp = &up)
+            fixed (Vector3* pForward = &forward)
+                return unchecked((int)Native.Call("kc_race_start_pose", race, slot, Cell.Out(pPosition, sizeof(Vector3)), Cell.Out(pRight, sizeof(Vector3)), Cell.Out(pUp, sizeof(Vector3)), Cell.Out(pForward, sizeof(Vector3))));
+        }
+        static unsafe int kc_ray(IntPtr race, in Vector3 origin, in Vector3 movement, int includeWalls, out Vector3 point, out Vector3 normal)
+        {
+            point = default; normal = default;
+            fixed (Vector3* pOrigin = &origin)
+            fixed (Vector3* pMovement = &movement)
+            fixed (Vector3* pPoint = &point)
+            fixed (Vector3* pNormal = &normal)
+                return unchecked((int)Native.Call("kc_ray", race, Cell.In(pOrigin, sizeof(Vector3)), Cell.In(pMovement, sizeof(Vector3)), includeWalls, Cell.Out(pPoint, sizeof(Vector3)), Cell.Out(pNormal, sizeof(Vector3))));
+        }
+        static unsafe int kc_route_ahead(IntPtr race, float metres, out Vector3 point, out Vector3 direction, out Vector3 up)
+        {
+            point = default; direction = default; up = default;
+            fixed (Vector3* pPoint = &point)
+            fixed (Vector3* pDirection = &direction)
+            fixed (Vector3* pUp = &up)
+                return unchecked((int)Native.Call("kc_route_ahead", race, metres, Cell.Out(pPoint, sizeof(Vector3)), Cell.Out(pDirection, sizeof(Vector3)), Cell.Out(pUp, sizeof(Vector3))));
+        }
+        static int kc_race_schedule(IntPtr race, double startAtMs) => unchecked((int)Native.Call("kc_race_schedule", race, startAtMs));
+        static void kc_race_end(IntPtr race, double finishDeadlineMs, double raceOverAtMs, int resultsReady) => Native.Call("kc_race_end", race, finishDeadlineMs, raceOverAtMs, resultsReady);
+        static void kc_race_keys(IntPtr race, double nowMs, uint keys) => Native.Call("kc_race_keys", race, nowMs, keys);
+        static void kc_race_cancel_keys(IntPtr race) => Native.Call("kc_race_cancel_keys", race);
+        static unsafe void kc_race_peers(IntPtr race, RacePeer[] peers, int count)
+        {
+            if ((uint)count > (uint)peers.Length) throw new ArgumentOutOfRangeException(nameof(count));
+            fixed (RacePeer* pPeers = peers)
+                Native.Call("kc_race_peers", race, Cell.In(pPeers, count * sizeof(RacePeer)), count);
+        }
+        static int kc_race_scales(IntPtr race, float catchupDrag, float catchupSteering, float draftAcceleration, float chargerDuration) => unchecked((int)Native.Call("kc_race_scales", race, catchupDrag, catchupSteering, draftAcceleration, chargerDuration));
+        static int kc_race_step(IntPtr race, double nowMs) => unchecked((int)Native.Call("kc_race_step", race, nowMs));
+        static unsafe void kc_race_state(IntPtr race, double nowMs, out RaceState state)
+        {
+            state = default;
+            fixed (RaceState* pState = &state)
+                Native.Call("kc_race_state", race, nowMs, Cell.Out(pState, sizeof(RaceState)));
+        }
+        static double kc_race_distance64(IntPtr race) => BitConverter.Int64BitsToDouble(unchecked((long)Native.Call("kc_race_distance64", race)));
+        static unsafe void kc_race_network(IntPtr race, out RaceNetwork network)
+        {
+            network = default;
+            fixed (RaceNetwork* pNetwork = &network)
+                Native.Call("kc_race_network", race, Cell.Out(pNetwork, sizeof(RaceNetwork)));
+        }
+        static float kc_team_charge(IntPtr race) => BitConverter.Int32BitsToSingle(unchecked((int)Native.Call("kc_team_charge", race)));
+        static void kc_team_gauge(IntPtr race, float target) => Native.Call("kc_team_gauge", race, target);
+        static unsafe void kc_item_options(out ItemOptions options)
+        {
+            options = default;
+            fixed (ItemOptions* pOptions = &options)
+                Native.Call("kc_item_options", Cell.Out(pOptions, sizeof(ItemOptions)));
+        }
+        static unsafe int kc_item_slots(IntPtr race, int[] items, int count)
+        {
+            fixed (int* pItems = items)
+                return unchecked((int)Native.Call("kc_item_slots", race, Cell.In(pItems, checked(items.Length * sizeof(int))), count));
+        }
+        static unsafe int kc_item_apply(IntPtr race, int kind, float durationMs, in ItemOptions options)
+        {
+            fixed (ItemOptions* pOptions = &options)
+                return unchecked((int)Native.Call("kc_item_apply", race, kind, durationMs, Cell.In(pOptions, sizeof(ItemOptions))));
+        }
+        static unsafe void kc_item_pull_target(IntPtr race, float[] position)
+        {
+            fixed (float* pPosition = position)
+                Native.Call("kc_item_pull_target", race, Cell.In(pPosition, (position?.Length ?? 0) * sizeof(float)));
+        }
+        static int kc_item_end(IntPtr race, int kind, int source) => unchecked((int)Native.Call("kc_item_end", race, kind, source));
+        static int kc_item_has_source(IntPtr race, int kind, int source) => unchecked((int)Native.Call("kc_item_has_source", race, kind, source));
+        static unsafe int kc_item_running(IntPtr race, int kind, out double sinceMs, out double lengthMs)
+        {
+            sinceMs = default; lengthMs = default;
+            fixed (double* pSinceMs = &sinceMs)
+            fixed (double* pLengthMs = &lengthMs)
+                return unchecked((int)Native.Call("kc_item_running", race, kind, Cell.Out(pSinceMs, sizeof(double)), Cell.Out(pLengthMs, sizeof(double))));
+        }
+        static int kc_item_escape_hold(IntPtr race, int delayMs, int useId) => unchecked((int)Native.Call("kc_item_escape_hold", race, delayMs, useId));
+        static int kc_item_booster(IntPtr race, int kind, float durationMs) => unchecked((int)Native.Call("kc_item_booster", race, kind, durationMs));
+        static int kc_item_cancel_booster(IntPtr race) => unchecked((int)Native.Call("kc_item_cancel_booster", race));
+        internal static unsafe void kc_item_state(IntPtr race, out RaceItems state)
+        {
+            state = default;
+            fixed (RaceItems* pState = &state)
+                Native.Call("kc_item_state", race, Cell.Out(pState, sizeof(RaceItems)));
+        }
+        static unsafe int kc_item_events(IntPtr race, ItemEvent[] events, int capacity)
+        {
+            fixed (ItemEvent* pEvents = events)
+                return unchecked((int)Native.Call("kc_item_events", race, Cell.Out(pEvents, checked(events.Length * sizeof(ItemEvent))), capacity));
+        }
+        static unsafe int kc_item_presses(IntPtr race, ItemPress[] presses, int capacity)
+        {
+            fixed (ItemPress* pPresses = presses)
+                return unchecked((int)Native.Call("kc_item_presses", race, Cell.Out(pPresses, checked(presses.Length * sizeof(ItemPress))), capacity));
+        }
 
         static readonly string[] kinds = { "spin", "trap", "launch", "reverse", "slow", "shrink", "barrier", "pull", "knockback", "hold" };
         static readonly string[] modes = { "steering", "forwardBack", "all" };
@@ -176,7 +261,7 @@ namespace KartClient
             kart = new KartPhysics(scenePath);
             if (starts != null) kc_race_starts(Race, starts, starts.Length / 6);
             if (kc_race_begin(Race, options) != 0) return;
-            string trouble = Marshal.PtrToStringAnsi(KartPhysics.kc_last_error());
+            string trouble = KartPhysics.kc_last_error();
             kart.Dispose();
             throw new InvalidOperationException(trouble);
         }

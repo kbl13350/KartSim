@@ -92,8 +92,7 @@ namespace KartClient
             return Until(() => Asked, "the question");
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static async void Run()
+        internal static async void Run()
         {
             if (Value("-dev-leaving") is not { } how) return;
             var parts = how.Split(' ');

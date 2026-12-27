@@ -6,7 +6,7 @@ from PIL import Image
 import web_export
 from physics_scene import HERE
 
-OUT = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Resources"
+OUT = HERE.parent / "Unity" / "Assets" / "GameTouch" / "Art"
 OUT.mkdir(parents=True, exist_ok=True)
 for name, path in (("ui_loading.jpg", "zeta_/cn/loading/백기사_신_로딩페이지_1920.png"), ("ui_logo.png", "zeta_/cn/loading/logo.png")):
     picture = Image.open(io.BytesIO(web_export.export("picture.js", {"path": path}, "picture")))
