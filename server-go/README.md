@@ -133,6 +133,20 @@ node --import tsx tools/export-economy-data.mjs --out DIR  # 写到其他目录�
 
 工具直接运行浏览器的资源库与 `loadTimeAttackGarageCatalog`，保证商店与车库目录一致（赛道表取自 `timeAttackTrackCatalog()`）。三个文件都带内容 SHA-256 版本号；目录版本就是 `GET /api/shop/catalog` 的 `ETag`。重新生成后要重新构建并重启 kart-data（`go test ./internal/data/economy` 会校验版本号与内容一致）。
 
+### 竞速房间的随机赛道
+
+房主选择随机卡后，房间保留 `randomTrackCode`，开赛时由游戏节点抽出本局的 `race.trackId`。代码 3–7 分别对应国服 `randomTrack@cn.bml` 的五个人气组（极易到极难）。同一条赛道可以在多个组里出现。极易还包括六条允许参加竞速的道具图。代码 0、40、8、30 分别是全部、竞速、新图、反方向随机。新图卡只预览前十张，抽取使用完整名单。
+
+网页选图器和服务端导出工具共用 `timeAttackRandomTrackGroups`。竞速随机会排除国服标记为屏蔽、不可选或仅训练的赛道。服务器在所选组内排除管理员停用的地图后等概率抽取，整组停用时返回 `NO_ENABLED_TRACKS`。道具赛和有专属赛道的玩法仍用各自的名单。
+
+更新赛道资源后，在有完整 p3553 合并表的工作树中运行以下命令。提交生成的 `internal/game/lobby/speed-random-tracks.json`，再重新构建并更新 `kart-data` 和所有游戏节点。
+
+```sh
+cd client
+node --import tsx tools/export-speed-random-tracks.mjs
+node --import tsx tools/export-speed-random-tracks.mjs --check
+```
+
 ### 道具赛数据（概率表与道具赛道）
 
 游戏节点运行道具赛（道具个人赛 / 组队道具赛，规则见 [`../client/ITEM_MODE.md`](../client/ITEM_MODE.md)，协议见 [`../SERVER_PROTOCOL.md`](../SERVER_PROTOCOL.md)“本地新增：道具赛”）所需的数据 `internal/game/itemmode/itemmode.json` 同样由导出工具从 `mirror/p3553` 生成并 `go:embed` 编入 kart-game，**不要手改**：个人 `item/slot/itemProb_indi@zz.bml`（14 种）与组队 `itemProb_team2@cn.bml`（19 种）的 top/high/mid/low 权重、`zeta_/cn/content/itemGameRestrictionItemCount.xml` 的获得上限（道具锁、天使、闪电每局 2 次，加速器不限）、这 19 种道具 `item.bml` 第一组状态的时长（毫秒）、道具房间可选的 187 条赛道（158 条道具图含 5 条道具专用图，加 29 条反向；与浏览器道具房间的选图目录完全一致，每条都有道具箱）、随机码 3–7/0/8/30 对应的道具随机池，以及默认赛道（道具 hot1 第一条）。

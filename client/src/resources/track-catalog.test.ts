@@ -14,7 +14,8 @@ import { trackDisplayTitle } from "./track-names";
 import {
   itemRandomTrackGroups, itemTrackCatalog, mapAssets, mapCatalog, timeAttackRandomTrackGroups,
   timeAttackRandomTrackNames, timeAttackTrackCatalog, timeAttackTrackCatalogAll, trackLocaleRules, trackMetadata,
-  trackMetadataCatalog, trackTitles, type RandomTrackGroup, type TrackLibrary, type TrackResource,
+  trackMetadataCatalog, trackTitles, type RandomTrackGroup, type TrackChoice, type TrackLibrary,
+  type TrackLocaleRules, type TrackResource,
 } from "./track-catalog";
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -146,12 +147,28 @@ function library<T extends TrackLibrary>(Constructor: new (input: any) => T, fil
   });
 }
 
-test("Sw 赛道资产、目录、随机组选项与原始 release 行为一致", async () => {
+// Compared with the old web release, CN speed popularity cards draw the
+// full listed set and speed room cards omit regionally unavailable courses.
+function expectedRandomGroups(groups: RandomTrackGroup[], tracks: TrackChoice[], rules: TrackLocaleRules) {
+  const eligible = new Set(tracks.filter(track => {
+    const rule = track.reverse ? rules.reverse.get(track.id.slice(0, -4)) : rules.tracks.get(track.id);
+    return !rule?.blocked && !rule?.isOnlyTraining && rule?.choosable !== false;
+  }).map(track => track.id));
+  return groups.map(group => {
+    if (group.gameType !== "speed" || group.randomType === "clubSpeed") return group;
+    const hot = group.randomType.startsWith("hot");
+    const trackIds = (hot ? group.displayTrackIds : group.trackIds).filter(id => eligible.has(id));
+    return { ...group, trackIds, selectionGameTypes: hot ? ["item", "speed"] : group.selectionGameTypes,
+      displayTrackIds: group.randomType === "new" ? trackIds.slice(0, 10) : trackIds };
+  });
+}
+
+test("Sw 赛道资产、目录与原始 release 一致，竞速随机卡使用国服名单", async () => {
   const files = fixtureFiles();
   const original = library(ReleaseLibrary, files) as TrackLibrary & {
     mapCatalog(): Promise<unknown>;
     trackMetadata(id: string): Promise<unknown>;
-    timeAttackRandomTrackGroups(): Promise<unknown>;
+    timeAttackRandomTrackGroups(): Promise<RandomTrackGroup[]>;
     timeAttackRandomTrackNames(): Promise<unknown>;
   };
   const authored = library(AuthoredLibrary, files);
@@ -166,8 +183,9 @@ test("Sw 赛道资产、目录、随机组选项与原始 release 行为一致",
   assert.ok(tracks.some(track => track.id === "ice_peak_rvs"));
   assert.ok(tracks.some(track => track.id === "desert_town"));
   const groups = await authored.timeAttackRandomTrackGroups();
-  assert.deepEqual(groups, await original.timeAttackRandomTrackGroups());
-  assert.ok(groups.some(group => group.id === "speed:hot1:1"));
+  assert.deepEqual(groups, expectedRandomGroups(await original.timeAttackRandomTrackGroups(),
+    await original.timeAttackTrackCatalog(), await trackLocaleRules(authored)));
+  assert.deepEqual(groups.find(group => group.id === "speed:hot1:1")?.trackIds, ["ice_peak", "desert_town"]);
   assert.ok(groups.some(group => group.id === "speed:reverse:0"));
   assert.deepEqual(await authored.timeAttackRandomTrackNames(), await original.timeAttackRandomTrackNames());
   assert.equal(authored.trackMetadataCatalog(), authored.trackMetadataCatalog());
@@ -225,7 +243,7 @@ test("真实 p3553 赛道档案索引及 BML 与原始 release 生成相同赛�
   }
   const original = library(ReleaseLibrary, files) as TrackLibrary & {
     mapCatalog(): Promise<unknown>;
-    timeAttackRandomTrackGroups(): Promise<unknown>;
+    timeAttackRandomTrackGroups(): Promise<RandomTrackGroup[]>;
     timeAttackRandomTrackNames(): Promise<unknown>;
   };
   const authored = library(AuthoredLibrary, files);
@@ -260,7 +278,8 @@ test("真实 p3553 赛道档案索引及 BML 与原始 release 生成相同赛�
   const withoutRestored = (groups: RandomTrackGroup[]) => groups.map(group => ({ ...group,
     displayTrackIds: group.displayTrackIds.filter(id => !restored(id)), trackIds: group.trackIds.filter(id => !restored(id)) }));
   const authoredGroups = await authored.timeAttackRandomTrackGroups();
-  assert.deepEqual(withoutRestored(authoredGroups), await original.timeAttackRandomTrackGroups());
+  assert.deepEqual(withoutRestored(authoredGroups), expectedRandomGroups(await original.timeAttackRandomTrackGroups(),
+    originalTracks, await trackLocaleRules(authored)));
   assert.ok(authoredGroups.some(group => group.trackIds.includes("xyy_R02")));
   const names = new Map(await authored.timeAttackRandomTrackNames());
   assert.equal(names.get("xyy_R02"), "喜羊羊 羊村");

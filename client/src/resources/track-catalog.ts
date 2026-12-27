@@ -348,7 +348,7 @@ export async function deathmatchTrackCatalog(library: TrackLibrary): Promise<Tra
   });
 }
 
-/** Regional availability from trackLocale@cn; only item rooms apply it. */
+/** Regional availability from trackLocale@cn for item rooms and random draws. */
 export interface TrackLocaleRule {
   blocked?: boolean;
   choosable?: boolean;
@@ -532,8 +532,12 @@ export function randomTrackGroupsFromBml(
       const id = attribute(node, "id");
       return id ? [id] : [];
     });
+    // gameType on a popularity set describes the room. The CN speed hot1
+    // list explicitly includes six item courses playable in speed races.
+    const mixed = gameType === "speed" && type.startsWith("hot");
     add(gameType, type, level, type === "crazy"
-      ? ids.map(id => byId.has(id) ? id : id.replace(/_crz$/, "__crz")) : ids);
+      ? ids.map(id => byId.has(id) ? id : id.replace(/_crz$/, "__crz")) : ids,
+      mixed ? ["item", "speed"] : [gameType]);
   }
 
   const normal = tracks.filter(track => !track.reverse && !isCrazyTrack(track.id)).map(track => track.id);
@@ -555,7 +559,16 @@ export async function timeAttackRandomTrackGroups(library: TrackLibrary): Promis
   if (!random) return [];
   const root = decodeBinaryXml(await random.bytes());
   const tracks = (await timeAttackTrackCatalogAll(library)).filter(track => !track.resourceCategory);
-  return randomTrackGroupsFromBml(root, tracks).filter(group => group.trackIds.length > 0);
+  const rules = await trackLocaleRules(library);
+  const open = (id: string) => available(id.endsWith("_rvs")
+    ? rules.reverse.get(id.slice(0, -4)) : rules.tracks.get(id));
+  // Keep the full catalog available for manual picks and replays. Only
+  // offer regional race tracks on speed cards, including the computed pools.
+  return randomTrackGroupsFromBml(root, tracks).flatMap(group => {
+    if (group.gameType !== "speed" || group.randomType === "clubSpeed") return [group];
+    const trackIds = group.trackIds.filter(open);
+    return trackIds.length ? [drawableDisplay({ ...group, trackIds })] : [];
+  });
 }
 
 /** Random cards of 道具赛 rooms: the item groups drawn from the item track catalog. */
@@ -579,10 +592,8 @@ export async function itemRandomTrackGroups(library: TrackLibrary): Promise<Rand
 }
 
 /**
- * An item room's card lists only tracks its group can draw (the game node
- * draws from the same item pools): 新图 shows the first drawable new tracks
- * instead of the release's mixed speed/item list, and the hot cards drop the
- * tracks the item catalog leaves out. Speed rooms keep the release lists.
+ * Cards list only tracks their group can draw. 新图 previews the first ten
+ * drawable tracks, while a race can draw any track from the full new list.
  */
 function drawableDisplay(group: RandomTrackGroup): RandomTrackGroup {
   const drawable = new Set(group.trackIds);

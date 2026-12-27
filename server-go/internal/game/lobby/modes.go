@@ -2,7 +2,9 @@ package lobby
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
+	"encoding/json"
 	"math/rand/v2"
 	"net/http"
 	"slices"
@@ -33,8 +35,7 @@ var (
 		"forest_I05", "forest_I07", "desert_I03", "ice_I03", "tomb_I04",
 		"pirate_I03", "moonhill_I01", "moonhill_I03", "gold_I01", "gold_I03",
 		"china_I01", "china_I04"}
-	lteTracks     = []string{"jurassic_R02", "beach_R05", "moonhill_R06"}
-	defaultTracks = []string{"village_R01", "desert_I01", "forest_I01", "ice_I03"}
+	lteTracks = []string{"jurassic_R02", "beach_R05", "moonhill_R06"}
 
 	gameplays = []string{"ordinary", "grip", "shadow", "roadblock", "lte", "giant", "rp", competition.SpeedRP, competition.ItemRP, "item", "brawl", "brave", "deathmatch"}
 
@@ -167,13 +168,27 @@ func validateRandomTrack(r *room, code int) error {
 	return nil
 }
 
-func chooseTrack(r *room) string {
-	if r.trackID != "" {
-		return r.trackID
+// The speed room codes and full draw lists come from the p3553 picker.
+// Regenerate with client/tools/export-speed-random-tracks.mjs.
+//
+//go:embed speed-random-tracks.json
+var speedRandomTracksJSON []byte
+
+var speedRandomTracks = func() map[int][]string {
+	var pools map[int][]string
+	if err := json.Unmarshal(speedRandomTracksJSON, &pools); err != nil {
+		panic(err)
 	}
-	pool := randomTrackPool(r)
-	return pool[rand.IntN(len(pool))]
-}
+	if len(pools) != len(randomTrackCodes) {
+		panic("speed random tracks: unexpected card count")
+	}
+	for _, code := range randomTrackCodes {
+		if len(pools[code]) == 0 {
+			panic("speed random tracks: missing or empty card")
+		}
+	}
+	return pools
+}()
 
 func randomTrackPool(r *room) []string {
 	if competition.IsFlag(r.gameplay) {
@@ -182,22 +197,22 @@ func randomTrackPool(r *room) []string {
 	if p := competition.RP(r.gameplay); p != nil {
 		return p.Tracks
 	}
-	var pool []string
 	switch r.gameplay {
 	case "deathmatch":
-		pool = deathmatchTrackIDs
+		return deathmatchTrackIDs
 	case "roadblock":
-		pool = roadblockTracks
+		return roadblockTracks
 	case "lte":
-		pool = lteTracks
+		return lteTracks
 	case "giant":
-		pool = giantTracks
+		return giantTracks
 	case "brawl":
-		pool = brawl.TrackIDs()
-	default:
-		pool = defaultTracks
+		return brawl.TrackIDs()
 	}
-	return pool
+	if r.randomTrackCode == nil || circuitItem(r.gameplay) {
+		return nil
+	}
+	return speedRandomTracks[*r.randomTrackCode]
 }
 
 func addRaceData(r *room, rc *race) {
