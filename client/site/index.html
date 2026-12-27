@@ -16,13 +16,19 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="zh" href="https://kartweb.app/?lang=zh">
+<link rel="alternate" hreflang="en" href="https://kartweb.app/?lang=en">
+<link rel="alternate" hreflang="ko" href="https://kartweb.app/?lang=ko">
+<link rel="alternate" hreflang="x-default" href="https://kartweb.app/">
 <link rel="icon" href="/site/icon.svg" type="image/svg+xml">
 <script src="/site/old-links.js"></script>
+<script src="/site/language.js"></script>
 <link rel="preload" as="image" href="/site/media/hero.webp" media="(min-width: 761px)" fetchpriority="high">
 <link rel="preload" as="image" href="/site/media/hero-small.webp" media="(max-width: 760px)" fetchpriority="high">
 <link rel="stylesheet" href="/site/site.css">
+<link rel="modulepreload" href="/site/texts.js">
 <script type="module" src="/site/site.js"></script>
-<noscript><style>.turn, [data-get] { display: none; }</style></noscript>
+<noscript><style>.turn, .language, [data-get] { display: none; }</style></noscript>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -40,17 +46,25 @@
     </g>
   </symbol>
   <symbol id="chevrons" viewBox="0 0 34 20"><path d="M0 0h9l8 10-8 10H0l8-10zM17 0h9l8 10-8 10h-9l8-10z" fill="currentColor"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c-5.300 5.500-5.300 12.500 0 18M12 3c5.300 5.500 5.300 12.500 0 18" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
 </svg>
 
 <header class="top" data-top>
   <a class="brand" href="#top" aria-label="KartSim 首页"><svg><use href="#wordmark"/></svg></a>
   <nav aria-label="本页">
-    <a href="#modes">玩法</a>
     <a href="#tracks">赛道</a>
     <a href="#download">下载</a>
     <a href="#keys">操作</a>
     <a href="#faq">常见问题</a>
   </nav>
+  <div class="language">
+    <svg aria-hidden="true"><use href="#globe"/></svg>
+    <select data-language aria-label="语言" translate="no" autocomplete="off">
+      <option value="zh-CN" lang="zh-CN">中文</option>
+      <option value="en" lang="en">English</option>
+      <option value="ko" lang="ko">한국어</option>
+    </select>
+  </div>
   <a class="button small" href="/play/">开始玩</a>
 </header>
 
@@ -92,47 +106,6 @@
   <button class="still" type="button" data-still hidden>暂停画面</button>
 </section>
 <div class="curb" aria-hidden="true"></div>
-
-<section class="modes" id="modes">
-  <h2>拼速度，或者拼道具</h2>
-  <div class="pair">
-    <article>
-      <img src="/site/media/speed.webp" width="1200" height="675" loading="lazy" alt="红色赛车喷着火冲出弯道，后面追着一辆乌龟车。">
-      <h3>竞速赛</h3>
-      <p>漂移攒氮气，出弯放掉。个人赛各跑各的，组队赛和队友一起集气。速度有 18 档，从慢速 S0 到高速 S3，还有氮气用不完的真·无限。</p>
-    </article>
-    <article>
-      <img src="/site/media/items.webp" width="1200" height="675" loading="lazy" alt="道具赛里，两架飞碟吊住了两辆赛车。">
-      <h3>道具赛</h3>
-      <p>撞开道具箱，用飞碟、导弹和水炸弹招呼前面的人，用乌云挡住后面的人，留一个护盾给自己。267 条赛道可以开道具赛。</p>
-    </article>
-  </div>
-  <div class="more">
-    <div>
-      <h3>还可以和别人玩</h3>
-      <dl>
-        <div><dt>夺旗赛</dt><dd>红蓝两队互抢，周五、周日还有个人赛</dd></div>
-        <div><dt>勇者组队</dt><dd>两队在同一条赛道上相向而行</dd></div>
-        <div><dt>死斗</dt><dd>分两队，把对手击落得分</dd></div>
-        <div><dt>50 人乱斗</dt><dd>一间房最多 50 个人</dd></div>
-        <div><dt>特殊规则</dt><dd>巨人、幽灵、挡人、抓地，每天都能开</dd></div>
-        <div><dt>轮换模式</dt><dd>双人赛、个人加速赛、组队地板赛，按星期开放</dd></div>
-        <div><dt>卡丁城</dt><dd>开车逛城、下车走路、接任务</dd></div>
-      </dl>
-    </div>
-    <div>
-      <h3>一个人的时候</h3>
-      <dl>
-        <div><dt>故事模式</dt><dd>53 章，851 个关卡</dd></div>
-        <div><dt>驾照考试</dt><dd>六种驾照，42 节课</dd></div>
-        <div><dt>计时赛</dt><dd>和自己最好成绩的影子赛跑</dd></div>
-        <div><dt>车库</dt><dd>一共 2419 辆车，到手就能换部件、改装、涂装</dd></div>
-        <div><dt>小屋</dt><dd>挑场景和音乐，摆上自己的车，等人来串门</dd></div>
-        <div><dt>地图工坊</dt><dd>自己做一条赛道开进去（网页版）</dd></div>
-      </dl>
-    </div>
-  </div>
-</section>
 
 <section class="tracks" id="tracks">
   <div class="head">
