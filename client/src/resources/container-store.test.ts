@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 
 import { ContainerMismatchError, ContainerStore, DownloadPausedError, containerMismatch, type ContainerProgress,
@@ -122,6 +123,134 @@ const keptRuns = (directory: MemoryDirectory) => directory.directories.get("bloc
 
 const read = async (store: ContainerStore, name: string, start: number, end: number) =>
   new Uint8Array(await store.readRange(name, start, end));
+
+const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+function readOnlyDirectory() {
+  const directory = memoryDirectory();
+  const get = directory.getFileHandle.bind(directory);
+  directory.getFileHandle = async (name, options) => ({ getFile: (await get(name, options)).getFile });
+  return directory;
+}
+
+test("a browser without createWritable can still read the directory and window assets online", async () => {
+  const directory = readOnlyDirectory();
+  const pk = content(62_213, 7);
+  const dialog = content(8704, 9);
+  const files = { "aaa.pk": pk, "dialog2_customMessageBox.rho": dialog, "resident.rho": content(10, 4) };
+  directory.files.set("resident.rho", files["resident.rho"]);
+  const { store: containers, requests, progress } = store(files, {}, {}, { directory,
+    sha256: { "aaa.pk": digest(pk), "dialog2_customMessageBox.rho": digest(dialog) } });
+  const [all, part] = await Promise.all([containers.source("aaa.pk").arrayBuffer(),
+    containers.source("AAA.PK").slice(1, 101).arrayBuffer()]);
+  assert.deepEqual(new Uint8Array(all), pk);
+  assert.deepEqual(new Uint8Array(part), pk.slice(1, 101));
+  new Uint8Array(all).fill(0);
+  assert.deepEqual(await read(containers, "aaa.pk", 0, pk.length), pk);
+  assert.deepEqual(await read(containers, "dialog2_customMessageBox.rho", 0, 144), dialog.slice(0, 144));
+  assert.equal(containers.canPersist, false);
+  assert.ok(!progress.some(event => event.phase === "ready"));
+  assert.deepEqual(await read(containers, "resident.rho", 0, 10), files["resident.rho"]);
+  assert.deepEqual(requests, ["aaa.pk", "dialog2_customMessageBox.rho"]);
+  assert.deepEqual([...await containers.cachedNames()], ["resident.rho"]);
+  await assert.rejects(containers.ensure("aaa.pk"), /缓存/);
+});
+
+test("wrong aaa.pk bytes with the correct length and version marker are replaced on disk", async () => {
+  const directory = memoryDirectory();
+  const pk = content(62_213, 7);
+  directory.files.set("aaa.pk", new Uint8Array(pk.length));
+  directory.files.set("aaa.pk.sha256", new TextEncoder().encode(digest(pk)));
+  const visit = { directory, sha256: { "aaa.pk": digest(pk) } };
+  const first = store({ "aaa.pk": pk }, {}, {}, visit);
+  assert.equal((await first.store.cachedNames()).size, 0);
+  assert.deepEqual(await read(first.store, "aaa.pk", 0, pk.length), pk);
+  assert.deepEqual(directory.files.get("aaa.pk"), pk);
+  assert.deepEqual(first.requests, ["aaa.pk"]);
+  const next = store({ "aaa.pk": pk }, {}, {}, visit);
+  assert.deepEqual(await read(next.store, "aaa.pk", 0, pk.length), pk);
+  assert.deepEqual(next.requests, []);
+});
+
+test("a bad mount download retries once and never returns unverified bytes", async () => {
+  const pk = content(100, 2);
+  const containers = { "aaa.pk": new Uint8Array(pk.length) };
+  const visit = { sha256: { "aaa.pk": digest(pk) } };
+  const first = store(containers, {}, {}, visit);
+  await assert.rejects(first.store.source("aaa.pk").arrayBuffer(), /校验失败/);
+  assert.deepEqual(first.requests, ["aaa.pk", "aaa.pk"]);
+  assert.equal((await first.store.cachedNames()).size, 0);
+  containers["aaa.pk"].set(pk);
+  assert.deepEqual(await read(first.store, "aaa.pk", 0, pk.length), pk);
+  assert.equal(first.requests.length, 3);
+});
+
+test("blocked storage leaves large archives on range reads, small ones still check the manifest", async () => {
+  const files = { "small.rho": content(16, 4), "big.rho": content(2 * MiB, 7) };
+  const { requests, fetcher } = server(files);
+  const containers = new ContainerStore({
+    manifest: { version: "p3553", revision: "r1", files: Object.entries(files).map(([name, bytes]) =>
+      ({ name, size: bytes.length, mtimeMs: 0, sha256: digest(bytes) })) },
+    storage: { getDirectory: async () => { throw new DOMException("denied", "SecurityError"); } }, fetcher,
+  });
+  assert.deepEqual([...await containers.cachedNames()], []);
+  assert.equal(containers.canPersist, false);
+  files["small.rho"].fill(0);
+  await assert.rejects(read(containers, "small.rho", 0, 4), /校验失败/);
+  files["small.rho"].set(content(16, 4));
+  assert.deepEqual(await read(containers, "small.rho", 0, 4), content(4, 4));
+  assert.deepEqual(await read(containers, "big.rho", 1, 22), files["big.rho"].slice(1, 22));
+  assert.deepEqual(requests, ["small.rho", "small.rho", "big.rho bytes=0-32767"]);
+});
+
+test("a rejected estimate or writer still allows the next dialog read after aaa.pk", async () => {
+  const files = { "aaa.pk": content(1024, 8), "dialog.rho": content(32, 3) };
+  for (const failure of ["estimate", "writer", "handle"]) {
+    const directory = memoryDirectory();
+    const get = directory.getFileHandle.bind(directory);
+    directory.getFileHandle = async (name, options) => {
+      if (failure === "handle") throw new DOMException("unexpected storage failure", "UnknownError");
+      const handle = await get(name, options);
+      if (failure !== "writer") return handle;
+      return { ...handle, createWritable: async () => { throw new DOMException("denied", "NotAllowedError"); } };
+    };
+    const { fetcher } = server(files);
+    const containers = new ContainerStore({
+      manifest: { version: "p3553", revision: "r1", files: Object.entries(files).map(([name, bytes]) =>
+        ({ name, size: bytes.length, mtimeMs: 0, sha256: digest(bytes) })) },
+      storage: { getDirectory: async () => revisionRoot(directory), estimate: async () => {
+        if (failure === "estimate") throw new TypeError("no estimate");
+        return { quota: 1e12, usage: 0 };
+      } }, fetcher,
+    });
+    assert.deepEqual(await read(containers, "aaa.pk", 0, 1024), files["aaa.pk"], failure);
+    assert.equal(containers.canPersist, false);
+    assert.deepEqual(await read(containers, "dialog.rho", 0, 32), files["dialog.rho"], failure);
+  }
+});
+
+test("without writable storage or HTTP Range a large response returns just the requested slice", async () => {
+  const big = content(2 * MiB, 1);
+  const { store: containers, requests } = store({ "big.rho": big }, { ranges: false }, {}, {
+    directory: readOnlyDirectory(), sha256: { "big.rho": digest(big) },
+  });
+  assert.deepEqual(await read(containers, "big.rho", 65_530, 65_561), big.slice(65_530, 65_561));
+  assert.deepEqual(requests, ["big.rho bytes=32768-98303", "big.rho"]);
+});
+
+test("an unavailable mount request retries once even when the browser cannot write files", async () => {
+  const directory = readOnlyDirectory();
+  const pk = content(100, 1);
+  let attempts = 0;
+  const containers = new ContainerStore({
+    manifest: { version: "p3553", revision: "r1", files: [
+      { name: "aaa.pk", size: pk.length, mtimeMs: 0, sha256: digest(pk) }] },
+    storage: { getDirectory: async () => revisionRoot(directory) },
+    fetcher: async () => ++attempts === 1 ? new Response(null, { status: 503 }) : new Response(pk.slice()),
+  });
+  assert.deepEqual(await read(containers, "aaa.pk", 0, 100), pk);
+  assert.equal(attempts, 2);
+});
 
 test("an uncached large container is read by range and stays uncached", async () => {
   const big = content(4 * MiB, 7);

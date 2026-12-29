@@ -93,9 +93,9 @@ ends();
 
 const agent = navigator.userAgent, platform = navigator.userAgentData?.platform || navigator.platform || "";
 const device = /Android/i.test(agent) ? "android"
-  : /iPhone|iPad|iPod/.test(agent) || /mac/i.test(platform) && navigator.maxTouchPoints > 1 ? "ios"
+  : /iPhone|iPad|iPod/i.test(agent) || /^(?:iOS|iPadOS)$/i.test(platform) || /mac/i.test(platform) && navigator.maxTouchPoints > 1 ? "ios"
   : /mac/i.test(platform) ? "macos" : /Win/.test(platform) ? "windows" : null;
-const offers = { macos: "下载 Mac 客户端", android: "下载安卓客户端", windows: "下载 Windows 客户端" };
+const offers = { macos: "下载 Mac 客户端", android: "下载安卓客户端", windows: "下载 Windows 客户端", ios: "下载 iOS 客户端" };
 
 /** The answer of the server's own files or services; null when there is none (or the page of something else). */
 async function read(path) {
@@ -106,17 +106,33 @@ async function read(path) {
 }
 
 const chips = { "macos arm64": "Apple 芯片（M1 起）", "android arm64-v8a": "64 位手机和平板", "windows x64": "64 位" };
+const packageExtensions = { macos: "zip", windows: "zip", android: "apk", ios: "ipa" };
+// The manifest stays on the site. Open /?download=origin#download to use its local copies.
+const downloadHost = location.origin === "https://kartweb.app" && new URLSearchParams(location.search).get("download") !== "origin"
+  ? "https://kartweb.org" : "";
 const release = await read("/download/latest.json");
 const packages = release?.packages && typeof release.packages === "object" ? release.packages : {};
 for (const row of document.querySelectorAll("[data-platform]")) {
+  const get = $("get", row);
+  if (!get) continue;
   const file = packages[row.dataset.platform];
-  if (typeof file?.file !== "string" || !/^[\w.-]+$/.test(file.file)) continue;
+  const name = file?.file;
+  if (typeof name !== "string" || !/^\w[\w.-]*$/.test(name) || name.includes("..") ||
+      !name.endsWith(`.${packageExtensions[row.dataset.platform]}`)) {
+    get.textContent = say("暂时无法下载");
+    continue;
+  }
   const link = document.createElement("a");
   link.className = "button";
-  link.href = `/download/${file.file}`;
-  link.textContent = say("下载");
+  link.href = `${downloadHost}/download/${name}`;
+  const signing = $("user-signing", row);
+  if (signing) {
+    signing.hidden = file.signing != null && file.signing !== "user";
+    if (!signing.hidden) link.setAttribute("aria-describedby", signing.id);
+  }
+  link.textContent = row.dataset.platform === "ios" ? say("下载 IPA") : say("下载");
   link.setAttribute("aria-label", say("下载 {name} 客户端", { name: row.querySelector("h3").textContent }));
-  $("get", row).replaceWith(link);
+  get.replaceWith(link);
   if (typeof file.requires === "string") {
     const system = file.requires.replace(/^(macOS \d+)\.0$/, "$1"), chip = chips[`${row.dataset.platform} ${file.arch}`];
     $("needs", row).textContent = chip ? say("{system} 或更新，{chip}", { system, chip: say(chip) }) : say("{system} 或更新", { system });

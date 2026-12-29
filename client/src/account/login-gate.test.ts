@@ -4,9 +4,11 @@ import test from "node:test";
 import { AccountServiceError, type AccountCredentials, type RegistrationMode } from "./account-api";
 import { accountService, summaryFixture, TEST_ORIGIN, TEST_TOKEN } from "./account-test-fixtures";
 import {
-  ensureAccountSession, loginGateErrorMessage, showStartupLogin, startupLoginOptions,
+  ensureAccountSession, loginGateErrorMessage, showLoginMessage, showStartupLogin, startupLoginOptions,
   type LoginGateDependencies,
 } from "./login-gate";
+import { te } from "../generated/library.js";
+import { installResourceManager, type ResourceStoreApi } from "../resources/resource-manager";
 import { FakeDocument, type FakeElement } from "../ui/fake-dom";
 
 function gate(service = accountService(), stored?: string,
@@ -123,6 +125,55 @@ function dialogParts(document: FakeDocument) {
     password: password!, confirm: confirm!, invite: invite!, errorText: errorText!,
     submit: submit!, mode: mode!, back: back!, inviteToggle };
 }
+
+test("missing game windows keep the original login error, retry and sign-in usable", async t => {
+  const document = new FakeDocument();
+  const root = document.body as unknown as HTMLElement;
+  const store: ResourceStoreApi = {
+    list: () => [], cachedNames: async () => new Set(), addProgressListener: () => () => {},
+    ensure: async () => {}, remove: async () => false,
+  };
+  const lookups: string[] = [];
+  const library = {
+    entriesUnderCanonicalPrefix: () => [], canonicalCandidates: () => [],
+    exactCanonicalCandidates: (path: string) => { lookups.push(path); return []; },
+  };
+  installResourceManager(store, [], library);
+  t.after(() => { installResourceManager(store, []); });
+  t.mock.method(console, "warn", () => {});
+  const config = "GET /multiplayer/auth/config";
+  const service = accountService().sequence(config, [
+    new TypeError("fetch failed"),
+    { status: 200, body: { loginRequired: true, backendOrigin: TEST_ORIGIN, registration: "closed" } },
+  ]).on("POST /multiplayer/auth/login", { status: 200,
+    body: { account: { username: "driver_1", nickname: "车手甲" }, token: TEST_TOKEN } });
+  const { deps } = gate(service);
+  deps.retry = message => showLoginMessage(root, "账号服务", message, "重试");
+  deps.signIn = (registration, origin) => showStartupLogin(root, registration, origin, service.fetch);
+  const pending = ensureAccountSession(deps);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  const path = "dialog2_/customMessageBox/mq_dialog@zz.bml";
+  assert.deepEqual(lookups.filter(name => name === path), [path]);
+  assert.deepEqual(service.paths(), [config]);
+  const [title, message, retry] = document.body.children[0]!.children[0]!.children;
+  assert.equal(title?.textContent, "账号服务");
+  assert.equal(message?.textContent, "无法连接数据服务。请确认数据服务（kart-data）已经启动、网络正常，然后重试。");
+  assert.equal(retry?.textContent, "重试");
+
+  const load = t.mock.method(te, "load", async () => { throw new Error("窗口资源缺失"); });
+  retry.click();
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(load.mock.callCount(), 1);
+  assert.deepEqual(service.paths(), [config, config]);
+  assert.equal(document.body.children.length, 1);
+  const parts = dialogParts(document);
+  assert.equal(parts.mode.hidden, true);
+  parts.username.value = "driver_1";
+  parts.password.value = "password1";
+  await parts.form.fire("submit");
+  assert.equal((await pending).summary()?.account.username, "driver_1");
+  assert.equal(document.body.children.length, 0);
+});
 
 test("the startup dialog registers with nickname and confirmed password and signs in directly", async () => {
   const document = new FakeDocument();

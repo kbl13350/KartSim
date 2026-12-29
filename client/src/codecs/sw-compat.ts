@@ -280,6 +280,9 @@ export async function loadSwWithReadableCodec<T>(
       state.manifestAvailable = true;
       for (const mount of mounts) state.manifestMountPaths.add(normalizeCanonicalPath(mount.mountPath));
     } catch (error) {
+      // An indexed web bundle relies on aaa.pk for its canonical paths.
+      // Only a standalone import may continue without the mount directory.
+      if (indexes) throw new Error("无法读取游戏资源目录 aaa.pk，请检查网络后刷新页面重试。", { cause: error });
       state.warnings.push(`aaa.pk 解析失败，将按独立档案加载：${error instanceof Error ? error.message : String(error)}`);
     } finally {
       current = progress(onProgress, current, total, mountSource.name);

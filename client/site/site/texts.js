@@ -5,12 +5,12 @@
 export const texts = {
   // the head
   "KartSim - 点开网页就能跑的卡丁车": ["KartSim - Kart racing in your browser", "KartSim - 웹에서 바로 달리는 카트 레이싱"],
-  "KartSim 是一款卡丁车竞速游戏：竞速赛、道具赛、803 条赛道。浏览器里直接玩，也有 Mac 和安卓客户端，账号通用。": [
-    "KartSim is a kart racing game with speed races, item races and 803 tracks. Play in your browser or in the Mac and Android clients, all with one account.",
-    "KartSim은 스피드전과 아이템전, 803개 트랙을 갖춘 카트 레이싱 게임이에요. 브라우저에서 바로 즐기거나 Mac, Android 클라이언트로 같은 계정을 이어서 쓸 수 있어요."],
-  "竞速赛、道具赛、803 条赛道。浏览器里直接玩，也有 Mac 和安卓客户端。": [
-    "Speed races, item races and 803 tracks. Play in your browser, or in the Mac and Android clients.",
-    "스피드전, 아이템전, 803개 트랙. 브라우저에서 바로 즐기고, Mac과 Android 클라이언트도 있어요."],
+  "KartSim 有竞速赛、道具赛和 803 条赛道。网页版与 Windows、Mac、安卓和 iOS 客户端共用一个账号。": [
+    "KartSim has speed races, item races and 803 tracks. Use one account in your browser and on Windows, Mac, Android and iOS.",
+    "KartSim에서 스피드전과 아이템전, 803개 트랙을 즐겨 보세요. 웹과 Windows, Mac, Android, iOS에서 같은 계정으로 플레이할 수 있어요."],
+  "竞速赛、道具赛、803 条赛道。用浏览器直接玩，或下载 Windows、Mac、安卓和 iOS 客户端。": [
+    "Speed races, item races and 803 tracks. Play in your browser or download KartSim for Windows, Mac, Android or iOS.",
+    "스피드전, 아이템전, 803개 트랙. 브라우저에서 바로 플레이하거나 Windows, Mac, Android, iOS용 클라이언트를 다운로드하세요."],
 
   // the top bar
   "跳到正文": ["Skip to content", "본문으로 건너뛰기"],
@@ -27,9 +27,9 @@ export const texts = {
   "七辆卡丁车排在起跑线上，车手们盯着前方。": ["Seven karts lined up on the starting line, their riders looking ahead.", "출발선에 늘어선 카트 일곱 대. 라이더들이 앞을 바라보고 있다."],
   "点开网页，": ["Open the page.", "페이지만 열면"],
   "就能开跑。": ["Start racing.", "바로 출발."],
-  "卡丁车竞速游戏 KartSim：漂移、喷射、扔道具，和别人实时比赛。浏览器里直接玩，也有 Mac 和安卓客户端，账号通用。": [
-    "KartSim is a kart racing game: drift, boost, throw items and race other people in real time. Play in your browser or in the Mac and Android clients, all with one account.",
-    "카트 레이싱 게임 KartSim. 드리프트하고, 부스터를 쓰고, 아이템을 던지며 다른 사람과 실시간으로 겨뤄 보세요. 브라우저에서 바로 즐기거나 Mac, Android 클라이언트로 같은 계정을 이어서 쓸 수 있어요."],
+  "漂移、喷射、扔道具，和其他车手实时比赛。网页版与 Windows、Mac、安卓和 iOS 客户端共用一个账号。": [
+    "Drift, boost and throw items as you race other players live. Use one account in your browser and on Windows, Mac, Android and iOS.",
+    "드리프트하고 부스터를 쓰고 아이템을 던지며 실시간으로 겨뤄 보세요. 웹과 Windows, Mac, Android, iOS에서 같은 계정으로 플레이할 수 있어요."],
   "网页直接玩": ["Play in browser", "웹에서 바로 플레이"],
   "下载客户端": ["Download the client", "클라이언트 다운로드"],
   "漂移": ["Drift", "드리프트"],
@@ -78,9 +78,9 @@ export const texts = {
 
   // the downloads
   "网页或客户端，账号通用": ["Browser or client, one account", "웹이든 클라이언트든 계정은 하나"],
-  "注册一个账号就能玩。网页版功能最全，不用安装；客户端目前是测试版，和网页版连同一个服务器，能进同一个房间。": [
-    "Create an account and you can play. The web version has the most features and needs no install. The clients are test versions for now; they use the same server as the web version, so you can join the same rooms.",
-    "계정만 만들면 바로 플레이할 수 있어요. 웹 버전은 기능이 가장 많고 설치가 필요 없어요. 클라이언트는 아직 테스트 버전이며, 웹 버전과 같은 서버에 접속해 같은 방에 들어갈 수 있어요."],
+  "网页版免安装，功能最全。四个平台的客户端目前都是测试版，可以和网页版玩家在同一个房间比赛。": [
+    "The web version has the most features and needs no installation. The clients for all four platforms are in beta and share race rooms with web players.",
+    "웹 버전은 설치가 필요 없고 기능이 가장 많아요. 네 플랫폼의 클라이언트는 모두 베타 버전이며 웹 플레이어와 같은 방에서 경주할 수 있어요."],
   "网页版": ["Web", "웹 버전"],
   "推荐用电脑上的 Chrome 或 Edge": ["Best in Chrome or Edge on a computer", "PC의 Chrome 또는 Edge 권장"],
   "不用下载": ["No download", "다운로드 불필요"],
@@ -88,15 +88,21 @@ export const texts = {
   "macOS 12 或更新，Apple 芯片（M1 起）": ["macOS 12 or later, Apple silicon (M1 or newer)", "macOS 12 이상, Apple Silicon(M1 이상)"],
   "安卓": ["Android", "Android"],
   "Android 8.0 或更新，64 位手机和平板": ["Android 8.0 or later, 64-bit phones and tablets", "Android 8.0 이상, 64비트 휴대폰과 태블릿"],
-  "还没有上传": ["Not uploaded yet", "아직 업로드 전"],
-  "还在做，先用网页版": ["In the works. Use the web version for now", "아직 만드는 중이에요. 우선 웹 버전을 이용하세요"],
+  "Windows 10 或更新，64 位": ["Windows 10 or later, 64-bit", "Windows 10 이상, 64비트"],
   "iPhone、iPad": ["iPhone, iPad", "iPhone, iPad"],
-  "还没有上架 App Store": ["Not on the App Store yet", "아직 App Store에 없어요"],
-  "准备中": ["Coming later", "준비 중"],
+  "iOS 16 或更新": ["iOS 16 or later", "iOS 16 이상"],
+  "使用临时签名，未经 Apple 公证。": ["The app has an ad hoc signature. Apple has not notarized it.", "임시 서명된 앱으로, Apple 공증을 받지 않았어요."],
+  "APK 已使用正式发布密钥签名。": ["The APK is signed with the release key.", "정식 출시 키로 서명된 APK예요."],
+  "此版本未使用发行证书签名。": ["This build has no publisher signature.", "이 버전에는 게시자 서명이 없어요."],
+  "IPA 未签名，请自行签名后再安装。": ["This IPA is unsigned. Sign it yourself before installing.", "서명되지 않은 IPA예요. 직접 서명한 후 설치하세요."],
+  "正在获取链接…": ["Loading…", "불러오는 중…"],
+  "暂时无法下载": ["Unavailable", "다운로드 불가"],
+  "下载 IPA": ["Download IPA", "IPA 다운로드"],
   "你的设备": ["Your device", "내 기기"],
   "下载 {name} 客户端": ["Download the {name} client", "{name} 클라이언트 다운로드"],
   "下载 Mac 客户端": ["Download for Mac", "Mac용 다운로드"],
   "下载安卓客户端": ["Download for Android", "Android용 다운로드"],
+  "下载 iOS 客户端": ["Download for iOS", "iOS용 다운로드"],
   "下载 Windows 客户端": ["Download for Windows", "Windows용 다운로드"],
   "{system} 或更新": ["{system} or later", "{system} 이상"],
   "{system} 或更新，{chip}": ["{system} or later, {chip}", "{system} 이상, {chip}"],
@@ -126,9 +132,9 @@ export const texts = {
 
   // the keys
   "怎么开": ["How to drive", "조작 방법"],
-  "网页版和 Mac 客户端的默认键位，在游戏的设置里可以改。Mac 客户端的手柄还能按 Start 暂停。": [
-    "Default keys of the web version and the Mac client. You can change them in the game's settings. In the Mac client, Start on a gamepad also pauses.",
-    "웹 버전과 Mac 클라이언트의 기본 키예요. 게임 설정에서 바꿀 수 있어요. Mac 클라이언트에서는 게임패드의 Start로도 일시 정지할 수 있어요."],
+  "表中是网页版的默认键位，可在游戏设置里调整。Mac 和 Windows 客户端也可按手柄的 Start 键暂停。": [
+    "These are the default web controls. You can change them in the game settings. On Mac and Windows, you can also press Start on a gamepad to pause.",
+    "웹 버전의 기본 조작법이에요. 게임 설정에서 바꿀 수 있어요. Mac과 Windows에서는 게임패드의 Start 버튼으로도 일시 정지할 수 있어요."],
   "键盘": ["Keyboard", "키보드"],
   "手柄": ["Gamepad", "게임패드"],
   "驾驶": ["Driving", "주행"],

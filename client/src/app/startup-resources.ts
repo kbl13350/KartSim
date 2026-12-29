@@ -157,6 +157,7 @@ function installHomeResources(mounted: MountedStartupSources, library: unknown,
     typeof lookup.entriesUnderCanonicalPrefix === "function" ? lookup as ResourceLibraryApi : undefined);
   return () => {
     void manager.ready.then(() => {
+      if (store.canPersist === false) return;
       const home = manager.group("home");
       if (!home || !manager.missing(home.containers).length) return;
       manager.download(home.containers, { label: tr("首页资源"), priority: "low", groupId: "home" }).done

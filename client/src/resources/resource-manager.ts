@@ -22,6 +22,7 @@ import { isPrefetchStore, prefetchStartupReads } from "./startup-reads";
 
 /** What the manager needs of the container store. */
 export interface ResourceStoreApi {
+  readonly canPersist?: boolean;
   list(): readonly ResourceFileSpec[];
   ensure(name: string, options?: { background?: boolean }): Promise<unknown>;
   /** Stops background downloads in flight; they reject with DownloadPausedError and resume later. */

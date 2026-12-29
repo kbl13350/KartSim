@@ -64,3 +64,36 @@ test("a missing site or a missing game page is an error", async (t) => {
   files.write({ "site/index.html": page("site"), "dist/index.html": page("site") });
   await assert.rejects(addSite(files.site, files.dist), /No game page/);
 });
+
+test("the site, game, editor and installed game share the KartSim logo", async (t) => {
+  const home = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
+  const files = folders(t, {
+    "site/index.html": home,
+    "dist/manifest.webmanifest": JSON.stringify({ id: "/", start_url: "/", scope: "/", display: "fullscreen", icons: [{ src: "/old.svg" }] }),
+    "dist/editor.html": page('<div id="editor"></div>').replace("</head>", META + '\n<link rel="icon" href="/old.svg">\n</head>'),
+    "dist/editor.html.gz": "stale", "dist/manifest.webmanifest.gz": "stale",
+  });
+  await addSite(files.site, files.dist);
+  assert.equal(home.match(/<img src="\/site\/kartsim-192.png"/g)?.length, 2, "navigation and footer");
+  const pages = ["dist/index.html", "dist/play/index.html", "dist/editor.html"];
+  const first = pages.map(files.read);
+  for (const page of first) {
+    const head = page.split("</head>")[0];
+    assert.match(head, /<link rel="icon" type="image\/png" sizes="48x48" href="\/site\/kartsim-48.png">/);
+    assert.match(head, /<link rel="apple-touch-icon" sizes="180x180" href="\/site\/kartsim-180.png">/);
+    assert.match(head, /<link rel="manifest" href="\/manifest.webmanifest">/);
+    assert.doesNotMatch(head, /old.svg|site\/icon.svg/);
+  }
+  assert.ok(first[1].includes('src="/assets/main-1.js"'));
+  assert.deepEqual(JSON.parse(files.read("dist/manifest.webmanifest")), {
+    id: "/", start_url: "/play/", scope: "/", display: "fullscreen", icons: [
+      { src: "/site/kartsim-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/site/kartsim-512.png", sizes: "512x512", type: "image/png" },
+    ],
+  });
+  assert.equal(files.has("dist/editor.html.gz") || files.has("dist/manifest.webmanifest.gz"), false);
+  await addSite(files.site, files.dist);
+  assert.deepEqual(pages.map(files.read), first, "no duplicate icon links or path tags");
+  for (const name of ["index.html", "editor.html"])
+    assert.doesNotMatch(readFileSync(new URL(`../${name}`, import.meta.url), "utf8"), /\/site\/kartsim-/);
+});

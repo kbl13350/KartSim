@@ -1,13 +1,15 @@
 /**
  * Small popups of the account flow: a status line, a message with one
  * button, a question and a short notice. They are the game's own windows
- * (ui/game-popups.ts) once startup has loaded the resources; only before
- * that (or in tests) a plain overlay stands in.
+ * (ui/game-popups.ts) once startup has loaded the resources. Plain
+ * overlays also keep sign-in usable when the window assets are missing.
  */
 import {
   accountOverlayStyle, accountPanelStyle, styleAccountButtons,
 } from "../multiplayer/account-ui-support";
-import { confirmGame, gameRoot, gameWindowLibrary, showGameMessage, showGameStatus, showGameToast } from "../ui/game-popups";
+import {
+  confirmGame, gameRoot, gameWindowLibrary, showGameMessage, showGameStatus, showGameToast, type GameMessageOptions,
+} from "../ui/game-popups";
 import { tr } from "../i18n/locale";
 
 export interface OverlayDocument {
@@ -46,11 +48,19 @@ export function showAccountStatus(document: OverlayDocument, title: string,
 }
 
 /** A blocking message with one button; resolves when it is pressed. */
-export function showAccountMessage(document: OverlayDocument, title: string,
-  message: string, buttonText = tr("重试")): Promise<void> {
+export async function showAccountMessage(document: OverlayDocument, title: string,
+  message: string, buttonText = tr("重试"), options: Pick<GameMessageOptions, "root" | "dim"> = {}): Promise<void> {
   const library = gameWindowLibrary();
-  if (library) return showGameMessage(title, message, { library, root: gameRoot(document as Document),
-    yes: buttonText }).then(() => undefined);
+  if (library) {
+    try {
+      await showGameMessage(title, message, { library, root: options.root ?? gameRoot(document as Document),
+        dim: options.dim, yes: buttonText });
+      return;
+    } catch (error) {
+      // Keep the original error and retry action even if the message box itself failed to load.
+      console.warn("账号提示窗口打开失败，改用网页提示", error);
+    }
+  }
   const view = overlay(document, title, message);
   const button = document.createElement("button");
   button.type = "button";

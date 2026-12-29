@@ -19,7 +19,7 @@ import {
   styleAccountButtons,
 } from "../multiplayer/account-ui-support";
 import { multiplayerBackendOrigin } from "../multiplayer/backend-origin";
-import { gameWindowLibrary, openGameLogin, showGameMessage, showGameStatus } from "../ui/game-login";
+import { gameWindowLibrary, openGameLogin, showGameStatus } from "../ui/game-login";
 import type { LoginFormRequests } from "./login-form";
 
 export interface LoginGateDependencies {
@@ -160,13 +160,17 @@ function startupRequests(registration: RegistrationMode, backendOrigin: string,
  * It is drawn in the game's look once startup has loaded the resources,
  * else as the release HTML dialog.
  */
-export function showStartupLogin(root: HTMLElement, registration: RegistrationMode,
+export async function showStartupLogin(root: HTMLElement, registration: RegistrationMode,
   backendOrigin: string, fetchImpl: FetchLike): Promise<AccountCredentials> {
   const requests = startupRequests(registration, backendOrigin, fetchImpl);
+  const options = startupLoginOptions(registration);
   const library = gameWindowLibrary();
   if (library) {
-    return openGameLogin(library, root, startupLoginOptions(registration), requests)
-      .then(value => value as AccountCredentials);
+    try {
+      return await openGameLogin(library, root, options, requests) as AccountCredentials;
+    } catch (error) {
+      console.warn("账号登录窗口打开失败，改用网页表单", error);
+    }
   }
   const document = root.ownerDocument;
   const dialog = new AccountLoginDialog(root, undefined, {
@@ -175,11 +179,10 @@ export function showStartupLogin(root: HTMLElement, registration: RegistrationMo
     panelStyle: accountPanelStyle,
     styleButtons: (...buttons) => styleAccountButtons(...buttons),
     ...requests,
-  }, startupLoginOptions(registration));
-  return dialog.wait().then(value => {
-    if (!value) throw new AccountServiceError("ACCOUNT_CANCELLED");
-    return value as AccountCredentials;
-  });
+  }, options);
+  const value = await dialog.wait();
+  if (!value) throw new AccountServiceError("ACCOUNT_CANCELLED");
+  return value as AccountCredentials;
 }
 
 /** The browser wiring: window config origin, fetch, localStorage token and DOM overlays. */
@@ -205,7 +208,5 @@ export function browserLoginGateDependencies(root: HTMLElement): LoginGateDepend
 /** A login-flow message with one button, in the game's look when the resources are loaded. */
 export function showLoginMessage(root: HTMLElement, title: string, message: string,
   button: string): Promise<void> {
-  const library = gameWindowLibrary();
-  return library ? showGameMessage(library, root, title, message, button)
-    : showAccountMessage(pageDocument(root), title, message, button);
+  return showAccountMessage(pageDocument(root), title, message, button, { root, dim: true });
 }

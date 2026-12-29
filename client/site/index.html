@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KartSim - 点开网页就能跑的卡丁车</title>
-<meta name="description" content="KartSim 是一款卡丁车竞速游戏：竞速赛、道具赛、803 条赛道。浏览器里直接玩，也有 Mac 和安卓客户端，账号通用。">
+<meta name="description" content="KartSim 有竞速赛、道具赛和 803 条赛道。网页版与 Windows、Mac、安卓和 iOS 客户端共用一个账号。">
 <meta name="theme-color" content="#141b3c">
 <meta name="color-scheme" content="light">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="KartSim">
 <meta property="og:title" content="KartSim - 点开网页就能跑的卡丁车">
-<meta property="og:description" content="竞速赛、道具赛、803 条赛道。浏览器里直接玩，也有 Mac 和安卓客户端。">
+<meta property="og:description" content="竞速赛、道具赛、803 条赛道。用浏览器直接玩，或下载 Windows、Mac、安卓和 iOS 客户端。">
 <meta property="og:url" content="https://kartweb.app/">
 <meta property="og:image" content="https://kartweb.app/site/media/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,9 @@
 <link rel="alternate" hreflang="en" href="https://kartweb.app/?lang=en">
 <link rel="alternate" hreflang="ko" href="https://kartweb.app/?lang=ko">
 <link rel="alternate" hreflang="x-default" href="https://kartweb.app/">
-<link rel="icon" href="/site/icon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="48x48" href="/site/kartsim-48.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/site/kartsim-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <script src="/site/old-links.js"></script>
 <script src="/site/language.js"></script>
 <link rel="preload" as="image" href="/site/media/hero.webp" media="(min-width: 761px)" fetchpriority="high">
@@ -50,7 +52,7 @@
 </svg>
 
 <header class="top" data-top>
-  <a class="brand" href="#top" aria-label="KartSim 首页"><svg><use href="#wordmark"/></svg></a>
+  <a class="brand" href="#top" aria-label="KartSim 首页"><img src="/site/kartsim-192.png" width="40" height="40" alt=""><svg aria-hidden="true"><use href="#wordmark"/></svg></a>
   <nav aria-label="本页">
     <a href="#tracks">赛道</a>
     <a href="#download">下载</a>
@@ -81,7 +83,7 @@
 
   <div class="pitch">
     <h1><span>点开网页，</span><span>就能开跑。</span></h1>
-    <p>卡丁车竞速游戏 KartSim：漂移、喷射、扔道具，和别人实时比赛。浏览器里直接玩，也有 Mac 和安卓客户端，账号通用。</p>
+    <p>漂移、喷射、扔道具，和其他车手实时比赛。网页版与 Windows、Mac、安卓和 iOS 客户端共用一个账号。</p>
     <div class="actions">
       <a class="button" href="/play/">网页直接玩<svg aria-hidden="true"><use href="#chevrons"/></svg></a>
       <a class="button line" href="#download" data-client>下载客户端</a>
@@ -131,7 +133,7 @@
 
 <section class="download" id="download">
   <h2>网页或客户端，账号通用</h2>
-  <p class="lead">注册一个账号就能玩。网页版功能最全，不用安装；客户端目前是测试版，和网页版连同一个服务器，能进同一个房间。</p>
+  <p class="lead">网页版免安装，功能最全。四个平台的客户端目前都是测试版，可以和网页版玩家在同一个房间比赛。</p>
   <ul class="platforms" data-platforms>
     <li data-platform="web">
       <h3>网页版</h3>
@@ -141,30 +143,30 @@
     </li>
     <li data-platform="macos">
       <h3>Mac</h3>
-      <p data-needs>macOS 12 或更新，Apple 芯片（M1 起）</p>
+      <p><span data-needs>macOS 12 或更新，Apple 芯片（M1 起）</span><span class="signing">使用临时签名，未经 Apple 公证。</span></p>
       <span class="size" data-size></span>
-      <span class="soon" data-get>还没有上传</span>
+      <span class="soon" data-get>正在获取链接…</span>
       <p class="sum" data-sum hidden></p>
     </li>
     <li data-platform="android">
       <h3>安卓</h3>
-      <p data-needs>Android 8.0 或更新，64 位手机和平板</p>
+      <p><span data-needs>Android 8.0 或更新，64 位手机和平板</span><span class="signing">APK 已使用正式发布密钥签名。</span></p>
       <span class="size" data-size></span>
-      <span class="soon" data-get>还没有上传</span>
+      <span class="soon" data-get>正在获取链接…</span>
       <p class="sum" data-sum hidden></p>
     </li>
     <li data-platform="windows">
       <h3>Windows</h3>
-      <p data-needs>还在做，先用网页版</p>
+      <p><span data-needs>Windows 10 或更新，64 位</span><span class="signing">此版本未使用发行证书签名。</span></p>
       <span class="size" data-size></span>
-      <span class="soon" data-get>准备中</span>
+      <span class="soon" data-get>正在获取链接…</span>
       <p class="sum" data-sum hidden></p>
     </li>
     <li data-platform="ios">
       <h3>iPhone、iPad</h3>
-      <p data-needs>还没有上架 App Store</p>
+      <p><span data-needs>iOS 16 或更新</span><strong class="signing" id="ios-signing" data-user-signing>IPA 未签名，请自行签名后再安装。</strong></p>
       <span class="size" data-size></span>
-      <span class="soon" data-get>准备中</span>
+      <span class="soon" data-get>正在获取链接…</span>
       <p class="sum" data-sum hidden></p>
     </li>
   </ul>
@@ -199,7 +201,7 @@
   <h2>怎么开</h2>
   <div class="how">
     <table>
-      <caption>网页版和 Mac 客户端的默认键位，在游戏的设置里可以改。Mac 客户端的手柄还能按 Start 暂停。</caption>
+      <caption>表中是网页版的默认键位，可在游戏设置里调整。Mac 和 Windows 客户端也可按手柄的 Start 键暂停。</caption>
       <thead><tr><td></td><th scope="col">键盘</th><th scope="col">手柄</th></tr></thead>
       <tbody>
         <tr><th scope="row">驾驶</th><td>方向键</td><td>左摇杆，A 油门，B 倒车</td></tr>
@@ -239,7 +241,7 @@
 <footer>
   <div class="finish" aria-hidden="true"></div>
   <div class="foot">
-    <a class="brand" href="#top" aria-label="回到顶部"><svg><use href="#wordmark"/></svg></a>
+    <a class="brand" href="#top" aria-label="回到顶部"><img src="/site/kartsim-192.png" width="40" height="40" alt=""><svg aria-hidden="true"><use href="#wordmark"/></svg></a>
     <nav aria-label="相关链接">
       <a href="/play/">网页直接玩</a>
       <a href="#download">下载客户端</a>
@@ -250,5 +252,16 @@
     <p>KartSim 是非官方的爱好者项目，与 Nexon 无关。游戏资源的版权属于原权利人。本页的画面都截自 KartSim 客户端。</p>
   </div>
 </footer>
+<script>
+if (location.hostname === "kartweb.app" && ["/", "/index.html"].includes(location.pathname)) {
+  const sdk = document.createElement("script");
+  sdk.charset = "UTF-8";
+  sdk.id = "LA_COLLECT";
+  sdk.async = true;
+  sdk.src = "https://sdk.51.la/js-sdk-pro.min.js";
+  sdk.onload = () => window.LA?.init?.({id: "3SGvXOZIZO1zMHcs", ck: "3SGvXOZIZO1zMHcs"});
+  document.head.append(sdk);
+}
+</script>
 </body>
 </html>
