@@ -86,6 +86,7 @@ namespace KartClient
         {
             if (catalog != null) return;
             _ = Cache;
+            await GameLanguage.Load();
             byte[] file = await GamePack.Read("catalog.json");
             Reading?.Invoke("catalog.json", file.Length, file.Length);
             var read = JsonConvert.DeserializeObject<Catalog>(Encoding.UTF8.GetString(file));
@@ -180,6 +181,12 @@ namespace KartClient
             return KartBase.Files.AddressOf(entry.hash);
         }
 
+        // Keep the origin API from the installed 1.1.0 player. Changing its
+        // address would also change the update identity and invalidate caches.
+        const string ResourceHost = "https://kartweb.org";
+        static float retryCdnAt;
+        static bool checkingCdn;
+
         static async Awaitable Download(string address, PackEntry entry, string place, Action<float> progress)
         {
             Directory.CreateDirectory(Cache);
@@ -187,6 +194,48 @@ namespace KartClient
             UnityEngine.iOS.Device.SetNoBackupFlag(Cache);
 #endif
             string part = place + partName;
+            bool useCdn = address.StartsWith(KartBase.Home.Address + "/kart-client/files/", StringComparison.Ordinal)
+                && !checkingCdn && Time.realtimeSinceStartup >= retryCdnAt;
+            try
+            {
+                string failure = null;
+                if (useCdn)
+                {
+                    // After an outage, let just one of the parallel downloads probe the CDN.
+                    bool probe = retryCdnAt > 0;
+                    if (probe) checkingCdn = true;
+                    try
+                    {
+                        string url = ResourceHost + address.Substring(KartBase.Home.Address.Length) + ".bin";
+                        failure = await Receive(url, entry, part, progress, true);
+                        if (failure != null)
+                        {
+                            retryCdnAt = Time.realtimeSinceStartup + 60;
+                            File.Delete(part);
+                        }
+                        else if (probe) retryCdnAt = 0;
+                    }
+                    finally { if (probe) checkingCdn = false; }
+                }
+                if (!useCdn || failure != null)
+                    failure = await Receive(address, entry, part, progress, false);
+                if (failure != null) throw new IOException(failure);
+                await Awaitable.BackgroundThreadAsync();
+                try
+                {
+                    MakeRoom(entry.bytes);
+                    try { File.Move(part, place); }
+                    catch (IOException) when (File.Exists(place)) { File.Delete(part); }  // the other window was quicker
+                }
+                finally { await Awaitable.MainThreadAsync(); }
+            }
+            finally { File.Delete(part); }
+        }
+
+        // Return only transfer and content failures. Disk errors and a cancelled
+        // progress callback must reach the caller without starting another request.
+        static async Awaitable<string> Receive(string address, PackEntry entry, string part, Action<float> progress, bool cdn)
+        {
             using (var request = new UnityWebRequest(address, "GET") { downloadHandler = new DownloadHandlerFile(part) { removeFileOnAbort = true }, redirectLimit = 0 })
             {
                 var sent = request.SendWebRequest();
@@ -196,33 +245,25 @@ namespace KartClient
                 {
                     quiet = request.downloadedBytes > before ? 0 : quiet + Time.unscaledDeltaTime;
                     before = request.downloadedBytes;
-                    if (quiet > 20 || before > (ulong)entry.bytes) { request.Abort(); break; }
+                    if (quiet > (cdn && before == 0 ? 8 : 20) || before > (ulong)entry.bytes) { request.Abort(); break; }
                     progress?.Invoke((float)before / Mathf.Max(1, entry.bytes));
                     Reading?.Invoke($"{entry.id}.kpk", (long)before, entry.bytes);
                     await Awaitable.NextFrameAsync();
                 }
                 // A web server that has no packs may answer with the page of the web client.
-                bool page = request.GetResponseHeader("Content-Type")?.StartsWith("text/html") == true;
+                bool page = request.GetResponseHeader("Content-Type")?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true;
+                if (request.result == UnityWebRequest.Result.DataProcessingError) throw new IOException(request.error);
                 if (request.result != UnityWebRequest.Result.Success || page)
-                {
-                    File.Delete(part);
-                    throw new IOException(page || request.responseCode is 404 or 403 ? "服务器上没有这个资源包" : "资源下载失败，请检查网络后再试");
-                }
+                    return page || request.responseCode is 404 or 403 ? "服务器上没有这个资源包" : "资源下载失败，请检查网络后再试";
             }
             await Awaitable.BackgroundThreadAsync();
             try
             {
-                using (var hash = SHA256.Create())
-                using (var file = File.OpenRead(part))
-                    if (file.Length != entry.bytes || !Names(entry, hash.ComputeHash(file)))
-                    {
-                        file.Close();
-                        File.Delete(part);
-                        throw new IOException("服务器上的资源和这个版本的游戏不一致");
-                    }
-                MakeRoom(entry.bytes);
-                try { File.Move(part, place); }
-                catch (IOException) when (File.Exists(place)) { File.Delete(part); }  // the other window was quicker
+                using var hash = SHA256.Create();
+                using var file = File.OpenRead(part);
+                if (file.Length != entry.bytes || !Names(entry, hash.ComputeHash(file)))
+                    return "服务器上的资源和这个版本的游戏不一致";
+                return null;
             }
             finally { await Awaitable.MainThreadAsync(); }
         }

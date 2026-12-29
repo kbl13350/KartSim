@@ -10,6 +10,7 @@ import { trackPickerThemesForTracks } from "@game/ui/track-picker-window-assets.
 import { raceWindow } from "@game/ui/race-loading-window.ts";
 import { itemModelNames } from "@game/menus/item-icons.ts";
 import { SHOP_PREVIEW_CATEGORIES, createItemPictures } from "@game/timeattack/shop-preview.ts";
+import { setGameLocale, gameLocale } from "@game/i18n/locale.ts";
 import { loadGame } from "./load.js";
 
 const about = {}, SCALE = 2, pads = defaults.gamepadMap;
@@ -98,6 +99,11 @@ async function settings(library) {
   const calls = { onPreview() {}, onConfirm() {}, onCancel() {}, onActivate() {}, onResources() {} };
   const page = await Settings.load({ library, root, initial: { ...defaults, keyMap: { ...keys }, gamepadMap: { ...pads } }, initialSpeed: 7, ...calls });
   const dependencies = page.dependencies = sharp(page.dependencies), { assets } = page, tabs = dependencies.tabs, fill = page.context.fillRect;
+  // The native client keeps the original one-line key error and the same fixed button coordinates.
+  if (gameLocale() !== "zh-CN") {
+    assets.strings.set("invalidKey", gameLocale() === "ko" ? "이 키는 조작 키로 지정할 수 없습니다." : "This key cannot be used for driving.");
+    for (const [key, text] of assets.strings) if (text === "Windowed mode (F11)") assets.strings.set(key, "Window mode (F11)");
+  }
   page.context.fillRect = function (x, y, width, height) { if (width < 1600) fill.call(this, x, y, width, height); };  // without the shade over the page
   await new Promise(done => setTimeout(done, 300));
   const places = {}, shown = () => Object.fromEntries([...page.controls].filter(([, control]) => page.renderedControls.has(control)).map(([id, control]) => [id, [parseFloat(control.style.left) * 16, parseFloat(control.style.top) * 9, parseFloat(control.style.width) * 16, parseFloat(control.style.height) * 9].map(v => Math.round(v * 100) / 100)]));
@@ -210,6 +216,15 @@ async function menusAt(library, scale, folder) {
   Object.assign(assets, { banners: [], lobbyBanners: [], backdrop: { image: sheet(1, 1), width: 1, height: 1 } });
   const view = new MainMenuView(root, assets, { keepFont: true, onAIRanking: nothing, onFormula: nothing, onCustomGame: nothing, onCategory: nothing, onTimeAttack: nothing, onPractice: nothing, onRanking: nothing, onCompetitive: nothing, onDuel: nothing });
   view.context.fillRect = nothing;  // the ground under the backdrop
+  if (gameLocale() !== "zh-CN") {
+    // These newer buttons don't have entries in the web client's translation table yet.
+    const titles = gameLocale() === "ko" ? { aiRanking: "AI 랭킹", formula: "포뮬러" } : { aiRanking: "AI Ranking", formula: "Formula" };
+    const draw = view.drawSingleModeButton.bind(view);
+    view.drawSingleModeButton = (key, title, ...rest) => draw(key, titles[key] ?? title, ...rest);
+    // The AI ranking button starts at x=260. The left title has only 116px free.
+    const label = view.drawLabel.bind(view);
+    view.drawLabel = (node, text, rect) => label(node, rect.x < 260 && text === "Single player" ? "Solo" : text, rect);
+  }
   about.menus = {};
   view.drawOverviewBanner = rect => { about.menus.banner = [rect.x, rect.y, rect.width, rect.height]; };
   view.setPage("single");
@@ -253,6 +268,8 @@ async function gifts(library) {
 }
 
 try {
+  const locale = new URLSearchParams(location.search).get("locale");
+  if (locale) setGameLocale(locale);
   const { library } = await loadGame();
   const wanted = new URLSearchParams(location.search).get("parts")?.split(",");
   for (const [name, part] of Object.entries({ ready, menus, season, picker, settings, gifts })) {

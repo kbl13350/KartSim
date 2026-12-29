@@ -1,0 +1,262 @@
+{
+  "精品道具场（全部扭蛋）": [
+    "Featured Items (All Capsules)",
+    "프리미엄 아이템 (모든 뽑기)"
+  ],
+  "寻宝活动（{0}）": [
+    "Treasure Hunt ({0})",
+    "보물찾기 ({0})"
+  ],
+  "管理员赠送": [
+    "Gift from an administrator",
+    "운영자 선물"
+  ],
+  "奖励箱中有{0}个道具。|保管的道具在保管时间结束后将自动删除，请在到期前领取道具。": [
+    "Your Reward Box contains {0} items.|Claim them before they expire and are deleted.",
+    "보상함에 아이템이 {0}개 있습니다.|보관 기한이 지나면 삭제되니 그 전에 수령하세요."
+  ],
+  "奖励箱中有{0}个道具。": [
+    "Your Reward Box contains {0} items.",
+    "보상함에 아이템이 {0}개 있습니다."
+  ],
+  "保管的道具在保管时间结束后将自动删除，请在到期前领取道具。": [
+    "Claim items before they expire and are deleted.",
+    "보관 기한이 지나면 삭제되니 그 전에 수령하세요."
+  ],
+  "有{0}份礼物等待接收。|点击查看礼物箱。": [
+    "You have {0} unclaimed gifts.|Open the gift box to collect them.",
+    "받지 않은 선물이 {0}개 있습니다.|선물함에서 확인하세요."
+  ],
+  "有{0}份礼物等待接收。": [
+    "You have {0} unclaimed gifts.",
+    "받지 않은 선물이 {0}개 있습니다."
+  ],
+  "点击查看礼物箱。": [
+    "Open the gift box to collect them.",
+    "선물함에서 확인하세요."
+  ],
+  "任务已完成。请在奖励箱中确认奖励~！": [
+    "Quest complete! Check your Reward Box.",
+    "퀘스트 완료! 보상함을 확인하세요."
+  ],
+  "还有{0}个任务可以进行，|点击任务按钮查看详情。": [
+    "You can take on {0} more quests.|Select Quests for details.",
+    "진행 가능한 퀘스트가 {0}개 더 있습니다.|퀘스트 버튼을 눌러 자세히 확인하세요."
+  ],
+  "还有{0}个任务可以进行，": [
+    "You can take on {0} more quests.",
+    "진행 가능한 퀘스트가 {0}개 더 있습니다."
+  ],
+  "点击任务按钮查看详情。": [
+    "Select Quests for details.",
+    "퀘스트 버튼을 눌러 자세히 확인하세요."
+  ],
+  "旧版引擎": [
+    "Legacy engine",
+    "구형 엔진"
+  ],
+  "系统练习车": [
+    "Default practice kart",
+    "기본 연습 카트"
+  ],
+  "活动电池": [
+    "Event batteries",
+    "이벤트 배터리"
+  ],
+  "{0} 通行证积分": [
+    "{0} Pass Points",
+    "패스 포인트 {0}점"
+  ],
+  "俱乐部基地 赛事中心福利": [
+    "Club HQ Race Center bonus",
+    "클럽 본부 경기 센터 혜택"
+  ],
+  "竞争排位赛 第{0}章 第{1}赛季": [
+    "Ranked Race · Chapter {0}, Season {1}",
+    "경쟁 랭킹전 · 챕터 {0} 시즌 {1}"
+  ],
+  "第{0}周": [
+    "Week {0}",
+    "{0}주 차"
+  ],
+  "分解结果": [
+    "Dismantling results",
+    "분해 결과"
+  ],
+  "生涯成就奖励": [
+    "Career achievement reward",
+    "커리어 업적 보상"
+  ],
+  "{0} · 任务{1}": [
+    "{0} · Mission {1}",
+    "{0} · 미션 {1}"
+  ],
+  "获得跑跑通行证奖励": [
+    "Kart Pass reward earned",
+    "카트 패스 보상 획득"
+  ],
+  "通行证已激活": [
+    "Pass activated",
+    "패스 활성화 완료"
+  ],
+  "跑跑通行证 第 {0} 级": [
+    "Kart Pass Level {0}",
+    "카트 패스 레벨 {0}"
+  ],
+  "第 {0} 次签到": [
+    "Check-in {0}",
+    "{0}회 출석"
+  ],
+  "已升级": [
+    "Upgraded",
+    "업그레이드 완료"
+  ],
+  "已与黑妞约定": [
+    "Promise made to Dizni",
+    "디지니와 약속 완료"
+  ],
+  "黑妞的约定 第 {0} 天": [
+    "Dizni’s Promise · Day {0}",
+    "디지니와의 약속 · {0}일 차"
+  ],
+  "我方获胜": [
+    "Our team won",
+    "우리 팀 승리"
+  ],
+  "第 {0} 名": [
+    "Rank {0}",
+    "{0}위"
+  ],
+  "战斗积分 {0}（{1}）": [
+    "Battle Points {0} ({1})",
+    "배틀 포인트 {0} ({1})"
+  ],
+  "经验 +{0} 金币 +{1}": [
+    "EXP +{0} Lucci +{1}",
+    "경험치 +{0} 루찌 +{1}"
+  ],
+  "天降财神 · 参与奖励": [
+    "Lucky Windfall · Participation reward",
+    "행운의 선물 · 참여 보상"
+  ],
+  "天降财神 · 幸运大奖": [
+    "Lucky Windfall · Grand prize",
+    "행운의 선물 · 행운 대상"
+  ],
+  "像素娃娃机 {0} 分": [
+    "Pixel Claw · {0} points",
+    "픽셀 인형 뽑기 · {0}점"
+  ],
+  "达成{0}次心愿": [
+    "Granted {0} wishes",
+    "소원 {0}회 달성"
+  ],
+  "已达成黑妞的心愿": [
+    "Dizni’s wish granted",
+    "디지니의 소원 달성"
+  ],
+  "已变更为其他心愿": [
+    "Wish changed",
+    "소원 변경 완료"
+  ],
+  "故事模式 · 第 {0} 章 第 {1} 关": [
+    "Story · Chapter {0}, Stage {1}",
+    "시나리오 · 챕터 {0} 스테이지 {1}"
+  ],
+  "段位达成": [
+    "Tier reached",
+    "등급 달성"
+  ],
+  "赛季结算": [
+    "Season results",
+    "시즌 정산"
+  ],
+  "练习目标：{0} {1}阶段": [
+    "Practice goal: {0}, Stage {1}",
+    "연습 목표: {0} {1}단계"
+  ],
+  "练习目标：撞击次数{0}次以内 {1}阶段": [
+    "Practice goal: no more than {0} collisions, Stage {1}",
+    "연습 목표: 충돌 {0}회 이하, {1}단계"
+  ],
+  "赛道对决：战胜 {0}": [
+    "Track Duel: Beat {0}",
+    "트랙 대결: {0} 상대로 승리"
+  ],
+  "赛道对决：{0}秒后出发战胜 {1}": [
+    "Track Duel: Give {1} a {0}s head start and win",
+    "트랙 대결: {0}초 늦게 출발해 {1} 상대로 승리"
+  ],
+  "卡丁城 线路 {0}": [
+    "Kart City · Channel {0}",
+    "카트시티 · {0}채널"
+  ],
+  "{0}（比赛中：{1}）": [
+    "{0} (Racing on {1})",
+    "{0} (경기 중: {1})"
+  ],
+  "俱乐部福利 2,000金币": [
+    "Club benefit: 2,000 Lucci",
+    "클럽 혜택: 2,000 루찌"
+  ],
+  "俱乐部福利 5,000金币": [
+    "Club benefit: 5,000 Lucci",
+    "클럽 혜택: 5,000 루찌"
+  ],
+  "俱乐部福利 5酷币": [
+    "Club benefit: 5 Koin",
+    "클럽 혜택: 5 코인"
+  ],
+  "俱乐部福利 10酷币": [
+    "Club benefit: 10 Koin",
+    "클럽 혜택: 10 코인"
+  ],
+  "达成%d次心愿": [
+    "Granted %d wishes",
+    "소원 %d회 달성"
+  ],
+  "跑跑通行证 第 %d 级": [
+    "Kart Pass Level %d",
+    "카트 패스 레벨 %d"
+  ],
+  "第 %d 次签到": [
+    "Check-in %d",
+    "%d회 출석"
+  ],
+  "黑妞的约定 第 %d 天": [
+    "Dizni’s Promise · Day %d",
+    "디지니와의 약속 · %d일 차"
+  ],
+  "练习目标：%s %d阶段": [
+    "Practice goal: %s, Stage %d",
+    "연습 목표: %s %d단계"
+  ],
+  "练习目标：撞击次数%d次以内 %d阶段": [
+    "Practice goal: no more than %d collisions, Stage %d",
+    "연습 목표: 충돌 %d회 이하, %d단계"
+  ],
+  "故事模式 · 第 %d 章 第 %d 关": [
+    "Story · Chapter %d, Stage %d",
+    "시나리오 · 챕터 %d 스테이지 %d"
+  ],
+  "像素娃娃机 %d 分": [
+    "Pixel Claw · %d points",
+    "픽셀 인형 뽑기 · %d점"
+  ],
+  " · 经验 +%d 金币 +%d": [
+    "EXP +%d Lucci +%d",
+    "경험치 +%d 루찌 +%d"
+  ],
+  "竞争排位赛 第%d章 第%d赛季": [
+    "Ranked Race · Chapter %d, Season %d",
+    "경쟁 랭킹전 · 챕터 %d 시즌 %d"
+  ],
+  " 第%d周": [
+    "Week %d",
+    "%d주 차"
+  ],
+  "%s · 任务%d": [
+    "%s · Mission %d",
+    "%s · 미션 %d"
+  ]
+}

@@ -46,7 +46,7 @@ namespace KartClient
                     common = true,
                     visible = (name, _) => name switch { "resetType" or "title" => !(pass && locked), "clearIcon" => done, "closeImage" or "closeLabel" => pass && locked, "newButton" => fresh.Contains(quest.id) && !done && !locked && !pass, "pc" => false, _ => null },
                     picture = name => name == "questBtn" ? $"quest_btn_slot{(done ? "Clear" : locked ? "Normal" : "Base")}_{(lit ? 2 : 1)}@zz" : null,
-                    label = name => name switch { "resetType" => pass ? Stage(quest) : Word(quest.reset), "title" => $"{quest.title} ({quest.Percent}%)", "closeLabel" => Word("CloseDaily"), "questBtn" => "", _ => null },
+                    label = name => name switch { "resetType" => pass ? Stage(quest) : Word(quest.reset), "title" => $"{GameLanguage.Translate(quest.title)} ({quest.Percent}%)", "closeLabel" => Word("CloseDaily"), "questBtn" => "", _ => null },
                     ink = name => name is "resetType" or "title" && lit && !done && !locked ? 0xffffff : null,
                     button = name => name == "questBtn" ? (Clicked(() => chosen = quest), false, false, quest.title) : null,
                 };
@@ -80,7 +80,7 @@ namespace KartClient
                 if (chosen is { locked: true })
                 {
                     b.Art("img_pointImposible", at.x + 6, at.y + 6);
-                    b.From(chosen.group == "pass" ? Word("CloseDaily") : SeasonBook.Filled(Word("kPrevQuestComplete"), list.quests.FirstOrDefault(one => one.id == chosen.pre)?.title ?? chosen.pre.ToString()), at.x + 22, at.y + 10, 14, Dark);
+                    b.From(chosen.group == "pass" ? Word("CloseDaily") : SeasonBook.Filled(Word("kPrevQuestComplete"), GameLanguage.Translate(list.quests.FirstOrDefault(one => one.id == chosen.pre)?.title ?? chosen.pre.ToString())), at.x + 22, at.y + 10, 14, Dark);
                 }
                 else if (chosen?.group == "club") b.Rich(Word(list.hasClub ? "kClubJoined" : "clubQuestNotOpen"), at.x, at.y, at.width, at.height, 14, Dark, 0, true);
             }
@@ -110,7 +110,7 @@ namespace KartClient
                 },
                 label = name => name switch
                 {
-                    "QuestTitleCaption" => chosen == null ? "" : chosen.group == "pass" ? $"[{Stage(chosen)}] {chosen.title}" : chosen.title, "period" => chosen == null ? "" : SeasonBook.Period(chosen), "QuestHowTo" => chosen?.mission ?? "",
+                    "QuestTitleCaption" => chosen == null ? "" : chosen.group == "pass" ? $"[{GameLanguage.Translate(Stage(chosen))}] {GameLanguage.Translate(chosen.title)}" : chosen.title, "period" => chosen == null ? "" : SeasonBook.Period(chosen), "QuestHowTo" => chosen?.mission ?? "",
                     "thisQuestStatus" => chosen == null ? "" : chosen.completedAt > 0 ? Word("questComplete") : chosen.locked ? Word("questDisable") : Word("questEnable"), "repeatDesc" => "完成后可获得1次奖励（不初始化）",
                     "CaptionQuestStatus" or "QuestDesc" or "questProgressLabel" => "", _ => null,
                 },

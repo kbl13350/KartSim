@@ -209,7 +209,10 @@ namespace KartClient
             if (banner == "retire") race.Race.finishDeadline = end - bannerAge;
             if (banner == "raceOver") race.Race.raceOverAt = end - bannerAge;
             if (scene["change"]?["0"]?["finish"] != null && banner == "finish") race.Race.finishDeadline = end + 9000;
-            var state = new KartState { lap = 2, laps = 3, lapsDone = 1, slotCapacity = 2, boosterSlots = (int?)scene["boosters"] ?? 0, gaugeRatio = 0.4f, speedKmh = 187, chargeSpeedKmh = 200, wallSpeedKmh = 150, instantUsableRatio = 0.5f };
+            var slots = scene["speedSlots"]?.ToObject<int[]>() ?? new[] { -1, -1 };
+            var state = new KartState { lap = 2, laps = 3, lapsDone = 1, slotCapacity = slots.Length, boosterSlots = slots.Count(id => id >= 0),
+                speedSlot0 = slots[0], speedSlot1 = slots.Length > 1 ? slots[1] : -1, speedSlot2 = slots.Length > 2 ? slots[2] : -1,
+                gaugeRatio = 0.4f, speedKmh = 187, chargeSpeedKmh = 200, wallSpeedKmh = 150, instantUsableRatio = 0.5f };
             var (place, aim) = (race.Own.position, race.Own.rotation * Vector3.forward);
             (state.position, state.forward, state.up, state.right) = (place, aim, Vector3.up, Vector3.Cross(Vector3.up, aim));
             var fed = new ItemFeed();

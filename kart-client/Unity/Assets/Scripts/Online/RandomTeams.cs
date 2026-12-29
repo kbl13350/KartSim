@@ -53,7 +53,13 @@ namespace KartClient
             Dust(red + 60, ground - 12, 1, dust);
             sheet.Draw("random/blue", blue - 75, ground - 92, 150, 100);
             sheet.Draw("random/red", red - 75, ground - 92, 150, 100);
-            sheet.Draw(RaceArt.Picture("random/title"), middle - 200, top + High / 2 - 80, 400, 160, null, Mathf.Clamp01((p - 0.1f) / 0.1f), grow: 1 + 0.4f * (1 - Out((p - 0.12f) / 0.18f)));
+            float shown = Mathf.Clamp01((p - 0.1f) / 0.1f), grow = 1 + 0.4f * (1 - Out((p - 0.12f) / 0.18f));
+            if (GameLanguage.Index == 0) sheet.Draw(RaceArt.Picture("random/title"), middle - 200, top + High / 2 - 80, 400, 160, null, shown, grow: grow);
+            else
+            {
+                sheet.Draw(RaceArt.Picture("random/title"), middle - 200, top + 10, 400, 90, new Rect(0, 0, 800, 180), shown, grow: grow);
+                sheet.Write("队伍随机分配!", middle - 200, top + 96, 400, 64, Mathf.RoundToInt(38 * grow), 0xffffff, 0x142038, 0, shown, 2);
+            }
             sheet.End();
         }
 

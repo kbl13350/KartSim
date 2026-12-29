@@ -20,8 +20,13 @@ namespace KartClient
             public Line(long sequence, string text, (int, string)[] context) => (this.sequence, this.text, this.context) = (sequence, text, context);
         }
 
-        /// <summary>The only language of this client.</summary>
-        public const string Language = "zh-CN";
+        // Obsolete replies must not replace newer translations after switching languages.
+        public void Clear()
+        {
+            entries.Clear();
+            queue.Clear();
+        }
+
         /// <summary>The server refuses more than this.</summary>
         const int MostBefore = 8, Longest = 120;
         const int AtOnce = 3;

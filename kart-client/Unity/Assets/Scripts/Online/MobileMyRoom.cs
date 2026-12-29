@@ -142,8 +142,8 @@ namespace KartClient
 
         /// <summary>The original's sentences: their line breaks, and with `rich` their colours, as the phone's text has them.</summary>
         static string Lines(string words, bool rich = false) => (rich
-            ? Regex.Replace(words, @"\[color:(\d+) (\d+) (\d+) (\d+)\]", found => $"<color=#{int.Parse(found.Groups[2].Value):x2}{int.Parse(found.Groups[3].Value):x2}{int.Parse(found.Groups[4].Value):x2}>").Replace("[/color]", "</color>")
-            : Regex.Replace(words, @"\[/?color[^\]]*\]", "")).Replace("|", "\n");
+            ? Regex.Replace(GameLanguage.Translate(words), @"\[color:(\d+) (\d+) (\d+) (\d+)\]", found => $"<color=#{int.Parse(found.Groups[2].Value):x2}{int.Parse(found.Groups[3].Value):x2}{int.Parse(found.Groups[4].Value):x2}>").Replace("[/color]", "</color>")
+            : Regex.Replace(GameLanguage.Translate(words), @"\[/?color[^\]]*\]", "")).Replace("|", "\n");
 
         // ---- windows
 

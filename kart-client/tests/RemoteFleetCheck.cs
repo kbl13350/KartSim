@@ -15,6 +15,13 @@ static class RemoteFleetCheck
     static void Main(string[] args)
     {
         var input = JObject.Parse(File.ReadAllText(args[0]));
+        Console.Out.Write(new JObject {
+            ["pictures"] = Pictures(input), ["recovery"] = Pictures(input["recovery"]), ["rules"] = Rules(input["rules"])
+        }.ToString(Newtonsoft.Json.Formatting.None));
+    }
+
+    static JArray Pictures(JToken input)
+    {
         double clock = (double)input["offsetMs"];
         var road = input["road"].Select(t => (a: S(t["a"]), u: S(t["u"]), v: S(t["v"]), n: S(t["n"]))).ToArray();
         bool Ray(Spot o, Spot d, out Spot point, out Spot normal)
@@ -64,7 +71,7 @@ static class RemoteFleetCheck
                 phase = loaded == 7 ? "racing" : "loading", members = members.Where(m => m.playerId != "p5" || !(bool)picture["gone"]).ToArray(),
                 race = new RaceSnapshot { loadedIds = members.Take(loaded).Select(m => m.playerId).Prepend("me").ToArray() },
             });
-            fleet.Update(now, (bool)picture["locked"]);
+            if ((bool?)picture["redraw"] != true) fleet.Update(now, (bool)picture["locked"]);
             var karts = new JArray();
             foreach (var kart in fleet.Karts)
             {
@@ -73,6 +80,7 @@ static class RemoteFleetCheck
                 karts.Add(JObject.FromObject(new
                 {
                     pose = kart.HasPose ? A(pose.position.Web, pose.rotation.Right, pose.rotation.Up, pose.rotation.Forward) : null,
+                    snapped = kart.Snapped,
                     shown = kart.Visible(now), fresh = kart.Fresh(now), silent = kart.Silent, distance = kart.Progress?.distance ?? -1,
                     body = body is { } b ? A(new Spot(b.position), new Spot(b.rotation.a), new Spot(b.rotation.b), new Spot(b.rotation.c), new Spot(b.velocity), new Spot(b.angularVelocity))
                         .Append(b.scaleX).Append(b.scaleY).ToArray() : null,
@@ -80,7 +88,7 @@ static class RemoteFleetCheck
             }
             output.Add(new JObject { ["mask"] = fleet.Recipients(now) ?? 0, ["karts"] = karts });
         }
-        Console.Out.Write(new JObject { ["pictures"] = output, ["rules"] = Rules(input["rules"]) }.ToString(Newtonsoft.Json.Formatting.None));
+        return output;
     }
 
     static JObject Rules(JToken rules)

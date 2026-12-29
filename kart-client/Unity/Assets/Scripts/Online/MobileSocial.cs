@@ -82,7 +82,7 @@ namespace KartClient
             Framed(card, new Color(0.6f, 0.78f, 1), Color.white, new Color(0.89f, 0.93f, 1), 8, 2);
             if (pressed != null) { var ground = card.GetComponent<Slant>(); Clickable(ground, pressed); }
             Sign(card, new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(62, 62), "g-" + one.glove);
-            Label($"Lv.{one.level}  {one.nickname}", card, TopLeft, new Vector2(92, -10), new Vector2(card.sizeDelta.x - 106, 44), 28, TextAnchor.MiddleLeft, Ink).Fitted().supportRichText = false;
+            Label($"Lv.{one.level}  {one.nickname}", card, TopLeft, new Vector2(92, -10), new Vector2(card.sizeDelta.x - 106, 44), 28, TextAnchor.MiddleLeft, Ink).Literal().Fitted().supportRichText = false;
             Label(below, card, TopLeft, new Vector2(92, -54), new Vector2(card.sizeDelta.x - 106, 36), 23, TextAnchor.MiddleLeft, ink).Fitted().supportRichText = false;
         }
 
@@ -218,7 +218,7 @@ namespace KartClient
                     var room = talks.rooms[i];
                     var entry = At("Room", socialLive, TopLeft, new Vector2(Inner, -96 - i * high), new Vector2(wide, high - 8));
                     Clickable(room == now ? Round(entry, Sky, SkyDeep, 8) : Round(entry, Dark, Dark, 8), () => Pick(room));
-                    Label(room.nickname, entry, TopLeft, new Vector2(16, 0), new Vector2(wide - 70, high - 8), 27, TextAnchor.MiddleLeft, Color.white).Fitted().supportRichText = false;
+                    Label(room.nickname, entry, TopLeft, new Vector2(16, 0), new Vector2(wide - 70, high - 8), 27, TextAnchor.MiddleLeft, Color.white).Literal().Fitted().supportRichText = false;
                     if (room.unread > 0) Count(entry, room.unread);
                 }
                 string own = talks.State?.me.accountId, mine = talks.State?.me.nickname;
@@ -334,7 +334,7 @@ namespace KartClient
                 float from = x;
                 void Flush()
                 {
-                    if (run.Length > 0) Label(run.ToString(), content, TopLeft, new Vector2(from, -y), new Vector2(x - from, step), px, TextAnchor.MiddleLeft, ink).supportRichText = false;
+                    if (run.Length > 0) Label(run.ToString(), content, TopLeft, new Vector2(from, -y), new Vector2(x - from, step), px, TextAnchor.MiddleLeft, ink).Literal().supportRichText = false;
                     run.Clear();
                 }
                 foreach (string piece in Easel.Letters(text))
@@ -352,7 +352,7 @@ namespace KartClient
             foreach (var (from, text, ink) in lines)
             {
                 if (from != "") Words(from + " : ", from == own ? new Color(0.33f, 0.58f, 0.05f) : SkyDeep);
-                foreach (var (words, one) in SocialBook.Pieces(text))
+                foreach (var (words, one) in SocialBook.Pieces(from == "" ? GameLanguage.Translate(text) : text))
                 {
                     if (one == null) { Words(words, ink); continue; }
                     if (x + face > width - edge) Down();

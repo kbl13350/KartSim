@@ -9,12 +9,16 @@ import { motionClip, skeleton, toonPart } from "./skin.js";
 // The bone each child of a character's root hangs on (character-scene-render.js); the last three without a place of their own.
 const HUNG = [undefined, [5, true], [5, true], [5, false], [9, false], [14, false]];
 const UNIT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+// Room previews use the character's own expressions and speech, including their face textures.
+const ROOM_MOTIONS = ["f01", "f02", "f03", "f04", "f05", "f06", "f07", "f20", "f21"];
 let stage;
 
 await exportEach(async (game, item) => {
   stage ??= await loadStage(game);
   const linked = item.startsWith("linked-"), [itemId, animationType] = item.split("-").slice(-2).map(Number);
-  const { row, ground: rider, paints, missing } = await loadRider(game, stage, itemId, animationType, linked, item.startsWith("uniform-") ? Number(item.split("-")[1]) : 0);
+  const uniform = item.startsWith("uniform-") ? Number(item.split("-")[1]) : 0;
+  const room = !linked && !uniform && animationType === 0;
+  const { row, ground: rider, paints, missing } = await loadRider(game, stage, itemId, animationType, linked, uniform, room ? ROOM_MOTIONS : []);
   const pack = new Pack(paints), nodes = [], objects = [], environment = stage.binding.request(stage.environment);
   missing.forEach(name => pack.warnings.add(`no ${name}`));
   let bones, body;
@@ -43,8 +47,10 @@ await exportEach(async (game, item) => {
   })(rider.model.root, rider.scene.getDecorationOwner(), -1, false);
   if (!objects.length) throw Error("the rider has no parts");
 
-  // f00 is only the pose the first movement starts from.
-  const clips = [...rider.motions].map(([name, { root: { value: clip } }]) => motionClip(pack, name, clip, name === "f00"));
+  // Keep the racing pose unchanged. Room previews play the full f00 between actions.
+  const clips = [...rider.motions].filter(([name]) => !room || !ROOM_MOTIONS.includes(name))
+    .map(([name, { root: { value: clip } }]) => motionClip(pack, name, clip, name === "f00"));
+  const roomClips = room ? ["f00", ...ROOM_MOTIONS].map(name => motionClip(pack, name, rider.motions.get(name).root.value)) : undefined;
   return pack.body({ kind: "rider", id: item, title: row.title ?? row.name ?? "", rider: { pose: linked ? 2 : animationType, nodes, objects, clips,
-    bones, body, faces: [...rider.faces].map(([face, texture]) => ({ face, texture: pack.texture(texture) })) } });
+    roomClips, bones, body, faces: [...rider.faces].map(([face, texture]) => ({ face, texture: pack.texture(texture) })) } });
 });

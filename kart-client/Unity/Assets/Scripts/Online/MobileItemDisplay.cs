@@ -130,7 +130,8 @@ namespace KartClient
                     float left = x + 52, wide = 196;
                     PhoneMark.Beside(sheet, notice.phone, notice.text, ref left, y - 2, ref wide, 24, 20, alpha: alpha);
                     sheet.Write(notice.text, left, y - 2, wide, 24, 20, good ? 0xbfe9ff : 0xffcdd4, 0, alpha: alpha, thick: 2);
-                    sheet.Draw(good ? "applied" : "attacked", x + 52, y + 24, 81, 24, alpha: alpha);
+                    if (GameLanguage.Index == 0) sheet.Draw(good ? "applied" : "attacked", x + 52, y + 24, 81, 24, alpha: alpha);
+                    else sheet.Write(good ? "获得效果" : "已被攻击", x + 52, y + 24, 196, 24, 20, good ? 0x00dfff : 0xff8724, 0, alpha: alpha, thick: 2);
                     y += 54;
                 }
             }
@@ -158,8 +159,8 @@ namespace KartClient
         {
             if (feed.lucciAt is { } at && ItemShow.NoticeAlpha(feed.now - at) is > 0 and var alpha)
             {
-                if (RaceArt.Picture($"lucci/{feed.lucci}") is { } picture) sheet.Draw(picture, middle - picture.width / 2f, 600, picture.width, picture.height, alpha: alpha);
-                else sheet.Write($"+{feed.lucci} 金币", middle - 200, 600, 400, 36, 28, 0xffde00, 0, 0, alpha: alpha, thick: 2);
+                if (GameLanguage.Index == 0 && RaceArt.Picture($"lucci/{feed.lucci}") is { } picture) sheet.Draw(picture, middle - picture.width / 2f, 600, picture.width, picture.height, alpha: alpha);
+                else sheet.Write($"+{feed.lucci} {GameLanguage.Translate("金币")}", middle - 200, 600, 400, 36, 28, 0xffde00, 0, 0, alpha: alpha, thick: 2);
             }
             if (feed.abuseUntil is { } until && feed.now < until)
             {

@@ -139,7 +139,7 @@ export function kartView(asset, scene) {
  * race with those on the bikes. A `linked` one belongs to a kart that turns into it, and takes the kart's paint.
  */
 /** `uniform`: the clothes of a driver of the story, by their item (timeattack/ghost-asset-loading.ts). */
-export async function loadRider({ library, builder }, stage, itemId, animationType, linked = false, uniform = 0) {
+export async function loadRider({ library, builder }, stage, itemId, animationType, linked = false, uniform = 0, extraMotions = []) {
   const row = linked ? await library.timeAttackLinkedCharacterItem(itemId) : (await library.timeAttackGarageCatalog()).characters.find(item => item.itemId === itemId);
   if (!row) throw Error(`no character ${itemId}`);
   const clothes = uniform ? (await library.itemTableGarageDefinitions()).find(one => one.kind === "uniform" && one.itemId === uniform) : undefined, missing = new Set();
@@ -150,6 +150,7 @@ export async function loadRider({ library, builder }, stage, itemId, animationTy
   async function load() {
     const rider = { faces: new Map() };
     const ops = { ...characterAssetOps,
+      standardMotionNames: [...characterAssetOps.standardMotionNames, ...extraMotions],
       specialMotionNames: characterAssetOps.specialMotionNames.filter(name => !missing.has(name)),
       linkedMotionNames: [...characterAssetOps.linkedMotionNames, "f40"].filter(name => !missing.has(name)),  // f40: in the shop's preview
       specialController: motions => motions, standardController: motions => motions, linkedController: motions => motions,

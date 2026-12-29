@@ -20,10 +20,24 @@ namespace KartClient
         public async Awaitable Open()
         {
             if (source != null) return;
-            var opened = new FileStream(await GamePack.LocalFile(file), FileMode.Open, FileAccess.Read, FileShare.Read);
+            var path = await GamePack.LocalFile(file);
+            if (source != null) return;
+            var opened = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             using var reader = new BinaryReader(opened, Encoding.UTF8, true);
             places = JsonConvert.DeserializeObject<Dictionary<string, int[]>>(Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32())));
             (start, source) = (opened.Position, opened);
+        }
+
+        public bool Has(string name) => places != null && places.ContainsKey(name);
+
+        public byte[] Read(string name)
+        {
+            if (source == null || !places.TryGetValue(name, out var at)) return null;
+            var bytes = new byte[at[1]];
+            source.Position = start + at[0];
+            for (int read = 0; read < bytes.Length;)
+                read += source.Read(bytes, read, bytes.Length - read) is > 0 and var got ? got : throw new EndOfStreamException(file);
+            return bytes;
         }
 
         /// <summary>Null for what is not in it.</summary>
@@ -32,12 +46,10 @@ namespace KartClient
             get
             {
                 if (known.TryGetValue(name, out var picture)) return picture;
-                if (source == null || !places.TryGetValue(name, out var at)) return null;
-                var bytes = new byte[at[1]];
-                source.Position = start + at[0];
-                for (int read = 0; read < bytes.Length;) read += source.Read(bytes, read, bytes.Length - read) is > 0 and var got ? got : throw new EndOfStreamException(file);
+                var bytes = Read(name);
+                if (bytes == null) return null;
                 picture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = name };
-                picture.LoadImage(bytes, true);
+                LocaleArt.Fill(picture, "mobile/" + Path.GetFileNameWithoutExtension(file) + "/" + name, bytes);
                 return known[name] = picture;
             }
         }

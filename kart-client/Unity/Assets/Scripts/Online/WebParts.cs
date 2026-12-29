@@ -10,11 +10,10 @@ namespace KartClient
     static class WebParts
     {
         /// <summary>Words by the left end (or the middle, or the right end) of their base line, `apart` more pixels between the letters.</summary>
-        public static Text Word(Transform parent, string text, float x, float line, float px, int color, TextAnchor anchor = TextAnchor.MiddleLeft, float apart = 0)
+        public static Text Word(Transform parent, string text, float x, float line, float px, int color, TextAnchor anchor = TextAnchor.MiddleLeft, float apart = 0, float width = 900)
         {
-            const float Wide = 900;
-            float left = anchor == TextAnchor.MiddleCenter ? x - Wide / 2 : anchor == TextAnchor.MiddleRight ? x - Wide : x;
-            var label = WebUi.Say(parent, text, left, line - px * 1.436f, Wide, px * 2, px, color, anchor);
+            float left = anchor == TextAnchor.MiddleCenter ? x - width / 2 : anchor == TextAnchor.MiddleRight ? x - width : x;
+            var label = WebUi.Say(parent, text, left, line - px * 1.436f, width, px * 2, px, color, anchor);
             label.gameObject.AddComponent<Spaced>().apart = apart;
             return label;
         }

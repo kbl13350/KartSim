@@ -54,6 +54,7 @@ namespace KartClient
         async Awaitable<CoupleState> State(JObject body = null) => (await server.Couple(body)).ToObject<CoupleState>();
         static string Filled(string words, params string[] values)
         {
+            words = GameLanguage.Translate(words);
             foreach (string value in values) { int at = words.IndexOf("%s", StringComparison.Ordinal); if (at >= 0) words = words[..at] + value + words[(at + 2)..]; }
             return words;
         }

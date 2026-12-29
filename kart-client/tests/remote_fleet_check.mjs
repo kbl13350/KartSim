@@ -7,8 +7,9 @@
  *
  * Needs Unity (its .NET SDK compiles the C# side) and Node 22.18 or newer. The road is a flat stretch, a ramp and a bridge over the flat part.
  */
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -117,46 +118,143 @@ for (let now = begin - 500; now < begin + duration + 7_000; now += 5 + random() 
 
 const ids = ["me", ...racers.map(r => r.playerId)], roomId = "room", raceId = "race";
 const equipment = special => ({ itemIds: Array.from({ length: 80 }, (_, i) => i === 12 ? special : 0) });
-let now = 0, deliver;
-const cadence = new RacePeerCadence({ raceId, gameplay: "ordinary", roster: [{ playerId: "me", slot: 0, equipment: equipment(0) }, ...racers.map(r => ({ ...r, equipment: equipment(r.special) }))] }, "me", false);
-cadence.everyBeat = true;  // as active-race-coordinator.ts does
-const fleet = new RemoteFleet({ roomId, raceId, participants: [{ playerId: "me", slot: 0, remoteParameters: { mass: 100 } },
-  ...racers.map(r => ({ playerId: r.playerId, slot: r.slot, remoteParameters: { mass: r.mass, halfWidth: r.halfWidth, halfLength: r.halfLength } }))] },
-{ roomId, raceId, playerId: "me", subscribeMotion: listener => { deliver = listener; return () => {}; } }, () => now, error => { throw error; }, cadence, {
-  createPresentation: () => ({ receive() {}, consume() {} }), createGiant() {}, validateGiantState: () => true,
-  newerSequence: (sequence, previous) => { const ahead = (sequence - previous) >>> 0; return ahead > 0 && ahead < 0x80000000; },
-  resetVisible: elapsed => Math.floor(elapsed / 100) % 2 === 0,
-});
-fleet.bindClock({ offsetMs });
-fleet.groundTrack = { rayQuery };
-const vec = v => [v.x, v.y, v.z], expected = [];
-let next = 0;
-for (const picture of pictures) {
-  while (next < arrivals.length && arrivals[next].at <= picture.now) {
-    const a = arrivals[next++];
-    now = a.at;
-    deliver({ roomId, raceId, playerId: a.playerId, sequence: a.sequence, payload: {
-      kind: "kinematic", flags: [0, 0], tick: a.tick, position: a.position, quaternion: a.rotation, linearVelocity: a.velocity, angularVelocity: a.angular,
-      vector5C: a.force, vector68: a.torque, collision: { active: a.active, scaleX: a.scaleX, scaleY: a.scaleY }, visualScale: { x: a.scale[0], y: a.scale[1], z: a.scale[2] },
-      raceProgress: { distance: a.distance, lap: a.lap, ...(a.finishMs !== null && { finishElapsedMs: a.finishMs }) },
-      ...(a.resetTick !== null && { resetStartedAt: a.resetTick }), routing: { motionMode: a.motionMode, observedSlot: a.slot },
-    } });
+const vec = v => [v.x, v.y, v.z];
+function simulate({ offsetMs, arrivals, pictures }) {
+  let now = 0, deliver;
+  const cadence = new RacePeerCadence({ raceId, gameplay: "ordinary", roster: [{ playerId: "me", slot: 0, equipment: equipment(0) }, ...racers.map(r => ({ ...r, equipment: equipment(r.special) }))] }, "me", false);
+  cadence.everyBeat = true;  // as active-race-coordinator.ts does
+  const fleet = new RemoteFleet({ roomId, raceId, participants: [{ playerId: "me", slot: 0, remoteParameters: { mass: 100 } },
+    ...racers.map(r => ({ playerId: r.playerId, slot: r.slot, remoteParameters: { mass: r.mass, halfWidth: r.halfWidth, halfLength: r.halfLength } }))] },
+  { roomId, raceId, playerId: "me", subscribeMotion: listener => { deliver = listener; return () => {}; } }, () => now, error => { throw error; }, cadence, {
+    createPresentation: () => ({ receive() {}, consume() {} }), createGiant() {}, validateGiantState: () => true,
+    newerSequence: (sequence, previous) => { const ahead = (sequence - previous) >>> 0; return ahead > 0 && ahead < 0x80000000; },
+    resetVisible: elapsed => Math.floor(elapsed / 100) % 2 === 0,
+  });
+  fleet.bindClock({ offsetMs });
+  fleet.groundTrack = { rayQuery };
+  const expected = [];
+  let next = 0;
+  for (const picture of pictures) {
+    while (next < arrivals.length && arrivals[next].at <= picture.now) {
+      const a = arrivals[next++];
+      now = a.at;
+      deliver({ roomId, raceId, playerId: a.playerId, sequence: a.sequence, payload: {
+        kind: "kinematic", flags: [0, 0], tick: a.tick, position: a.position, quaternion: a.rotation, linearVelocity: a.velocity, angularVelocity: a.angular,
+        vector5C: a.force, vector68: a.torque, collision: { active: a.active, scaleX: a.scaleX, scaleY: a.scaleY }, visualScale: { x: a.scale[0], y: a.scale[1], z: a.scale[2] },
+        raceProgress: { distance: a.distance, lap: a.lap, ...(a.finishMs !== null && { finishElapsedMs: a.finishMs }) },
+        ...(a.resetTick !== null && { resetStartedAt: a.resetTick }), routing: { motionMode: a.motionMode, observedSlot: a.slot },
+      } });
+    }
+    now = picture.now;
+    const room = { roomId, phase: picture.loaded === 7 ? "racing" : "loading", race: { raceId, loadedIds: ids.slice(0, picture.loaded + 1) },
+      members: ids.filter(id => id !== "p5" || !picture.gone).map(playerId => ({ playerId, slot: ids.indexOf(playerId) })) };
+    fleet.updateRoom(room); cadence.updateRoom(room);
+    if (!picture.redraw) fleet.update(now, { bypass: false, locked: picture.locked });
+    const fresh = new Set(), bodies = {};
+    fleet.forEachFreshRacePeer(now, id => fresh.add(id));
+    fleet.forEachCollisionBody(null, (body, _, id) => { bodies[id] = [...vec(body.position), ...body.rotation.flatMap(vec), ...vec(body.velocity), ...vec(body.angularVelocity), body.scaleX, body.scaleY]; });
+    const web = p => ({ x: p[0], y: p[2], z: -p[1] });
+    const mask = cadence.select(Math.trunc(now), picture.mode, picture.held, web(picture.own), id => fleet.copyWebPose(id)?.position, () => false);
+    expected.push({ mask, karts: racers.map(({ playerId: id }) => {
+      const pose = fleet.copyWebPose(id);
+      return { pose: pose ? [...vec(pose.position), ...vec(pose.right), ...vec(pose.up), ...vec(pose.forward)] : null, shown: fleet.presentationVisible(id, now),
+        fresh: fresh.has(id) && pose !== undefined, body: bodies[id] ?? null, silent: fleet.rankDisconnected(id), distance: fleet.raceProgress(id)?.distance ?? -1 };
+    }) });
   }
-  now = picture.now;
-  const room = { roomId, phase: picture.loaded === 7 ? "racing" : "loading", race: { raceId, loadedIds: ids.slice(0, picture.loaded + 1) },
-    members: ids.filter(id => id !== "p5" || !picture.gone).map(playerId => ({ playerId, slot: ids.indexOf(playerId) })) };
-  fleet.updateRoom(room); cadence.updateRoom(room);
-  fleet.update(now, { bypass: false, locked: picture.locked });
-  const fresh = new Set(), bodies = {};
-  fleet.forEachFreshRacePeer(now, id => fresh.add(id));
-  fleet.forEachCollisionBody(null, (body, _, id) => { bodies[id] = [...vec(body.position), ...body.rotation.flatMap(vec), ...vec(body.velocity), ...vec(body.angularVelocity), body.scaleX, body.scaleY]; });
-  const web = p => ({ x: p[0], y: p[2], z: -p[1] });
-  const mask = cadence.select(Math.trunc(now), picture.mode, picture.held, web(picture.own), id => fleet.copyWebPose(id)?.position, () => false);
-  expected.push({ mask, karts: racers.map(({ playerId: id }) => {
-    const pose = fleet.copyWebPose(id);
-    return { pose: pose ? [...vec(pose.position), ...vec(pose.right), ...vec(pose.up), ...vec(pose.forward)] : null, shown: fleet.presentationVisible(id, now),
-      fresh: fresh.has(id) && pose !== undefined, body: bodies[id] ?? null, silent: fleet.rankDisconnected(id), distance: fleet.raceProgress(id)?.distance ?? -1 };
-  }) });
+  fleet.dispose();
+  return expected;
+}
+const expected = simulate({ offsetMs, arrivals, pictures });
+
+// ---- one 180 km/h straight, 64 ms of latency. Four racers recover, one
+// spins, restarts and bounces, one resets then warps and one goes silent.
+
+const gaps = [640, 768, 1024, 1216, 320, 768, Infinity];
+const longStart = 1536, longGaps = [1664, 2048];
+const restart = 2048, bounce = 2688, parkedX = 4.48 - (bounce - restart) * 0.07;
+const lateWarp = 832 + 2048;
+const recovery = { offsetMs: 0, racers, road, arrivals: [], pictures: [] };
+const redrawAt = -128, latency = 64, zero = [0, 0, 0], startX = -240;
+for (let ms = -256; ms <= 5120; ms += 16) {
+  const now = begin + ms, picture = { now, locked: false, held: false, mode: 0, own: zero, loaded: 7, gone: false };
+  // A redraw sees a packet before the next simulation step consumes it.
+  if (ms === redrawAt) recovery.pictures.push({ ...picture, redraw: true });
+  recovery.pictures.push(picture);
+  // Sample the last packet at exactly 600 and 3000 ms of age.
+  if ([600, 3000].includes(ms + latency + 8)) recovery.pictures.push({ ...picture, now: now + 8 });
+  if (ms % 64) continue;
+  for (const { slot, playerId } of racers) {
+    if (ms > 0 && ms < gaps[slot - 1]) continue;
+    if (slot <= longGaps.length && ms > longStart && ms < longStart + longGaps[slot - 1]) continue;
+    if (slot === 6 && ms > 832 && ms < lateWarp) continue;
+    const spin = slot === 5 && ms > 0, reset = slot === 6 && ms > 0;
+    let x = startX + ms * 0.05, vx = 50;
+    if (slot === 5) {
+      if (!spin) x = parkedX - 0.8 + ms * 0.05;
+      else if (ms < restart) { x = parkedX; vx = 0; }
+      else if (ms < bounce) { x = parkedX + (ms - restart) * 0.07; vx = 70; }
+      else { x = 4.48 - (ms - bounce) * 0.03; vx = -30; }
+    }
+    if (reset) { x = ms === 768 ? startX + 3 : ms === 832 ? -50 : -300; vx = 0; }
+    // If the visual extension leaks into vertical motion or spin, this racer will show it.
+    const airborne = slot === 7, half = ms * 0.00035;
+    recovery.arrivals.push({
+      at: now, playerId, slot, sequence: 5 + ms / 64, tick: now - latency,
+      position: [f32(x), 50, airborne ? f32(10 + ms * 0.001) : 0],
+      rotation: airborne ? [f32(Math.cos(half)), 0, 0, f32(Math.sin(half))] : spin ? [0, 0, 0, 1] : [1, 0, 0, 0],
+      velocity: [vx, 0, airborne ? 1 : 0], angular: airborne ? [0, 0, f32(0.7)] : zero, force: zero, torque: zero,
+      distance: x - startX + 20, lap: 1, finishMs: null, resetTick: reset && ms === 768 ? now - latency : null,
+      active: true, scaleX: 1, scaleY: 1, scale: [1, 1, 1], motionMode: 0,
+    });
+  }
+}
+
+function checkRecovery(label, output) {
+  const times = new Map(recovery.pictures.map(({ now }, i) => [now - begin, output[i].karts]));
+  const x = (slot, ms) => times.get(ms)[slot - 1].pose[0];
+  const redraw = output[recovery.pictures.findIndex(p => p.redraw)].karts[0];
+  assert.equal(redraw.pose?.[0], x(1, redrawAt - 16), `${label} lost the previous pose on redraw`);
+  assert.equal(redraw.body, null, `${label} exposed a collision body before consuming a packet`);
+  let largest = 0;
+  for (let slot = 1; slot <= 5; slot++) {
+    for (let ms = 16; ms <= 5120; ms += 16) {
+      const dx = x(slot, ms) - x(slot, ms - 16);
+      largest = Math.max(largest, Math.abs(dx));
+      if (slot <= 4) assert.ok(dx > 0, `${label} froze or reversed slot ${slot} at ${ms} ms`);
+      if (slot === 5 && ms >= bounce) assert.ok(dx <= 0, `${label} continued forward by ${dx} m after the bounce at ${ms} ms`);
+      assert.ok(Math.abs(dx) < 2, `${label} jumped ${dx} m in slot ${slot} at ${ms} ms`);
+    }
+    const first = slot <= longGaps.length ? longStart : 4096;
+    for (const ms of [first, 5120]) {
+      const target = slot === 5 ? 4.48 - (ms + latency - bounce) * 0.03 : startX + (ms + latency) * 0.05;
+      assert.ok(Math.abs(x(slot, ms) - target) < 0.001, `${label} did not settle slot ${slot} by ${ms} ms`);
+    }
+  }
+  assert.ok(times.get(320)[4].pose[3] < -0.99, `${label} ignored the spin`);
+  assert.ok(x(5, 320) <= x(5, 304), `${label} continued forward after a stop`);
+  assert.ok(Math.abs(x(5, restart - 16) - parkedX) < 0.001, `${label} failed to settle after the spin`);
+  const approach = 4.48 + (latency - 16) * 0.07;
+  assert.ok(Math.abs(x(5, bounce - 16) - approach) < 0.001, `${label} did not approach the wall at 70 m/s`);
+  assert.ok(x(5, bounce + 16) < x(5, bounce), `${label} stalled on the rebound`);
+  assert.equal(x(6, 768), startX + 3, `${label} delayed a reset`);
+  assert.equal(x(6, 832), -50, `${label} delayed a warp`);
+  assert.equal(x(6, lateWarp), -300, `${label} delayed an impossible 250 m warp after a long gap`);
+  // Only the picture coasts. A missing player must not drive indefinitely.
+  const horizon = times.get(600 - latency)[6], stop = x(7, 3000 - latency);
+  const advance = at => x(7, at) - x(7, at - 16);
+  assert.ok(advance(560) > 0.7 && advance(560) > advance(928) && advance(928) > advance(2048) && advance(2048) > 0,
+    `${label} failed to slow down gradually after the prediction horizon`);
+  assert.ok(stop > horizon.pose[0] && stop <= startX + 70.001, `${label} unbounded or missing coast`);
+  assert.ok(Math.abs(horizon.body[0] - (startX + 30)) < 0.001 && Math.abs(horizon.pose[1] - 10.6) < 0.001 && horizon.pose[3] < 0.95,
+    `${label} failed to predict the moving, spinning kart to 600 ms`);
+  for (const ms of [1024, 2048, 3000 - latency, 4000]) {
+    const peer = times.get(ms)[6];
+    assert.deepEqual(peer.body, horizon.body, `${label} moved the collision body past 600 ms`);
+    assert.deepEqual(peer.pose.slice(1), horizon.pose.slice(1), `${label} extended height or spin past 600 ms`);
+  }
+  for (const ms of [4000, 5120]) assert.equal(x(7, ms), stop, `${label} kept moving without packets at ${ms} ms`);
+  assert.ok(times.get(5120)[6].silent, `${label} suppressed stale-player detection`);
+  console.log(`${label} redraw, gaps of 640–2048 ms, spin, bounce, reset, warp and timeout passed; largest live step ${largest.toFixed(3)} m`);
 }
 
 // ---- catching up, slipstream, colours
@@ -192,24 +290,38 @@ for (let i = 0; i < 300; i++) {
 // ---- the C# side
 
 const work = mkdtempSync(join(tmpdir(), "remote-fleet-")), scripts = join(here, "../Unity/Assets/Scripts");
-writeFileSync(join(work, "input.json"), JSON.stringify({ offsetMs, racers, arrivals, pictures, road, rules }));
+writeFileSync(join(work, "input.json"), JSON.stringify({ offsetMs, racers, arrivals, pictures, road, rules, recovery }));
 const sdk = join(unity, "Resources/Scripting/DotNetSdk"), dotnet = join(sdk, "dotnet"), engine = join(unity, "../../PlaybackEngines/MacStandaloneSupport/Variations/mono/Managed");
 const ask = (...args) => execFileSync(dotnet, args, { encoding: "utf8", maxBuffer: 1 << 28 });
 const version = ask("--list-sdks").match(/^(\S+)/)[1], runtime = ask("--list-runtimes").match(/Microsoft\.NETCore\.App (\S+) \[(.+)\]/);
+// Unity 6.7 ships Newtonsoft.Json with its SDK instead of the Managed directory.
+const json = join(unity, "Resources/Scripting/Managed/Newtonsoft.Json.dll");
 const references = [...["System.Runtime", "System.Private.CoreLib", "System.Collections", "System.Linq", "System.Console", "System.Runtime.InteropServices", "System.Runtime.Extensions", "System.Linq.Expressions", "netstandard"]
-  .map(name => join(runtime[2], runtime[1], `${name}.dll`)), join(engine, "UnityEngine.CoreModule.dll"), join(engine, "UnityEngine.MathematicsModule.dll"), join(unity, "Resources/Scripting/Managed/Newtonsoft.Json.dll")];
+  .map(name => join(runtime[2], runtime[1], `${name}.dll`)), join(engine, "UnityEngine.CoreModule.dll"), join(engine, "UnityEngine.MathematicsModule.dll"),
+  existsSync(json) ? json : join(sdk, "sdk", version, "Newtonsoft.Json.dll")];
 const out = join(work, "check.dll");
 try {
   ask(join(sdk, "sdk", version, "Roslyn/bincore/csc.dll"), "-nologo", "-unsafe+", "-nostdlib", "-langversion:preview", "-optimize", "-nowarn:CS0649,CS0169,CS0067", `-out:${out}`, ...references.map(path => `-r:${path}`),
     join(here, "RemoteFleetCheck.cs"), ...["../Base/Native.cs", "Online/RemoteFleetMotion.cs", "Online/RemoteFleet.cs", "Online/MultiRaceRules.cs", "Online/RacePhysics.cs", "Online/RacePhysicsModes.cs", "Online/Contract.cs", "KartPhysics.cs", "TrackState.cs"].map(name => join(scripts, name)));
 } catch (error) { console.error(error.stdout); process.exit(1); }
-writeFileSync(join(work, "check.runtimeconfig.json"), JSON.stringify({ runtimeOptions: { tfm: "net8.0", framework: { name: "Microsoft.NETCore.App", version: runtime[1] } } }));
+writeFileSync(join(work, "check.runtimeconfig.json"), JSON.stringify({ runtimeOptions: { tfm: `net${runtime[1].split(".")[0]}.0`, framework: { name: "Microsoft.NETCore.App", version: runtime[1] } } }));
 for (const path of references.slice(-3)) writeFileSync(join(work, path.split("/").pop()), readFileSync(path));
-const { pictures: got, rules: gotRules } = JSON.parse(ask(out, join(work, "input.json")));
+const { pictures: got, recovery: nativeRecovery, rules: gotRules } = JSON.parse(ask(out, join(work, "input.json")));
 
 // ---- compare
 
+const webRecovery = simulate(recovery);
+checkRecovery("Web", webRecovery);
+checkRecovery("C#", nativeRecovery);
+webRecovery.forEach(({ karts }, i) => karts.forEach(({ pose }, k) => {
+  const native = nativeRecovery[i].karts[k], ms = recovery.pictures[i].now - begin;
+  // Only the reset and the two real warps may bypass Unity's render interpolation.
+  assert.equal(native.snapped, k === 5 && [768, 832, lateWarp].includes(ms), `Snapped at ${ms} ms, kart ${k + 1}`);
+  assert.ok(pose.every((v, axis) => Math.abs(v - native.pose[axis]) < 1e-4), `recovery: picture ${i}, kart ${k + 1} disagrees`);
+}));
+
 let poses = 0, bodies = 0, wrong = 0, farthest = 0, mostTurned = 0, farthestBody = 0;
+let checkedSteps = 0, largestStep = 0;
 const differs = (what, picture, kart, a, b) => { if (wrong++ < 10) console.log(`picture ${picture}, kart ${kart}: ${what} is ${JSON.stringify(b)}, the web has ${JSON.stringify(a)}`); };
 expected.forEach((want, i) => {
   const have = got[i];
@@ -220,12 +332,24 @@ expected.forEach((want, i) => {
     if (!kart.pose !== !mine.pose || !kart.body !== !mine.body) return differs("pose or body", i, k + 1, kart, mine);
     if (kart.pose) {
       poses++;
+      // Both implementations used to agree even when both teleported. Check
+      // horizontal travel on adjacent, live pictures of this 45 m/s fixture.
+      // Ignore respawns, long pauses and changes of road height.
+      const previous = expected[i - 1]?.karts[k];
+      if (previous?.fresh && previous.shown && kart.fresh && kart.shown &&
+          !pictures[i - 1].locked && !pictures[i].locked && pictures[i].now - pictures[i - 1].now <= 30) {
+        const step = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+        checkedSteps++;
+        largestStep = Math.max(largestStep, step(kart.pose, previous.pose), step(mine.pose, got[i - 1].karts[k].pose));
+      }
       farthest = Math.max(farthest, Math.hypot(...kart.pose.slice(0, 3).map((v, j) => v - mine.pose[j])));
       mostTurned = Math.max(mostTurned, ...kart.pose.slice(3).map((v, j) => Math.abs(v - mine.pose[j + 3])));
     }
     if (kart.body) { bodies++; farthestBody = Math.max(farthestBody, ...kart.body.map((v, j) => Math.abs(v - mine.body[j]))); }
   });
 });
+console.log(`${checkedSteps} live steps up to 30 ms: largest horizontal displacement ${largestStep.toFixed(3)} m`);
+if (!checkedSteps || !(largestStep < 3)) wrong++;
 console.log(`${arrivals.length} frames, ${pictures.length} pictures: ${poses} drawn poses at most ${farthest.toExponential(2)} m and ${mostTurned.toExponential(2)} (axis) apart, ` +
   `${bodies} bodies at most ${farthestBody.toExponential(2)} apart, ${wrong} other differences`);
 for (const part of Object.keys(rulesExpected)) {

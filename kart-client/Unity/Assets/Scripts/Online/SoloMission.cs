@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Cell = KartBase.Cell;
 using Native = KartBase.Native;
 using System.Linq;
@@ -29,7 +30,6 @@ namespace KartClient
                 Native.Call("kc_mission", race, Cell.In(pMission, sizeof(Options)));
         }
         static void kc_no_mission(IntPtr race, IntPtr none) => Native.Call("kc_mission", race, none);
-        static void kc_mission_begin(IntPtr race, uint keys) => Native.Call("kc_mission_begin", race, keys);
         static void kc_mission_run(IntPtr race) => Native.Call("kc_mission_run", race);
         static void kc_mission_end(IntPtr race) => Native.Call("kc_mission_end", race);
         static int kc_mission_finish(IntPtr race, int failed) => unchecked((int)Native.Call("kc_mission_finish", race, failed));
@@ -122,7 +122,14 @@ namespace KartClient
         /// <summary>The key Z, seen by the frame that comes before the next tick.</summary>
         public void Change() => change = true;
 
-        public void Step(KartKeys keys)
+        void ItemKeys(KartKeys keys)
+        {
+            if ((keys & KartKeys.Boost) != (held & KartKeys.Boost)) items.Race.Use((keys & KartKeys.Boost) != 0);
+            if ((keys & ~held & KartKeys.Swap) != 0) items.Race.Swap();
+            held = keys;
+        }
+
+        public void Step(KartKeys keys, List<KartKeys> changes = null)
         {
             RaceMs += physics.TickSeconds * 1000;
             var state = physics.State;
@@ -131,14 +138,14 @@ namespace KartClient
                 items.At(RaceMs, state, Suspended);
                 if (state.done == 0)
                 {
-                    if ((keys & KartKeys.Boost) != (held & KartKeys.Boost)) items.Race.Use((keys & KartKeys.Boost) != 0);
-                    if ((keys & ~held & KartKeys.Swap) != 0) items.Race.Swap();
+                    if (changes != null) foreach (var sample in changes) ItemKeys(sample);
+                    ItemKeys(keys);
                     if (change) items.Race.Change();
                 }
                 change = false;
             }
             held = keys;
-            kc_mission_begin(physics.Handle, (uint)keys);
+            physics.BeginMission(keys, changes);
             if (state.done == 0) BeforeRun(state);
             items?.Update(state.done == 0);
             kc_mission_run(physics.Handle);

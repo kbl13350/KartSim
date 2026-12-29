@@ -10,6 +10,7 @@ namespace KartClient
         {
             var camera = Camera.main;
             if (!camera) throw new InvalidOperationException("启动场景缺少主摄像机");
+            GameLanguage.Start();
             Lobby.Register();
             OnlinePages.RegisterRooms();
             ItemScene.Register();

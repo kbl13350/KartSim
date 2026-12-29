@@ -79,8 +79,20 @@ namespace KartClient
             await wait(0.3f);
             Must(Has("按键设定") && !Has("Language") && Count("Language") == 0, "the language beside the settings");
             await picture("settings-lobby.png");
+            await PressName("English", 0);
+            Must(GameLanguage.Index == 0, "a language choice was applied before confirmation");
             await Hit(Key.Escape);
-            Must(!Has("按键设定") && Has("Account"), "Escape leaves the settings open");
+            Must(GameLanguage.Index == 0 && !Has("按键设定") && Has("Account"), "Escape should cancel the settings");
+            await PressName("设置", 0);
+            await PressName("한국어", 0);
+            await PressName("变更设置", 0);
+            await PressName("确定", 0);
+            await Until(() => GameLanguage.Index == 2 && Sees("한국어") && Sees("언어"), "Korean in the lobby");
+            await PressName("设置", 0);
+            await picture("settings-ko.png");
+            await PressName("中文", 0);
+            await PressName("确定", 0);
+            Must(GameLanguage.Index == 0, "back to Chinese from the settings");
             await wait(0.1f);
             Must(Has("Language"), "no box for the language after the settings");
 

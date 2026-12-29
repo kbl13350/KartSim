@@ -19,6 +19,8 @@ namespace KartClient
             public Camera view;
             public RenderTexture picture;
             public Vector3 place;
+            public bool loading;
+            public int character, pendingMotion;
         }
 
         readonly Dictionary<string, Stand> stands = new();
@@ -55,8 +57,16 @@ namespace KartClient
                 }
                 if (stand.worn == worn) continue;
                 stand.worn = worn;
+                stand.character = outfit.character;
+                stand.loading = true;
                 Dress(stand, outfit, team);
             }
+        }
+
+        /// <summary>Keep the latest chat action for this player while the seat is loading or being redressed.</summary>
+        public void Speak(string player, int motion)
+        {
+            if (stands.TryGetValue(player, out var stand)) stand.pendingMotion = motion;
         }
 
         static Vector3 Far(int i) => new(i * 60, -500, 0);
@@ -106,12 +116,13 @@ namespace KartClient
                     await KartDriving.LoadCoat(int.Parse(entry.id), address, outfit.worn);
                     if (!this || stand.worn != worn) return;
                     kart = KartView.Create(new GamePack(chassis, Content.Paint(outfit.paint)) { Plate = outfit.Plate }, driver == null ? null
-                        : new GamePack(driver, linked > 0 ? Content.Paint(outfit.paint) : Content.Dye(outfit.dye, outfit.character)));
+                        : new GamePack(driver, linked > 0 ? Content.Paint(outfit.paint) : Content.Dye(outfit.dye, outfit.character)), room: true);
                     (chosen, number) = (chassis.Document, attempt == 0 ? outfit.kart : 0);
                 }
                 catch (Exception error) { Debug.LogWarning($"kart {outfit.kart}, driver {outfit.character} on a seat: {error.Message}"); }
                 if (!this || stand.worn != worn) return;
             }
+            stand.loading = false;
             if (!kart) return;
             if (stand.kart) Destroy(stand.kart.gameObject);
             stand.kart = kart;
@@ -159,8 +170,16 @@ namespace KartClient
         void Update()
         {
             foreach (var stand in stands.Values)
+            {
+                if (!stand.loading && stand.pendingMotion != 0)
+                {
+                    if (stand.kart) stand.kart.Act(stand.pendingMotion);
+                    Content.Speak(stand.character, stand.pendingMotion, address);
+                    stand.pendingMotion = 0;
+                }
                 if (stand.kart)
                     stand.kart.Show(new KartState { position = stand.place, forward = Vector3.forward, up = Vector3.up, right = Vector3.right, wheelNormal = Vector3.up, visualScale = Vector3.one, wheelCompression = Vector4.one * 0.5f }, 0, Time.deltaTime);
+            }
         }
 
         static void Clear(Stand stand)

@@ -171,7 +171,7 @@ namespace KartClient
 
         // ---- the phone's look
 
-        static Texture2D TierArt(string name) => KartBase.Art.Load<Texture2D>("tier/" + name);
+        static Texture2D TierArt(string name) => LocaleArt.Touch("tier/" + name);
         static void Emblem(Transform parent, Vector2 corner, Vector2 at, Vector2 size, string name)
         {
             var image = At("Emblem", parent, corner, at, size).gameObject.AddComponent<UnityEngine.UI.RawImage>();
@@ -236,7 +236,7 @@ namespace KartClient
             for (int i = 0; i < prizes.Length; i++)
             {
                 var card = Card("Prize", i * (third + 12), below, third, high);
-                Line(card, $"{prizes[i].label}  {(prizes[i].level is { } level ? TierRules.Label(level.grade) : "—")}", 6, 24, Color.white, third);
+                Line(card, $"{GameLanguage.Translate(prizes[i].label)}  {(prizes[i].level is { } level ? GameLanguage.Translate(TierRules.Label(level.grade)) : "—")}", 6, 24, Color.white, third);
                 Gifts(card, view.Goods(prizes[i].stock), new Vector2(0.5f, 0), new Vector2(0, 8), third - 16, high - 52);
             }
             Label($"赛季时间  {TierRules.Period(season)}    每日开放  {season.dailyHour}:00 ~ 23:59    奖励领取时间  {TierRules.China(season.reward.from)} ~ {TierRules.China(season.reward.until - 1)}", place, BottomLeft, new Vector2(4, 0), new Vector2(width - 8, 34), 22, TextAnchor.MiddleLeft, Soft).Fitted();
@@ -302,7 +302,7 @@ namespace KartClient
             Label("我的排名", own, TopLeft, new Vector2(20, 0), new Vector2(150, 58), 26, TextAnchor.MiddleLeft, Ink, true);
             Label(me.rank > 0 ? $"{me.rank}名   前 {view.Percent}%" : "-名   前 -%", own, TopLeft, new Vector2(180, 0), new Vector2(330, 58), 27, TextAnchor.MiddleLeft, Ink, true).Fitted();
             if (me.peak > 0) Emblem(own, new Vector2(0, 0.5f), new Vector2(560, 0), new Vector2(48, 48), $"grade_{TierRules.Class(TierRules.Grade(me.mp))}");
-            Label("等级  " + (me.peak > 0 ? TierRules.Label(TierRules.Grade(me.mp)) : "-"), own, TopLeft, new Vector2(620, 0), new Vector2(240, 58), 26, TextAnchor.MiddleLeft, Ink).Fitted();
+            Label("等级  " + (me.peak > 0 ? GameLanguage.Translate(TierRules.Label(TierRules.Grade(me.mp))) : "-"), own, TopLeft, new Vector2(620, 0), new Vector2(240, 58), 26, TextAnchor.MiddleLeft, Ink).Fitted();
             Label("分数  " + (me.peak > 0 ? me.mp + " MP" : "-"), own, TopLeft, new Vector2(880, 0), new Vector2(280, 58), 26, TextAnchor.MiddleLeft, SkyDeep, true).Fitted();
 
             foreach (var (name, at, wide, anchor) in new[] { ("排名", 38f, 70f, TextAnchor.MiddleCenter), ("车手名", 120, 200, TextAnchor.MiddleLeft), ("等级", 336, 170, TextAnchor.MiddleLeft), ("分数", 516, 120, TextAnchor.MiddleLeft), ("最终驾驶卡丁车", 640, 180, TextAnchor.MiddleLeft), ("俱乐部", 830, 130, TextAnchor.MiddleLeft) })
@@ -328,14 +328,14 @@ namespace KartClient
                 var (upper, lower) = one.me ? (new Color(1, 0.93f, 0.7f), new Color(1, 0.88f, 0.55f)) : rank % 2 != 0 ? (rowLight, rowLight) : (rowDark, rowDark);
                 Round(row, upper, lower, 6);
                 Label(rank.ToString(), row, TopLeft, new Vector2(8, 0), new Vector2(70, high), 28, TextAnchor.MiddleCenter, rank <= 3 ? Red : Ink, true);
-                Label(one.name, row, TopLeft, new Vector2(90, 0), new Vector2(206, high), 26, TextAnchor.MiddleLeft, Ink).Fitted().supportRichText = false;
+                Label(one.name, row, TopLeft, new Vector2(90, 0), new Vector2(206, high), 26, TextAnchor.MiddleLeft, Ink).Literal().Fitted().supportRichText = false;
                 Emblem(row, new Vector2(0, 0.5f), new Vector2(306, 0), new Vector2(44, 44), $"grade_{TierRules.Class(grade)}");
                 Label(TierRules.Label(grade), row, TopLeft, new Vector2(358, 0), new Vector2(120, high), 25, TextAnchor.MiddleLeft, Ink).Fitted();
                 Label($"{one.mp} MP", row, TopLeft, new Vector2(486, 0), new Vector2(116, high), 25, TextAnchor.MiddleLeft, SkyDeep).Fitted();
                 Label(kart, row, TopLeft, new Vector2(610, 0), new Vector2(182, high), 23, TextAnchor.MiddleLeft, Dim).Fitted();
-                Label(string.IsNullOrEmpty(one.club) ? "-" : one.club, row, TopLeft, new Vector2(800, 0), new Vector2(126, high), 23, TextAnchor.MiddleLeft, Dim).Fitted().supportRichText = false;
+                Label(string.IsNullOrEmpty(one.club) ? "-" : one.club, row, TopLeft, new Vector2(800, 0), new Vector2(126, high), 23, TextAnchor.MiddleLeft, Dim).Literal().Fitted().supportRichText = false;
                 Push(row, "车手信息", new Vector2(1, 0.5f), new Vector2(-128, 0), new Vector2(116, high - 6), Look.Second, 23, () => LookAtRider(one.name, true));
-                if (one.kart > 0) Push(row, "赛车信息", new Vector2(1, 0.5f), new Vector2(-6, 0), new Vector2(116, high - 6), Look.Second, 23, () => Upon(() => Warn("赛车信息", $"{one.name} · {kart}")));
+                if (one.kart > 0) Push(row, "赛车信息", new Vector2(1, 0.5f), new Vector2(-6, 0), new Vector2(116, high - 6), Look.Second, 23, () => Upon(() => Warn("赛车信息", TierRules.RiderKart(one.name, kart))));
             }
         }
 
@@ -400,7 +400,7 @@ namespace KartClient
                 int grade = TierRules.Grade(mp);
                 Label(title, card, TopLeft, new Vector2(x, -96), new Vector2(300, 44), 26, TextAnchor.MiddleCenter, Dim);
                 Emblem(card, TopLeft, new Vector2(x + 90, -146), new Vector2(120, 120), $"grade_{TierRules.Class(grade)}");
-                Label($"{TierRules.Label(grade)}\n分数 {mp}", card, TopLeft, new Vector2(x, -270), new Vector2(300, 80), 27, TextAnchor.MiddleCenter, Ink);
+                Label($"{GameLanguage.Translate(TierRules.Label(grade))}\n分数 {mp}", card, TopLeft, new Vector2(x, -270), new Vector2(300, 80), 27, TextAnchor.MiddleCenter, Ink);
             }
             Side("赛季最终等级", score.mp, 30);
             Side("赛季最高等级", score.peak, 340);

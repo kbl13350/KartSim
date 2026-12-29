@@ -25,14 +25,14 @@ namespace KartClient
         KartCoat coat;
 
         /// <summary>`rider` may be missing: some karts are driven without one to be seen.</summary>
-        public static KartView Create(GamePack pack, GamePack rider)
+        public static KartView Create(GamePack pack, GamePack rider, bool room = false)
         {
             var view = new GameObject($"Kart {pack.Document.title}").AddComponent<KartView>();
-            view.Build(pack, rider);
+            view.Build(pack, rider, room);
             return view;
         }
 
-        void Build(GamePack source, GamePack driver)
+        void Build(GamePack source, GamePack driver, bool room)
         {
             pack = source;
             riderPack = driver;
@@ -60,7 +60,7 @@ namespace KartClient
                 var root = riderRoot = new GameObject("Rider").transform;
                 root.SetParent(nodes[document.mount], false);
                 root.localScale = Vector3.one * (document.riderSize > 0 ? document.riderSize : 1);
-                rider = new RiderView(riderPack, root, document.reverse, document.alwaysLinked);
+                rider = new RiderView(riderPack, root, document.reverse, document.alwaysLinked, room);
                 if (document.linked > 0 && !document.alwaysLinked) linked = new LinkedShow();
             }
             for (int i = 0; i < Mathf.Min(4, document.wheels.Length); i++)

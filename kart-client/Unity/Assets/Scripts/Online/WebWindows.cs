@@ -58,7 +58,7 @@ namespace KartClient
         }
 
         /// <summary>One of the original's sentences: a window's own, or one that belongs to none.</summary>
-        public string Word(string tree, string key) => tree != null && book.trees[tree].strings is { } words && words.TryGetValue(key, out string text) || book.words.TryGetValue(key, out text) ? text : key;
+        public string Word(string tree, string key) => tree != null && book.trees[tree].strings is { } words && words.TryGetValue(key, out string text) || book.words.TryGetValue(key, out text) ? GameLanguage.Translate(text) : key;
 
         /// <summary>The first control of that name.</summary>
         public static WebNode Find(WebNode node, string name)

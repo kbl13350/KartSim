@@ -47,7 +47,7 @@ namespace KartClient
                 if (row.departed) sheet.Draw("out", x + 210, y + 9, 28, 12);
                 float left = x + (row.rank > 9 ? 65 : 61) - (row.phone ? 3 : 0), wide = 400;
                 PhoneMark.Beside(sheet, row.phone, row.name, ref left, y - 1, ref wide, 31, 16);
-                sheet.Write(row.name, left, y - 1, wide, 31, 16, 0xffffff, row.finished && !row.own ? 0x0000ff : 0, shrink: false);
+                sheet.Write(row.name, left, y - 1, wide, 31, 16, 0xffffff, row.finished && !row.own ? 0x0000ff : 0, shrink: false, literal: true);
             }
             sheet.End();
         }

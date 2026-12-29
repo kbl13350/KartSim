@@ -24,11 +24,27 @@ namespace KartClient
         /// <summary>How long the word is on the page.</summary>
         public static float Long(Text text) => text.preferredWidth * More(text);
 
+        // Unity rounds line spacing to screen pixels independently of the font size.
+        // Keep wrapped chat rows on the same grid as their phone signs and scroll steps.
+        float rowScale;
+        public float FitRows(float step)
+        {
+            var text = (Text)graphic;
+            var layout = text.cachedTextGeneratorForLayout;
+            layout.Populate(text.text, text.GetGenerationSettings(text.GetPixelAdjustedRect().size));
+            var lines = layout.lines;
+            float pixels = lines.Count > 1 ? lines[0].topY - lines[1].topY : 0;
+            rowScale = pixels > 0 ? step * text.pixelsPerUnit / pixels : 0;
+            text.SetVerticesDirty();
+            return lines.Count * step;
+        }
+
         public override void ModifyMesh(VertexHelper helper)
         {
             if (!IsActive() || !TryGetComponent<Text>(out var text) || text.resizeTextForBestFit) return;
             float more = More(text);
-            if (more < 1.001f) return;
+            float vertical = rowScale > 0 ? rowScale : more;
+            if (more < 1.001f && (rowScale == 0 || Mathf.Approximately(vertical, 1))) return;
             var rect = text.rectTransform.rect;
             var from = rect.min + Vector2.Scale(rect.size, Text.GetTextAnchorPivot(text.alignment));
             all.Clear();
@@ -36,7 +52,7 @@ namespace KartClient
             for (int i = 0; i < all.Count; i++)
             {
                 var vertex = all[i];
-                vertex.position = new Vector3(from.x + (vertex.position.x - from.x) * more, from.y + (vertex.position.y - from.y) * more, vertex.position.z);
+                vertex.position = new Vector3(from.x + (vertex.position.x - from.x) * more, from.y + (vertex.position.y - from.y) * vertical, vertex.position.z);
                 all[i] = vertex;
             }
             helper.Clear();

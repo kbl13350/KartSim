@@ -34,7 +34,7 @@ CLIENT = Path(__file__).resolve().parent.parent
 KEY_CS = Path("Unity/Assets/Base/UpdateKey.cs")
 SYSTEMS = ("macos", "windows", "android", "ios")
 DESKTOP = {"macos", "windows"}
-FIRST = {"catalog.json", "items/catalog.json", "music/songs.json", "music/interface.kpk",
+FIRST = {"catalog.json", "languages.json", "locale-ui.pak", "items/catalog.json", "music/songs.json", "music/interface.kpk",
          "items.pak", "cards.pak", "gifts.pak", "names.json"}
 INDEXES = {"catalog.json", "music/songs.json", "myroom.json"}
 HASH = re.compile("[0-9a-f]{32}")
@@ -231,8 +231,18 @@ def game_files(store, content):
               f"Game 中有未识别的文件 {name}")
         data = encode(index[name]) if name in index else path.read_bytes()
         files.append(dict(store.add(data), name=name, start=name in FIRST))
-    missing = FIRST - {item["name"] for item in files}
-    check(not missing, f"缺少启动资源 {sorted(missing)}")
+    # Old launchers cannot see the resources built into a newer player. Ship
+    # each image by its own hash so a new livery need not replace the whole set.
+    assets = CLIENT / "Unity/Assets"
+    if (assets / "Scripts/DriftLoading.cs").is_file():
+        for stem in ("Kart", "Circuit", "Racer", "Wordmark"):
+            image = assets / "Base/Resources/Boot" / (stem + ".png")
+            check(image.is_file() and not image.is_symlink(), f"缺少漂移加载图 {image}")
+            raw = image.read_bytes()
+            check(raw.startswith(b"\x89PNG\r\n\x1a\n"), f"漂移加载图格式错误 {image}")
+            files.append(dict(store.add(raw), name="drift/" + image.name, start=True))
+    missing = (FIRST | {"locale-cards.pak"}) - {item["name"] for item in files}
+    check(not missing, f"缺少启动资源或剧情语言包 {sorted(missing)}")
     check(len({item["name"].casefold() for item in files}) == len(files), "Game 中有忽略大小写后重名的文件")
     return files
 
@@ -240,6 +250,9 @@ def game_files(store, content):
 def desktop_folders(store):
     root = CLIENT / "Unity/DesktopOnly/webui"
     check((root / "webui.json").is_file(), f"缺少桌面资源 {root}")
+    for language in ("en", "ko"):
+        check((root / language / "solo/settings0.png").is_file(),
+              f"缺少 {language} 设置图片，请先运行 python3 tools/webui_languages.py")
     groups = {}
     for path in sorted(root.rglob("*")):
         check(not path.is_symlink(), f"界面目录有符号链接 {path}")

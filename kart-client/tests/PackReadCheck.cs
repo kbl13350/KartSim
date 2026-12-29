@@ -5,11 +5,40 @@ using System.Text;
 using System.Reflection;
 using KartClient;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 class PackReadCheck
 {
+    // Desktop .NET can read these types even when Json.NET's Type.FullName lookup
+    // would dereference a null assembly in the shipped Android IL2CPP player.
+    static void CheckGenericArguments(Type type)
+    {
+        foreach (var argument in type.GetGenericArguments())
+        {
+            if (argument.IsArray && argument.GetElementType().IsArray)
+                throw new InvalidDataException($"Unsafe IL2CPP generic argument in {type}");
+            CheckGenericArguments(argument);
+        }
+    }
+
+    static void CheckGarage(string[] roots)
+    {
+        var type = typeof(Server).Assembly.GetType("KartClient.GarageBook", true);
+        foreach (var field in type.GetFields()) CheckGenericArguments(field.FieldType);
+        var path = Array.Find(Array.ConvertAll(roots, root => Path.Combine(root, "garage.json")), File.Exists);
+        var json = path != null ? File.ReadAllText(path) :
+            @"{""grid"":{""8"":{""TransAccelFactor"":[[910,1000,10],[1010,1100,10]]}},""skillScores"":{""1"":[[0,0,0,0],[1,2,3,4]]}}";
+        var source = JObject.Parse(json);
+        var book = JsonConvert.DeserializeObject(json, type);
+        foreach (string key in new[] { "grid", "skillScores" })
+            if (!JToken.DeepEquals(source[key], JToken.FromObject(type.GetField(key).GetValue(book))))
+                throw new InvalidDataException($"Garage rows changed in {key}");
+    }
+
     static void Main(string[] roots)
     {
+        CheckGarage(roots);
+
         // Rigid rider parts omit weights. Eight effect matrices have an undefined axis.
         var example = JsonConvert.DeserializeObject<PackDocument>(
             "{\"rider\":{\"objects\":[{}]},\"sceneNodes\":[{\"matrix\":[1,null,3]}]}");

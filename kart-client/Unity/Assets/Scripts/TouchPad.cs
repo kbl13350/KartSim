@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UI;
 
 namespace KartClient
@@ -23,12 +24,14 @@ namespace KartClient
             public Sprite normal, held;
             public KartKeys key;
             public Action pressed;
-            public float radius, reach, heldUntil;
+            public float radius, reach;
+            public double heldUntil;
             public int fingers;
             public bool slide;
         }
 
-        // The shortest press the physics is sure to see: it moves every 16 ms, so a quick tap could fall between.
+        // Keep a short tap visible. Steering and drift use the actual press and release edges,
+        // so stretching the picture must not hide a quick re-press from the physics.
         const float ShortestPress = 0.034f;
 
         readonly List<Pad> pads = new();
@@ -36,6 +39,7 @@ namespace KartClient
         readonly List<int> lifted = new();
         RectTransform area;
         readonly Pad[] boosts = new Pad[3];
+        readonly RawImage[] teamIcons = new RawImage[3];
         Pad exceed;
         Sprite boostPicture, boostHeld, empty, emptyHeld;
 
@@ -64,6 +68,7 @@ namespace KartClient
             boosts[0] = Hold("boost", right, new Vector2(-130, 450), 220, 60, KartKeys.Boost);
             boosts[1] = Hold("boost", right, new Vector2(-330, 530), 190, 30, KartKeys.Boost);
             boosts[2] = Hold("boost", right, new Vector2(-500, 640), 150, 30, KartKeys.Boost);
+            for (int i = 0; i < boosts.Length; i++) teamIcons[i] = RaceHud.TeamIcon(boosts[i].rect);
             boostPicture = boosts[0].normal;
             boostHeld = boosts[0].held;
             empty = UiKit.Picture("touch_slot");
@@ -253,10 +258,17 @@ namespace KartClient
             pad.image.color = pad.normal ? Color.white : new Color(1, 1, 1, held ? 0.5f : 0.25f);
         }
 
-        void OnEnable() => DriveInput.TouchForward = true;
+        void OnEnable()
+        {
+            DriveInput.TouchForward = true;
+            InputState.onChange += Changed;
+        }
 
         void OnDisable()
         {
+            InputState.onChange -= Changed;
+            fingers.Clear();
+            foreach (var pad in pads) pad.heldUntil = 0;
             DriveInput.TouchForward = false;
             DriveInput.Touch = KartKeys.None;
         }
@@ -266,15 +278,31 @@ namespace KartClient
         {
             for (int i = 0; i < boosts.Length; i++)
             {
-                bool full = i < state.boosterSlots;
-                boosts[i].rect.gameObject.SetActive(items == null && i < state.slotCapacity);
-                boosts[i].normal = full ? boostPicture : empty;
-                boosts[i].held = full ? boostHeld : emptyHeld;
+                var pad = boosts[i];
+                pad.rect.gameObject.SetActive(items == null && i < state.slotCapacity);
+                int item = state.BoosterIcon(i);
+                teamIcons[i].enabled = item == ItemIdx.TeamBooster;
+                bool normal = item == ItemIdx.Booster;
+                // Touch input paints before the race tick. Keep the pressed state when changing the background.
+                bool pressed = pad.image.sprite == pad.held;
+                pad.normal = normal ? boostPicture : empty;
+                pad.held = normal ? boostHeld : emptyHeld;
+                Paint(pad, pressed);
             }
             exceed.rect.gameObject.SetActive(state.instantGaugeRatio > 0 || state.exceedActive != 0);
         }
 
-        void Update()
+        // Touchscreen may change many times before Update. Merge each change with the
+        // keyboard and controller in device order, but only update UI graphics once.
+        void Changed(InputDevice device, InputEventPtr input)
+        {
+            if (Listening && input.valid && device is Touchscreen && device == Touchscreen.current)
+                ReadTouches(input.time, false);
+        }
+
+        void Update() => ReadTouches(Time.realtimeSinceStartupAsDouble, true);
+
+        void ReadTouches(double time, bool paint)
         {
             foreach (var pad in pads) pad.fingers = 0;
             lifted.Clear();
@@ -282,8 +310,8 @@ namespace KartClient
             if (Listening && Touchscreen.current is { } screen)
                 foreach (var touch in screen.touches)
                 {
-                    bool began = touch.press.wasPressedThisFrame;
-                    if (!touch.press.isPressed && !began) continue;
+                    if (!touch.press.isPressed) continue;
+                    bool began = touch.phase.ReadValue() == UnityEngine.InputSystem.TouchPhase.Began;
                     int id = touch.touchId.ReadValue();
                     lifted.Remove(id);
                     fingers.TryGetValue(id, out var before);
@@ -293,7 +321,7 @@ namespace KartClient
                     fingers[id] = now;
                     now.fingers++;
                     if (now == before) continue;
-                    now.heldUntil = Time.unscaledTime + ShortestPress;
+                    now.heldUntil = time + ShortestPress;
                     now.pressed?.Invoke();
                 }
             foreach (int id in lifted) fingers.Remove(id);
@@ -301,11 +329,12 @@ namespace KartClient
             var keys = KartKeys.None;
             foreach (var pad in pads)
             {
-                bool held = pad.fingers > 0 || Listening && Time.unscaledTime < pad.heldUntil;
+                bool held = pad.fingers > 0 || Listening && time < pad.heldUntil;
+                if (paint) Paint(pad, held);
+                if (pad.key is KartKeys.Left or KartKeys.Right or KartKeys.Drift) held = pad.fingers > 0;
                 if (held) keys |= pad.key;
-                Paint(pad, held);
             }
-            DriveInput.Touch = keys;
+            DriveInput.SetTouch(keys, time);
         }
 
         /// <summary>The button nearest to a finger, measured from its edge, if the finger is within that button's reach.</summary>

@@ -25,7 +25,7 @@ namespace KartClient
         /// <summary>A picture made by tools/touch_buttons.py, or null.</summary>
         public static Sprite Picture(string name)
         {
-            var texture = KartBase.Art.Load<Texture2D>(name);
+            var texture = LocaleArt.Touch(name);
             return texture ? Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Center, 100, 0, SpriteMeshType.FullRect) : null;
         }
 
@@ -67,9 +67,8 @@ namespace KartClient
         public static Text Label(string text, Transform parent, Vector2 corner, Vector2 position, Vector2 size, int fontSize, TextAnchor alignment,
             Color color, bool italic = false)
         {
-            var label = At("Text", parent, corner, position, size).gameObject.AddComponent<Text>();
-            label.text = text;
-            label.font = Font; label.fontSize = fontSize; label.alignment = alignment; label.color = color;
+            var label = At("Text", parent, corner, position, size).gameObject.AddComponent<GameLabel>();
+            label.font = Font; label.text = text; label.fontSize = fontSize; label.alignment = alignment; label.color = color;
             label.fontStyle = italic ? FontStyle.BoldAndItalic : FontStyle.Bold; label.raycastTarget = false;
             label.horizontalOverflow = HorizontalWrapMode.Overflow; label.verticalOverflow = VerticalWrapMode.Overflow;
             return label;
@@ -176,7 +175,7 @@ namespace KartClient
             placeholder.text = hint;
             var field = plate.gameObject.AddComponent<InputField>();
             field.targetGraphic = shape;
-            field.textComponent = Line(Ink);
+            field.textComponent = Line(Ink).Literal();
             field.placeholder = placeholder;
             field.contentType = secret ? InputField.ContentType.Password : InputField.ContentType.Standard;
             field.characterLimit = limit;
@@ -202,6 +201,7 @@ namespace KartClient
     }
 
     /// <summary>A filled four-sided shape with a vertical colour change, whose right and left edges may lean.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class Slant : MaskableGraphic
     {
         /// <summary>How far the lower corner of an edge is moved to the left, in units.</summary>
@@ -249,6 +249,7 @@ namespace KartClient
     }
 
     /// <summary>A repeated check, stripe or dot over a plate, as the mobile game has it on everything.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class Pattern : MaskableGraphic
     {
         public enum Kind { Checker, Stripes, Dots }

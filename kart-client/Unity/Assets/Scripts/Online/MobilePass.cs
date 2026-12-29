@@ -125,7 +125,7 @@ namespace KartClient
             {
                 if (ready) PassClaim(new[] { (type, stage) }, false);
                 else if (!PassUnlocked(type) && Events.pass.Open(season.Now)) PassBuy(type);
-                else Tell($"{passNames[type]} LV {stage.level}　{reward.items.Told()}");
+                else Tell($"{GameLanguage.Translate(passNames[type])} LV {stage.level}　{reward.items.Told()}");
             });
             float side = Mathf.Min(size.x - 12, size.y - (ready ? 44 : 14));
             var place = At("Picture", card, new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(side, side));
@@ -166,7 +166,7 @@ namespace KartClient
             SeasonDo("level", "normal", (int)spend, $"使用 {spend} 张通行证升级券，增加 {spend} 积分？", true, _ =>
             {
                 int now = PassOf(0).Level(Mine.passPoints);
-                if (now > level) Ask("升级", $"{Events.pass.name}\n达到 LV {now}！", "确定", null); else Tell("已使用通行证升级券");
+                if (now > level) Ask("升级", $"{GameLanguage.Translate(Events.pass.name)}\n达到 LV {now}！", "确定", null); else Tell("已使用通行证升级券");
             });
         }
 
@@ -185,8 +185,8 @@ namespace KartClient
             Said(card, type == 1 ? "豪华通行证，豪华通行证礼包，奢豪礼包中仅限兑换1个商品。" : "特殊通行证等级只有在已持有特殊通行证状态下进行升级。", 366, -250, 520, 70, 23, new Color(0.9f, 0.3f, 0.3f));
             if (held) Said(card, passNames[type] + "兑换券 ×1", 366, -330, 520, 60, 34, Ink);
             else { Coin(card, TopLeft, new Vector2(366, -338), 46, "coupon"); Said(card, track.price.ToString("N0"), 424, -330, 300, 62, 42, Ink); }
-            Push(card, "兑换", BottomRight, new Vector2(-36, 28), new Vector2(330, 88), Look.Main, 36, () => SeasonDo("activate", track.kind, 0, $"确定使用{(held ? passNames[type] + "兑换券" : track.price + " 电池")}兑换{passNames[type]}吗？", true,
-                _ => Ask(PassTitle, $"{passNames[type]}已激活！\n请领取奖励！", "确定", null), new JObject { ["price"] = held ? 0 : track.price }));
+            Push(card, "兑换", BottomRight, new Vector2(-36, 28), new Vector2(330, 88), Look.Main, 36, () => SeasonDo("activate", track.kind, 0, $"确定使用{(held ? GameLanguage.Translate(passNames[type]) + "兑换券" : track.price + " 电池")}兑换{GameLanguage.Translate(passNames[type])}吗？", true,
+                _ => Ask(PassTitle, $"{GameLanguage.Translate(passNames[type])}已激活！\n请领取奖励！", "确定", null), new JObject { ["price"] = held ? 0 : track.price }));
         }
 
         // ---- 任务
@@ -202,7 +202,7 @@ namespace KartClient
             var list = await server.Quests();
             var next = list.quests.FirstOrDefault(one => one.group == "pass" && !one.locked && one.completedAt == 0) ?? list.quests.FirstOrDefault(one => one.group == "normal" && !one.locked && one.completedAt == 0);
             if (!strip || next == null) return;
-            words.text = $"{next.title}   {next.value}/{next.target}";
+            words.text = $"{GameLanguage.Translate(next.title)}   {next.value}/{next.target}";
             void Tasks() { taskPart = next.group; OpenTasks(); }
             Clickable(strip.GetComponent<Slant>(), Tasks);
             var pressed = go.GetComponent<Button>().onClick;
@@ -252,8 +252,8 @@ namespace KartClient
                 float wide = card.sizeDelta.x, prizes = 118 * Mathf.Max(1, one.rewards.Length);
                 CardGround(card);
                 string stage = one.group == "pass" ? $"{i + 1}阶段　" : one.reset switch { "daily" => "每日　", "weekly" => "每周　", _ => "" };
-                Said(card, $"<color=#3d8ff7>{stage}</color>{one.title}{(fresh.Contains(one.id) && !done && !one.locked && one.group != "pass" ? "　<color=#f25c66>NEW</color>" : "")}", 22, -6, wide - prizes - 230, 44, 29, Ink);
-                string prior = one.group == "pass" ? SeasonPak.Word("quests.CloseDaily") : SeasonPak.Word("quests.kPrevQuestComplete", list.quests.FirstOrDefault(other => other.id == one.pre)?.title ?? "");
+                Said(card, $"<color=#3d8ff7>{GameLanguage.Translate(stage)}</color>{GameLanguage.Translate(one.title)}{(fresh.Contains(one.id) && !done && !one.locked && one.group != "pass" ? "　<color=#f25c66>NEW</color>" : "")}", 22, -6, wide - prizes - 230, 44, 29, Ink);
+                string prior = one.group == "pass" ? SeasonPak.Word("quests.CloseDaily") : SeasonPak.Word("quests.kPrevQuestComplete", GameLanguage.Translate(list.quests.FirstOrDefault(other => other.id == one.pre)?.title ?? ""));
                 Said(card, one.locked ? prior : one.mission is { Length: > 0 } ? one.mission : one.desc, 22, -48, wide - prizes - 230, 32, 22, Quiet);
                 Gauge(card, 22, -96, wide - prizes - 510, 16, one.Percent / 100f);
                 Said(card, SeasonBook.Progress(one, key => SeasonPak.Raw("quests." + key)), wide - prizes - 478, -84, 270, 40, 21, Quiet);

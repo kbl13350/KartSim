@@ -66,6 +66,7 @@ namespace KartClient
         public Stop stopped;
         public Wallet wallet;
         public Dictionary<string, int> holdings = new();
+        public Dictionary<string, int> counters;
         public HuntSlot[] slots;
         public BingoState bingo;
         public IEnumerable<LotteryItem> Got => draws.Concat(prizes).SelectMany(draw => draw.items);
@@ -128,11 +129,16 @@ namespace KartClient
     {
         static string Coin(string currency) => currency switch { "coupon" => "点券", "lucci" => "金币", _ => "K币" };
 
-        public static string Line(LotteryItem item) => $"{(string.IsNullOrEmpty(item.name) ? "道具" : item.name)}{(item.count > 1 || item.currency != null ? $" ×{item.count:N0}" : "")}{(item.days > 0 ? $"（{item.days}天）" : "")}";
+        public static string Line(LotteryItem item)
+        {
+            string name = GameLanguage.Translate(string.IsNullOrEmpty(item.name) ? "道具" : item.name);
+            if (item.count > 1 || item.currency != null) name += $" ×{item.count:N0}";
+            return item.days > 0 ? GameLanguage.Translate($"{name}（{item.days}天）") : name;
+        }
         public static string Lines(IEnumerable<LotteryItem> items) => string.Join(" + ", items.Select(Line));
-        public static string List(IEnumerable<LotteryItem> items) => string.Join("、", items.Select(Line));
-        public static string Price(LotteryPack pack) => $"{pack.price:N0} {Coin(pack.currency)}";
-        public static string Amount(long amount, string currency) => $"{amount:N0} {Coin(currency)}";
+        public static string List(IEnumerable<LotteryItem> items) => string.Join(GameLanguage.Translate("、"), items.Select(Line));
+        public static string Price(LotteryPack pack) => $"{pack.price:N0} {GameLanguage.Translate(Coin(pack.currency))}";
+        public static string Amount(long amount, string currency) => $"{amount:N0} {GameLanguage.Translate(Coin(currency))}";
         public static long Of(Wallet wallet, string currency) => currency switch { "coupon" => wallet.coupon, "lucci" => wallet.lucci, _ => wallet.koin };
 
         static string Day(long ms) { var day = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime; return $"{day.Year}.{day.Month}.{day.Day}"; }
@@ -149,17 +155,17 @@ namespace KartClient
         public static string Fill(string sentence, params object[] values)
         {
             int next = 0;
-            sentence = numbered.Replace(sentence, hole => $"{values.ElementAtOrDefault(int.Parse(hole.Groups[1].Value) - 1)}");
+            sentence = numbered.Replace(GameLanguage.Translate(sentence), hole => $"{values.ElementAtOrDefault(int.Parse(hole.Groups[1].Value) - 1)}");
             return tints.Replace(holes.Replace(sentence, _ => $"{values.ElementAtOrDefault(next++)}"), "");
         }
         /// <summary>The same with its colours.</summary>
-        public static string Tinted(string sentence, object value) => holes.Replace(sentence, $"{value}");
+        public static string Tinted(string sentence, object value) => holes.Replace(GameLanguage.Translate(sentence), _ => $"{value}");
 
         /// <summary>Why a request ended early; null when it did not.</summary>
         public static string Stopped(LotteryResult result)
         {
             if (result.stopped is not { } stopped) return null;
-            string name = stopped.item?.name ?? "道具";
+            string name = GameLanguage.Translate(stopped.item?.name ?? "道具");
             return stopped.code switch
             {
                 "INSUFFICIENT_ITEMS" => result.draws.Length > 0 ? $"{name}不足，已停止。" : $"{name}持有数量不足，无法使用。",
@@ -198,6 +204,17 @@ namespace KartClient
         }
 
         /// <summary>What it gives, over its buttons.</summary>
-        public static string Gives(GachaDetail detail) => detail.lottery.effect.Split('|').Select(line => line.Trim()).FirstOrDefault(line => line.Contains("获得")) ?? (detail.lottery.sets > 1 ? $"可同时获得{detail.lottery.sets}种道具" : "可获得构成道具中的1种");
+        public static string Gives(GachaDetail detail)
+        {
+            string effect = detail.lottery.effect;
+            // Locate the award clause in the source before translating the full description.
+            int at = Array.FindIndex(effect.Split('|'), line => line.Contains("获得"));
+            if (at >= 0)
+            {
+                string translated = GameLanguage.Translate(effect);
+                return translated.Split('|').ElementAtOrDefault(at)?.Trim() ?? translated;
+            }
+            return detail.lottery.sets > 1 ? $"可同时获得{detail.lottery.sets}种道具" : "可获得构成道具中的1种";
+        }
     }
 }

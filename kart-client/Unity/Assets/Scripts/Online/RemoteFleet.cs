@@ -37,7 +37,10 @@ namespace KartClient
             /// <summary>Race progress of the newest frame that had some.</summary>
             public (double distance, int lap, uint? finishMs)? Progress { get; internal set; }
             public Vector3 VisualScale { get; internal set; } = Vector3.one;
-            public bool HasPose => motion.HasPose;
+            // The previous picture remains valid between Receive and Update.
+            // Only the predictor decides whether a collision body is available.
+            public bool HasPose => smoother.Shown.HasValue || motion.HasPose;
+            internal bool Snapped => smoother.Snapped;
             /// <summary>Where it is drawn.</summary>
             public RemotePose Pose => smoother.Shown ?? new RemotePose { position = new Spot(motion.Position), rotation = motion.Rotation };
             public Vector3 Velocity => new Spot(motion.Velocity).Web.Unity;
@@ -60,7 +63,7 @@ namespace KartClient
             }
 
             /// <summary>It races and has told so within the last second.</summary>
-            public bool Fresh(double now) => !Departed && HasPose && receivedAt is { } at && now >= at && now - at <= FreshFor
+            public bool Fresh(double now) => !Departed && motion.HasPose && receivedAt is { } at && now >= at && now - at <= FreshFor
                 && Progress?.finishMs == null && resetStartedAt == null;
         }
 
@@ -138,7 +141,7 @@ namespace KartClient
             {
                 bool anchored = kart.motion.Anchored;
                 kart.motion.Update(now, locked);
-                kart.smoother.Observe(kart.motion, now, anchored, locked, kart.ground, kart.resetStartedAt == null ? kart.motion.ReplacedAge : 0);
+                kart.smoother.Observe(kart.motion, now, anchored, locked, kart.ground, kart.motion.ReplacedAge, kart.motion.Frame);
             }
         }
 

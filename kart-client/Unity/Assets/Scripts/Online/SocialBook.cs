@@ -42,7 +42,7 @@ namespace KartClient
             for (int i = 0; i < book.order.Length; i++) order[book.order[i]] = i;
         }
 
-        public static string Word(string key) => book.words.TryGetValue(key, out string text) ? text : key;
+        public static string Word(string key) => book.words.TryGetValue(key, out string text) ? GameLanguage.Translate(text) : key;
         public static Face[] Faces => book.faces;
         /// <summary>The size of one face, and that of the picture "faces" with all of them.</summary>
         public static int[] Cell => book.cell;
@@ -90,17 +90,22 @@ namespace KartClient
         const long Hour = 3_600_000, Day = 24 * Hour;
         static string Money(string currency, string other) => currency switch { "lucci" => "金币", "koin" => "酷币", "coupon" => "点券", _ => other };
         static string Grouped(long number) => number.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
-        public static string Title(BoxEntry one) => string.IsNullOrEmpty(one.currency) ? one.count > 1 ? $"{one.name} ×{one.count}" : one.name : one.name.Any(char.IsDigit) ? one.name : Grouped(one.count) + one.name;
+        public static string Title(BoxEntry one, bool display = true)
+        {
+            string name = display ? GameLanguage.Translate(one.name) : one.name;
+            if (string.IsNullOrEmpty(one.currency)) return one.count > 1 ? $"{name} ×{one.count}" : name;
+            return one.name.Any(char.IsDigit) ? name : Grouped(one.count) + (display && GameLanguage.Index != 0 ? " " : "") + name;
+        }
         public static string Left(BoxEntry one, long now) => Math.Max(0, one.expiresAt - now) is var left && left >= Day ? left / Day + "天" : Math.Max(1, (left + Hour - 1) / Hour) + "小时";
         public static string Kept(BoxEntry one) => !string.IsNullOrEmpty(one.currency) ? "" : one.days > 0 ? $"{one.days} 天" : "永久";
-        public static string About(BoxEntry one) => string.IsNullOrEmpty(one.currency) ? $"数量：{one.count}个|使用期限：{(one.days > 0 ? one.days + "天" : "永久")}" : $"{Grouped(one.count)} {Money(one.currency, one.name)}|领取后直接存入账户。";
+        public static string About(BoxEntry one) => string.IsNullOrEmpty(one.currency) ? $"数量：{one.count}个|使用期限：{(one.days > 0 ? one.days + "天" : "永久")}" : $"{Grouped(one.count)} {GameLanguage.Translate(Money(one.currency, one.name))}|领取后直接存入账户。";
         /// <summary>When it came, by the clock of Beijing.</summary>
         public static string Came(BoxEntry one) => DateTimeOffset.FromUnixTimeMilliseconds(one.createdAt).ToOffset(TimeSpan.FromHours(8)).ToString("yyyy-M-d H:mm");
 
         public static string Claimed(BoxEntry[] got)
         {
-            string list = string.Join("、", got.Select(Title));
-            if (list.Length > 22) list = $"{Title(got[0])[..Math.Min(16, Title(got[0]).Length)]}等{got.Length}个道具";
+            string list = string.Join(GameLanguage.Translate("、"), got.Select(item => Title(item)));
+            if (list.Length > 22) list = GameLanguage.Translate($"{Title(got[0])[..Math.Min(16, Title(got[0]).Length)]}等{got.Length}个道具");
             return $"已成功领取：{list}。|（领取的道具可以在我的道具中确认。）";
         }
 
@@ -118,7 +123,7 @@ namespace KartClient
         };
 
         public static string LicenceNotice(RiderCard card) => Licence(card.progress.license) is { Length: > 0 } name
-            ? $"{card.nickname} 的驾照：{name}驾照{(card.progress.proUntil > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() ? $"|PRO驾照有效期至 {Date(card.progress.proUntil)}" : "")}" : Word("licenseWarning1");
+            ? $"{card.nickname} 的驾照：{GameLanguage.Translate(name)}驾照{(card.progress.proUntil > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() ? $"|PRO驾照有效期至 {GameLanguage.Translate(Date(card.progress.proUntil))}" : "")}" : Word("licenseWarning1");
 
         public static string Refusal(ServerException refused) => refused.Code switch
         {

@@ -28,6 +28,7 @@ namespace KartClient
         RankBoard board;
         StartCard card;
         readonly RawImage[] frames = new RawImage[3], icons = new RawImage[3];
+        Texture2D booster, teamBooster;
         (int count, float scale) slotsLaid;  // for how many the slots stand, and at which size of the window
         Tachometer tachometer;
         /// <summary>The rows of a race of one's own: the driver, and the ghost if there is one.</summary>
@@ -47,6 +48,7 @@ namespace KartClient
         sealed class Banner
         {
             readonly RawImage image;
+            Text caption;
             float age = 99, show, fade;
             public Banner(Transform parent)
             {
@@ -55,9 +57,20 @@ namespace KartClient
                 Update(0);
             }
 
+            void Caption(string name, int row = 0)
+            {
+                string text = GameLanguage.Index == 0 ? null : RaceNews.BannerText(name, row);
+                if (text == null) { if (caption) caption.text = ""; return; }
+                if (!caption) caption = UiKit.Label("", image.transform, UiKit.Center, Vector2.zero, new Vector2(640, 118), 76,
+                    TextAnchor.MiddleCenter, Color.white, true).Outlined(WebUi.Hex(0x242d4a), 4);
+                caption.text = text;
+                caption.color = WebUi.Hex(name is "finish" or "newRecord" ? 0xffed88 : 0xffffff);
+            }
+
             public void Play(string name, float show, float fade, int row = 0)
             {
                 var of = WebUi.Data.banners[name];
+                Caption(name, row);
                 image.texture = WebUi.Picture("ui/" + of.texture);
                 var rect = image.rectTransform;
                 rect.sizeDelta = new Vector2(of.at[2], of.at[3]);
@@ -70,8 +83,9 @@ namespace KartClient
             }
 
             /// <summary>One of the banners that races with others have too; `part` counts from the picture's top.</summary>
-            public void Play(Texture2D sheet, float x, float y, Rect part, float show, float fade)
+            public void Play(string name, Texture2D sheet, float x, float y, Rect part, float show, float fade)
             {
+                Caption(name);
                 image.texture = sheet;
                 image.rectTransform.sizeDelta = part.size;
                 image.rectTransform.anchoredPosition = new Vector2(x + part.width / 2, -y - part.height / 2);
@@ -87,9 +101,12 @@ namespace KartClient
             {
                 age += seconds;
                 float alpha = age < 0.1f ? age * 10 : age < 0.1f + show ? 1 : 1 - (age - 0.1f - show) / Mathf.Max(0.01f, fade);
-                image.enabled = age < 99 && alpha > 0;
-                if (!image.enabled) return;
-                image.color = new Color(1, 1, 1, alpha);
+                bool visible = age < 99 && alpha > 0;
+                image.enabled = visible && (!caption || caption.text.Length == 0);
+                if (caption) caption.enabled = visible && !image.enabled;
+                if (!visible) return;
+                if (image.enabled) image.color = new Color(1, 1, 1, alpha);
+                else caption.color = new Color(caption.color.r, caption.color.g, caption.color.b, alpha);
                 image.rectTransform.localScale = Vector3.one * Mathf.Clamp01(age * 10);
             }
         }
@@ -203,7 +220,9 @@ namespace KartClient
                     var part = DesktopItemDisplay.Part(i);
                     frames[i] = WebUi.Draw(wheel, tachometer.Slots, 0, 0, part.width, part.height).Cut(part.x, part.y, part.width, part.height);
                 }
-                for (int i = 0; i < icons.Length; i++) icons[i] = WebUi.Draw(wheel, "ui/item-boost", 0, 0, i == 0 ? 84 : 64, i == 0 ? 84 : 64);
+                booster = WebUi.Picture("ui/item-boost");
+                teamBooster = RaceArt.Picture($"icon/{ItemIdx.TeamBooster}");
+                for (int i = 0; i < icons.Length; i++) icons[i] = WebUi.Draw(wheel, booster, 0, 0, i == 0 ? 84 : 64, i == 0 ? 84 : 64);
                 Slots.filterMode = FilterMode.Point;
                 slotsLaid = default;
             }
@@ -286,7 +305,7 @@ namespace KartClient
             over = true;
             if (Parts.Race != null) return;  // others have their own banners
 
-            if (missed) banner.Play(RaceArt.Picture("banner"), 653, 314, new Rect(0, 106, 292, 110), 2.7f, 0.35f);
+            if (missed) banner.Play("retire", RaceArt.Picture("banner"), 653, 314, new Rect(0, 106, 292, 110), 2.7f, 0.35f);
             else banner.Play("finish", 0.7f, 0.3f);
             if (isRecord) CelebrateSoon();
         }
@@ -329,7 +348,9 @@ namespace KartClient
             for (int i = 0; i < frames.Length; i++)
             {
                 frames[i].gameObject.SetActive(!items && i < state.slotCapacity);
-                icons[i].gameObject.SetActive(!items && i < state.boosterSlots);
+                int item = items ? -1 : state.BoosterIcon(i);
+                icons[i].gameObject.SetActive(item >= 0);
+                if (item >= 0) icons[i].texture = item == ItemIdx.TeamBooster ? teamBooster : booster;
             }
             if (race == null && town == null)
             {

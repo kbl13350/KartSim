@@ -80,12 +80,15 @@ namespace KartClient
             int asking;
             bool stale = true;
             object seen;
+            (long?, long?, long?) money;
+            (long?, long?, long?) Balance => (server.Me?.wallet.coupon, server.Me?.wallet.lucci, server.Me?.wallet.koin);
 
             protected Luck(OnlinePages of, string tab)
             {
                 (this.of, server) = (of, of.server);
                 page = of.Begin(LuckTitle, of.home);
                 of.Money(-24);
+                money = Balance;
                 of.menus.Sidebar(luckTabs, tab, id => of.OpenLuck(id));
                 Canvas.ForceUpdateCanvases();
                 (wide, high) = (page.rect.width - Inner - 18, page.rect.height - 84 - 26);
@@ -124,6 +127,7 @@ namespace KartClient
             }
             /// <summary>What the page depends on: it is drawn again when this is another than before.</summary>
             protected virtual object Look => null;
+            protected virtual void Refresh() { }
             protected virtual void Leaving() { }
             protected virtual void Move() { }
 
@@ -132,16 +136,21 @@ namespace KartClient
                 if (stale)
                 {
                     stale = false;
-                    var look = (Look, server.Me?.wallet.coupon, server.Me?.wallet.lucci, server.Me?.wallet.koin, Asking);
-                    if (Look == null || !look.Equals(seen))
+                    if (money != Balance)
+                    {
+                        money = Balance;
+                        foreach (var (_, name, _, _) in currencies) if (page.Find(name) is { } old) { old.name = "Before"; UnityEngine.Object.Destroy(old.gameObject); }
+                        of.Money(-24);
+                    }
+                    var look = Look;
+                    if (look == null || !look.Equals(seen))
                     {
                         seen = look;
                         foreach (Transform old in root) UnityEngine.Object.Destroy(old.gameObject);
-                        foreach (var (id, name, _, _) in currencies) if (page.Find(name) is { } old) { old.name = "Before"; UnityEngine.Object.Destroy(old.gameObject); }
-                        of.Money(-24);
                         Draw();
-                        if (of.dialog) of.dialog.SetAsLastSibling();
                     }
+                    Refresh();
+                    if (of.dialog) of.dialog.SetAsLastSibling();
                 }
                 Move();
             }
@@ -388,7 +397,8 @@ namespace KartClient
         sealed class LuckGacha : Luck
         {
             readonly GachaPlay play;
-            RectTransform prize;
+            Action refresh;
+            CanvasGroup popping;
 
             public LuckGacha(OnlinePages of, int wanted) : base(of, "gacha")
             {
@@ -413,11 +423,15 @@ namespace KartClient
             }
 
             public override void Load() => Quietly(play.Load);
-            protected override object Look => (play.detail, play.failed, play.busy, play.last, play.entries.Length, play.won.Count);
+            // Only a new pool needs a new layout. Keep both scrolling panels and
+            // the buttons alive throughout a run, including while awaiting a draw.
+            protected override object Look => (play.detail, play.failed, play.entries.Length > 1);
+            protected override void Refresh() => refresh?.Invoke();
 
             protected override void Draw()
             {
-                prize = null;
+                refresh = null;
+                popping = null;
                 var detail = play.detail;
                 if (detail == null) { Unread(play.failed); return; }
                 var lottery = detail.lottery;
@@ -438,53 +452,181 @@ namespace KartClient
                     else if (limited) Label("不限量", card, TopLeft, new Vector2(8, -26), new Vector2(card.sizeDelta.x - 8, 26), 18, TextAnchor.MiddleLeft, Soft);
                 }, 8, 2000, list, 6);
 
-                var log = Panel(wide - side, 0, side, tall);
-                Say("获得记录" + (play.obtained > 0 ? $"　已获得{play.obtained}个道具" : ""), log, 16, 6, side - 32, 40, 23, Lit);
-                of.Grid(play.won.Count, side < 300 ? "还没有\n获得道具" : "还没有获得道具", 50, 40, (card, i) =>
+                refresh = History(Panel(wide - side, 0, side, tall), side);
+
+                RectTransform Control(string text, float x, float y, float width, float height, UiKit.Look style, int size, Action click)
                 {
-                    var (text, marked) = play.won[i];
-                    if (marked) Shape(card, new Color(1, 0.8f, 0.2f, 0.4f), new Color(1, 0.6f, 0.1f, 0.25f));
-                    Whole(card, text, Cut(Label(text, card, TopLeft, new Vector2(8, 0), new Vector2(card.sizeDelta.x - 12, card.sizeDelta.y), 20, TextAnchor.MiddleLeft, marked ? Lit : Color.white), 16));
-                }, 8, 2000, log, 6);
+                    var rect = Button(text, x, y, width, height, style, size, click);
+                    var button = rect.GetComponent<UnityEngine.UI.Button>();
+                    var plate = (Slant)button.targetGraphic;
+                    var pattern = rect.GetComponentInChildren<Pattern>();
+                    var label = rect.GetComponentInChildren<UnityEngine.UI.Text>();
+                    var (top, bottom, ink) = (plate.top, plate.bottom, label.color);
+                    var colors = button.colors;
+                    colors.disabledColor = Color.white;
+                    button.colors = colors;
+                    refresh += () =>
+                    {
+                        if (button.interactable == !play.busy) return;
+                        button.interactable = pattern.enabled = !play.busy;
+                        plate.top = play.busy ? new Color(0.62f, 0.66f, 0.74f) : top;
+                        plate.bottom = play.busy ? new Color(0.52f, 0.56f, 0.65f) : bottom;
+                        plate.SetVerticesDirty();
+                        label.color = play.busy ? Color.white : ink;
+                    };
+                    return rect;
+                }
 
                 Say(string.IsNullOrEmpty(lottery.caption) ? lottery.name : lottery.caption, root, left + 60, 0, middle - 120, 50, 34, Color.white, TextAnchor.MiddleCenter).Outlined(new Color(0.1f, 0.1f, 0.35f, 0.9f), 2);
                 Say(LotteryWords.Schedule(detail), root, left, 48, middle, 30, 21, open ? Soft : Lit, TextAnchor.MiddleCenter);
                 if (play.entries.Length > 1)
                     foreach (var (sign, x, by) in new[] { ("‹", left, -1), ("›", left + middle - 60, 1) })
                     {
-                        var arrow = Button(sign, x, tall * 0.34f, 60, 110, UiKit.Look.Second, 56, () => play.Turn(by), play.busy);
+                        var arrow = Control(sign, x, tall * 0.34f, 60, 110, UiKit.Look.Second, 56, () => play.Turn(by));
                         arrow.name = by < 0 ? "上一个扭蛋" : "下一个扭蛋";
                     }
-                Button("选择扭蛋", left + middle / 2 - 100, 84, 200, 52, UiKit.Look.Second, 26, Choose, play.busy);
+                Control("选择扭蛋", left + middle / 2 - 100, 84, 200, 52, UiKit.Look.Second, 26, Choose);
 
                 float below = detail.mileage != null ? 172 : 60, size = Mathf.Min(260, middle - 150, tall - 146 - 104 - below);
-                var place = At("Preview", root, TopLeft, new Vector2(left + (middle - size) / 2, -146), new Vector2(size, size));
-                prize = At("Prize", place, Center, Vector2.zero, new Vector2(size, size));
-                Vector2 middleOfIt = sky.InverseTransformPoint(place.TransformPoint(place.rect.center));
-                Shine(new Vector2(middleOfIt.x - sky.rect.xMin, sky.rect.yMax - middleOfIt.y));
-                if (play.last is { } last)
-                {
-                    Prize(prize, Center, Vector2.zero, new Vector2(size, size), last.item);
-                    Say(last.got, root, left, 150 + size, middle, 40, 27, Lit, TextAnchor.MiddleCenter);
-                    if (last.sure != null) Say(Lines(last.sure, true), root, left, 188 + size, middle, 32, 23, Color.white, TextAnchor.MiddleCenter);
-                }
-                else
-                {
-                    ItemPicture.Show(prize, Center, Vector2.zero, new Vector2(size, size), 24, lottery.itemId, "etc");
-                    if (detail.owned == 0) Say("因没有道具无法开启", root, left, 150 + size, middle, 40, 25, Lit, TextAnchor.MiddleCenter);
-                    else Say(LotteryWords.Gives(detail), root, left, 150 + size, middle, 40, 24, Color.white, TextAnchor.MiddleCenter);
-                }
+                refresh += Preview(detail, left, middle, size);
                 float y = tall - below;
-                if (detail.mileage != null) { Mileage(detail.mileage, left, y, middle); y += 112; }
-                Say($"持有 {lottery.name}  <color=#ffef6a>{detail.owned}</color> 个" + (detail.key != null ? $"　{detail.key.name}  <color=#ffef6a>{detail.key.owned}</color> 个" : ""), root, left, y, middle, 30, 22, Color.white, TextAnchor.MiddleCenter);
+                if (detail.mileage != null)
+                {
+                    int points = -1;
+                    float top = y;
+                    RectTransform panel = null;
+                    refresh += () =>
+                    {
+                        if (points == detail.mileage.points) return;
+                        points = detail.mileage.points;
+                        if (panel) UnityEngine.Object.Destroy(panel.gameObject);
+                        panel = Mileage(detail.mileage, left, top, middle);
+                    };
+                    y += 112;
+                }
+                var held = Say("", root, left, y, middle, 30, 22, Color.white, TextAnchor.MiddleCenter);
                 Say(detail.key != null ? $"使用时消耗1个{lottery.name}和{detail.key.name}。" : $"使用时{lottery.name}消耗1个。", root, left, y + 28, middle, 28, 19, Soft, TextAnchor.MiddleCenter);
 
                 bool buys = detail.packs.Length > 0;
                 float push = (wide - (buys ? 2 : 1) * gap) / (buys ? 3 : 2);
-                if (buys) Button("兑换", 0, high - foot, push, foot, UiKit.Look.Second, 34, play.OpenPacks, play.busy);
+                if (buys) Control("兑换", 0, high - foot, push, foot, UiKit.Look.Second, 34, play.OpenPacks);
                 float from = buys ? push + gap : 0;
-                Button("使用1个", from, high - foot, push, foot, UiKit.Look.Main, 34, () => play.Use(1), play.busy);
-                Button($"使用{detail.Many}个", from + push + gap, high - foot, push, foot, UiKit.Look.Main, 34, () => play.Use(detail.Many), play.busy);
+                Control("使用1个", from, high - foot, push, foot, UiKit.Look.Main, 34, () => play.Use(1));
+                var multi = Control("", from + push + gap, high - foot, push, foot, UiKit.Look.Main, 34, () => play.Use(detail.Many));
+                var caption = multi.GetComponentInChildren<UnityEngine.UI.Text>();
+                int owned = -1, keys = -1;
+                refresh += () =>
+                {
+                    if (owned == detail.owned && keys == (detail.key?.owned ?? 0)) return;
+                    (owned, keys) = (detail.owned, detail.key?.owned ?? 0);
+                    held.text = $"持有 {lottery.name}  <color=#ffef6a>{owned}</color> 个" + (detail.key != null ? $"　{detail.key.name}  <color=#ffef6a>{keys}</color> 个" : "");
+                    multi.name = caption.text = $"使用{detail.Many}个";
+                };
+            }
+
+            Action Preview(GachaDetail detail, float left, float width, float size)
+            {
+                var place = At("Preview", root, TopLeft, new Vector2(left + (width - size) / 2, -146), new Vector2(size, size));
+                Vector2 center = sky.InverseTransformPoint(place.TransformPoint(place.rect.center));
+                Shine(new Vector2(center.x - sky.rect.xMin, sky.rect.yMax - center.y));
+                var box = Stretch("Box", place);
+                ItemPicture.Show(box, Center, Vector2.zero, place.sizeDelta, 24, detail.lottery.itemId, "etc");
+                Say(detail.owned == 0 ? "因没有道具无法开启" : LotteryWords.Gives(detail), box, (size - width) / 2, size + 4,
+                    width, 40, detail.owned == 0 ? 25 : 24, detail.owned == 0 ? Lit : Color.white, TextAnchor.MiddleCenter);
+                var prize = Stretch("Prize", place);
+                var group = prize.gameObject.AddComponent<CanvasGroup>();
+                var got = Say("", root, left, 150 + size, width, 40, 27, Lit, TextAnchor.MiddleCenter);
+                var sure = Say("", root, left, 188 + size, width, 32, 23, Color.white, TextAnchor.MiddleCenter);
+                LotteryItem shown = null;
+                return () =>
+                {
+                    if (shown == play.last?.item) return;
+                    shown = play.last?.item;
+                    box.gameObject.SetActive(shown == null);
+                    foreach (Transform old in prize) UnityEngine.Object.Destroy(old.gameObject);
+                    popping = null;
+                    got.text = play.last?.got ?? "";
+                    sure.text = play.last?.sure is string words ? Lines(words, true) : "";
+                    if (shown == null) return;
+                    Prize(prize, Center, Vector2.zero, place.sizeDelta, shown);
+                    popping = group;
+                };
+            }
+
+            /// <summary>Only the visible lines plus one clipped line. Each award keeps
+            /// its label as newer ones push it down, even after the 60th award.</summary>
+            Action History(RectTransform log, float side)
+            {
+                const float step = 40;
+                var title = Say("获得记录", log, 16, 6, side - 32, 40, 23, Lit);
+                var view = GridView(log, 8, 50, 6);
+                var empty = Label(side < 300 ? "还没有\n获得道具" : "还没有获得道具", view, Center, Vector2.zero, new Vector2(700, 60), 32, TextAnchor.MiddleCenter, Soft);
+                var content = At("Content", view, TopLeft, Vector2.zero, new Vector2(view.rect.width - 8, 0));
+                var scroll = view.gameObject.AddComponent<UnityEngine.UI.ScrollRect>();
+                scroll.content = content;
+                scroll.viewport = view;
+                scroll.horizontal = false;
+                scroll.scrollSensitivity = step;
+                var rows = new HistoryRow[Mathf.CeilToInt(view.rect.height / step) + 1];
+                int previous = -1, total = -1;
+                void Show()
+                {
+                    int first = Mathf.Clamp(Mathf.FloorToInt(content.anchoredPosition.y / step), 0, Math.Max(0, play.won.Count - rows.Length));
+                    if (previous == first) return;
+                    previous = first;
+                    for (int i = first; i < Math.Min(first + rows.Length, play.won.Count); i++)
+                    {
+                        int number = play.obtained - i;
+                        var row = rows[number % rows.Length] ??= new HistoryRow(this, content, step);
+                        row.Show(i, number, play.won[i]);
+                    }
+                }
+                scroll.onValueChanged.AddListener(_ => Show());
+                return () =>
+                {
+                    if (total == play.obtained) return;
+                    total = play.obtained;
+                    title.text = "获得记录" + (total > 0 ? $"　已获得{total}个道具" : "");
+                    empty.enabled = total == 0;
+                    scroll.StopMovement();
+                    content.sizeDelta = new Vector2(content.sizeDelta.x, play.won.Count * step + 30);
+                    content.anchoredPosition = Vector2.zero;
+                    previous = -1;
+                    Show();
+                };
+            }
+
+            sealed class HistoryRow
+            {
+                readonly RectTransform card;
+                readonly UnityEngine.UI.Text label;
+                readonly Slant ground;
+                readonly float step;
+                int shown;
+                string whole;
+
+                public HistoryRow(LuckGacha page, RectTransform content, float step)
+                {
+                    this.step = step;
+                    card = At("Card", content, TopLeft, Vector2.zero, new Vector2(content.sizeDelta.x, step - 14));
+                    ground = Shape(card, Color.clear, Color.clear);
+                    Clickable(ground, () => page.About(whole));
+                    label = Label("", card, TopLeft, new Vector2(8, 0), new Vector2(card.sizeDelta.x - 12, card.sizeDelta.y), 20, TextAnchor.MiddleLeft, Color.white);
+                }
+
+                public void Show(int index, int number, (string text, bool marked) item)
+                {
+                    card.anchoredPosition = new Vector2(0, -index * step - 6);
+                    if (shown == number) return;
+                    shown = number;
+                    label.text = whole = item.text;
+                    label.fontSize = 20;
+                    label.color = item.marked ? Lit : Color.white;
+                    ground.top = item.marked ? new Color(1, 0.8f, 0.2f, 0.4f) : Color.clear;
+                    ground.bottom = item.marked ? new Color(1, 0.6f, 0.1f, 0.25f) : Color.clear;
+                    ground.SetVerticesDirty();
+                    ground.raycastTarget = Cut(label, 16).text != whole;
+                }
             }
 
             /// <summary>A row that was cut tells all of it when it is pressed.</summary>
@@ -493,11 +635,13 @@ namespace KartClient
                 if (shown.text == text) return;
                 var ground = Shape(Stretch("Ground", card), Color.clear, Color.clear);
                 ground.raycastTarget = true;
-                Clickable(ground, async () => { if (!play.busy && !Asking) await Over(() => of.Answer("道具", text.Replace(" + ", "\n"), "确定", null)); });
+                Clickable(ground, () => About(text));
             }
 
+            async void About(string text) { if (!play.busy && !Asking) await Over(() => of.Answer("道具", text.Replace(" + ", "\n"), "确定", null)); }
+
             /// <summary>What is given for certain, and how far it is.</summary>
-            void Mileage(GachaDetail.Mileage mileage, float x, float y, float width)
+            RectTransform Mileage(GachaDetail.Mileage mileage, float x, float y, float width)
             {
                 var panel = Panel(x, y, width, 106);
                 var next = play.Next;
@@ -507,6 +651,7 @@ namespace KartClient
                 float room = width - 130, most = mileage.prizes[^1].points;
                 Gauge(panel, new Vector2(106, -76), room, Mathf.Min(1, mileage.points / most), 16);
                 foreach (var one in mileage.prizes) Label(mileage.points >= one.points ? "✓" : $"{one.points}", panel, TopLeft, new Vector2(106 + room * one.points / most - 60, -72), new Vector2(60, 24), 18, TextAnchor.MiddleRight, Lit);
+                return panel;
             }
 
             async void Choose()
@@ -538,10 +683,11 @@ namespace KartClient
             {
                 play.Tick();
                 if (LotteryArt.Ground is { durationMs: > 0 } ground) scene.Show(ground, (Time.unscaledTime - began) * 1000 % ground.durationMs, 1);
-                if (!prize || play.last == null) return;
+                if (!popping || play.last == null) return;
                 var (alpha, grow, turn) = play.Pop;
-                (prize.localScale, prize.localEulerAngles) = (Vector3.one * grow, new Vector3(0, 0, -turn));
-                foreach (var part in prize.GetComponentsInChildren<Graphic>()) part.canvasRenderer.SetAlpha(alpha);
+                var prize = popping.transform;
+                (prize.localScale, prize.localEulerAngles, popping.alpha) = (Vector3.one * grow, new Vector3(0, 0, -turn), alpha);
+                if (Time.unscaledTime - play.last.Value.since >= GachaPlay.Popping) popping = null;
             }
         }
 
@@ -559,7 +705,7 @@ namespace KartClient
             public LuckBingo(OnlinePages of) : base(of, "bingo") => play = new BingoPlay(server, this);
             public override void Load() => play.Load();
             protected override void Leaving() => play.Leave();
-            protected override object Look => (play.state, play.failed, play.busy, play.running);
+            protected override object Look => (play.state, play.failed, play.busy, play.running, Asking);
 
             static RectTransform Ball(Transform on, Vector2 at, float size, int number, bool marked)
             {

@@ -127,9 +127,40 @@ namespace KartClient
 
         public static string Clock(long ms) => $"{ms / 60000:00}:{ms / 1000 % 60:00}:{ms / 10 % 100:00}";
 
-        /// <summary>How large a banner is and how much of it covers, `ms` after it began: it pops up, stays and fades.</summary>
-        public static (float grow, float alpha) Pop(float ms, float fadeIn, float show, float fadeOut) =>
-            (Mathf.Clamp01(ms / 100), ms < fadeIn ? ms / fadeIn : ms <= fadeIn + show ? 1 : 1 - (ms - fadeIn - show) / fadeOut);
+        /// <summary>The original atlas has Chinese lettering. Keep its digits and use live captions for the other languages.</summary>
+        public static string BannerText(string name, int row = 0) => name switch
+        {
+            "start" when row == 3 => "比赛开始！", "lap2" => "第二圈", "lap3" => "第三圈", "lap4" => "第四圈", "lap5" => "第五圈",
+            "finalLap" => "最后一圈", "newRecord" => "新纪录！", "winner" => "胜利", "finish" => "完赛", "retire" => "未完成",
+            "raceOver" => "比赛结束", _ => null,
+        };
+
+        public static void DrawBanner(Sheet sheet, string name, Rect from, float x, float y, float scale, float grow, float alpha)
+        {
+            if (GameLanguage.Index == 0)
+            {
+                float w = from.width * scale, h = from.height * scale;
+                sheet.Draw(RaceArt.Picture("banner"), x - w / 2, y - h / 2, w, h, from, alpha, grow: grow);
+                return;
+            }
+            bool gold = name is "winner" or "finish";
+            sheet.Write(GameLanguage.Translate(BannerText(name)), x - 300 * scale, y - 55 * scale, 600 * scale, 110 * scale,
+                Mathf.Max(1, Mathf.RoundToInt(76 * scale * grow)), gold ? 0xffed88 : 0xffffff, gold ? 0xab5609 : 0x242d4a, 0, alpha, 4 * scale * grow);
+        }
+
+        /// <summary>The atlas rectangle and animation shared by both layouts.</summary>
+        public static (Rect from, float grow, float alpha) BannerFrame(string banner, float ms)
+        {
+            var (from, stay, fade) = banner switch
+            {
+                "winner" => (new Rect(210, 322, 210, 110), 700, 1000),
+                "finish" => (new Rect(0, 322, 210, 110), 700, 300),
+                "retire" => (new Rect(0, 106, 292, 110), 2700, 350),
+                _ => (new Rect(0, 0, 374, 106), 2700, 350),
+            };
+            float grow = Mathf.Clamp01(ms / 100);
+            return (from, grow, ms <= 100 + stay ? grow : 1 - (ms - 100 - stay) / fade);
+        }
     }
 
     /// <summary>One line to write in during a race. Enter opens and sends, Esc closes; the kart's keys rest meanwhile.</summary>

@@ -133,11 +133,17 @@ namespace KartClient
     public sealed class RemoteMotion
     {
         // Far karts of an older client send only every 512 ms, and a lost packet must not let an old fall go on for ever.
-        const int LongestGuess = 600, StaleAfter = 5000;
+        internal const int LongestGuess = 600;
+        const int LongestIntegration = 200, StaleAfter = 5000;
         // A frame of the very step of a hit has that step's torque, up to hundreds of times what steering makes: held on, it spins the kart round.
         const float FastestSpinUp = 20;
+        // The transmitted velocity already includes the impact. Don't keep applying that impulse,
+        // and coast after a short prediction even with an ordinary driving force.
+        const double FastestAcceleration = 150, MaxSpeedChange = 12;
 
         readonly float mass, inertia;
+        Vector3 acceleration;
+        int forceDuration;
         long? advancedTo;
         bool futureTick, active = true;
         long age;
@@ -180,6 +186,10 @@ namespace KartClient
             if (Frame != null && accepted <= FrameTick) return false;
             if (Frame != null && advancedTo != null) ReplacedAge = now - FrameTick;
             (Frame, FrameTick, age, advancedTo) = (frame, accepted, 0, null);
+            acceleration = frame.force / mass;
+            double strength = new Spot(acceleration).Length;
+            forceDuration = strength > FastestAcceleration ? 0 : strength == 0 ? LongestGuess
+                : (int)Math.Min(LongestGuess, Math.Floor(MaxSpeedChange * 1000 / strength));
             return true;
         }
 
@@ -203,7 +213,8 @@ namespace KartClient
             Judge(now, locked);
             if (Frame is not { } frame) return;
             now = Math.Max(now, advancedTo ?? FrameTick);
-            if (advancedTo == null)
+            bool anchored = advancedTo == null;
+            if (anchored)
             {
                 (Position, Velocity, Angular, advancedTo) = (frame.position, frame.linearVelocity, frame.angularVelocity, FrameTick);
                 Restore(frame);
@@ -215,15 +226,24 @@ namespace KartClient
             }
             else
             {
-                long left = Math.Clamp(Math.Min(now, FrameTick + LongestGuess) - advancedTo.Value, 0, 200);
-                var acceleration = frame.force / mass;
+                long elapsed = Math.Max(0, Math.Min(now, FrameTick + LongestGuess) - advancedTo.Value);
+                long left = Math.Min(elapsed, LongestIntegration);
+                // A late packet must not rewind a moving kart to the 200 ms integration limit.
+                // Cover the excess at the reported velocity, without extending the force or spin.
+                if (anchored && ReplacedAge > 0 && elapsed > left) Position += Velocity * ((elapsed - left) * 0.001f);
+                long forceMs = Math.Max(0, forceDuration - (advancedTo.Value - FrameTick));
                 var torque = Vector3.ClampMagnitude(frame.torque, FastestSpinUp / inertia);
                 while (left > 0)
                 {
                     long slice = Math.Min(left, 10);
                     left -= slice;
                     float seconds = slice * 0.001f;
-                    Velocity += acceleration * seconds;
+                    if (forceMs > 0)
+                    {
+                        long applied = Math.Min(forceMs, slice);
+                        Velocity += acceleration * (applied * 0.001f);
+                        forceMs -= applied;
+                    }
                     Angular += (torque - Vector3.Cross(Angular, Angular * inertia)) * inertia * seconds;
                     Position += Velocity * seconds;
                     Rotation = Rotation.After(Angular, seconds);
@@ -243,24 +263,29 @@ namespace KartClient
 
     /// <summary>
     /// Smooths what is drawn of another racer's kart: at every new frame the guess jumps, and the difference
-    /// fades within 100 to 300 ms instead (remote-pose-smoothing.ts). Collisions and ranks read the guess itself.
-    /// Only what is farther than the kart can have driven meanwhile is a jump: a crash that the guess knew nothing of is none.
+    /// usually fades within 100 to 300 ms (remote-pose-smoothing.ts). Collisions read the guess itself.
+    /// Compare the samples before prediction to distinguish warps from a wrong guess during a crash.
     /// </summary>
     public sealed class RemoteSmoother
     {
-        const double Teleport = 8, TurnAround = Math.PI / 2, ShortestBlend = 100, LongestBlend = 300, BlendSpeed = 40, LongestDrive = 1000;
+        const double Teleport = 8, TurnAround = Math.PI / 2, ShortestBlend = 100, LongestBlend = 300, BlendSpeed = 40, MaxBlendSpeed = 60, LongestDrive = 1000;
+        const double CoastMs = 2400, CoastEnd = RemoteMotion.LongestGuess + CoastMs;
 
         Spot offset, lastVelocity;
         Turn twist = Turn.None;
         double remaining;
-        long? lastTick, anchoredAt;
+        long? lastTick, anchoredAt, lastSampleTick;
         RemotePose? last;
+        MotionFrame? lastSample;
 
         public RemotePose? Shown { get; private set; }
+        internal bool Snapped { get; private set; }
 
-        /// <summary>`guessed`: for how many ms the frame before was all that was known; 0 where the kart was put somewhere.</summary>
-        public void Observe(RemoteMotion motion, long now, bool anchored, bool direct, Func<RemotePose, RemotePose> constrain, double guessed = 0)
+        /// <summary>`guessed`: age of the frame replaced by this one. Only racers supply a sample.</summary>
+        public void Observe(RemoteMotion motion, long now, bool anchored, bool direct, Func<RemotePose, RemotePose> constrain,
+            double guessed = 0, MotionFrame? sample = null)
         {
+            Snapped = false;
             var raw = new RemotePose { position = new Spot(motion.Position), rotation = motion.Rotation };
             if (!motion.HasPose || direct)
             {
@@ -268,22 +293,63 @@ namespace KartClient
                 if (motion.HasPose) Shown = constrain(raw);
                 return;
             }
+            var velocity = new Spot(motion.Velocity);
+            long age = now - motion.FrameTick;
+            if (sample.HasValue && age > RemoteMotion.LongestGuess && ResetTime(sample) == null)
+            {
+                // Only the picture coasts. Integrate horizontal speed times (1-u)^2
+                // from the frozen position. At most 800 ms of extra travel, no fall or spin.
+                double left = Math.Max(0, (CoastEnd - age) / CoastMs);
+                velocity.z = 0;
+                raw.position += velocity * (CoastMs / 3000 * (1 - left * left * left));
+                velocity *= left * left;
+            }
             double passed = lastTick is { } before ? Math.Max(0, now - before) : 0;
+            // Even at a low frame rate, when every picture has a new packet, the previous blend must advance.
+            double keep = remaining > 0 ? Math.Max(0, 1 - passed / remaining) : 1;
             if (anchored)
             {
                 if (last is { } drawn)
                 {
-                    var away = drawn.position + lastVelocity * (passed / 1000) - raw.position;
+                    // Never take another step into the wall once the target and
+                    // velocity both indicate a rebound. Discard the old blend too.
+                    bool rebound = sample.HasValue && Spot.Dot(lastVelocity, lastVelocity) > 0 &&
+                        Spot.Dot(lastVelocity, velocity) <= 0 && Spot.Dot(lastVelocity, raw.position - drawn.position) <= 0;
+                    var away = drawn.position + (rebound ? velocity : lastVelocity) * (passed / 1000) - raw.position;
                     var turned = (drawn.rotation.Turn * raw.rotation.Turn.Back).Normal;
-                    double reach = Teleport + Math.Min(guessed, LongestDrive) / 1000 * Math.Max(lastVelocity.Length, new Spot(motion.Velocity).Length);
-                    if (!((away - offset).Length <= reach) || turned.Angle > TurnAround) Settle();
-                    else (offset, twist, remaining) = (away, turned, Math.Clamp(Math.Max(now - (anchoredAt ?? now), away.Length / BlendSpeed * 1000), ShortestBlend, LongestBlend));
+                    double moved = sample is { } current && lastSample is { } previous
+                        ? (new Spot(current.position) - new Spot(previous.position)).Length : (away - offset).Length;
+                    // The car can still travel after the picture stops. Use the
+                    // actual sample interval, independent of rendering or delivery.
+                    double travelMs = sample.HasValue && lastSample.HasValue && lastSampleTick is { } tick
+                        ? Math.Max(0, motion.FrameTick - tick) : Math.Min(guessed, LongestDrive);
+                    double reach = Teleport + travelMs / 1000 * Math.Max(
+                        lastSample is { } old ? new Spot(old.linearVelocity).Length : lastVelocity.Length,
+                        new Spot(sample?.linearVelocity ?? motion.Velocity).Length);
+                    // A reset stays marked for two seconds, including when driving has already resumed.
+                    bool reset = ResetTime(sample) is { } start && (ResetTime(lastSample) != start || moved > Teleport);
+                    // Never carry the old speed through a local pause.
+                    if (passed > LongestBlend || reset || moved > reach || !away.Finite)
+                    {
+                        Settle();
+                        Snapped = true;
+                    }
+                    else
+                    {
+                        offset = rebound ? away : away - offset * (1 - keep);
+                        // A spin can change the heading at once without snapping the position.
+                        twist = turned.Angle > TurnAround ? Turn.None : (twist.Part(1 - keep).Back * turned).Normal;
+                        double distance = offset.Length;
+                        remaining = Math.Max(distance / MaxBlendSpeed * 1000, Math.Clamp(
+                            Math.Max(now - (anchoredAt ?? now), distance / BlendSpeed * 1000), ShortestBlend, LongestBlend));
+                    }
                 }
                 anchoredAt = now;
+                lastSampleTick = motion.FrameTick;
+                lastSample = sample;
             }
             else if (remaining > 0 && passed > 0)
             {
-                double keep = Math.Max(0, 1 - passed / remaining);
                 remaining = Math.Max(0, remaining - passed);
                 if (remaining == 0 || keep == 0) Settle();
                 else (offset, twist) = (offset * keep, twist.Part(keep));
@@ -293,14 +359,20 @@ namespace KartClient
                 ? new RemotePose { position = raw.position + offset, rotation = Rows.Of((twist * raw.rotation.Turn).Normal) } : raw);
             // What the road corrected must not come back as an offset under the ground.
             if (remaining > 0) (offset, twist) = (shown.position - raw.position, (shown.rotation.Turn * raw.rotation.Turn.Back).Normal);
-            (Shown, last, lastVelocity) = (shown, shown, new Spot(motion.Velocity));
+            (Shown, last, lastVelocity) = (shown, shown, velocity);
         }
+
+        static uint? ResetTime(in MotionFrame? sample) =>
+            sample is { } frame && (frame.parts & MotionPart.Reset) != 0 ? frame.resetStartedAt : null;
 
         void Settle() => (offset, twist, remaining) = (default, Turn.None, 0);
 
         public void Reset()
         {
             Settle();
+            Snapped = false;
+            lastSample = null;
+            lastSampleTick = null;
             (lastTick, anchoredAt, last, Shown) = (null, null, null, null);
         }
     }

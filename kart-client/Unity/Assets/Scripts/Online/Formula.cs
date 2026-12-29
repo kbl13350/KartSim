@@ -56,6 +56,7 @@ namespace KartClient
         FormulaNow now;
         IntPtr race;
         bool spent;
+        internal bool ConsumedSpace { get; private set; }
 
         public FormulaRace(FormulaStage stage, int round, int level) => (this.stage, Round, this.level) = (stage, round, level);
 
@@ -107,13 +108,14 @@ namespace KartClient
         {
             var space = Keyboard.current?.spaceKey;
             if (space?.wasPressedThisFrame == true && Running && Ready) { spent = true; Boost(); }
+            ConsumedSpace = spent;
             spent &= space?.isPressed == true;
             return spent ? keys & ~KartKeys.Exceed : keys;
         }
 
         // ---- its display
 
-        string Left => now.leftMs < 0 ? "" : $" {Mathf.CeilToInt(now.leftMs / 1000f)} 秒";
+        string Left => now.leftMs < 0 ? "" : GameLanguage.Translate($" {Mathf.CeilToInt(now.leftMs / 1000f)} 秒");
         public string Status => Paused ? "已暂停" : Arrived ? "已完赛 · 等待其他车手" + Left : now.boosting != 0 ? "激进加速中 · 撞击 NPC" : now.inPit != 0 ? "PIT · 维修区充能" : now.energy >= 1 ? "能量已满 · 可以释放" : "跟随前车积攒能量";
         public bool Ready => now.energy >= 1 && now.boosting == 0 && !Paused && !Arrived;
         /// <summary>The words of the button for the energy; `key` is the key that does the same.</summary>

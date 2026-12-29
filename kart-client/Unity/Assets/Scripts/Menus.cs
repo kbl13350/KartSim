@@ -26,6 +26,7 @@ namespace KartClient
         RectTransform screen;
         GameObject background;
         RectTransform progress;
+        DriftLoading loading;
         Text step, reward;
         string rewardText;
         Action goBack;
@@ -94,11 +95,14 @@ namespace KartClient
         public virtual void Hide()
         {
             root.SetActive(false);
+            if (loading) UnityEngine.Object.Destroy(loading.gameObject);
+            loading = null;
+            progress = null;
             rewardText = null;
         }
 
         /// <summary>Clears the last screen. Without a title there is no bar, without `backTo` no arrow.</summary>
-        internal RectTransform Begin(string title, Action backTo, Behind behind)
+        internal RectTransform Begin(string title, Action backTo, Behind behind, bool literal = false)
         {
             AtHome = false;
             KartShown = true;
@@ -106,6 +110,7 @@ namespace KartClient
             Showcase = false;
             InLobby = behind == Behind.Lobby;
             progress = null;
+            loading = null;
             root.SetActive(true);
             if (screen) UnityEngine.Object.Destroy(screen.gameObject);
             if (background) UnityEngine.Object.Destroy(background);
@@ -130,7 +135,7 @@ namespace KartClient
             goBack = backTo;
             bar.SetActive(title != null);
             back.SetActive(backTo != null && title != null);
-            heading.text = title ?? "";
+            heading.Literal(literal).text = title ?? "";
             heading.rectTransform.anchoredPosition = new Vector2(backTo != null ? Left + 98 : Left, 0);
             return screen;
         }
@@ -219,6 +224,9 @@ namespace KartClient
                 Round(progress, new Color(1, 0.95f, 0.5f), YellowDeep, 5);
                 step = Label("", screen, Bottom, new Vector2(0, 14), new Vector2(1000, 40), 25, TextAnchor.MiddleCenter, Color.white).Outlined(new Color(0.05f, 0.12f, 0.3f, 0.8f), 1.5f);
             }
+            // During initial startup Kart.Base still owns confirmation and retry.
+            if (!loading && !DriftLoading.Starting) loading = DriftLoading.Attach(screen);
+            if (loading) loading.Set(text, done);
             progress.anchorMax = new Vector2(Mathf.Max(0.02f, done), 1);
             step.text = text;
         }

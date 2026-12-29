@@ -55,7 +55,7 @@ namespace KartClient
             float high = size.y - 78, wide = Mathf.Min(size.x - 8, high * 272 / 134);
             var ground = Round(card, open ? Color.white : new Color(0.6f, 0.64f, 0.72f), open ? new Color(0.84f, 0.9f, 1) : new Color(0.52f, 0.56f, 0.64f), 8);
             SchoolImage(card, Story.Card(chapter, open ? 0 : 3), new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(wide, high - 4));
-            Label($"{chapter.subTitle}　{chapter.title}".Trim('　'), card, BottomLeft, new Vector2(12, 38), new Vector2(size.x - 24, 38), 27, TextAnchor.MiddleLeft, Ink).Fitted();
+            Label($"{GameLanguage.Translate(chapter.subTitle)}　{GameLanguage.Translate(chapter.title)}".Trim('　'), card, BottomLeft, new Vector2(12, 38), new Vector2(size.x - 24, 38), 27, TextAnchor.MiddleLeft, Ink).Fitted();
             Label(open ? Tale.Done(chapter) : "未开放", card, BottomLeft, new Vector2(12, 4), new Vector2(size.x - 130, 34), 23, TextAnchor.MiddleLeft, open ? Quiet : QuietOff).Fitted();
             if (done) Label("通关", card, BottomRight, new Vector2(-12, 4), new Vector2(110, 36), 28, TextAnchor.MiddleRight, new Color(0.9f, 0.3f, 0.1f), true);
             else if (chapter.showNew)
@@ -145,7 +145,7 @@ namespace KartClient
             var (tale, book) = (Tale, SchoolPack.Of(Story.Book));
             var track = Story.Track(step);
             string refused = tale.Refused(step);
-            var card = Window($"第 {step.id} 关　{step.title}", Over(shade, shade), new Vector2(1240, 680));
+            var card = Window($"第 {step.id} 关　{GameLanguage.Translate(step.title)}", Over(shade, shade), new Vector2(1240, 680));
             SchoolImage(card, book.Picture(step.picture), TopLeft, new Vector2(30, -92), new Vector2(338, 162));
             var place = At("Track", card, TopLeft, new Vector2(30, -270), new Vector2(338, 208));
             Framed(place, Pale, new Color(0.35f, 0.58f, 0.98f), new Color(0.18f, 0.26f, 0.6f), 8);
@@ -159,7 +159,7 @@ namespace KartClient
             Label("挑战阶段完成奖励", card, BottomLeft, new Vector2(30, 128), new Vector2(360, 36), 24, TextAnchor.MiddleLeft, Quiet);
             bool sign = tale.Emblem(step) is > 0 and var emblem && book.Picture("emblem-" + emblem);
             if (sign) SchoolImage(card, book.Picture("emblem-" + tale.Emblem(step)), BottomLeft, new Vector2(30, 68), new Vector2(56, 56));
-            Label(tale.Prize(step) + (tale.Cleared(tale.Open, step.id) ? "　（已通关）" : ""), card, BottomLeft, new Vector2(sign ? 98 : 30, 76), new Vector2(520, 44), 29, TextAnchor.MiddleLeft, Ink).Fitted();
+            Label(GameLanguage.Translate(tale.Prize(step)) + (tale.Cleared(tale.Open, step.id) ? "　（已通关）" : ""), card, BottomLeft, new Vector2(sign ? 98 : 30, 76), new Vector2(520, 44), 29, TextAnchor.MiddleLeft, Ink).Fitted();
             if (refused != null) Label(refused, card, BottomLeft, new Vector2(30, 28), new Vector2(600, 40), 26, TextAnchor.MiddleLeft, new Color(0.85f, 0.2f, 0.15f)).Fitted();
             Push(card, "关闭", BottomRight, new Vector2(-330, 30), new Vector2(200, 94), Look.Second, 34, Close);
             Push(card, "开始", BottomRight, new Vector2(-30, 30), new Vector2(284, 94), refused == null ? Look.Main : Look.Off, 42, () =>

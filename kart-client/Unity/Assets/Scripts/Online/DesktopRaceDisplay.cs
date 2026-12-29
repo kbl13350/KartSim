@@ -87,15 +87,8 @@ namespace KartClient
 
         void Announce(string banner, float ms)
         {
-            var (x, y, width, height, from, stay, fade) = banner switch
-            {
-                "winner" => (694, 314, 210, 110, new Rect(210, 322, 210, 110), 700, 1000),
-                "finish" => (694, 314, 210, 110, new Rect(0, 322, 210, 110), 700, 300),
-                "retire" => (653, 314, 292, 110, new Rect(0, 106, 292, 110), 2700, 350),
-                _ => (612, 316, 374, 106, new Rect(0, 0, 374, 106), 2700, 350),
-            };
-            var (grow, alpha) = RaceNews.Pop(ms, 100, stay, fade);
-            over.Draw(RaceArt.Picture("banner"), x, y, width, height, from, alpha, grow: grow);
+            var (from, grow, alpha) = RaceNews.BannerFrame(banner, ms);
+            RaceNews.DrawBanner(over, banner, from, 799, 369, 1, grow, alpha);
         }
 
         void Talk()

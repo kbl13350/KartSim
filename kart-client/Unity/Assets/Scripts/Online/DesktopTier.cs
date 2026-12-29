@@ -282,7 +282,7 @@ namespace KartClient
                 reckoned = true,
                 label = name =>
                 {
-                    if (name is "achieveReward" or "resultReward") { var first = Goods(0, name == "achieveReward")[0]; return $"{first.name} ({Many(first)})"; }
+                    if (name is "achieveReward" or "resultReward") { var first = Goods(0, name == "achieveReward")[0]; return $"{GameLanguage.Translate(first.name)} ({GameLanguage.Translate(Many(first))})"; }
                     var found = System.Text.RegularExpressions.Regex.Match(name, @"^(achieveReward|reward)Num(\d+)$");
                     return found.Success ? Many(Goods(int.Parse(found.Groups[2].Value), found.Groups[1].Value == "achieveReward")[0]) : null;
                 },
@@ -297,7 +297,7 @@ namespace KartClient
                         {
                             reckoned = true,
                             visible = (_, _) => true, after = (child, place) => { if (child == name) Present(b, item, place.x, place.y, place.width, place.height); },
-                            label = child => child == "itemName" ? $"{item.name}|{Many(item)}" : null,
+                            label = child => child == "itemName" ? $"{GameLanguage.Translate(item.name)}|{GameLanguage.Translate(Many(item))}" : null,
                         });
                         return true;
                     }
@@ -455,7 +455,7 @@ namespace KartClient
                             Spare();
                             ShowRider(card);
                         }), tier.busy, false, "车手信息 " + rider.name),
-                        "kartInfoButton" => (() => Told("赛车信息", $"{rider.name} · {kart}"), tier.busy, false, "赛车信息 " + rider.name), _ => null,
+                        "kartInfoButton" => (() => Told("赛车信息", TierRules.RiderKart(rider.name, kart)), tier.busy, false, "赛车信息 " + rider.name), _ => null,
                     },
                 });
             }

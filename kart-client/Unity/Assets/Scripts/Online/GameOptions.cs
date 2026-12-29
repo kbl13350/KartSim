@@ -93,8 +93,10 @@ namespace KartClient
             Current.keyMap.TryGetValue(action, out int code) && Keys.TryGetValue(code, out var key) && Keyboard.current?[key].isPressed == true
             || Current.gamepadMap.TryGetValue(action, out int button) && Button(button)?.isPressed == true;
 
-        internal static bool Struck(int action) =>
-            Current.keyMap.TryGetValue(action, out int code) && Keys.TryGetValue(code, out var key) && Keyboard.current?[key].wasPressedThisFrame == true
+        internal static bool KeyStruck(int action) =>
+            Current.keyMap.TryGetValue(action, out int code) && Keys.TryGetValue(code, out var key) && Keyboard.current?[key].wasPressedThisFrame == true;
+
+        internal static bool Struck(int action) => KeyStruck(action)
             || Current.gamepadMap.TryGetValue(action, out int button) && Button(button)?.wasPressedThisFrame == true;
 
         /// <summary>The keys of the race that are held, each action with its second key ten further on.</summary>

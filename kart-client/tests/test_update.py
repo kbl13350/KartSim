@@ -47,6 +47,7 @@ class UpdateFixture(unittest.TestCase):
         for name in update.FIRST:
             self.put("Game/" + name, b"{}")
         self.put("Game/social.json", b"{}")
+        self.put("Game/locale-cards.pak", b"{}")
         track = self.pack("tracks/test.kpk")
         track.update(id="test", bundled=True)
         self.track = track
@@ -58,6 +59,8 @@ class UpdateFixture(unittest.TestCase):
         self.put("Game/music/songs.json", update.encode({"songs": [], "voices": {"a": "5 " + self.voice[:16]}}))
         self.put("Unity/DesktopOnly/webui/webui.json", b"{}")
         self.put("Unity/DesktopOnly/webui/ui/top/1@zz.png", b"sprite")
+        for language in ("en", "ko"):
+            self.put(f"Unity/DesktopOnly/webui/{language}/solo/settings0.png", language.encode())
 
     def put(self, relative, data):
         dest = self.client / relative
@@ -97,6 +100,33 @@ class UpdateFixture(unittest.TestCase):
 
 
 class Publish(UpdateFixture):
+    def test_drift_images_are_signed_and_updated_individually(self):
+        self.put("Unity/Assets/Scripts/DriftLoading.cs", b"// Hot loading screen")
+        folder = "Unity/Assets/Base/Resources/Boot/"
+        names = ("Kart", "Circuit", "Racer", "Wordmark")
+        prefix = b"\x89PNG\r\n\x1a\n"
+        for name in names:
+            self.put(folder + name + ".png", prefix + name.encode())
+
+        def images(doc):
+            return {f["name"]: f for f in doc["files"] if f["name"].startswith("drift/")}
+
+        old = images(self.publish())
+        self.assertEqual(set(old), {"drift/" + n + ".png" for n in names})
+        self.assertTrue(all(row["start"] for row in old.values()))
+        self.assertEqual(self.blob(old["drift/Kart.png"]).read_bytes(), prefix + b"Kart")
+        self.write_dlls(102)
+        self.put(folder + "Kart.png", prefix + b"New kart")
+        new = images(self.publish(102))
+        self.assertEqual([key for key in old if old[key] != new[key]], ["drift/Kart.png"])
+        self.verify()
+
+    def test_missing_drift_image_blocks_publication(self):
+        self.put("Unity/Assets/Scripts/DriftLoading.cs", b"// Hot loading screen")
+        with self.assertRaisesRegex(ValueError, "Kart.png"):
+            self.publish()
+        self.assertFalse((self.out / "latest").exists())
+
     def test_profile_gate_before_any_publish_writes(self):
         path = self.client / "Builds/code/ios/profile.txt"
         path.unlink()
@@ -116,6 +146,11 @@ class Publish(UpdateFixture):
         self.publish(101, "--development")
         self.verify()
 
+    def test_missing_localized_settings(self):
+        (self.client / "Unity/DesktopOnly/webui/ko/solo/settings0.png").unlink()
+        with self.assertRaisesRegex(ValueError, "webui_languages.py"):
+            self.publish()
+
     def test_four_systems_and_indirect_assets(self):
         doc = self.publish()
         self.assertEqual(doc["notes"], "更新测试")
@@ -129,8 +164,14 @@ class Publish(UpdateFixture):
             self.assertEqual(folder.namelist(), ["webui.json"])
         with zipfile.ZipFile(zips["webui/ui"]) as folder:
             self.assertEqual(folder.read("top/1@zz.png"), b"sprite")
+        for language in ("en", "ko"):
+            with zipfile.ZipFile(zips["webui/" + language]) as folder:
+                self.assertEqual(folder.read("solo/settings0.png"), language.encode())
         files = {entry["name"]: entry for entry in doc["files"]}
         self.assertTrue(files["catalog.json"]["start"])
+        self.assertTrue(files["languages.json"]["start"])
+        self.assertTrue(files["locale-ui.pak"]["start"])
+        self.assertFalse(files["locale-cards.pak"]["start"])
         self.assertFalse(files["social.json"]["start"])
         self.assertFalse(json.loads(self.blob(files["catalog.json"]).read_bytes())["tracks"][0]["bundled"])
         self.assertTrue(json.loads((self.client / "Game/catalog.json").read_bytes())["tracks"][0]["bundled"])
@@ -170,8 +211,8 @@ class Publish(UpdateFixture):
     def test_atomic_publish_and_reuse(self):
         old = self.publish()
         before = (self.out / "latest").read_bytes()
-        folders = old["systems"]["windows"]["folders"]
-        stable = self.blob(folders[0])
+        folders = {row["name"]: row for row in old["systems"]["windows"]["folders"]}
+        stable = self.blob(folders["webui/."])
         written = stable.stat().st_mtime_ns
         with self.assertRaisesRegex(ValueError, "序号必须大于"):
             self.publish()
@@ -188,8 +229,9 @@ class Publish(UpdateFixture):
         self.put("Unity/DesktopOnly/webui/ui/top/1@zz.png", b"other sprite")
         result = self.publish(102)
         self.assertEqual(stable.stat().st_mtime_ns, written)
-        self.assertEqual(result["systems"]["windows"]["folders"][0], folders[0])
-        self.assertNotEqual(result["systems"]["windows"]["folders"][1], folders[1])
+        current = {row["name"]: row for row in result["systems"]["windows"]["folders"]}
+        self.assertEqual(current.keys(), folders.keys())
+        self.assertEqual({name for name in current if current[name] != folders[name]}, {"webui/ui"})
         update.verify(update.Store(self.out), old)
         self.verify()
 

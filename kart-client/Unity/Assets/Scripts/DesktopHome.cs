@@ -224,7 +224,10 @@ namespace KartClient
                 Text Word(string text, int size, float x) => Edged(Thick(Wide(WebUi.Say(row, text, x, -1, 400, 44.2f, size, 0xffffff), 1.028f)), WebUi.Hex(0x142038));
                 var usual = Word(title, 24, 35.2f);
                 var large = Word(title, 28, 35.2f);
-                var arrow = Word("»", 22, 35.2f + WebInk.Long(large) * 1.028f + 9);
+                var arrow = Word("»", 22, 0);
+                void PlaceArrow() => arrow.rectTransform.anchoredPosition = new Vector2(35.2f + WebInk.Long(large) * 1.028f + 9, 1);
+                large.RegisterDirtyLayoutCallback(PlaceArrow);
+                PlaceArrow();
                 marks[i] = on => { usual.enabled = !on; light.enabled = large.enabled = arrow.enabled = on; };
                 row.gameObject.AddComponent<Hover>().over = on => { if (on) Mark(mine); };
                 WebUi.Box("Place", row, 35.2f, -0.4f, 416, 44.2f);
@@ -529,26 +532,29 @@ namespace KartClient
 
         RectTransform LanguageBox(Transform parent)
         {
-            var box = WebUi.Box("Languages", parent, 0, 0, 103, 35);
+            // Leave room for “Language” and “English” independently of the current selection.
+            const int width = 166, field = 80;
+            var box = WebUi.Box("Languages", parent, 0, 0, width, 35);
             box.gameObject.AddComponent<Pinned>();
             Heard.Of(box, false, false);
             // Above the black bars beside the stage: in a high window it lies on the upper one.
             var above = box.gameObject.AddComponent<Canvas>();
             (above.overrideSorting, above.sortingOrder) = (true, 2);
             box.gameObject.AddComponent<GraphicRaycaster>();
-            WebUi.Draw(box, boxGround ? boxGround : boxGround = BoxGround(127, 59, Mathf.CeilToInt(Startup.Point)), -12, -12, 127, 59);
-            var inside = WebUi.Fill(box, 1, 1, 101, 33, Color.clear, true).rectTransform;
-            Startup.Word(inside, "语言", 8, 20, 13, Color.white, TextAnchor.MiddleLeft, wide: 30).Sharp();
-            var now = WebUi.Press(inside, "Language", 41, 5, 52, 23, () => ListLanguages(inside));
-            UiKit.Round(WebUi.Box("Ground", now, 0, 0, 52, 23), Color.white, Color.white, 4);
-            var ring = WebUi.Box("Ring", now, -2, -2, 56, 27);
+            WebUi.Draw(box, boxGround ? boxGround : boxGround = BoxGround(width + 24, 59, Mathf.CeilToInt(Startup.Point)), -12, -12, width + 24, 59);
+            var inside = WebUi.Fill(box, 1, 1, width - 2, 33, Color.clear, true).rectTransform;
+            WebUi.Say(inside, "语言", 0, 0, 76, 33, 13, 0xffffff, TextAnchor.MiddleCenter, false);
+            var now = WebUi.Press(inside, "Language", 76, 5, field, 23, () => ListLanguages(inside));
+            UiKit.Round(WebUi.Box("Ground", now, 0, 0, field, 23), Color.white, Color.white, 4);
+            var ring = WebUi.Box("Ring", now, -2, -2, field + 4, 27);
             UiKit.Round(ring, Color.white, Color.white, 5.5f);
-            Focus(ring, 1, 1, 54, 25);
-            now.gameObject.AddComponent<Clicked>().show = ring.gameObject.SetActive;
+            Focus(ring, 1, 1, field + 2, 25);
+            var clicked = now.gameObject.AddComponent<Clicked>();
+            clicked.show = ring.gameObject.SetActive;
             WebPush.Plain(now).Mark(ring.gameObject.SetActive);
-            Startup.Word(now, "中文", 9, 16, 13, WebUi.Hex(0x3f485c), TextAnchor.MiddleLeft, wide: 30).Sharp();
+            clicked.current = WebUi.Say(now, GameLanguage.Names[GameLanguage.Index], 8, 0, field - 24, 23, 13, 0x3f485c, heavy: false).Literal();
             foreach (int side in new[] { -1, 1 })
-                WebUi.Middle(WebUi.Fill(now, 44.95f + side * 2, 8.6f, 1.5f, 6.4f, WebUi.Hex(0x172238)).rectTransform).localRotation = Quaternion.Euler(0, 0, side * -45);
+                WebUi.Middle(WebUi.Fill(now, field - 10 + side * 2, 8.6f, 1.5f, 6.4f, WebUi.Hex(0x172238)).rectTransform).localRotation = Quaternion.Euler(0, 0, side * -45);
             return box;
         }
 
@@ -600,7 +606,11 @@ namespace KartClient
         sealed class Clicked : MonoBehaviour
         {
             public Action<bool> show;
+            public Text current;
             bool on;
+            void OnEnable() { GameLanguage.Changed += Refresh; Refresh(); }
+            void OnDisable() => GameLanguage.Changed -= Refresh;
+            void Refresh() { if (current) current.text = GameLanguage.Names[GameLanguage.Index]; }
             void Start() => show(false);
             void Update()
             {
@@ -625,17 +635,23 @@ namespace KartClient
         void ListLanguages(RectTransform box)
         {
             if (box.Find("List") is { } open) { UnityEngine.Object.Destroy(open.gameObject); return; }
-            var names = WebUi.Fill(box, 37, 30, 72, 74, WebUi.Hex(0xc3c7cf), true).rectTransform;
+            const int width = 88;
+            int height = GameLanguage.Names.Length * 24;
+            var names = WebUi.Fill(box, 66, 30, width + 2, height + 2, WebUi.Hex(0xc3c7cf), true).rectTransform;
             names.name = "List";
             names.gameObject.AddComponent<Dropped>().from = (RectTransform)box.Find("Language");
-            WebUi.Fill(names, 1, 1, 70, 72, WebUi.Hex(0xf7f7f8));
-            foreach (var (name, i) in new[] { "中文", "英文", "韩文" }.Select((name, i) => (name, i)))
+            WebUi.Fill(names, 1, 1, width, height, WebUi.Hex(0xf7f7f8));
+            foreach (var (name, i) in GameLanguage.Names.Select((name, i) => (name, i)))
             {
-                var row = WebUi.Press(names, "◦" + name, 1, 1 + i * 24, 70, 24, () => { UnityEngine.Object.Destroy(names.gameObject); if (name != "中文") Language(name); });
-                var light = WebUi.Fill(row, 0, 0, 70, 24, WebUi.Hex(0x2f7cf6));
+                var row = WebUi.Press(names, "◦" + name, 1, 1 + i * 24, width, 24, () =>
+                {
+                    UnityEngine.Object.Destroy(names.gameObject);
+                    GameLanguage.Select(i);
+                });
+                var light = WebUi.Fill(row, 0, 0, width, 24, WebUi.Hex(0x2f7cf6));
                 light.enabled = false;
-                if (name == "中文") WebUi.Say(row, "✓", 6, 0, 14, 24, 13, 0x172238, heavy: false);
-                var word = Startup.Word(row, name, 22, 17, 13, WebUi.Hex(0x172238), TextAnchor.MiddleLeft, wide: 30).Sharp();
+                if (i == GameLanguage.Index) WebUi.Say(row, "✓", 6, 0, 14, 24, 13, 0x172238, heavy: false);
+                var word = WebUi.Say(row, name, 22, 0, width - 24, 24, 13, 0x172238, heavy: false).Literal();
                 row.gameObject.AddComponent<Hover>().over = on => (light.enabled, word.color) = (on, on ? Color.white : WebUi.Hex(0x172238));
             }
         }
@@ -771,7 +787,7 @@ namespace KartClient
             foreach (System.Text.RegularExpressions.Match run in System.Text.RegularExpressions.Regex.Matches(me.account.nickname, "[\uac00-\ud7a3]+|[^\uac00-\ud7a3]+"))
             {
                 bool heavy = !Sheet.Hangul(run.Value[0]);
-                var name = WebUi.Say(owner, run.Value, x, 0.1f, 10, 33, 16, 0xffffff, heavy: heavy);
+                var name = WebUi.Say(owner, run.Value, x, 0.1f, 10, 33, 16, 0xffffff, heavy: heavy).Literal();
                 x += Spaced(name, 1.0164f);
                 Shadowed(heavy ? Thick(name, 0.35f) : name);
             }
@@ -874,7 +890,7 @@ namespace KartClient
             string text = $"活动 {own.activity:N0} / 付费 {own.paid:N0}";
             if (own.expiring == 0 || own.expiresAt == 0) return text;
             var end = DateTimeOffset.FromUnixTimeMilliseconds(own.expiresAt - 1).ToOffset(TimeSpan.FromHours(8));
-            return $"{text}\n其中有{own.expiring:N0}个活动电池到期删除时间为{end.Year}/{end.Month}/{end.Day} 23:59:59，请提前使用";
+            return $"{GameLanguage.Translate(text)}\n其中有{own.expiring:N0}个活动电池到期删除时间为{end.Year}/{end.Month}/{end.Day} 23:59:59，请提前使用";
         }
 
         // ---- the account
@@ -890,7 +906,7 @@ namespace KartClient
                 long done = Math.Max(0, me.progress.exp - me.progress.levelExp), whole = Math.Max(1, me.progress.nextLevelExp - me.progress.levelExp);
                 string[] values =
                 {
-                    me.account.username, $"Lv.{me.progress.level} {me.progress.gloveName}".Trim(),
+                    me.account.username, $"Lv.{me.progress.level} {GameLanguage.Translate(me.progress.gloveName)}".Trim(),
                     me.progress.nextLevelExp > 0 ? $"{done:N0} / {whole:N0}（累计 {me.progress.exp:N0}）" : $"{me.progress.exp:N0}（已满级）",
                     me.wallet.coupon.ToString("N0"), me.wallet.lucci.ToString("N0"), me.wallet.koin.ToString("N0"),
                     $"比赛 {me.stats.races:N0} 场 · 冠军 {me.stats.wins:N0} · 前三 {me.stats.podiums:N0} · 积分 {me.stats.points:N0}",
@@ -899,7 +915,7 @@ namespace KartClient
                 for (int i = 0; i < values.Length; i++)
                 {
                     var value = WebUi.Say(live, "", 684, 274 + i * 30, 334, 24, 15, Navy);
-                    Wrap(value, values[i], 334);
+                    Wrap(value.Literal(i == 0), i == 0 ? values[i] : GameLanguage.Translate(values[i]), 334);
                     value.lineSpacing = 19 / (value.font.lineHeight * 15f / value.font.fontSize);
                 }
             }

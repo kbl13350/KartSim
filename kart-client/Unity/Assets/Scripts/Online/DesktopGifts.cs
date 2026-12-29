@@ -112,14 +112,14 @@ namespace KartClient
                 WebUi.Press(on, "Picture", 566, y, 220, 150, () => { }).gameObject.AddComponent<Hover>().over = inside =>
                 {
                     if (!inside) { Hide(); return; }
-                    var words = Line(tip = WebUi.Box("Tip", over, 0, 0, 1, 38), $"{item.name}{(offer.days > 0 ? $"（{offer.days}天）" : "")}{(offer.count > 1 ? " ×" + offer.count : "")}", 12, 25, 340, 14, 0xffffff);
+                    var words = Line(tip = WebUi.Box("Tip", over, 0, 0, 1, 38), SeasonBook.ItemLabel(item.name, offer.days, offer.count), 12, 25, 340, 14, 0xffffff);
                     float width = Mathf.Ceil(words.Wide(words.text)) + 24;
                     ShopUi.Frame(tip, "shop-named", 0, 0, width, 38, 6, 6, 6, 6).transform.SetAsFirstSibling();
                     tip.gameObject.AddComponent<BesideMouse>().place = at => new Vector2(Mathf.Min(1595 - width, at.x + 14), Mathf.Min(857, at.y + 16));
                 };
             }
 
-            string Cost(Offer one) => $"{Term(one, item)}  {one.price:N0}电池";
+            string Cost(Offer one) => $"{GameLanguage.Translate(Term(one, item))}  {one.price:N0}电池";
 
             async void LoadFriends()
             {
@@ -185,7 +185,7 @@ namespace KartClient
                     {
                         int at = first + row;
                         var one = Skin.Make(inside, all[at], "shop-row", 6, 6 + row * 22, width - (more > 0 ? 24 : 12), 22, () => { Unlist(); chosen(at); });
-                        Line(one.transform, all[at], 6, 17, width - 36, 14, Navy);
+                        Line(one.transform, all[at], 6, 17, width - 36, 14, Navy).Literal(all == friends);
                     }
                     inside.Sharpen();
                 }
@@ -208,7 +208,7 @@ namespace KartClient
                 Line(place, item.name, 806, 308, 230, 16, 0x2481ff).Short();
                 Line(place, "道具价格", 818, 353, 200, 16, Navy);
                 Line(place, Cost(offer), 806, 383, 230, 16, 0xff4545);
-                Line(place, $"{item.name}   {Term(offer, item)}", 576, 431, 440, 14, Navy).Short();
+                Line(place, $"{GameLanguage.Translate(item.name)}   {GameLanguage.Translate(Term(offer, item))}", 576, 431, 440, 14, Navy).Short();
                 Line(place, "赠送后不能取消或拿回", 566, 547, 468, 14, 0x506981, TextAnchor.MiddleCenter);
                 Line(place, $"要给[{name}]赠送礼物吗？", 566, 604, 468, 14, Blue, TextAnchor.MiddleCenter);
                 send = Skin.Make(place, "确定", "shop-give-ok", 663, 639, 132, 42, Send).Say("确定", 16, 0, 0, strong);
@@ -230,7 +230,7 @@ namespace KartClient
                     escape = null;
                     Shut();
                     this.Count();
-                    News($"[{gift.recipient}] 的礼物 [{gift.name}] 已经送出");
+                    News($"[{gift.recipient}] 的礼物 [{GameLanguage.Translate(gift.name)}] 已经送出");
                 }
                 catch (ServerException refused)
                 {
@@ -333,15 +333,16 @@ namespace KartClient
 
             void Card(Gift gift, float x, float y)
             {
-                string title = $"{gift.name} ({Term(gift.days, gift.count)})";
+                string term = Term(gift.days, gift.count);
+                string title = $"{GameLanguage.Translate(gift.name)} ({GameLanguage.Translate(term)})";
                 var card = WebUi.Draw(inside, log ? "ui/shop-log-card" : "ui/shop-gift-card", x, y, 478, log ? 76 : 86);
                 card.raycastTarget = true;
-                card.name = title;
+                card.name = $"{gift.name} ({term})";
                 var item = server.Items.TryGetValue($"{gift.category}:{gift.itemId}", out var known) ? known : null;
                 ItemPicture.Square(card.transform, 7, 7, 80, log ? 62 : 72, log ? 62 : 72, gift.category, gift.itemId, item?.kind, ItemPicture.Seen.AsGift);
                 Line(card.transform, title, 95, 28, log ? 340 : 283, 16, Navy).Short();
                 Line(card.transform, "赠送人", 95, log ? 61 : 74, 80, log ? 14 : 16, 0x8792a7);
-                Line(card.transform, gift.sender, 200, log ? 61 : 74, log ? 256.3f : 175.4f, log ? 14 : 16, 0x2481ff, TextAnchor.MiddleRight);
+                Line(card.transform, gift.sender, 200, log ? 61 : 74, log ? 256.3f : 175.4f, log ? 14 : 16, 0x2481ff, TextAnchor.MiddleRight).Literal();
                 void Act(Skin button) { button.Off = busy; stops.Add(button); }
                 if (log) Act(Skin.Make(card.transform, "删除记录", "shop-unlog", 449, 7, 22, 24, () => Handle(gift, "hide")));
                 else
@@ -374,10 +375,10 @@ namespace KartClient
                 foreach (var (name, text, y) in new[] { ("接收日期", Moment(gift.resolvedAt > 0 ? gift.resolvedAt : gift.createdAt), 0), ("短信息", string.IsNullOrEmpty(gift.message) ? "-" : gift.message, 60) })
                 {
                     Line(details, name, 12, 54 + y, 120, 14, 0xd2dce8);
-                    Line(details, text, 11, 80 + y, 460, 14, 0xffffff).Short();
+                    Line(details, text, 11, 80 + y, 460, 14, 0xffffff).Literal().Short();
                 }
                 Line(details, "道具说明", 12, 184, 120, 14, 0xd2dce8);
-                WebUi.Say(details, (item?.desc ?? gift.name).Replace("|", "\n"), 11, 194, 461, 96, 14, 0xffffff, TextAnchor.UpperLeft, false).Wrapped(20);
+                WebUi.Say(details, GameLanguage.Translate(item?.desc ?? gift.name).Replace("|", "\n"), 11, 194, 461, 96, 14, 0xffffff, TextAnchor.UpperLeft, false).Wrapped(20);
                 details.Sharpen();
             }
 

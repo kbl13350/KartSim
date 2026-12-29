@@ -54,9 +54,14 @@ namespace KartClient
             var rect = UiKit.At("Picture", parent, corner, position, size);
             // Small things are not blown up to the size of a kart.
             if (Put(rect, UiKit.Center, items, category, itemId, 1.5f) || Put(rect, UiKit.Center, gifts, category, itemId, 1.5f)) return;
-            string name = "item_" + kind;
-            var icon = UiKit.Icon(KartBase.Art.Load<Texture2D>(name) ? name : "item_etc", rect, UiKit.Center, Vector2.zero, Mathf.Min(size.x, size.y) * 0.8f);
+            var icon = UiKit.Icon(KindIcon(kind), rect, UiKit.Center, Vector2.zero, Mathf.Min(size.x, size.y) * 0.8f);
             icon.preserveAspect = true;
+        }
+
+        internal static string KindIcon(string kind)
+        {
+            string name = "item_" + kind;
+            return KartBase.Art.Load<Texture2D>(name) ? name : "item_etc";
         }
 
         /// <summary>The picture of a track, as large as fits; nothing if it has none.</summary>
@@ -76,6 +81,15 @@ namespace KartClient
 
         /// <summary>A track's picture, which whoever asks has to destroy; null if it has none.</summary>
         internal static Texture2D Card(int card) => cards.file != null && cards.places.TryGetValue((0, card), out var at) ? Load(cards.file, at.place, at.length) : null;
+
+        /// <summary>The scrolling shop owns these textures and reuses them across cards.</summary>
+        internal static Texture2D ShopThumbnail(int category, int id)
+        {
+            if (items.file != null && items.places.TryGetValue((category, id), out var at))
+                return Load(items.file, at.place, at.length);
+            return gifts.file != null && gifts.places.TryGetValue((category, id), out at)
+                ? Load(gifts.file, at.place, at.length) : null;
+        }
 
         static bool Put(RectTransform rect, Vector2 corner, Album album, int category, int itemId, float most)
         {

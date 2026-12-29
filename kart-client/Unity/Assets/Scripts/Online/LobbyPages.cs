@@ -47,7 +47,21 @@ namespace KartClient
         /// <summary>The room takes commands: nothing is under way, nobody is looked at and no race runs.</summary>
         private protected bool Free => !working && looked == null && lobby.Connected && Room is { phase: "open" };
 
-        internal static void RegisterRooms() => KartClient.Parts.BackToRoom = text => lobbyPages?.FromRace(text);
+        internal static void RegisterRooms()
+        {
+            KartClient.Parts.BackToRoom = text => lobbyPages?.FromRace(text);
+            GameLanguage.Changed -= LanguageChanged;
+            GameLanguage.Changed += LanguageChanged;
+        }
+
+        static void LanguageChanged()
+        {
+            var pages = lobbyPages;
+            if (pages?.Room == null) return;
+            pages.translations?.Clear();
+            pages.Translate();
+            pages.Fresh();
+        }
 
         // ---- in and out
 
@@ -235,8 +249,7 @@ namespace KartClient
             Translate();
             if (!lobbyPage || page != lobbyPage) return;
             Fresh();
-            if (showsRoom && Room?.members.FirstOrDefault(member => member.playerId == line.playerId) is { } speaker)
-                Content.Speak(speaker.equipment.itemIds.GetValueOrDefault(1), motion, server.Address);
+            if (showsRoom && seats) seats.Speak(line.playerId, motion);
         }
 
         /// <summary>Draws what can change anew, and does what the room's new state asks for.</summary>

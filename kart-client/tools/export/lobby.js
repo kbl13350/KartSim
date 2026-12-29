@@ -1,4 +1,4 @@
-// Pictures and the film of the lobby's home page:  ?do=pictures | intro
+// Pictures and the film of the lobby's home page:  ?do=pictures | intro | localized
 import { WebGLRenderer } from "three";
 import { p2 } from "@game/generated/formats.js";
 import art from "@game/ui/season-art.json";
@@ -8,6 +8,8 @@ import { messengerTrayAlert } from "@game/ui/messenger-tray.ts";
 import { Original, attr, named, nodeName } from "@game/season/original.ts";
 import { ActionSceneView, loadActionScene } from "@game/story/mission-result-action.ts";
 import { resolveLocalizedPngPath } from "@game/resources/localized-png.ts";
+import { gameLocale, setGameLocale } from "@game/i18n/locale.ts";
+import { controls } from "./localized-controls.js";
 import { loadGame } from "./load.js";
 
 const post = (name, body) => fetch(`/out/${name}`, { method: "POST", body });
@@ -30,30 +32,13 @@ async function first(library, folders, name) {
 
 const MENU = ["stage_/mainMenu", "stage_/common", "zeta_/cn/stage/mainMenu", "zeta_/cn_stage/mainMenu", "zeta_cn_stage_/mainMenu", "gui_/window/menu"];
 
-async function pictures({ library }) {
-  const about = {};
-  // What the season shows, with the times of the schedule.
-  for (const [list, prefix] of [[art.promotions, "promo"], [art.popup, "popup"]]) {
-    const names = [...new Set(list.map(entry => entry.name))];
-    for (const [i, name] of names.entries()) await send(`home-${prefix}${i}`, await first(library, ["zeta_/cn/promote"], name));
-    about[prefix] = list.filter(entry => entry.weight !== 0).map(entry => ({ from: entry.from, until: entry.until, picture: `home-${prefix}${names.indexOf(entry.name)}`, name: entry.name }));
-  }
-  // It shines through what is translucent in the room.
-  about.still = art.loading.map(({ from, until }, i) => ({ from, until, picture: `home-still${i}` }));
-  for (const [i, { normal }] of art.loading.entries()) await send(`home-still${i}`, await first(library, ["zeta_/cn/loading"], normal));
-  const banners = ["블랙샤크 신 로딩페이지_1600", "스토커 신 로딩페이지_1600", "웨이브 신 로딩페이지_1600", "공동묘지페리_로딩페이지_1600"];
-  for (const [i, name] of banners.entries()) await send(`home-banner${i}`, await first(library, ["zeta_/cn/loading"], name));
+async function navigation(library, about) {
   const events = { treasureHunt: "event_thg_0", gacha: "limitedGacha_0", bingo: "bingoGacha_0", online: "event_time_0", jackpot: "event_lucky_0", duel: "event_trackVS_",
     mix: "합성유도_@zz", pixel: "main_blockcatch_0", exchange: "event_exchange_0", attendance: "event_missioncheck_0", promise: "lobbybtn_dizniPromise_@zz",
     wish: "lobbybtn_dizniWish1_@zz", wishReady: "lobbybtn_dizniWish2_@zz" };
   for (const [id, series] of Object.entries(events))
     for (const [i, state] of ["", "-over", "-down"].entries())
       await send(`home-event-${id}${state}`, await first(library, MENU, series.replace(/(@zz)?$/, `${i + 1}$1`)));
-  // The glove of every level, by the name the server tells.
-  const table = parseLevelTable(await library.canonicalCandidates("etc_/level/leveltable@cn.xml")[0].text());
-  about.gloves = [...new Set(table.map(row => row.glove))];
-  for (const [i, glove] of about.gloves.entries()) await send(`home-glove${i}`, await picture(library, `etc_/level/${glove}.png`));
-  for (const coin of ["cash", "lucci", "koin"]) await send(`home-coin-${coin}`, await picture(library, `dialog2_/personalShop/img_${coin}.png`));
   // The bar below, its buttons with their names.
   const tray = await loadTaskbarAssets(library);
   about.bar = tray.buttons.map(({ name, rect }) => ({ name, label: tray.labels.get(name) ?? name, at: [rect.x, rect.y, rect.width, rect.height] }));
@@ -72,6 +57,45 @@ async function pictures({ library }) {
     }
   }
   await send("home-bar", bar);
+}
+
+// The desktop export keeps the same controls and positions. Only the artwork changes.
+async function localized({ library }) {
+  const about = {};
+  await navigation(library, about);
+  await controls(library, send);
+  const manifest = JSON.parse(await library.canonicalCandidates("locale_ui/manifest.json")[0].text());
+  const folders = new Set(globalThis.languageFolders);
+  about.files = [];
+  for (const { canonicalPath: path, locale } of manifest.entries) {
+    if (locale !== gameLocale() || !folders.has(path.slice(0, path.lastIndexOf("/")))) continue;
+    const file = library.canonicalCandidates(resolveLocalizedPngPath(library, path))[0];
+    if (!file) throw Error(`missing ${locale} picture ${path}`);
+    await post(`file/${about.files.length}`, await file.bytes());
+    about.files.push(path);
+  }
+  await post("home", JSON.stringify(about));
+}
+
+async function pictures({ library }) {
+  const about = {};
+  // What the season shows, with the times of the schedule.
+  for (const [list, prefix] of [[art.promotions, "promo"], [art.popup, "popup"]]) {
+    const names = [...new Set(list.map(entry => entry.name))];
+    for (const [i, name] of names.entries()) await send(`home-${prefix}${i}`, await first(library, ["zeta_/cn/promote"], name));
+    about[prefix] = list.filter(entry => entry.weight !== 0).map(entry => ({ from: entry.from, until: entry.until, picture: `home-${prefix}${names.indexOf(entry.name)}`, name: entry.name }));
+  }
+  // It shines through what is translucent in the room.
+  about.still = art.loading.map(({ from, until }, i) => ({ from, until, picture: `home-still${i}` }));
+  for (const [i, { normal }] of art.loading.entries()) await send(`home-still${i}`, await first(library, ["zeta_/cn/loading"], normal));
+  const banners = ["블랙샤크 신 로딩페이지_1600", "스토커 신 로딩페이지_1600", "웨이브 신 로딩페이지_1600", "공동묘지페리_로딩페이지_1600"];
+  for (const [i, name] of banners.entries()) await send(`home-banner${i}`, await first(library, ["zeta_/cn/loading"], name));
+  await navigation(library, about);
+  // The glove of every level, by the name the server tells.
+  const table = parseLevelTable(await library.canonicalCandidates("etc_/level/leveltable@cn.xml")[0].text());
+  about.gloves = [...new Set(table.map(row => row.glove))];
+  for (const [i, glove] of about.gloves.entries()) await send(`home-glove${i}`, await picture(library, `etc_/level/${glove}.png`));
+  for (const coin of ["cash", "lucci", "koin"]) await send(`home-coin-${coin}`, await picture(library, `dialog2_/personalShop/img_${coin}.png`));
   // The sign of an unread chat or a waiting friend request.
   const alert = messengerTrayAlert(library);
   while (!alert.badge()) await new Promise(done => setTimeout(done, 20));
@@ -191,7 +215,9 @@ async function intro({ library }) {
 }
 
 try {
+  const query = new URLSearchParams(location.search);
+  if (query.get("locale")) setGameLocale(query.get("locale"));
   const game = await loadGame();
-  await { pictures, intro }[new URLSearchParams(location.search).get("do")](game);
+  await { pictures, intro, localized }[query.get("do")](game);
   await post("done", "");
 } catch (error) { await post("error", String(error?.stack ?? error)); }

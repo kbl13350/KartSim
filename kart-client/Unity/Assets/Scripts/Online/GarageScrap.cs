@@ -88,7 +88,7 @@ namespace KartClient
                 protected static GaragePart XunPart(int category, int itemId) =>
                     category is >= 72 and <= 75 ? Array.Find(Book.parts, one => one.family == "xun" && one.slot == Garage.Slots[category - 72] && one.itemId == itemId) : null;
 
-                protected static string Filled(string text, params object[] values) { int at = 0; return Regex.Replace(text, "%[sd]", _ => values[at++].ToString()); }
+                protected static string Filled(string text, params object[] values) { int at = 0; return Regex.Replace(GameLanguage.Translate(text), "%[sd]", _ => values[at++].ToString()); }
 
                 protected void Start()
                 {

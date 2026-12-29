@@ -306,7 +306,7 @@ namespace KartClient
                 {
                     Framed(card, Pale, new Color(0.3f, 0.46f, 0.86f), GroundDeep, 8);
                     ItemPicture.Show(card, Center, new Vector2(0, 10), new Vector2(cell - 24, tall * 0.7f), 1, draft.friend.character, "person");
-                    Label(draft.friend.nickname, card, new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(cell - 20, 36), 23, TextAnchor.MiddleCenter, Color.white).Fitted().supportRichText = false;
+                    Label(draft.friend.nickname, card, new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(cell - 20, 36), 23, TextAnchor.MiddleCenter, Color.white).Literal().Fitted().supportRichText = false;
                 }
                 else Pair(card, member.character.itemId, member.kart.itemId, member.kart.kartKey);
                 Clickable(card.GetComponent<Slant>(), pick);

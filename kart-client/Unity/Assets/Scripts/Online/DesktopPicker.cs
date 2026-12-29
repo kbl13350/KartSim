@@ -158,7 +158,8 @@ namespace KartClient
             var words = pickFind.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var tracks = Content.Everything.Where(track => (pickOnly == null || pickOnly.Value.ids.Contains(track.id)) && (OnlyItems ? pickItem : track.item ? pickItem : pickSpeed) && (!forRoom || RoomModes.Fits(Room.gameplay, track)) && (pickTheme switch
             {
-                null => words.All(word => $"{track.title} {track.id}".IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0),
+                null => words.All(word => $"{track.title} {track.id}".IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    GameLanguage.Translate(track.title).IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0),
                 DuelTracks => duels.Contains(track.id),
                 Starred => server.IsFavorite(track),
                 AllTracks => true,

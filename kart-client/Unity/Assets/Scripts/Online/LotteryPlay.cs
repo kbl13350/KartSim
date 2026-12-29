@@ -285,7 +285,7 @@ namespace KartClient
         {
             if (detail?.lottery.itemId != read.lottery.itemId) turned?.Invoke();
             (detail, last) = (read, null);
-            if (read.Next is { } next) reload = Time.unscaledTime + (next - read.serverTime + 200) / 1000f;
+            reload = read.Next is { } next ? Time.unscaledTime + (next - read.serverTime + 200) / 1000f : float.PositiveInfinity;
             view.Again();
         }
 
@@ -325,17 +325,49 @@ namespace KartClient
                 var result = await server.UseGacha(itemId, count);
                 if (!view.Here) return;
                 Got(result);
-                view.Quietly(server.Refresh);
+                // Drawn already applied the server's wallet. A late account read could
+                // otherwise overwrite the balance from the next draw.
+                if (result.wallet == null) view.Quietly(server.Refresh);
                 if (LotteryWords.Stopped(result) is { } why) view.Notice(why);
-                try { entries = (await server.Gachas()).lotteries; } catch (ServerException) { }
-                var fresh = await server.Gacha(itemId);
-                if (!view.Here || current != itemId) return;
-                busy = false;
-                Render(fresh);
+                if (!ApplyDraw(result))
+                {
+                    try { entries = (await server.Gachas()).lotteries; } catch (ServerException) { }
+                    if (!view.Here || current != itemId) return;
+                    var fresh = await server.Gacha(itemId);
+                    if (!view.Here || current != itemId) return;
+                    Render(fresh);
+                }
                 Showing(result);
             }
             catch (ServerException refused) { view.Refused(refused); }
             finally { busy = false; view.Again(); }
+        }
+
+        // The receipt includes the final quantities, even for a partial ten or a duplicate.
+        // Only the list endpoint knows which depleted or newly won boxes to show and in
+        // what order. Limited stock and changes of prize pool also require a fresh read.
+        bool ApplyDraw(LotteryResult result)
+        {
+            if (detail.limited.Length != 0 || Time.unscaledTime >= reload || result.holdings == null ||
+                !result.holdings.TryGetValue($"24:{current}", out int owned) || owned <= 0 ||
+                result.Got.Any(item => item.category == 24)) return false;
+            int keys = 0, points = 0;
+            if (detail.key != null && !result.holdings.TryGetValue(detail.key.Key, out keys)) return false;
+            if (detail.mileage != null && (result.counters == null || !result.counters.TryGetValue($"mileage:{current}", out points))) return false;
+
+            foreach (var entry in entries)
+                if (result.holdings.TryGetValue($"24:{entry.itemId}", out int left) && (entry.owned > 0) != (left > 0)) return false;
+
+            detail.owned = owned;
+            if (detail.key != null) detail.key.owned = keys;
+            if (detail.mileage != null) detail.mileage.points = points;
+            foreach (var entry in entries)
+            {
+                if (result.holdings.TryGetValue($"24:{entry.itemId}", out int left)) entry.owned = left;
+                if (entry.key != null && result.holdings.TryGetValue(entry.key.Key, out int amount)) entry.key.owned = amount;
+            }
+            last = null;
+            return true;
         }
 
         /// <summary>Writes down what was won and tells of the best.</summary>

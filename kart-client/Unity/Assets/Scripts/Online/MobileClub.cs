@@ -132,7 +132,7 @@ namespace KartClient
                 Framed(card, own ? Yellow : new Color(0.6f, 0.78f, 1), Color.white, new Color(0.89f, 0.93f, 1), 8, 2);
                 if (may) Clickable(card.GetComponent<Slant>(), () => ChangeMember(one));
                 float room = card.sizeDelta.x - 120;
-                Label($"Lv.{one.level}  {one.nickname}", card, TopLeft, new Vector2(20, -8), new Vector2(room, 42), 27, TextAnchor.MiddleLeft, Ink).Fitted().supportRichText = false;
+                Label($"Lv.{one.level}  {one.nickname}", card, TopLeft, new Vector2(20, -8), new Vector2(room, 42), 27, TextAnchor.MiddleLeft, Ink).Literal().Fitted().supportRichText = false;
                 Label(one.online ? "在线" : "离线", card, TopRight, new Vector2(-18, -8), new Vector2(80, 42), 24, TextAnchor.MiddleRight, one.online ? Here : Dim);
                 Label($"{Clubs.GradeName(one.grade)}　周活跃度 {one.csWeek}　累积活跃度 {one.csTotal}　{Clubs.Date(one.joinedAt)}", card, TopLeft, new Vector2(20, -54), new Vector2(card.sizeDelta.x - (may ? 120 : 38), 34), 22, TextAnchor.MiddleLeft, Dim).Fitted();
                 if (may) Label("管理 ›", card, BottomRight, new Vector2(-18, 8), new Vector2(90, 34), 23, TextAnchor.MiddleRight, SkyDeep);
@@ -146,7 +146,7 @@ namespace KartClient
             {
                 var one = all[i];
                 Round(row, new Color(0.3f, 0.5f, 0.9f, 0.12f), new Color(0.3f, 0.5f, 0.9f, 0.12f), 8);
-                Label($"Lv.{one.level}  {one.nickname}", row, new Vector2(0, 0.5f), new Vector2(24, 0), new Vector2(row.sizeDelta.x - 330, 60), 28, TextAnchor.MiddleLeft, Ink).Fitted().supportRichText = false;
+                Label($"Lv.{one.level}  {one.nickname}", row, new Vector2(0, 0.5f), new Vector2(24, 0), new Vector2(row.sizeDelta.x - 330, 60), 28, TextAnchor.MiddleLeft, Ink).Literal().Fitted().supportRichText = false;
                 void Decide(bool yes) => Clubbing(async () => { var left = await clubs.Decide(one.accountId, yes); ShowClub("own"); ShowApplicants(left); });
                 Push(row, "同意", new Vector2(1, 0.5f), new Vector2(-152, 0), new Vector2(130, 58), Look.Main, 27, () => Decide(true));
                 Push(row, "拒绝", new Vector2(1, 0.5f), new Vector2(-12, 0), new Vector2(130, 58), Look.Second, 27, () => Decide(false));

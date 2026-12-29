@@ -28,7 +28,8 @@ class BuildCopies(unittest.TestCase):
         for target in build_hot.PLATFORMS.values():
             self.put("Unity/Assets/Plugins/" + target.plugin)
         for name in ("Unity/Assets/StreamingAssets/Game/old", "Unity/Assets/HybridCLR/generated",
-                     "Unity/Assets/GameFont/Resources/BootFont.otf", "native/kartclient.wasm", "native/wasm3-LICENSE",
+                     "Unity/Assets/GameFont/Resources/BootFont.otf", "Unity/Assets/GameFont/Resources/BootKorean.ttf",
+                     "native/kartclient.wasm", "native/wasm3-LICENSE",
                      "Unity/Packages/com.code-philosophy.hybridclr/package.json", ".work/il2cpp/libil2cpp/.kart-version"):
             self.put(name)
         self.put("Unity/ProjectSettings/ProjectSettings.asset", "  bundleVersion: 1.0\n")
@@ -51,6 +52,7 @@ class BuildCopies(unittest.TestCase):
         self.assertFalse((project / "Assets/StreamingAssets").exists())
         self.assertFalse((project / "Assets/HybridCLR").exists())
         self.assertTrue((project / "Assets/GameFont/Resources/BootFont.otf").is_file())
+        self.assertTrue((project / "Assets/GameFont/Resources/BootKorean.ttf").is_file())
         self.assertTrue((project / "Packages/com.code-philosophy.hybridclr/package.json").is_file())
         name, platform = next((n, p) for n, p in build_hot.PLATFORMS.items() if p.target == value("-buildTarget"))
         out = cwd / "Builds"

@@ -445,8 +445,10 @@ namespace KartClient
         /// <summary>The sheet draws letters a little higher than they are told.</summary>
         const float Lift = 0.056f;
 
-        public void Mid(string text, float x, float y, int px, int color, int rim = Sheet.NoRim, float thick = 0.6f, float alpha = 1) => Say(text, x - 400, y - 20 + px * Lift, 800, 40, px, color, 0, rim, thick, alpha);
-        public void From(string text, float x, float y, int px, int color, int rim = Sheet.NoRim, float thick = 0.6f, float alpha = 1) => Say(text, x, y - 20 + px * Lift, 900, 40, px, color, -1, rim, thick, alpha);
+        public void Mid(string text, float x, float y, int px, int color, int rim = Sheet.NoRim, float thick = 0.6f, float alpha = 1, bool literal = false) =>
+            sheet.Write(text, x - 400, y - 20 + px * Lift, 800, 40, px, color, rim, 0, alpha, thick, false, literal: literal);
+        public void From(string text, float x, float y, int px, int color, int rim = Sheet.NoRim, float thick = 0.6f, float alpha = 1, bool literal = false) =>
+            sheet.Write(text, x, y - 20 + px * Lift, 900, 40, px, color, rim, -1, alpha, thick, false, literal: literal);
         public void Upto(string text, float x, float y, int px, int color, int rim = Sheet.NoRim, float thick = 0.6f, float alpha = 1) => Say(text, x - 900, y - 20 + px * Lift, 900, 40, px, color, 1, rim, thick, alpha);
         /// <summary>The same with a shadow a pixel away.</summary>
         public void Shaded(string text, float x, float y, int px, int color, int align = -1, int shade = 0)
@@ -521,7 +523,7 @@ namespace KartClient
         static readonly Regex letters = new(@"\[color[^\]]*\]|\[/color\]|[（《「『【“(]?[\s\S][，。、；：？！）》」』】”,.;:?!)%]*");
 
         /// <summary>The smallest pieces of a text that a line may end with: a letter with the signs that belong to it.</summary>
-        public static IEnumerable<string> Letters(string text) => text.Split('|', '\n').SelectMany((line, i) => letters.Matches(line).Select(one => one.Value).Prepend(i > 0 ? "|" : ""));
+        public static IEnumerable<string> Letters(string text) => GameLanguage.Translate(text).Split('|', '\n').SelectMany((line, i) => letters.Matches(line).Select(one => one.Value).Prepend(i > 0 ? "|" : ""));
 
         /// <summary>Words with "|" wherever a line gets too long, also within a word; their colours go on in the next line.</summary>
         public string Broken(string text, int px, float width)
@@ -695,6 +697,8 @@ namespace KartClient
 
         void Label(WebNode node, string words, float[] at, int state, Hooks hooks)
         {
+            bool literal = node.name is "myRid" or "friendRid" or "rid" or "clubName";
+            if (!literal) words = GameLanguage.Translate(words);
             string align = (node.align ?? (node.kind == "TextButton" ? "center" : "")).ToLowerInvariant();
             bool button = node.kind is "TextButton" or "ImageButton", center = button && !(hooks.common && node.align != null) || align.Contains("hcenter") || align.Contains("center") && (hooks.centred || !align.Contains("vcenter")) && (!hooks.common || align == "center");
             var (rgb, alpha) = Ink(hooks.common && node.kind != "TextButton" ? node.colors?[0] : node.colors?[state] ?? node.colors?[0]);
@@ -721,7 +725,7 @@ namespace KartClient
                 float wide = Wide(words, px) + 2 * rim * words.Length, high = (int)(1.448f * px + 2 * rim), room = at[3] - high;
                 float left = Mathf.Floor(at[0] + (at[2] - wide) * (center ? 0.5f : align.Contains("right") ? 1 : 0)) + rim;
                 float top = Mathf.Floor(at[1] + (button || align.Contains("vcenter") || align == "center" ? (hooks.common && button ? room : Mathf.Max(0, room)) / 2 : 0)) + rim;
-                sheet.Write(words, left, top + px * Lift, wide + 4, px + 6, px, rgb, rim > 0 ? Ink(node.rim ?? "black").rgb : Sheet.NoRim, -1, alpha, 0.55f, false, 2 * rim);
+                sheet.Write(words, left, top + px * Lift, wide + 4, px + 6, px, rgb, rim > 0 ? Ink(node.rim ?? "black").rgb : Sheet.NoRim, -1, alpha, 0.55f, false, 2 * rim, literal: literal);
                 return;
             }
             if (node.stroke > 0)
@@ -745,7 +749,7 @@ namespace KartClient
         /// <summary>Words in lines parted by "|", with other colours between [color:a r g b] and [/color].</summary>
         public void Rich(string text, float x, float y, float width, float height, int px, int color, int align, bool middle, int rim = Sheet.NoRim, float alpha = 1, int gap = 6, float thick = 0.6f, float apart = 0)
         {
-            var lines = text.Split('|');
+            var lines = GameLanguage.Translate(text).Split('|');
             float line = px + gap;
             y += px * Lift + (middle ? (height - lines.Length * line) / 2 : (int)(px * 1.16f) - px * 0.436f - 0.4f - line / 2);
             foreach (string whole in lines)

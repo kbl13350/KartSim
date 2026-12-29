@@ -9,12 +9,12 @@ namespace KartClient
         readonly RiderMotion motion;
 
         /// <summary>`reverse`: the kart is one that is driven backwards. `always`: see RiderMotion.</summary>
-        public RiderView(GamePack pack, Transform root, bool reverse, bool always)
+        public RiderView(GamePack pack, Transform root, bool reverse, bool always, bool room = false)
         {
             var rider = pack.Document.rider;
             Id = pack.Document.id;
             figure = new BoneFigure(pack, rider, root);
-            motion = new RiderMotion(pack, rider, reverse, always);
+            motion = new RiderMotion(pack, rider, reverse, always, room);
             Reset();
         }
 

@@ -79,7 +79,11 @@ namespace KartClient
 
         public static string China(long time) => DateTimeOffset.FromUnixTimeMilliseconds(time + 8 * Hour).UtcDateTime.ToString("yyyy-MM-dd HH:mm");
         public static string Period(TierSeason season) => $"{China(season.from)} ~ {China(season.until - 1)}";
-        public static string Words(IEnumerable<TierGoods> goods) => string.Join("、", goods.Select(one => one.name + (one.days > 0 ? $"（{one.days}天）" : "") + (one.count > 1 ? $" ×{one.count}" : "")));
+        public static string Words(IEnumerable<TierGoods> goods) => string.Join(GameLanguage.Translate("、"), goods.Select(one => SeasonBook.ItemLabel(one.name, one.days, one.count)));
+
+        // An explicit title keeps the nickname in a literal template slot.
+        public static string RiderKart(string rider, string kart) => GameLanguage.Index == 0
+            ? $"{rider} · {kart}" : $"车手 {rider} · 赛车 {GameLanguage.Translate(kart)}";
 
         /// <summary>The three rewards of the page: what is won now, what the next grade gives, what reaching it gives.</summary>
         public static (string label, TierLevel level, int? stock)[] Prizes(TierView view)

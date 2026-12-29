@@ -102,13 +102,13 @@ namespace KartClient
                 for (int i = 0; i < page && One(i) is { } one; i++)
                 {
                     var at = Place(i);
-                    string name = SocialBook.Title(one);
+                    string name = SocialBook.Title(one, display: false);
                     if (b.Near("≡" + name) || b.Near("领取 " + name)) near = i;
                     b.Press("≡" + name, at.x, at.y, wide, high, null);
                     b.Tree(card, new Easel.Hooks
                     {
                         common = true, visible = (part, _) => part == "wndGiftBox" ? true : null,
-                        label = part => part switch { "lblGiftTitleBody" => name, "lblRiderBody" => SocialBook.Left(one, now), "storageType" => SocialBook.Kept(one), _ => null },
+                        label = part => part switch { "lblGiftTitleBody" => SocialBook.Title(one), "lblRiderBody" => SocialBook.Left(one, now), "storageType" => SocialBook.Kept(one), _ => null },
                         after = (part, place) => { if (part == "pnlGiftBoxIcon") Icon(b, one, place); },
                         button = part => part == "btnReceive" ? (() => Claim(new[] { one.id }), busy, false, "领取 " + name) : null,
                     }, at.x, at.y);
@@ -266,14 +266,14 @@ namespace KartClient
             {
                 float middle = at.center.x;
                 // The web client's rim lets some of the ground through: brighter on the bright one.
-                void Line(string text, float y, int px, int color) => b.Mid(text, middle, at.y + y + px * 0.425f, px, color, y > 210 ? 0x0e1a34 : 0x22304a, 1.7f);
+                void Line(string text, float y, int px, int color, bool literal = false) => b.Mid(text, middle, at.y + y + px * 0.425f, px, color, y > 210 ? 0x0e1a34 : 0x22304a, 1.7f, literal: literal);
                 Line("俱乐部", 6, 18, 0xffffff);
                 if (card.club is not { } club) { Line("该车手尚未加入俱乐部。", 200, 16, Mist); return; }
                 b.Fit(SocialBook.Sign("mark-" + club.mark), middle - 50, at.y + 75, 100, 100);
                 b.Fit(SocialBook.Sign("frame-" + club.frame), middle - 75, at.y + 50, 150, 150);
-                Line(club.name, 222, 22, 0xffffff);
+                Line(club.name, 222, 22, 0xffffff, literal: true);
                 Line($"俱乐部等级 Lv.{club.level}", 262, 16, 0xaad2ff);
-                Line("会员等级：" + Clubs.GradeName(club.grade), 290, 16, 0xaad2ff);
+                Line("会员等级：" + GameLanguage.Translate(Clubs.GradeName(club.grade)), 290, 16, 0xaad2ff);
             }
 
             void Record(Easel b, Rect at)
@@ -283,7 +283,7 @@ namespace KartClient
                 {
                     float y = at.y + 77 + i * 34;
                     b.From(rows[i].label, at.x + 40, y, 16, Mist);
-                    b.From(rows[i].value, at.x + 160, y, 16, i == 0 && card.presence != "offline" ? 0xaef42e : 0xffffff);
+                    b.From(rows[i].value, at.x + 160, y, 16, i == 0 && card.presence != "offline" ? 0xaef42e : 0xffffff, literal: card.club != null && rows[i].label == "俱乐部");
                 }
             }
 

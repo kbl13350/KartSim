@@ -17,6 +17,7 @@ namespace KartClient
         RectTransform waiting;
         Text ready;
         float waitingSince;
+        DriftLoading waitingDrift;
 
         public DesktopMenus(Transform stage) : base(stage, false) { }
 
@@ -77,6 +78,7 @@ namespace KartClient
         /// <summary>The race can begin: the window stays for a second at least, then it fades away over it.</summary>
         internal async Awaitable Loaded()
         {
+            if (waiting && waitingDrift) waitingDrift.Set(DriftLoading.Local("赛道就绪", "Track ready", "트랙 준비 완료"), 1);
             while (waiting && Time.unscaledTime < waitingSince + 1) await Awaitable.NextFrameAsync();
             ToRace = false;
             if (waiting) Fade(waiting);
@@ -102,7 +104,12 @@ namespace KartClient
             bool others = text.StartsWith("游戏即将开始");  // and how many of a race with others are ready
             if (ToRace || others)
             {
-                if (!waiting) (waiting, waitingSince) = (others ? RoomWindow() : RaceWindow(), Time.unscaledTime);
+                if (!waiting)
+                {
+                    (waiting, waitingSince) = (others ? RoomWindow() : RaceWindow(), Time.unscaledTime);
+                    waitingDrift = DriftLoading.Attach(waiting);
+                }
+                if (waitingDrift) waitingDrift.Set(text, done);
                 if (others && ready) ready.text = text;
                 return;
             }

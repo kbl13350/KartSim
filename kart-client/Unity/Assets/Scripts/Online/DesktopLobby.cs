@@ -175,16 +175,17 @@ namespace KartClient
                 Frame(line, 1122, 44, 2, WebUi.Hex(0x2a9df4));
                 Feel.On(row, (over, down) => { line.gameObject.SetActive(over); ground.color = down ? WebUi.Hex(0xd6e8ff, 0.98f) : over ? Color.white : WebUi.Hex(0xecf2fb, 0.93f); });
             }
-            void Say(string text, float x, float width, int px, int color, TextAnchor anchor)
+            void Say(string text, float x, float width, int px, int color, TextAnchor anchor, bool literal = false)
             {
                 var words = WebUi.Say(row, text, x, -2, width, 44, px, color, anchor);
+                if (literal) words.Literal();
                 words.color = WebUi.Hex(color, dim);
                 if (words.preferredWidth > width) words.Fitted();
             }
             Say(RoomModes.Label(room), 0, ModeWide, 17, 0x22304d, TextAnchor.MiddleCenter);
             if (room.randomTrackCode != null) WebUi.Draw(row, "ui/room-random", ModeWide + 16, 8, 28, 28);
             else if (Content.Known(room.trackId) is { } track) ThemeIcon(row, track.theme, ModeWide + 16, 8, 28);
-            Say(string.IsNullOrEmpty(room.name) ? "未命名房间" : room.name, ModeWide + 56, TitleWide - 68 - (room.gaming ? 66 : 0), 18, 0x22304d, TextAnchor.MiddleLeft);
+            Say(string.IsNullOrEmpty(room.name) ? "未命名房间" : room.name, ModeWide + 56, TitleWide - 68 - (room.gaming ? 66 : 0), 18, 0x22304d, TextAnchor.MiddleLeft, !string.IsNullOrEmpty(room.name));
             if (room.gaming)
             {
                 UiKit.Round(WebUi.Box("Gaming", row, ModeWide + TitleWide - 70, 11, 58, 22), WebUi.Hex(0xe0544f), WebUi.Hex(0xe0544f), 11);

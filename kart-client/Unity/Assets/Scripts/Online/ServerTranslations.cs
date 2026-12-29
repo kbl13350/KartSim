@@ -15,11 +15,12 @@ namespace KartClient
         internal async Task<string> Translate(RoomTranslations.Line line)
         {
             if (token == "" || Time.realtimeSinceStartupAsDouble < silentUntil) return null;
+            string language = GameLanguage.Code;
             var context = new JArray(line.context.Select(one => new JObject { ["speaker"] = one.speaker, ["text"] = one.text }));
-            var answer = JObject.Parse(await Ask("/api/chat/translate", new JObject { ["text"] = line.text, ["target"] = RoomTranslations.Language, ["context"] = context }.ToString(Formatting.None)));
+            var answer = JObject.Parse(await Ask("/api/chat/translate", new JObject { ["text"] = line.text, ["target"] = language, ["context"] = context }.ToString(Formatting.None)));
             bool? enabled = answer["enabled"] is { Type: JTokenType.Boolean } told ? (bool)told : null;
             if (enabled == false) silentUntil = Time.realtimeSinceStartupAsDouble + RoomTranslations.PauseMs / 1000;
-            return enabled == true && answer["target"] is { Type: JTokenType.String } target && (string)target == RoomTranslations.Language
+            return enabled == true && answer["target"] is { Type: JTokenType.String } target && (string)target == language
                 && answer["text"] is { Type: JTokenType.String } text && ((string)text).Length <= LongestTranslation ? (string)text : null;
         }
     }

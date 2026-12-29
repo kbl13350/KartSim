@@ -11,6 +11,15 @@ namespace KartClient
         public static KartKeys Touch;
         public static bool TouchReset, TouchForward, TouchSmallBoost, TouchChange;
 
+        internal static event System.Action<double> TouchChanged;
+
+        internal static void SetTouch(KartKeys keys, double time)
+        {
+            if (Touch == keys) return;
+            Touch = keys;
+            TouchChanged?.Invoke(time);
+        }
+
         public static KartKeys Read()
         {
             if (WebUi.Wanted) return Touch | GameOptions.Drive();
@@ -50,7 +59,7 @@ namespace KartClient
         /// <summary>Item races: another item into the first slot, for a card.</summary>
         public static bool ChangePressed()
         {
-            bool pressed = TouchChange || Keyboard.current?.zKey.wasPressedThisFrame == true;
+            bool pressed = TouchChange || (WebUi.Wanted ? GameOptions.KeyStruck(7) : Keyboard.current?.zKey.wasPressedThisFrame == true);
             TouchChange = false;
             return pressed;
         }

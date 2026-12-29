@@ -25,7 +25,7 @@ namespace KartClient
 
         GameOptions draft;
         readonly Dictionary<int, int> newKeys = new();
-        int settingsTab, comboFrom, musicFrom, keysFrom, keyWanted;
+        int settingsTab, comboFrom, musicFrom, keysFrom, keyWanted, draftLanguage;
         string combo, refusal;
         /// <summary>确定 has it first and is lit until the mouse is on anything else.</summary>
         readonly FocusOn onSettings = new();
@@ -36,6 +36,7 @@ namespace KartClient
         void ShowSettings()
         {
             (draft, settingsTab, keysFrom) = (GameOptions.Current.Copy(), 0, 0);
+            draftLanguage = GameLanguage.Index;
             musicFrom = Mathf.Max(0, Array.IndexOf(Content.SongChoices.ToArray(), draft.music) - 3);
             (onSettings.name, onSettings.next, onSettings.shown, onSettings.lit) = ("确定", null, false, true);
             (draft.version, draft.speed) = (SoloMode.Version, SoloMode.Setting);
@@ -55,6 +56,7 @@ namespace KartClient
             draft.Keep();
             if (other && multi && Room == null) Music.Lobby();
             ShutSettings();
+            if (draftLanguage != GameLanguage.Index) GameLanguage.Select(draftLanguage);
             if ((draft.version, draft.speed) == (SoloMode.Version, SoloMode.Setting)) return;
             (SoloMode.Version, SoloMode.Setting) = (draft.version, draft.speed);
             if (view == "ready" && within == "single") ShowReady();
@@ -129,6 +131,7 @@ namespace KartClient
                 Array.Empty<string>(), Array.Empty<string>(),
             };
             var own = Named(over, pages[settingsTab]).ToList();
+            if (settingsTab == 0) own.AddRange(Named(over, GameLanguage.Names));
             if (settingsTab == 2)
             {
                 own.AddRange(over.Find("Keys/Content").Cast<Transform>().Where(key => key.GetComponent<Button>()).Select(key => new Stop { name = "Key " + key.GetSiblingIndex(), place = (RectTransform)key, reached = () => key.GetComponent<Button>().onClick.Invoke() }));
@@ -223,6 +226,18 @@ namespace KartClient
             }
             var music = new[] { Solo.Data.settings.words["defaultBgm"] }.Concat(Content.SongChoices).ToArray();
             Combo(over, "主界面音乐", at("drawCombo:mainMenuBgm"), draft.music == "" ? music[0] : draft.music, "music", music.Select(name => (name, true)).ToArray(), i => draft.music = i == 0 ? "" : music[i]);
+
+            // Below the sound controls, in line with the three graphics presets.
+            WebUi.Fill(over, 356, 704, 888, 1, WebUi.Hex(0xa4b0c5));
+            WebParts.Word(over, "语言", 382, 745, 16, 0);
+            foreach (var (name, i) in GameLanguage.Names.Select((name, i) => (name, i)))
+            {
+                float x = 597 + 208 * i;
+                WebUi.Draw(over, "solo/settings-radio" + (draftLanguage == i ? 1 : 0), x, 732, 16, 16);
+                var label = WebParts.Word(over, name, x + 38, 745, 16, 0);
+                WebParts.Stated(over, name, x - 10, 721, 154, 38, () => { draftLanguage = i; Settle(); },
+                    state => label.color = WebUi.Hex(state == 0 ? 0 : state == 1 ? 0x0069bd : Navy));
+            }
         }
 
         /// <summary>The mouse is on something to press.</summary>
@@ -304,12 +319,12 @@ namespace KartClient
                 void Field(float[] at, string text)
                 {
                     WebParts.Frame(content, "solo/settings-edit", at[0] - view[0], at[1] - view[1], at[2], at[3], 6);
-                    WebParts.Word(content, text, at[0] - view[0] + at[2] / 2, at[1] - view[1] + 19, 16, Navy, TextAnchor.MiddleCenter);
+                    WebParts.Word(content, text, at[0] - view[0] + at[2] / 2, at[1] - view[1] + 19, 16, Navy, TextAnchor.MiddleCenter, width: at[2] - 12);
                 }
                 var title = data.keys.FirstOrDefault(key => key.index == action)?.title ?? "";
-                if (action is < 10 or > 20) WebParts.Word(content, title, 442 - view[0], now[1] - view[1] + 18, 16, Navy, TextAnchor.MiddleCenter);
+                if (action is < 10 or > 20) WebParts.Word(content, title, 442 - view[0], now[1] - view[1] + 18, 16, Navy, TextAnchor.MiddleCenter, width: 132);
                 string pad = PadName(draft.gamepadMap.GetValueOrDefault(action, -1));
-                Field(now, Joined(KeyName(GameOptions.Current.keyMap.GetValueOrDefault(action, 1)), pad));
+                Field(now, Joined(KeyName(GameOptions.Current.keyMap.GetValueOrDefault(action)), pad));
                 bool wanted = keyWanted == action;
                 Field(anew, wanted ? "" : Joined(KeyName(newKeys.GetValueOrDefault(action)), pad));
                 if (action == 17) continue;
@@ -327,12 +342,31 @@ namespace KartClient
 
         void NewKey(int code)
         {
-            var name = Solo.Data.settings.names.FirstOrDefault(one => one.code == code);
-            if (name?.allowed != true) refusal = "invalidKey";
-            else if (Solo.Data.settings.keys.Any(key => key.index != keyWanted && key.index is not (18 or 19) && draft.keyMap[key.index] == code)) refusal = "alreadyUsedKey";
-            else newKeys[keyWanted] = draft.keyMap[keyWanted] = code;
+            refusal = BindKey(Solo.Data.settings, draft.keyMap, newKeys, keyWanted, code);
             keyWanted = -1;
             DrawSettings();
+        }
+
+        /// <summary>A primary can take any alternate. An alternate can swap back with its own primary.</summary>
+        internal static string BindKey(SoloSettings settings, Dictionary<int, int> map, Dictionary<int, int> changes, int slot, int code)
+        {
+            static int PrimaryOf(int index) => index switch { >= 10 and <= 16 => index - 10, 20 => 8, _ => -1 };
+            if (!settings.names.Any(name => name.code == code && name.allowed)) return "invalidKey";
+            int other = -1;
+            foreach (var key in settings.keys)
+            {
+                if (key.index == slot || key.index is 18 or 19 || map[key.index] != code) continue;
+                if (other >= 0 || map[slot] == code) return "alreadyUsedKey";
+                other = key.index;
+            }
+            if (other >= 0)
+            {
+                int primary = PrimaryOf(slot);
+                if (primary >= 0 ? other != primary : PrimaryOf(other) < 0) return "alreadyUsedKey";
+                changes[other] = map[other] = map[slot];
+            }
+            changes[slot] = map[slot] = code;
+            return null;
         }
 
         void NewButton(int button)

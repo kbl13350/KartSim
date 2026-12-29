@@ -27,8 +27,11 @@ namespace KartClient
         readonly Dictionary<string, string> texts = new();
         readonly Dictionary<string, Texture2D> pictures = new();
 
-        SchoolPack(PackData data)
+        readonly string folder;
+
+        SchoolPack(string folder, PackData data)
         {
+            this.folder = folder;
             Data = data;
             foreach (var file in data.Document.files ?? Array.Empty<PackRun>()) files[Path.GetExtension(file.name) is ".png" or ".jpg" ? Path.GetFileNameWithoutExtension(file.name) : file.name] = file.data;
             foreach (var text in data.Document.texts ?? Array.Empty<PackText>()) texts[text.name] = text.text;
@@ -37,8 +40,9 @@ namespace KartClient
         public static async Awaitable<SchoolPack> Open(string name, string server)
         {
             if (open.TryGetValue(name, out var known)) return known;
+            if (name == "chapters") await LocaleArt.OpenCards();
             var data = await Content.Get("solo", Content.Solo(name) ?? throw new InvalidDataException($"资源目录里没有 {name}"), server);
-            return open.TryGetValue(name, out known) ? known : open[name] = new SchoolPack(data);
+            return open.TryGetValue(name, out known) ? known : open[name] = new SchoolPack(name, data);
         }
 
         /// <summary>One that is there already, or null.</summary>
@@ -53,7 +57,7 @@ namespace KartClient
 
         public bool Has(string name) => files.ContainsKey(name);
         public byte[] File(string name) => files.TryGetValue(name, out var file) ? Data.Bytes(file).ToArray() : throw new InvalidDataException($"缺少 {name}");
-        public string Text(string name) => texts.GetValueOrDefault(name, "");
+        public string Text(string name) => GameLanguage.Translate(texts.GetValueOrDefault(name, ""));
 
         /// <summary>null when there is none.</summary>
         public Texture2D Picture(string name)
@@ -62,7 +66,7 @@ namespace KartClient
             if (pictures.TryGetValue(name, out var known)) return known;
             if (!files.TryGetValue(name, out var file)) return pictures[name] = null;
             var picture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = name };
-            picture.LoadImage(Data.Bytes(file).ToArray(), true);
+            LocaleArt.Fill(picture, "pack/" + folder + "/" + name, Data.Bytes(file).ToArray());
             return pictures[name] = picture;
         }
     }

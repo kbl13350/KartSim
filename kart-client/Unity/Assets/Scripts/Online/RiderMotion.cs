@@ -36,6 +36,7 @@ namespace KartClient
         struct Motion { public Clip clip; public uint blend, back, span; public bool returns; }
 
         readonly Dictionary<int, Motion> motions = new();
+        readonly GamePack roomPack;
         readonly bool bike, linked, always, reverse;
         readonly Clip source;
         readonly Vector3[] fromPlaces, toPlaces;
@@ -52,13 +53,21 @@ namespace KartClient
         double clock;
 
         /// <summary>`always`: a kart's own character that never turns into the kart.</summary>
-        public RiderMotion(GamePack pack, PackRider rider, bool reverse, bool always)
+        public RiderMotion(GamePack pack, PackRider rider, bool reverse, bool always, bool room = false)
         {
             (this.reverse, this.always) = (reverse, always);
             (bike, linked) = (rider.pose == 1, rider.pose == 2);
             int bones = rider.bones.Length;
             (Places, fromPlaces, toPlaces) = (new Vector3[bones], new Vector3[bones], new Vector3[bones]);
             (Turns, fromTurns, toTurns) = (new Quaternion[bones], new Quaternion[bones], new Quaternion[bones]);
+            // Room actions share numbers with driving states. A seat uses only its own set.
+            if (room && rider.pose == 0 && rider.roomClips != null && Array.Find(rider.roomClips, clip => clip.name == "f00") is { } idle)
+            {
+                roomPack = pack;
+                source = Load(pack, idle, bones);
+                motions[Standing] = new Motion { clip = source, blend = 250 };
+                return;
+            }
             var clips = new Dictionary<string, Clip>();
             foreach (var clip in rider.clips) clips[clip.name] = Load(pack, clip, bones);
             source = clips["f00"];
@@ -124,7 +133,7 @@ namespace KartClient
 
         public void Reset()
         {
-            state = linked ? Standing : Straight;
+            state = linked || roomPack != null ? Standing : Straight;
             shown = Shown(state);
             // Far enough from zero for a hard hit in the first second.
             (clock, hitAt, asked, waiting, awarded, acted) = (1000, 0, 0, false, false, 0);
@@ -144,9 +153,23 @@ namespace KartClient
             Begin(source, 250);
         }
 
-        /// <summary>3 straight, 4 left, 5 right, 12 cheers.</summary>
+        /// <summary>A room expression or, on the award stand, 3 straight, 4 left, 5 right, 12 cheers.</summary>
         public void Act(int motion)
         {
+            if (roomPack != null)
+            {
+                // Decode only actions actually used in this seat, especially in a 50-player room.
+                if (!motions.TryGetValue(motion, out var action))
+                {
+                    string name = $"f{motion:00}";
+                    var clip = Array.Find(roomPack.Document.rider.roomClips, one => one.name == name);
+                    if (clip == null) return;
+                    uint fade = motion == 21 ? 250u : 300u;
+                    motions[motion] = action = new Motion { clip = Load(roomPack, clip, Places.Length), blend = fade, back = fade, span = (uint)clip.span, returns = true };
+                }
+                Begin(action);  // A second message can restart even the same expression.
+                return;
+            }
             if (!awarded || motion == acted) return;
             if (!waiting) Submit(motion);
             acted = motion;
@@ -156,7 +179,7 @@ namespace KartClient
         {
             clock += deltaTime * 1000.0;
             uint now = (uint)clock;
-            if (!awarded)
+            if (!awarded && roomPack == null)
             {
                 if (asked != 0) Submit(asked);
                 asked = 0;
@@ -200,6 +223,11 @@ namespace KartClient
             // Nothing but the next hit breaks into a hit or a cheer; a kart's own character goes on at once.
             if (next == shown || !motions.TryGetValue(next, out var motion) || waiting && !motion.returns && !linked) return;
             (state, shown) = (number, next);
+            Begin(motion);
+        }
+
+        void Begin(Motion motion)
+        {
             if (!motion.returns) waiting = false;
             else
             {

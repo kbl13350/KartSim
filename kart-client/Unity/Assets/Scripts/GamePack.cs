@@ -68,7 +68,7 @@ namespace KartClient
         public int pose, body;
         public PackRiderNode[] nodes;
         public PackRiderObject[] objects;
-        public PackRiderClip[] clips;
+        public PackRiderClip[] clips, roomClips;
         public PackBone[] bones;
         public PackFace[] faces;
     }

@@ -517,7 +517,7 @@ namespace KartClient
                     rows.Add((made.lines * line + 3, y =>
                     {
                         float alpha = one.from != null && one.id == 0 && !one.failed ? 0.6f : 1;
-                        foreach (var (text, at, x, color) in made.words) b.From(text, LogAt.x + 4 + x, y + (at + 0.5f) * line, 14, one.failed && color == Paper ? WarnInk : color, Sheet.NoRim, 0.6f, alpha);
+                        foreach (var (text, at, x, color) in made.words) b.From(text, LogAt.x + 4 + x, y + (at + 0.5f) * line, 14, one.failed && color == Paper ? WarnInk : color, Sheet.NoRim, 0.6f, alpha, literal: one.from != null);
                         foreach (var (face, at, x) in made.faces) Face(b, face, LogAt.x + 4 + x, y + at * line + 1, alpha);
                     }));
                 }

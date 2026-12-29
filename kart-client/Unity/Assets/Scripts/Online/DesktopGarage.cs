@@ -249,7 +249,7 @@ namespace KartClient
                     Mark(b, one, x, y, 166);
                     Left(b, one, x, y, 126, true);
                     var card = b.Press(name, x, y, 166, 126, () => Ride(one));
-                    card.title = $"{name} (#{one.itemId})";
+                    card.title = $"{GameLanguage.Translate(name)} (#{one.itemId})";
                     Heard.Of(card, false, true);
                 }
                 if (bay == Bay.Parts) DrawRemark(b, 641);
@@ -388,7 +388,7 @@ namespace KartClient
                     b.From(SpotName(at), x + 49, y + (at < Coating ? 14 : 12.5f), 14, 0xc8c8c8);
                     b.From(name, x + 49, y + (at < Coating ? 36 : 31.5f), 16, color);
                     var place = b.Press("已装 " + SpotName(at), x + 4, y + 4, 44, 44, () => Choose(at));
-                    place.title = $"{SpotName(at)} · {name}{(at < Coating && Locked(at) ? " · 锁定" : "")}";
+                    place.title = $"{GameLanguage.Translate(SpotName(at))} · {GameLanguage.Translate(name)}{(at < Coating && Locked(at) ? " · 锁定" : "")}";
                     Heard.Of(place, at != spot, true);
                 }
                 if (about.Family == "v1")
@@ -408,7 +408,7 @@ namespace KartClient
                     b.Art("garage_kartFuncSlotBg", x, 501);
                     b.Art(b.StateOf(name) > 0 ? sign + "_b" : sign, x + 2, 503, 40, 40);
                     var place = b.Press(name, x, 501, 44, 44, null);
-                    place.title = $"{name}\n{Garage.Word(key + "Desc")}";
+                    place.title = $"{GameLanguage.Translate(name)}\n{GameLanguage.Translate(Garage.Word(key + "Desc"))}";
                     Heard.Of(place, false, false);
                 }
             }

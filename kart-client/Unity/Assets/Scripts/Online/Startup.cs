@@ -75,6 +75,7 @@ namespace KartClient
 
         Text title, percent, file, filePercent;
         RunningBar whole, one;
+        DriftLoading course;
         RectTransform column;
         float higher;
         /// <summary>1600 x 900 in the middle, for the windows over it.</summary>
@@ -101,6 +102,7 @@ namespace KartClient
             // Its last line stands 7% above the lower edge of any window.
             column = UiKit.At("Column", transform, UiKit.Center, Vector2.zero, new Vector2(1600, 900));
             column.anchorMin = column.anchorMax = column.pivot = new Vector2(0.5f, 0.07f);
+            // Keep the interactive login and language sheet above the course.
             Stage = UiKit.At("Stage", transform, UiKit.Center, Vector2.zero, new Vector2(1600, 900));
             title = Line(thick, 737, 18, Color.white, TextAnchor.MiddleLeft, 3);
             percent = Line(latin, 737, 22, WebUi.Hex(0xffd84a), TextAnchor.MiddleRight, 3);
@@ -143,6 +145,7 @@ namespace KartClient
             float left = anchor == TextAnchor.MiddleCenter ? x - wide / 2 : anchor == TextAnchor.MiddleRight ? x - wide : x;
             var word = WebUi.Say(parent, text, left, line - px * 1.4f, wide, px * 2, px, 0xffffff, anchor, font == UiKit.Font && face != thin && face != medium);
             (word.font, word.color) = (font, color);
+            ((GameLabel)word).Refresh();
             if (face.Mac)
             {
                 word.material = face.Ink(color.grayscale > 0.5f);
@@ -175,6 +178,9 @@ namespace KartClient
         {
             (title.text, percent.text) = (text, $"{Mathf.FloorToInt(done)}%");
             whole.Run(done / 100);
+            if (done >= 50 && done < 100 && !course)
+                course = DriftLoading.Attach(WebUi.Box("Loading course", column, 440, 551, 720, 166), true);
+            if (course) course.Set(null, done / 100);
         }
 
         public void Finish()

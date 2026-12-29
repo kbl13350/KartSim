@@ -104,7 +104,7 @@ namespace KartClient
         {
             var card = Window("车手信息", Over(shade, shade), new Vector2(1080, 700));
             Sign(card, TopLeft, new Vector2(36, -88), new Vector2(60, 60), "g-" + rider.progress.glove);
-            Label($"Lv.{rider.progress.level}  {rider.nickname}", card, TopLeft, new Vector2(108, -88), new Vector2(380, 60), 33, TextAnchor.MiddleLeft, Ink).Fitted().Marked(seat, beside: true).supportRichText = false;
+            Label($"Lv.{rider.progress.level}  {rider.nickname}", card, TopLeft, new Vector2(108, -88), new Vector2(380, 60), 33, TextAnchor.MiddleLeft, Ink).Literal().Fitted().Marked(seat, beside: true).supportRichText = false;
             for (int i = 0; i < 2; i++) if (rider.mainEmblems.ElementAtOrDefault(i) is > 0 and var emblem) Sign(card, TopLeft, new Vector2(500 + i * 74, -84), new Vector2(66, 66), "e-" + emblem);
             var rows = SocialBook.Record(rider);
             for (int i = 0; i < rows.Length; i++)
@@ -112,7 +112,7 @@ namespace KartClient
                 var row = At("Row", card, TopLeft, new Vector2(36, -158 - i * 49), new Vector2(620, 46));
                 Round(row, new Color(0.3f, 0.5f, 0.9f, i % 2 == 0 ? 0.12f : 0.05f), new Color(0.3f, 0.5f, 0.9f, i % 2 == 0 ? 0.12f : 0.05f), 6);
                 Label(rows[i].label, row, TopLeft, new Vector2(18, 0), new Vector2(160, 46), 25, TextAnchor.MiddleLeft, Dim);
-                Label(rows[i].value, row, TopLeft, new Vector2(190, 0), new Vector2(414, 46), 26, TextAnchor.MiddleLeft, i == 0 && rider.presence != "offline" ? Here : Ink).Fitted().supportRichText = false;
+                Label(rows[i].value, row, TopLeft, new Vector2(190, 0), new Vector2(414, 46), 26, TextAnchor.MiddleLeft, i == 0 && rider.presence != "offline" ? Here : Ink).Literal(rider.club != null && rows[i].label == "俱乐部").Fitted().supportRichText = false;
             }
             var club = At("Club", card, TopRight, new Vector2(-36, -90), new Vector2(354, 460));
             Framed(club, Pale, new Color(0.3f, 0.46f, 0.86f), new Color(0.17f, 0.24f, 0.55f), 8);
@@ -120,8 +120,8 @@ namespace KartClient
             if (rider.club is { } own)
             {
                 ClubSign(club, new Vector2(0.5f, 1), new Vector2(0, -80), 160, own.mark, own.frame);
-                Label(own.name, club, new Vector2(0.5f, 1), new Vector2(0, -286), new Vector2(320, 52), 33, TextAnchor.MiddleCenter, Color.white).Fitted().supportRichText = false;
-                Label($"俱乐部等级 Lv.{own.level}\n会员等级：{Clubs.GradeName(own.grade)}", club, new Vector2(0.5f, 1), new Vector2(0, -346), new Vector2(320, 84), 25, TextAnchor.MiddleCenter, Soft);
+                Label(own.name, club, new Vector2(0.5f, 1), new Vector2(0, -286), new Vector2(320, 52), 33, TextAnchor.MiddleCenter, Color.white).Literal().Fitted().supportRichText = false;
+                Label($"俱乐部等级 Lv.{own.level}\n会员等级：{GameLanguage.Translate(Clubs.GradeName(own.grade))}", club, new Vector2(0.5f, 1), new Vector2(0, -346), new Vector2(320, 84), 25, TextAnchor.MiddleCenter, Soft);
             }
             else Label("该车手尚未加入俱乐部。", club, Center, Vector2.zero, new Vector2(320, 60), 26, TextAnchor.MiddleCenter, Soft);
 

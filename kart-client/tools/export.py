@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import struct
+import subprocess
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -119,6 +120,7 @@ def main():
     from music import into_update
     rows = listing()
     OUT.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["node", str(HERE / "export_languages.mjs")], check=True)
     font(HERE.parent / "Unity" / "Assets" / "GameFont" / "Art" / "GameFont.otf")
     packs = {kind: entries(kind) for kind in ("tracks", "karts", "riders", "driving", "sounds")}
     for kind, required in {"tracks": ["village_R01"], "karts": ["0", "1587"], "riders": ["2-0", "3-0", "2-1", "3-1"],

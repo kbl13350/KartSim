@@ -53,13 +53,42 @@ namespace KartClient
         public static bool Wanted => !Application.isMobilePlatform && !DriveInput.ForceTouch && (here ??= Folder != null && File.Exists(Path.Combine(Folder, "webui.json"))) == true;
         public static WebData Data => data ??= JsonConvert.DeserializeObject<WebData>(File.ReadAllText(Path.Combine(Folder, "webui.json")));
 
-        public static string PathOf(string file) => Path.Combine(Folder, file);
+        static string LocalPicture(string file, string code)
+        {
+            if (code == "zh-CN") return null;
+            string path = Path.Combine(Folder, code, file);
+            return File.Exists(path) ? path : null;
+        }
+
+        public static string PathOf(string file) => LocalPicture(file, GameLanguage.Code) ?? Path.Combine(Folder, file);
+
+        static void Load(Texture2D texture, string path)
+        {
+            if (!texture.LoadImage(File.ReadAllBytes(path), true)) throw new InvalidDataException(path);
+        }
 
         static Texture2D Read(string file)
         {
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = file };
-            if (!texture.LoadImage(File.ReadAllBytes(Path.Combine(Folder, file)), true)) throw new InvalidDataException(file);
+            Load(texture, PathOf(file));
             return texture;
+        }
+
+        // The three versions have identical dimensions. Reuse each texture so existing sprites, button
+        // states and open pages see the change without rebuilding the page or losing its input fields.
+        internal static void ChangeLanguage(string previous)
+        {
+            if (!Wanted) return;
+            void Reload(Texture2D texture)
+            {
+                string file = texture.name;
+                string path = LocalPicture(file, GameLanguage.Code);
+                if (path != null || LocalPicture(file, previous) != null)
+                    Load(texture, path ?? Path.Combine(Folder, file));
+            }
+            foreach (var texture in pictures.Values) if (texture) Reload(texture);
+            foreach (var page in Resources.FindObjectsOfTypeAll<OwnPicture>())
+                if (page.localized && page.texture is Texture2D texture && texture) Reload(texture);
         }
 
         /// <summary>A small picture, kept.</summary>
@@ -89,7 +118,11 @@ namespace KartClient
         {
             var image = Box(picture, parent, x, y, width, height).gameObject.AddComponent<RawImage>();
             image.texture = keep ? Picture(picture) : Read(picture);
-            if (!keep) image.gameObject.AddComponent<OwnPicture>().texture = image.texture;
+            if (!keep)
+            {
+                var page = image.gameObject.AddComponent<OwnPicture>();
+                (page.texture, page.localized) = (image.texture, true);
+            }
             image.raycastTarget = false;
             return image;
         }
@@ -153,7 +186,7 @@ namespace KartClient
             var line = Say(rect, "", 6, 0, width - 12, height, px, color, anchor, false);
             line.GetComponent<WebInk>().enabled = false;  // the caret stands where Unity set the letters
             var field = rect.gameObject.AddComponent<WebField>();
-            field.textComponent = line;
+            field.textComponent = line.Literal();
             field.contentType = secret ? InputField.ContentType.Password : InputField.ContentType.Standard;
             field.characterLimit = limit;
             field.customCaretColor = true;
@@ -234,6 +267,7 @@ namespace KartClient
     sealed class OwnPicture : MonoBehaviour
     {
         public Texture texture;
+        public bool localized;
         void OnDestroy() => Destroy(texture);
     }
 

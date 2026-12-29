@@ -109,11 +109,16 @@ namespace KartClient
             await picture("login-down.png");
             await Point("登录", 0, false);
             // The list of the languages, over the screen of the start.
+            Type("账号名", "test_rider");
             await PressName("Language", 0);
-            await PressName("◦英文", 0);
-            await Until(() => Sees("“英文”还没有开放"), "the notice about the languages");
-            Must(UnityEngine.Object.FindObjectsByType<Text>().First(text => text.text.Contains("“英文”")).GetComponentInParent<Startup>(), "the notice lies behind the screen of the start");
+            await PressName("◦English", 0);
+            Must(GameLanguage.Index == 1 && Sees("English") && !Sees("正在连接账号服务，请完成登录"), "English login");
+            Must(Field("账号名").text == "test_rider", "changing languages discarded the account name");
             await picture("login-language.png");
+            await PressName("Language", 0);
+            await PressName("◦中文", 0);
+            Must(GameLanguage.Index == 0 && Sees("正在连接账号服务，请完成登录"), "Chinese login");
+            Type("账号名", "");
             await PressName("Language", 0);
             Must(Count("List") == 1, "the list of the languages");
             await Click(300, 300);

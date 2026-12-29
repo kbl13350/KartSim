@@ -292,7 +292,7 @@ namespace KartClient
                     Hear(message);
                     break;
                 case "left":
-                    Left((string)message["roomId"], message["requestId"] != null, home, message["tierSeason"] != null ? (string)message["code"] ?? "" : null);
+                    Left(message, home);
                     break;
                 case "race-host" when home:
                     EnterRace(message);
@@ -384,9 +384,9 @@ namespace KartClient
             race?.Hear(line);
         }
 
-        /// <summary>`tier`: a match of the 等级赛 is over, or could not begin for this reason.</summary>
-        void Left(string roomId, bool asked, bool home, string tier)
+        void Left(JObject message, bool home)
         {
+            string roomId = (string)message["roomId"];
             if (roomId == nodeRoom)
             {
                 DropNode();
@@ -394,8 +394,9 @@ namespace KartClient
             }
             if (Room?.roomId != roomId) return;
             departed.Add(roomId);
-            if (tier != null) Gone(tier == "" ? null : Tell(tier));
-            else if (asked) { Gone(null); Said?.Invoke("已返回多人大厅。", false); }
+            string code = (string)message["code"];
+            if (message["tierSeason"] != null || code == "ROOM_IDLE_TIMEOUT") Gone(string.IsNullOrEmpty(code) ? null : Tell(code));
+            else if (message["requestId"] != null) { Gone(null); Said?.Invoke("已返回多人大厅。", false); }
             else Gone("你已被移出房间。");
         }
 

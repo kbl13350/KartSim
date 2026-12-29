@@ -66,7 +66,8 @@ namespace KartClient
         KartState previous, state;
         RaceState race;
         KartKeys held;
-        bool resetAsked, forwardAnew, rolling;
+        readonly KeyboardDrift drift = new();
+        bool resetAsked, forwardAnew, rolling, changeAsked;
         float teamCharge;
         int teamCharges;
         long teamGauges;
@@ -433,27 +434,33 @@ namespace KartClient
             }
             bool small = DriveInput.TouchSmallBoost, reset = DriveInput.ResetPressed(), change = DriveInput.ChangePressed();
             DriveInput.TouchSmallBoost = false;
-            bool driving = !leaving && !typing && !told && race.phase < 3;
+            bool driving = Application.isFocused && !leaving && !typing && !told && race.phase < 3;
+            drift.Listen(driving);
             var keys = driving ? DriveInput.Read() : KartKeys.None;
             resetAsked |= driving && reset;
             forwardAnew |= driving && small;
             int ms = race.phase is 1 or 2 ? race.raceMs : int.MinValue;
             rolling |= ms > StartBoostWindow || small && ms >= -StartBoostWindow;
-            if (DriveInput.TouchForward && rolling && driving && (keys & KartKeys.Reverse) == 0) keys |= KartKeys.Forward;
-            if (items != null && race.phase == 2 && driving)
-            {
-                if ((keys & KartKeys.Boost) != (held & KartKeys.Boost)) items.Use((keys & KartKeys.Boost) != 0);
-                if ((keys & ~held & KartKeys.Swap) != 0) items.Swap();
-                if (change) items.Change();
-            }
+            bool autoForward = DriveInput.TouchForward && rolling && driving;
+            if (autoForward && (keys & KartKeys.Reverse) == 0) keys |= KartKeys.Forward;
+            drift.Sample(keys, autoForward ? KartKeys.Forward : KartKeys.None);
+            changeAsked |= change && driving && race.phase == 2;
+            if (!driving) { held = KartKeys.None; forwardAnew = changeAsked = false; }
             if (stand != null) Act(typing ? KartKeys.None : DriveInput.Read());
-            held = keys;
-            steer = race.phase >= 3 ? 0 : ((keys & KartKeys.Left) != 0 ? 1 : 0) - ((keys & KartKeys.Right) != 0 ? 1 : 0);
+            steer = race.phase >= 3 ? 0 : drift.Steer(keys);
             return keys;
+        }
+
+        void ItemKeys(KartKeys keys)
+        {
+            if ((keys & KartKeys.Boost) != (held & KartKeys.Boost)) items.Use((keys & KartKeys.Boost) != 0);
+            if ((keys & ~held & KartKeys.Swap) != 0) items.Swap();
+            held = keys;
         }
 
         void Tick(double at, KartKeys keys, double now)
         {
+            var changes = drift.Drain(ref keys, (now - at) * 0.001, forwardAnew && state.physicsState <= 2);
             while (heard.TryPeek(out var next) && next.at <= at)
             {
                 heard.Dequeue();
@@ -462,14 +469,21 @@ namespace KartClient
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (DevKeys != null)
             {
+                changes = null;
                 keys = race.phase < 3 ? DevKeys(this, at) : KartKeys.None;
-                steer = ((keys & KartKeys.Left) != 0 ? 1 : 0) - ((keys & KartKeys.Right) != 0 ? 1 : 0);
+                steer = drift.Steer(keys);
             }
 #endif
-            // Let go for one tick, so that the next one presses it again; not during a booster, which that would end.
+            if (items != null && race.phase == 2 && changes != null)
+            {
+                foreach (var sample in changes) ItemKeys(sample);
+                ItemKeys(keys);
+                if (changeAsked) items.Change();
+            }
+            held = keys;
             pressed = race.phase < 3 ? keys : KartKeys.None;
-            physics.Keys(at, forwardAnew && state.physicsState <= 2 ? keys & ~KartKeys.Forward : keys);
-            forwardAnew = false;
+            physics.Keys(at, keys, changes);
+            forwardAnew = changeAsked = false;
             if (resetAsked) physics.AskReset();
             resetAsked = false;
 
@@ -480,6 +494,8 @@ namespace KartClient
                 if (driver.kart == null) continue;
                 (driver.before, driver.turnBefore) = (driver.now, driver.turnNow);
                 if (driver.kart.HasPose) (driver.now, driver.turnNow) = (driver.kart.Pose.position.Web.Unity, driver.kart.Pose.rotation.Unity);
+                // Do not interpolate across the track on the tick of a reset or warp.
+                if (driver.kart.Snapped) (driver.before, driver.turnBefore) = (driver.now, driver.turnNow);
                 if (Touchable(driver.kart.playerId, at + clock) && fleet.PeerOf(driver.kart) is { } peer) physics.AddPeer(peer);
                 Tell(driver, at);
             }
@@ -858,10 +874,14 @@ namespace KartClient
             Close("多人比赛已停止：" + fault);
         }
 
+        void OnDisable() => drift.Listen(false);
+
         void OnApplicationFocus(bool here)
         {
             if (here || !running) return;
+            drift.Listen(false);
             held = KartKeys.None;
+            forwardAnew = changeAsked = false;
             physics.LetGo();
             items?.Cancel();
         }

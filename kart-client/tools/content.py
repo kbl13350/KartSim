@@ -2,6 +2,7 @@
 
     python3 tools/content.py                      everything not exported yet
     python3 tools/content.py tracks village_R01   only these (tracks, karts or riders)
+    python3 tools/content.py riders               also upgrades seated riders missing room actions
 
 Writes into kart-client/Content/:
     tracks/<id>.kpk             scenery, what moves on it, collision and route
@@ -23,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import physics_scene
 import web_export
-from export import CONTENT, repack
+from export import CONTENT, document, repack
 
 # How many pages run at a time, and how many things each exports before it is started anew (memory).
 PAGES, CHUNK = 4, {"tracks": 8, "karts": 60, "riders": 24}
@@ -33,9 +34,22 @@ SERVER_TRACKS = physics_scene.ROOT / "server-go" / "internal" / "data" / "econom
 
 def listing():
     path = physics_scene.WORK / "list.json"
+    if path.exists():
+        rows = json.loads(path.read_text("utf-8"))
+        if "doubles" in rows and "goggles" in rows:
+            return rows
+    data = web_export.export("list.js", {}, "list")
+    rows = json.loads(data)
+    path.write_bytes(data)
+    return rows
+
+
+def needs_export(kind, item):
+    path = CONTENT / kind / f"{item}.kpk"
     if not path.exists():
-        path.write_bytes(web_export.export("list.js", {}, "list"))
-    return json.loads(path.read_text("utf-8"))
+        return True
+    # Packs exported before room chat animations only contain driving clips.
+    return kind == "riders" and item.endswith("-0") and item[:-2].isdigit() and not document(path)["rider"].get("roomClips")
 
 
 def everything():
@@ -85,7 +99,8 @@ def main():
         wanted = {sys.argv[1]: sys.argv[2:] or wanted[sys.argv[1]]}
     record = CONTENT / "failed.json"
     failed = json.loads(record.read_text("utf-8")) if record.exists() else {}
-    physics_scene.prepare()
+    if "tracks" in wanted or "karts" in wanted:
+        physics_scene.prepare()
     scripts = {kind: web_export.bundle(f"{kind[:-1]}.js") for kind in wanted}
     lock, done, begun = threading.Lock(), [0], time.time()
     named = len(sys.argv) > 2
@@ -151,7 +166,7 @@ def main():
     with ThreadPoolExecutor(6) as cores, ThreadPoolExecutor(PAGES) as scenes, ThreadPoolExecutor(PAGES) as pages:
         jobs = []
         for kind, items in wanted.items():
-            left = [item for item in items if named or not (CONTENT / kind / f"{item}.kpk").exists() and f"{kind}/{item}" not in failed]
+            left = [item for item in items if named or f"{kind}/{item}" not in failed and needs_export(kind, item)]
             print(f"{kind}: {len(left)} of {len(items)} to do", flush=True)
             jobs += [pages.submit(chunk, kind, left[at:at + CHUNK[kind]]) for at in range(0, len(left), CHUNK[kind])]
         for job in jobs:

@@ -499,7 +499,9 @@ namespace KartClient
         }
 
         static string Coin(string currency) => currency switch { "coupon" => "点券", "lucci" => "金币", _ => "K币" };
-        static string OfferLine(Offer offer, ShopItem item) => $"{Term(offer, item)} {offer.price:N0}{Coin(offer.currency)}";
+        static string OfferLine(Offer offer, ShopItem item) => GameLanguage.Index == 0
+            ? $"{Term(offer, item)} {offer.price:N0}{Coin(offer.currency)}"
+            : $"{GameLanguage.Translate(Term(offer, item))} {offer.price:N0} {GameLanguage.Translate(Coin(offer.currency))}";
         static string Moment(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime.ToString("yyyy-MM-dd HH:mm");
 
         static string Left(long expiresAt)
@@ -527,7 +529,7 @@ namespace KartClient
         {
             var own = server.Own(item.category, item.itemId);
             if (own == null || own.expiresAt > 0 && own.expiresAt <= Now) return null;
-            if (item.isAdditional && own.quantity > 0) return $"已拥有 {own.quantity:N0}个" + (own.expiresAt > 0 ? "·" + Left(own.expiresAt) : "");
+            if (item.isAdditional && own.quantity > 0) return $"已拥有 {own.quantity:N0}个" + (own.expiresAt > 0 ? "·" + GameLanguage.Translate(Left(own.expiresAt)) : "");
             return own.expiresAt > 0 ? Left(own.expiresAt) : "已永久拥有";
         }
 
@@ -553,7 +555,7 @@ namespace KartClient
                 var words = WebUi.Say(tip, text, 10.3f, heavy ? y - 0.55f : y + 1.17f, 229.2f, 1, 10, color, TextAnchor.UpperLeft);
                 y += (heavy ? words : words.Plain(true)).Wrapped(line) + 4.17f;
             }
-            Part((item.desc ?? "").Replace("|", "\n"), 0xc8c8c8, false);
+            Part(GameLanguage.Translate(item.desc ?? "").Replace("|", "\n"), 0xc8c8c8, false);
             y += 4.17f;
             Part(Kind(item), 0xffff00, false);
             Part(Ownership(item), 0x8be28b, true);
@@ -690,7 +692,7 @@ namespace KartClient
 
         static string Given(long coupon, long lucci, long koin)
         {
-            string given = string.Join("、", new[] { (coupon, "点券"), (lucci, "金币"), (koin, "K币") }.Where(one => one.Item1 > 0).Select(one => $"{one.Item1:N0} {one.Item2}"));
+            string given = string.Join(GameLanguage.Translate("、"), new[] { (coupon, "点券"), (lucci, "金币"), (koin, "K币") }.Where(one => one.Item1 > 0).Select(one => $"{one.Item1:N0} {GameLanguage.Translate(one.Item2)}"));
             return given == "" ? "0 点券" : given;
         }
 
@@ -823,9 +825,9 @@ namespace KartClient
                 Row("剩余" + coin, rest, !batteries ? "" : bought != null ? Kinds(Held) : Kinds(held, offer.price), 465.7f, rest < 0);
                 bool rented = before is { expiresAt: > 0 } && !item.isAdditional;
                 string note = phase == "success"
-                    ? rented ? bought.item.expiresAt == 0 ? $"{item.name} 已变为永久。" : $"已续期 {item.name}，到期 {Moment(bought.item.expiresAt)}。" : $"已获得 {item.name}（{Term(offer, item)}）。"
-                    : reason != null ? Forever(item) ? reason + "。" : reason + "，无法兑换。"
-                    : rented ? $"当前{Left(before.expiresAt)}，兑换后{(offer.days == 0 ? "变为永久" : "到期 " + Moment(Math.Max(Now, before.expiresAt) + offer.days * 86400000L))}。\n适当娱乐，理性消费。"
+                    ? rented ? bought.item.expiresAt == 0 ? $"{item.name} 已变为永久。" : $"已续期 {item.name}，到期 {Moment(bought.item.expiresAt)}。" : $"已获得 {item.name}（{GameLanguage.Translate(Term(offer, item))}）。"
+                    : reason != null ? Forever(item) ? reason + "。" : GameLanguage.Translate(reason) + "，无法兑换。"
+                    : rented ? $"当前{GameLanguage.Translate(Left(before.expiresAt))}，兑换后{(offer.days == 0 ? "变为永久" : "到期 " + Moment(Math.Max(Now, before.expiresAt) + offer.days * 86400000L))}。\n适当娱乐，理性消费。"
                     : "要兑换所选道具吗？\n兑换后道具将放入车库。适当娱乐，理性消费。";
                 WebUi.Say(inside, note, 614.2f, 500.2f, 392, 40, 11.67f, reason != null ? 0xe0452b : Blue, TextAnchor.UpperLeft).Wrapped(14.58f);
                 if (message != "") WebUi.Say(inside, message, 614.2f, 537.7f, 392, 30, 11.67f, phase == "error" ? 0xe0452b : phase == "success" ? 0x1a7f37 : Blue, TextAnchor.UpperLeft).Wrapped(14.58f);
@@ -887,7 +889,7 @@ namespace KartClient
                     if (!refused.Retry) requests.Remove(offer.offerId);
                     if (!over) return;
                     (phase, retry, stale) = ("error", refused.Retry, refused.Code is "VEHICLE_DISABLED" or "OFFER_NOT_FOUND" or "PRICE_CHANGED");
-                    message = refused.Code == "INSUFFICIENT_FUNDS" ? Coin(offer.currency) + "不足，无法兑换该道具。" : refused.Code == "EXP_REQUIRED" && offer.minExp > 0 ? $"经验不足，需要经验 {offer.minExp:N0}。"
+                    message = refused.Code == "INSUFFICIENT_FUNDS" ? GameLanguage.Translate(Coin(offer.currency)) + "不足，无法兑换该道具。" : refused.Code == "EXP_REQUIRED" && offer.minExp > 0 ? $"经验不足，需要经验 {offer.minExp:N0}。"
                         : refused.Retry && refused.Code != "TOO_MANY_ATTEMPTS" ? ShopWords(refused) + "重试不会重复扣费。" : ShopWords(refused);
                     Paint();
                     ToAnswer();

@@ -9,6 +9,13 @@
 | `/kart-client/latest` | 四端共用的一份签名更新清单，客户端启动时检查 |
 | `/kart-client/files/ab/ab…` | 按内容摘要存放的不可变文件，包括按需下载的赛道和车辆等 |
 
+### 正式服资源域名
+
+- 更新清单固定从 `https://kartweb.app/kart-client/latest` 读取并验签，保持 `no-store`。不要改 `Home.Address` 或 `Files.AddressOf`，启动器用主站地址、公钥和平台确定本地缓存目录。
+- 自 1.1.3 热更起，赛道、车辆、角色等按需文件先请求 `https://kartweb.org/kart-client/files/ab/<32位摘要>.bin`。源站将它映射到原文件。不要发重定向。保留无后缀的主站原路径作为回退。只缓存按内容摘要命名的文件，保留原始字节、长度和分段响应。
+- 已安装的 1.1.0 启动器仍从主站下载启动文件。以后用本树重打底包时，启动文件也会优先使用资源域名，仍以主站原地址续传。已有文件名和签名格式不变。开发服与本地文件不切换域名。
+- 在新底包或热更发布前，从两个域名核对文件长度、SHA-256、`206 Content-Range`，并确认重复下载能命中边缘缓存。可用 `python3.12 -m unittest discover -s tests -p test_download_alias.py` 验证传输失败、冷却、校验错误和续传。测试需要 Unity 编辑器及已导入的项目依赖。
+
 旧版客户端没有更新入口，玩家需要先安装一次支持热更新的基础包。基础包包含启动器、内置游戏逻辑和原生物理。首次启动需要联网获取可用版本和启动资源。启动之后会预取其余常用文件，赛道等大资源按需下载。
 
 ## 1. 准备发行公钥
@@ -51,7 +58,7 @@ python3 tools/build_hot.py --serial "$SERIAL" --version "$VERSION"
 - 默认按平台依次构建更新内容和基础包。可加 `--systems macos windows android ios` 中的部分平台，或用 `--only update`、`--only base` 只生成对应产物。加 `--development` 可生成开发版，正式发布时去掉该参数。
 - 构建前会检查物理源码、Wasm 与待打包平台的原生插件是否匹配。只生成更新内容或签名时检查 Wasm。物理源码变更后，先重编所需模块。
 - 脚本按工程、编辑器和平台创建隔离副本，复用每个副本的 `Library`，输出日志路径。环境变量 `KART_BUILD_DIR` 可指定缓存父目录。Android 需要纯 ASCII 路径。构建成功后，已有目标会移到 `Builds/.previous/`，请按需保留或清理历史副本。
-- 基础包输出到 `Builds/macOS`、`Builds/Windows`、`Builds/Android` 和 `Builds/iOS`。移动基础包自动生成 AOT 补充元数据。iOS 产物是 Xcode 工程，需要另行签名并导出真机 IPA。
+- 基础包输出到 `Builds/macOS`、`Builds/Windows`、`Builds/Android` 和 `Builds/iOS`。移动基础包自动生成 AOT 补充元数据。iOS 产物是 Xcode 工程，请用 Release 配置构建真机 IPA。可由发行方签名，也可在下载后由用户自行签名。
 
 以下命令分别用于只重打 Android 基础包、准备下一次四端更新。旧入口 `sh tools/build_android.sh --serial "$SERIAL" --version "$VERSION"` 与第一条命令等效。
 
@@ -70,7 +77,9 @@ python3 tools/build_hot.py --serial "$SERIAL" --version "$VERSION" --only update
 | `Builds/art/<平台>` | 对应平台的 Unity AssetBundle 文件 |
 | `native/kartclient.wasm` | 四端共享的物理更新。与基础包标记相同时用内置原生物理 |
 | `Game/`、`Content/` | 通用资源、索引和索引指向的文件。可用 `--content` 或 `KARTSIM_CONTENT` 指定其他 Content 目录 |
-| `Unity/DesktopOnly/webui/` | 两个桌面端共享。根目录散文件及每个一级子目录分别生成 ZIP，内容没变就能复用 |
+| `Unity/DesktopOnly/webui/` | 两个桌面端共享，含 `en` 和 `ko` 两套语言图片。根目录散文件及每个一级子目录分别生成 ZIP，内容没变就能复用 |
+
+首次加入语言切换时，按 [界面语言](README.md#界面语言) 补齐导出资源，四端均需重新构建美术包以包含韩文字体。`Game/languages.json` 与 `Game/locale-ui.pak` 在启动时下载，`Game/locale-cards.pak` 随剧情按需读取。三份文件均需纳入同一次更新。仅更新游戏内容时，旧基础包的检查更新页仍显示中文。
 
 更新引入不兼容的原生接口、启动器、运行时或必须新增的 AOT 支持时，先修改 `BaseInfo.Generation` 并重新打基础包。把匹配的新安装包放上官网后，再发布带有新 `--base` 代数的清单。更低代数的客户端会提示重新下载安装。
 
@@ -102,7 +111,7 @@ Docker 的 `KART_PACKS_DIR` 默认为仓库根目录下的 `docker-data/kart-cli
 
 1. 先将本机输出中的 `files/` 增量复制到服务端静态目录下的 `files/`，保留旧文件。把新的 `latest` 单独传到静态目录以外的中转路径。
 2. 在服务器使用同版 `tools/update.py`、发行公钥 `Unity/Assets/Base/UpdateKey.cs` 和带 `cryptography` 的 Python，执行下列命令。全程无需上传私钥。以下路径为 Docker 默认目录示例。
-3. 核验线上清单与本机一致，检查客户端启动。只有安装包本身更新时才需重新运行 `python3 tools/release.py`。它也接受 `--ios <已签名的真机.ipa>`，原样保留 IPA，检查包结构，设备安装资格和签名有效性须另行验证。
+3. 核验线上清单与本机一致，检查客户端启动。只有安装包本身更新时才需重新运行 `python3 tools/release.py`。
 
 ```sh
 python3 tools/update.py activate --manifest /srv/staging/latest --out ../docker-data/kart-client
@@ -110,6 +119,18 @@ python3 tools/update.py verify --out ../docker-data/kart-client
 ```
 
 `activate` 在签名、递增序号、基础包代数、平台集和全部资源校验通过后才切换线上清单。缺文件时先补传再运行。若上一次进程被强制终止并留下 `.publishing` 空目录，先确认没有其他发布进程，再用 `rmdir` 移除该空目录。
+
+### 发布 iOS 安装包
+
+默认用 `python3 tools/release.py --ios <已签名的真机.ipa>`。工具原样保留 IPA 并检查包结构，签名有效性和设备安装资格须另行验证。
+
+若由用户自行签名，使用 Xcode 的 `iphoneos` 目标和 Release 配置，关闭构建阶段的代码签名（`CODE_SIGNING_ALLOWED=NO`），将完整的 `.app` 按 `Payload/<应用名>.app/` 目录结构打成 IPA。发布时显式指定以下选项。
+
+```sh
+python3 tools/release.py --ios Builds/iOS/KartClient.ipa --unsigned-ios
+```
+
+该模式要求未签名的 arm64 真机包。工具检查主程序的架构和目标平台、Unity 启动配置、网络传输设置、基础包版本信息和 AOT 文件。已有代码签名或内嵌描述文件的包会被拒绝。工具保留上传前的文件内容，并在下载目录的 `latest.json` 写入 `packages.ios.signing = "user"`。官网应提示用户下载后先用自己的证书和匹配的描述文件签名，再安装到符合条件的设备。热更新清单仍需使用发行方的更新私钥签名。
 
 ## 5. 回退和自测
 

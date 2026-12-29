@@ -45,6 +45,7 @@ namespace KartClient
         float clock, untilGo, sinceGo, finishedAt;
         /// <summary>The keys of the countdown: milliseconds before GO and what was held from then on, pair by pair.</summary>
         readonly List<int> early = new();
+        readonly KeyboardDrift drift = new();
         PlayBooster play;
         bool forwardAnew;
         int best, results, slot;
@@ -93,16 +94,26 @@ namespace KartClient
         }
 
         bool firstPage = true;
+        DriftLoading intro;
+
+        void CloseIntro()
+        {
+            if (intro) intro.CloseIntro();
+            intro = null;
+        }
 
         internal void FirstPageReady()
         {
             if (!firstPage) return;
+            CloseIntro();
+            DriftLoading.Starting = false;
             KartBase.Updates.Running();
             firstPage = false;
         }
 
         void PageError(Exception error)
         {
+            CloseIntro();
             Debug.LogException(error);
             if (firstPage) KartBase.Updates.Failed("游戏资源加载失败，请重启后重试");
             else hud.Menus.ShowError("游戏加载失败，请重试", false);
@@ -129,11 +140,18 @@ namespace KartClient
             raceCamera.allowMSAA = false;
             follow = raceCamera.gameObject.AddComponent<DriveCamera>();
             if (Parts.Lobby != null) Parts.Lobby.RaceStarting += link => MultiRace.Begin(this, link);
+            await DriftLoading.Prepare();
+            if (!this) return;
+            // The original base leaves its loading canvas up until FirstPageReady.
+            // Keep the launcher's confirmation and failure handling intact.
+            if (Application.version == "1.1.0") intro = DriftLoading.Launch(transform);
             hud.Menus.ShowLoading("正在读取资源目录", 0.1f);
             await Content.Open();
+            if (intro) intro.Set(DriftLoading.Local("正在加载道具", "Loading items", "아이템 로딩 중"), .64f);
             try { await ItemPicture.Open(); }
             catch (Exception missing) when (KartBase.Files.DevFolder != null) { Debug.LogWarning($"no item pictures: {missing.Message}"); }
             wanted = (WebUi.Wanted ? null : Content.Track(PlayerPrefs.GetString(TrackKey))) ?? Content.Track(FirstTrack) ?? Content.Tracks[0];
+            if (intro) await intro.FinishIntro();
             hud.Menus.ShowLoading("正在登录", 0.2f);
             await online.Resume();
             GoHome();
@@ -287,7 +305,7 @@ namespace KartClient
             shelved = task.aside ? shelved ?? wanted : null;
             (wanted, dressed) = (task.track, task.mission?.outfit);
             Music.Prepare(SongsFor(task, wanted));
-            if (WebUi.Wanted) hud.Menus.ShowLoading("", 0);
+            if (WebUi.Wanted || !track || loaded != wanted) hud.Menus.ShowLoading("", 0);
             if (!await Ready(task.mode, true)) { if (physics != null && !settingUp) GoHome(); return; }
             NoGhost();
             try
@@ -347,6 +365,7 @@ namespace KartClient
                 await Ready(driven, false);
                 if (physics == null || physicsStale)
                 {
+                    CloseIntro();
                     if (firstPage) KartBase.Updates.Failed("游戏资源加载失败，请重启后重试");
                     return;  // the page tells why
                 }
@@ -487,6 +506,7 @@ namespace KartClient
         void Restart()
         {
             if (physics == null || settingUp || physicsStale) return;
+            drift.Listen(false);
             if (task == null || task.Back == null && !SoloMode.Ready.Equals(driven)) { RaceOn(loaded); return; }
             task.outcome = default;
             ToStartLine();
@@ -525,15 +545,20 @@ namespace KartClient
         void Pause(bool on)
         {
             paused = on;
+            if (on) { drift.Listen(false); forwardAnew = false; }
             if (on) sounds.Pause();
             hud.ShowRace(true, !on);
             if (on) hud.Menus.ShowPause(); else hud.Menus.Hide();
         }
 
         void OnApplicationPause(bool away) { if (away && phase is Phase.Racing or Phase.Countdown && !paused) Pause(true); }
+        void OnApplicationFocus(bool here) { if (!here) { drift.Listen(false); forwardAnew = false; } }
+        void OnDisable() => drift.Listen(false);
 
         void Update()
         {
+            bool focused = Application.isFocused;
+            drift.Listen(phase is Phase.Racing or Phase.Countdown && !paused && focused);
             if (phase == Phase.Loading) return;
             if (WebUi.Wanted && (phase != Phase.Home || online.SoundKeys)) SoundMix.Keys();
             if (phase == Phase.Watching) { task.Watch.Show(raceCamera, follow, track, hud, Mathf.Min(Time.deltaTime, 0.1f)); return; }
@@ -556,15 +581,15 @@ namespace KartClient
             if (formula != null) (formula.Running, formula.Paused) = (phase == Phase.Racing && !paused, paused);
             if (paused) { sounds?.Follow(); return; }
 
-            var keys = DriveInput.Read();
+            var keys = focused ? DriveInput.Read() : KartKeys.None;
             if (formula != null) keys = formula.Without(keys);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (DevSmall is { } moment && phase == Phase.Countdown && untilGo * 1000 <= moment) (DriveInput.TouchSmallBoost, DevSmall) = (true, null);
 #endif
-            bool smallBoost = DriveInput.TouchSmallBoost;
+            bool smallBoost = focused && DriveInput.TouchSmallBoost;
             DriveInput.TouchSmallBoost = false;
             bool itself = DriveInput.TouchForward && (keys & (KartKeys.Reverse | KartKeys.Forward)) == 0;
-            if (DriveInput.TouchForward && (keys & KartKeys.Reverse) == 0)
+            if (focused && DriveInput.TouchForward && (keys & KartKeys.Reverse) == 0)
             {
                 if (phase == Phase.Racing) forwardAnew |= smallBoost;
                 keys |= KartKeys.Forward;
@@ -573,6 +598,10 @@ namespace KartClient
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (DevEarly is { } ms && phase == Phase.Countdown) (keys, itself) = (untilGo * 1000 <= ms ? KartKeys.Forward : KartKeys.None, false);
 #endif
+            if (phase is Phase.Countdown or Phase.Racing)
+            {
+                drift.Sample(keys, DriveInput.TouchForward ? KartKeys.Forward : KartKeys.None, formula?.ConsumedSpace == true);
+            }
             if (phase == Phase.Countdown) CountDown(keys, deltaTime, smallBoost, itself);
             else if (phase == Phase.Racing) Drive(keys, deltaTime);
             else if (phase == Phase.Finished) { if (task?.formula != null) AwaitOthers(deltaTime); else RollOut(); }
@@ -582,8 +611,7 @@ namespace KartClient
 #endif
 
             var shown = Between(previous, current, clock / physics.TickSeconds);
-            float steer = (keys & KartKeys.Left) != 0 ? 1 : 0;
-            if ((keys & KartKeys.Right) != 0) steer -= 1;
+            float steer = drift.Steer(keys);
             if (phase == Phase.Finished)
             {
                 // The kart stands; its driver goes on.
@@ -712,7 +740,9 @@ namespace KartClient
             if (untilGo > 0)
             {
                 if (untilGo <= CountdownSeconds) hud.SetCountdown(left.ToString());
-                Note(Mathf.RoundToInt(untilGo * 1000), keys, small, itself);
+                int beforeGo = Mathf.RoundToInt(untilGo * 1000);
+                foreach (var sample in drift.Drain(keys)) Note(beforeGo, sample, false, DriveInput.TouchForward);
+                Note(beforeGo, keys, small, itself);
                 return;
             }
             // As in the web client the keys of the countdown count, too: forward pressed within 0.1 s of GO is the start boost, and forward over a held drift key takes it away.
@@ -722,6 +752,7 @@ namespace KartClient
                 task?.mission?.Gone();
             }
             phase = Phase.Racing;
+            forwardAnew |= small && DriveInput.TouchForward;
             Drive(keys, -untilGo);
         }
 
@@ -745,15 +776,16 @@ namespace KartClient
             {
                 clock -= physics.TickSeconds;
                 previous = current;
+                var stepKeys = keys;
+                var changes = drift.Drain(ref stepKeys, clock, forwardAnew && current.physicsState <= 2);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (DevKeys != null) keys = DevKeys(devTick++);
+                if (DevKeys != null) { stepKeys = DevKeys(devTick++); changes = null; }
 #endif
-                // Let go for one tick, so that the next one presses it again; not during a booster, which that would end.
-                if (forwardAnew && current.physicsState <= 2) keys &= ~KartKeys.Forward;
-                if (task?.mission is { } mission) mission.Step(keys); else physics.Step(keys);
+                if (task?.mission is { } mission) mission.Step(stepKeys, changes);
+                else physics.Step(stepKeys, changes);
                 forwardAnew = false;
                 if (physics.Fault is { } fault) { Stop(fault); return; }
-                current = play.Over(physics.State, keys, false, physics.TickSeconds);
+                current = play.Over(physics.State, stepKeys, false, physics.TickSeconds);
                 SoloGhost.Note(current);
                 if (current.lapsDone != previous.lapsDone) hud.SetBestLap(physics.BestLap);
                 if (show.Hear(physics.Track, physics.Items, TrackView.SceneAtGo + current.raceMs)) previous = current;

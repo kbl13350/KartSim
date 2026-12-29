@@ -43,10 +43,35 @@ namespace KartClient.Editor
             Plugin("Assets/Plugins/Android/arm64-v8a/libkartclient.so", BuildTarget.Android, "ARM64", false);
             Plugin("Assets/Plugins/Windows/x86_64/kartclient.dll", BuildTarget.StandaloneWindows64, "x86_64", false);
 
+            SetIcons(EditorUserBuildSettings.activeBuildTarget);
             SetUpRendering();
             SetUpScene();
             AssetDatabase.SaveAssets();
             Debug.Log("Kart: project is set up");
+        }
+
+        // Build copies start from the checked-in settings, even when SetUp was never run.
+        static void SetIcons(BuildTarget target)
+        {
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/KartSim.png");
+            if (!icon) throw new BuildFailedException("Missing Assets/KartSim.png");
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Application);
+            if (target != BuildTarget.Android && target != BuildTarget.iOS) return;
+
+            var platform = target == BuildTarget.Android ? NamedBuildTarget.Android : NamedBuildTarget.iOS;
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(platform))
+            {
+                var slots = PlayerSettings.GetPlatformIcons(platform, kind);
+                foreach (var slot in slots)
+                {
+                    // Android masks the outer part of each adaptive layer.
+                    var image = target == BuildTarget.Android && slot.minLayerCount > 1
+                        ? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/KartSimAdaptive.png") : icon;
+                    if (!image) throw new BuildFailedException("Missing KartSim adaptive icon");
+                    for (int layer = 0; layer < slot.minLayerCount; layer++) slot.SetTexture(image, layer);
+                }
+                PlayerSettings.SetPlatformIcons(platform, kind, slots);
+            }
         }
 
         static void Plugin(string path, BuildTarget target, string cpu, bool editor)
@@ -150,6 +175,7 @@ namespace KartClient.Editor
 
         static void Build(BuildTarget target, string output)
         {
+            SetIcons(target);
             HotBuild.Base(target, Development);
 #if UNITY_ANDROID
             if (target == BuildTarget.Android)

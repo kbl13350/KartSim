@@ -52,16 +52,21 @@ namespace KartClient
             if (track.difficulty > 0)
             {
                 var (bars, left, top) = (data.difficulty, at.trackRect.x, at.cardTop + at.trackRect.y);
-                words.Draw("card/difficulty", left + bars.labelRect.x, top + bars.labelRect.y, bars.labelRect.width, bars.labelRect.height);
+                if (GameLanguage.Index == 0) words.Draw("card/difficulty", left + bars.labelRect.x, top + bars.labelRect.y, bars.labelRect.width, bars.labelRect.height);
+                else
+                {
+                    words.Write("难度", left + bars.labelRect.x, top + bars.labelRect.y, 70, bars.labelRect.height, 13, 0xffffff, 0);
+                    left += 36;
+                }
                 for (int i = 0; i < 6; i++) words.Draw("card/bars", left + bars.glyphRect.x + i * bars.advance, top + bars.glyphRect.y, bars.glyphWidth, bars.glyphHeight, new Rect(i < track.difficulty ? bars.filledSourceX : bars.emptySourceX, 0, bars.glyphWidth, bars.glyphHeight));
             }
-            void Say(string text, CardBox box, float y, int color, string align) => words.Write(text, box.x, y + box.y, box.width, box.height, 16, color, align: align == "right" ? 1 : align == "center" ? 0 : -1, shrink: false);
+            void Say(string text, CardBox box, float y, int color, string align) => words.Write(GameLanguage.Translate(text), box.x, y + box.y, box.width, box.height, 16, color, align: align == "right" ? 1 : align == "center" ? 0 : -1, shrink: GameLanguage.Index != 0);
             string how = speed >= 0 && speed < data.speeds.Length ? data.speeds[speed] : "", what = data.modes.TryGetValue(mode, out string usual) ? usual : ArenaArt.Data.cards[mode];
             Say(how != "" ? how : what, at.gameSpeed.rect, 0, 0xffffff, at.gameSpeed.align);
             if (how != "") Say(what, at.gameInfo.rect, 0, 0xffffff, at.gameInfo.align);
             if (team > 0 && team <= data.teams.Length) Say(data.teams[team - 1], at.teamName.rect, 0, 0xffffff, at.teamName.align);
             // Its name says it already; the web puts it before that once more.
-            Say((track.id.EndsWith("_rvs", System.StringComparison.OrdinalIgnoreCase) ? "[反]" : "") + track.title, at.trackNameRect, at.cardTop, 0x1cc2db, "left");
+            Say((track.id.EndsWith("_rvs", System.StringComparison.OrdinalIgnoreCase) ? GameLanguage.Translate("[反]") : "") + GameLanguage.Translate(track.title), at.trackNameRect, at.cardTop, 0x1cc2db, "left");
             Say(RaceHud.Song, at.bgmRect, 0, 0x9caebe, "left");
             words.End();
         }

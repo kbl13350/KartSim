@@ -32,6 +32,8 @@ namespace KartClient
             var window = Raise("资源下载", null);
             WebUi.Fill(window, 0, 0, 1600, 900, new Color(0, 0, 0, 100 / 255f), true);
             WebUi.Page(window, "home-fetch");
+            // Keep the vehicle across the twice-per-second rebuild of the list.
+            var preview = DriftLoading.Attach(WebUi.Box("Download course", window, 438, 438, 298, 72), true);
             WebUi.Say(window, "资源下载", 416, 137, 768, 32, 20, 0xffffff, TextAnchor.MiddleCenter);
             WebUi.Say(window, $"资源分类（{PackStore.Groups.Length}）", 441, 177, 290, 26, 15, 0xffffff);
             PackStore.Group chosen = PackStore.Groups[0], theme = null;
@@ -74,6 +76,7 @@ namespace KartClient
                 }
                 var group = theme ?? chosen;
                 var state = PackStore.Of(group);
+                if (preview) preview.Set(null, state.whole > 0 ? (float)state.done / state.whole : 1);
                 WebUi.Say(live, theme == null ? chosen.title : $"{chosen.title} · {theme.title}", 755, 176, 420, 32, 16, 0xffffff, TextAnchor.MiddleCenter);
                 WebUi.Say(live, $"共 {PackStore.Size(group.bytes)} · {group.packs.Length} 个文件", 840, 212, 246, 19, 12, 0, TextAnchor.MiddleCenter);
                 InLines(WebUi.Say(live, "", 768, 236.5f, 392, 17, 13, 0, TextAnchor.UpperLeft, false), group.about, 392, 17);

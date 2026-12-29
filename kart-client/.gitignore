@@ -16,7 +16,11 @@
 # Exported game resources (tools/export.py writes them; their copyright is the original owner's)
 /Unity/Assets/StreamingAssets/
 /Unity/Assets/StreamingAssets.meta
-/Unity/Assets/GameFont/
+/Unity/Assets/GameFont/*
+!/Unity/Assets/GameFont/Art/
+/Unity/Assets/GameFont/Art/*
+!/Unity/Assets/GameFont/Art/Korean.ttf*
+!/Unity/Assets/GameFont/Art/KoreanLicense.bytes*
 /Unity/Assets/GameFont.meta
 /Unity/Assets/GameTouch/
 /Unity/Assets/GameTouch.meta

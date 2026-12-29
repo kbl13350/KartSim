@@ -119,7 +119,7 @@ namespace KartClient.Editor
             if (!KartBase.Updates.Configured) throw new BuildFailedException("Run tools/update.py export-key first.");
             if (Arg("-kart-version") is string playerVersion) PlayerSettings.bundleVersion = playerVersion;
             string physics = Digest(File.ReadAllBytes("../native/kartclient.wasm"));
-            if (!File.Exists("Assets/GameFont/Resources/BootFont.otf")) throw new BuildFailedException("Run tools/boot_font.py first.");
+            if (!File.Exists("Assets/GameFont/Resources/BootFont.otf") || !File.Exists("Assets/GameFont/Resources/BootKorean.ttf")) throw new BuildFailedException("Run tools/boot_font.py first.");
             Directory.CreateDirectory("Assets/StreamingAssets");
             AssetDatabase.DeleteAsset("Assets/StreamingAssets/aot");
             if (Directory.Exists("Assets/StreamingAssets/aot")) Directory.Delete("Assets/StreamingAssets/aot", true);

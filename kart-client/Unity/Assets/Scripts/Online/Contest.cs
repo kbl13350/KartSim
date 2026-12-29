@@ -69,7 +69,7 @@ namespace KartClient
         /// <summary>Why nobody may race now.</summary>
         public string Closed => board.now < Season.from ? $"赛季尚未开启，{Minute(Season.from)} 开始" : board.now >= Season.until ? "本赛季已结束" : "为统计排名，如下时间不可参与竞争排位赛。|每周三22:00 ~ 23:59";
         /// <summary>What is asked before the price is taken.</summary>
-        public string Question(string track) => Paid(track) ? $"已消耗完该赛道的每日参与次数。|使用{Price(track)}，可继续进行竞争排位赛。|是否确定进行？" : $"参与竞争排位赛需消耗{Price(track)}。|是否确定进行？";
+        public string Question(string track) => Paid(track) ? $"已消耗完该赛道的每日参与次数。|使用{GameLanguage.Translate(Price(track))}，可继续进行竞争排位赛。|是否确定进行？" : $"参与竞争排位赛需消耗{GameLanguage.Translate(Price(track))}。|是否确定进行？";
 
         public static readonly string[] Engines = { "", "PRO引擎以下", "SR引擎", "Z7引擎", "HT引擎", "HT+引擎", "JIU引擎", "X引擎", "V1引擎", "迅引擎" };
         public static readonly string[] Classes = { "王者", "大师", "钻石", "黄金", "白银", "青铜" };

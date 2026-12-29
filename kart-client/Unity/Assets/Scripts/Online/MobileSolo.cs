@@ -321,7 +321,7 @@ namespace KartClient
                 float wide = line.sizeDelta.x;
                 Shape(line, new Color(1, 1, 1, i % 2 == 0 ? 0.1f : 0.04f), new Color(1, 1, 1, i % 2 == 0 ? 0.1f : 0.04f));
                 Label(row.rank.ToString(), line, TopLeft, new Vector2(4, 0), new Vector2(52, step - 3), 26, TextAnchor.MiddleCenter, row.rank <= 3 ? Gold : ink, true);
-                Label(row.nickname, line, TopLeft, new Vector2(64, 0), new Vector2(wide * 0.3f, step - 3), 25, TextAnchor.MiddleLeft, ink).Fitted();
+                Label(row.nickname, line, TopLeft, new Vector2(64, 0), new Vector2(wide * 0.3f, step - 3), 25, TextAnchor.MiddleLeft, ink).Literal().Fitted();
                 Label(row.kartName, line, TopLeft, new Vector2(74 + wide * 0.3f, 0), new Vector2(wide * 0.7f - 280, step - 3), 23, TextAnchor.MiddleLeft, Soft).Fitted();
                 Label(RaceNews.Clock(row.bestMs), line, TopRight, new Vector2(-64, 0), new Vector2(130, step - 3), 25, TextAnchor.MiddleRight, ink);
                 if (!row.hasReplay) continue;

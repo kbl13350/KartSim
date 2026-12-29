@@ -78,7 +78,7 @@ namespace KartClient
         public static Dictionary<int, EmblemInfo> Emblems { get; private set; }
         public static MyRoomPlace Room(int id) => book.rooms.FirstOrDefault(room => room.id == (id == 0 ? Usual : id)) ?? book.rooms.First(room => room.id == Usual);
         /// <summary>One of the original's sentences about couples, the expedition or the dictionary.</summary>
-        public static string Word(string key) => book.words.TryGetValue(key, out string text) ? text : key;
+        public static string Word(string key) => book.words.TryGetValue(key, out string text) ? GameLanguage.Translate(text) : key;
         public static int Stride(int character) => book.strides.TryGetValue(character, out int clip) ? clip : -1;
 
         public static Awaitable<PackData> Scenery(MyRoomPlace room, string server) => Content.Get("rooms", Entry(room.id.ToString(), room.pack), server);
@@ -103,7 +103,7 @@ namespace KartClient
             signs.Position = signsAt + at[0];
             for (int read = 0; read < bytes.Length;) read += signs.Read(bytes, read, bytes.Length - read) is > 0 and var got ? got : throw new EndOfStreamException("signs.pak");
             var picture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = name };
-            picture.LoadImage(bytes, true);
+            LocaleArt.Fill(picture, "mobile/signs/" + name, bytes);
             return pictures[name] = picture;
         }
 
@@ -116,7 +116,7 @@ namespace KartClient
         {
             if (!info.showCondition) return info.desc;
             int shown = Math.Min(value, info.Target);
-            return distances.Contains(info.careerType) ? $"{info.desc} ({shown / 10f:0.0}/{info.Target / 10f:0.0})" : $"{info.desc} ({shown}/{info.Target})";
+            return distances.Contains(info.careerType) ? $"{GameLanguage.Translate(info.desc)} ({shown / 10f:0.0}/{info.Target / 10f:0.0})" : $"{GameLanguage.Translate(info.desc)} ({shown}/{info.Target})";
         }
 
         /// <summary>The conditions one below the other: those of a career made of others are their names.</summary>

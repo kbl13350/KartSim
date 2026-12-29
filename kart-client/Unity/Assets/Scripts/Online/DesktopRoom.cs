@@ -86,7 +86,7 @@ namespace KartClient
             seats.Set(room);
             bool free = Free && !RoomRests, me = Me != null, counting = Counting;
             facesOpen &= free;
-            Line(live, room.name, 130, 96, 345, 24, 0xffffff).Fitted();
+            Line(live, room.name, 130, 96, 345, 24, 0xffffff).Literal().Fitted();
             Line(live, RoomModes.Speed(room), 480, 92, 80, 16, 0xa8b7c3);
             Line(live, RoomModes.Name(room), 574, 92, 120, 16, 0xa8b7c3);
             Line(live, room.locked ? "加密" : "未加密", 714, 92, 90, 16, room.locked ? 0x984ee0 : 0x2481ff);
@@ -155,21 +155,37 @@ namespace KartClient
 
         void Chat(RoomSnapshot room)
         {
-            var view = WebUi.Box("Chat", live, 124, 320, 350, 464);
+            // Nineteen whole rows between the track and the input field.
+            const float inset = 6, padding = 4, step = 24;
+            var view = WebUi.Box("Chat", live, 124, 320 + padding, 350, 464 - 2 * padding);
             view.gameObject.AddComponent<RectMask2D>();
             var ground = view.gameObject.AddComponent<Image>();
             ground.color = Color.clear;
-            var words = WebUi.Say(view, "", 6, -2, 340, 464, 16, 0xffffff, TextAnchor.UpperLeft);
+            float width = view.rect.width - 2 * inset;
+            var words = WebUi.Say(view, "", inset, 0, width, view.rect.height, 16, 0xffffff, TextAnchor.UpperLeft);
             words.supportRichText = true;
             words.horizontalOverflow = HorizontalWrapMode.Wrap;
             words.verticalOverflow = VerticalWrapMode.Overflow;
-            words.lineSpacing = 24 / (words.font.lineHeight * 16f / words.font.fontSize);
-            PhoneMark.Talk(words, Talk(room));
-            float height = Mathf.Max(464, words.preferredHeight + 8);
-            words.rectTransform.sizeDelta = new Vector2(340, height);
+            words.lineSpacing = step / (words.font.lineHeight * (float)words.fontSize / words.font.fontSize);
             var scroll = view.gameObject.AddComponent<ScrollRect>();
-            (scroll.content, scroll.viewport, scroll.horizontal, scroll.scrollSensitivity, scroll.movementType) = (words.rectTransform, view, false, 24, ScrollRect.MovementType.Clamped);
-            words.rectTransform.anchoredPosition = new Vector2(6, height - 462);
+            (scroll.content, scroll.viewport, scroll.horizontal, scroll.scrollSensitivity, scroll.movementType) = (words.rectTransform, view, false, step, ScrollRect.MovementType.Clamped);
+
+            // WebInk stretches the mesh after Unity wraps and measures it. Account for both axes at the current window scale.
+            float scale = 0;
+            void Layout()
+            {
+                if (scale == words.pixelsPerUnit) return;
+                float position = scale != 0 && scroll.content.rect.height > view.rect.height ? scroll.verticalNormalizedPosition : 0;
+                scale = words.pixelsPerUnit;
+                scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width / WebInk.More(words));
+                WebParts.Clear(words.transform);
+                PhoneMark.Talk(words, Talk(room));
+                float height = Mathf.Max(view.rect.height, words.GetComponent<WebInk>().FitRows(step));
+                scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+                scroll.content.anchoredPosition = new Vector2(inset, (height - view.rect.height) * (1 - position));
+            }
+            Layout();
+            view.gameObject.AddComponent<Ticking>().tick = Layout;
         }
 
         // ---- the seats
@@ -183,8 +199,9 @@ namespace KartClient
             Hears(seat, of, free, may);
             string look = team == 1 ? "red" : team == 2 ? "blue" : member != null || !of.open ? "taken" : "empty";
             string card = RoomCards.Color(Room, member);
+            string tag = member?.changing == true ? "changing" : host ? own ? "host-me" : "host" : member?.ready == true ? "ready" : null;
             var ground = WebUi.Draw(seat, SeatGround(card, look, false), 0, 0, 251, 313);
-            if (member != null) seats.Show(seat, UiKit.TopLeft, new Vector2(-5, 0), new Vector2(250, 308), member.playerId);
+            if (member != null) seats.Show(seat, UiKit.TopLeft, new Vector2(-5, member.gm && tag != null ? 20 : 0), new Vector2(250, 308), member.playerId);
             WebUi.Draw(seat, card != null ? RaceArt.Picture($"room/{card}-cover") : WebUi.Picture(team == 0 ? "ui/room-cover" : $"ui/room-cover-{look}"), 0, 0, 251, 313);
             if (member != null) Command("车手信息", "info", 219, 47, 22, 22, free, () => LookAtSeat(member), seat);
             for (int i = 0; i < 3; i++) WebUi.Draw(seat, "ui/room-box", 10, 47 + i * 39, 36, 36);
@@ -193,8 +210,8 @@ namespace KartClient
             if (member == null && !of.open) shut = WebUi.Draw(seat, "ui/room-shut", 0, 0, 251, 313);
             if (member != null)
             {
-                string tag = member.changing ? "changing" : host ? own ? "host-me" : "host" : member.ready ? "ready" : null;
                 if (tag != null) WebUi.Draw(seat, "ui/room-tag-" + tag, 0, 268, 251, 45);
+                if (member.gm) DeveloperBadge.Show(seat, tag == null ? 26 : 48, 128, 22, 14);
                 Spread(Line(seat, member.name, 0, 21, 251, 16, 0xffffff, TextAnchor.MiddleCenter)).Marked(member, 2, foot: 15);
                 if (own) WebUi.Draw(seat, "ui/room-own", 0, 0, 251, 313);
                 if (Host && !own) Command("移出", "kick", 217, 3, 26, 26, free, () => Kick(member), seat);
@@ -246,7 +263,7 @@ namespace KartClient
             int rows = words.Split('\n').Length;
             Nine(seat, "bubble", 16, 30, 140, 70 + (rows - 1) * 19, new Vector4(34, 23, 6, 9));
             Line(seat, member.name, 25, 57, 126, 16, team == 1 ? 0xc73b23 : 0x246bb3).Fitted().Marked(member, beside: true);
-            for (int i = 0; i < rows; i++) Line(seat, words.Split('\n')[i], 26, 82 + i * 19, 126, 14, 0x000000);
+            for (int i = 0; i < rows; i++) Line(seat, words.Split('\n')[i], 26, 82 + i * 19, 126, 14, 0x000000).Literal();
         }
 
         // ---- expressions

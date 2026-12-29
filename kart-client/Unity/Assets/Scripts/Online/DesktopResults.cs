@@ -73,7 +73,8 @@ namespace KartClient
             if (!shown) return;
             (seen[i], moved[i]) = (true, x);
             if (node.characters != null) { if (!string.IsNullOrEmpty(text)) sheet.Count(node.picture, node.characters, text, node.at[0] + x, node.at[1]); return; }
-            if (node.picture != null) sheet.Draw(ResultSheets.Ground(race, node.picture, ownTeam), node.at[0] + x, node.at[1], node.at[2], node.at[3]);
+            if (node.picture != null && (GameLanguage.Index == 0 || !Caption(node, x)))
+                sheet.Draw(ResultSheets.Ground(race, node.picture, ownTeam), node.at[0] + x, node.at[1], node.at[2], node.at[3]);
             if (node.kind != "Label" || string.IsNullOrEmpty(text)) return;
             string align = node.align;
             int size = int.TryParse(node.render.Replace("outline", ""), out int given) ? given : 16;
@@ -83,7 +84,36 @@ namespace KartClient
             bool phone = name.EndsWith("/id") && Member(results[name[3] - '0']).phone;
             if (phone) x += PhoneMark.Aside;
             PhoneMark.Before(sheet, phone, text, node.at[0] + x, node.at[1] + low, node.at[2], high, size);
-            sheet.Write(text, node.at[0] + x + 0.5f - side * 0.5f, node.at[1] + low, node.at[2], high, size, Ink(node.color), 0, side, thick: 0.55f, shrink: false, apart: 2);
+            sheet.Write(text, node.at[0] + x + 0.5f - side * 0.5f, node.at[1] + low, node.at[2], high, size, Ink(node.color), 0, side, thick: 0.55f, shrink: false, apart: 2, literal: name.EndsWith("/id"));
+        }
+
+        // The header, team victory and score panels have lettering baked into their textures.
+        bool Caption(ArtNode node, float offset)
+        {
+            float x = node.at[0] + offset, y = node.at[1], w = node.at[2], h = node.at[3];
+            if (node.name == "" && node.parent >= 0 && nodes[node.parent].name == "resultCon")
+            {
+                sheet.Write("比赛结果", x, y, 340, h, 36, 0xffffff, 0, thick: 2);
+                return true;
+            }
+            if (node.name.StartsWith("teamWin"))
+            {
+                int won = node.name[^1] - '0';
+                string team = RoomGames.Duo(race.gameplay) ? RoomCards.Name(won) : won == 1 ? "红队" : "蓝队";
+                int ink = team switch { "红队" => 0xff6235, "蓝队" => 0x52c6ff, "绿队" => 0xa8ef49, _ => 0xffed43 };
+                sheet.Write(GameLanguage.Translate(team + "胜利！"), x, y, w, h, 46, ink, 0x142038, 0, thick: 3);
+                return true;
+            }
+            if (node.name is not ("bgTemplate" or "bgred" or "bgblue" or "bgyellow" or "bggreen")) return false;
+            void Score(string team, float left, float width)
+            {
+                // A strip at the edge of each panel keeps its two original team colours.
+                sheet.Draw(node.picture, x + left, y, width, h, new Rect(left + 2, 0, 1, h));
+                sheet.Write(team, x + left, y, width, 28, 18, 0xffffff, 0x142038, 0);
+            }
+            if (node.name == "bgTemplate") { Score("蓝队", 0, w / 2); Score("红队", w / 2, w / 2); }
+            else Score(node.name switch { "bgred" => "红队", "bgblue" => "蓝队", "bggreen" => "绿队", _ => "黄队" }, 0, w);
+            return true;
         }
 
         static int Ink(string color)

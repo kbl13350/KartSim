@@ -5,7 +5,8 @@ import path from "node:path";
 const [client, modules, entry, outfile] = process.argv.slice(2).map(item => path.resolve(item));
 const { build } = createRequire(path.join(modules, "package.json"))("esbuild");
 await build({ entryPoints: [entry], outfile, bundle: true, platform: "browser", format: "esm", target: "es2022",
-  nodePaths: [path.join(modules, "node_modules")], logLevel: "warning",
+  // The rider scene checks instanceof PerspectiveCamera. Resolve three from the same copy as the game.
+  nodePaths: [path.join(client, "node_modules"), path.join(modules, "node_modules")], logLevel: "warning",
   plugins: [{ name: "game", setup(b) {
     b.onResolve({ filter: /^@game\// }, args => ({ path: realpathSync(path.join(client, "src", args.path.slice(6))) }));
     // The DXT decoder is internal to the generated module; the exporter needs it to write plain RGBA textures.

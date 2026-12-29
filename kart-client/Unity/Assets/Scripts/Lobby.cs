@@ -78,6 +78,7 @@ namespace KartClient
             if (toast) toast.SetAsLastSibling();
             var logo = Icon("ui_logo", page, new Vector2(0.5f, 1), new Vector2(0, -36), 0);
             logo.rectTransform.sizeDelta = new Vector2(402, 180);
+            PhoneLanguages(page, Bottom, new Vector2(0, 232), ShowTitle);
             bool known = server.HasToken;  // but the server could not be reached
             Push(page, known ? "重新连接" : "登录", Bottom, new Vector2(-170, 96), new Vector2(303, 100), Look.Main, 48, () =>
             {

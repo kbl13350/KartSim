@@ -75,11 +75,15 @@ namespace KartBase
         internal static long Done, Total;
         static readonly Dictionary<string, long> progress = new();
         internal static long Received => Done + progress.Values.Sum();
+        const string ResourceHost = "https://kartweb.org";
+        static float retryCdnAt;
+        static bool checkingCdn;
 
         static async Task<string> Download(Blob item)
         {
             await slots.WaitAsync();
             string path = Local(item), temp = path + ".part";
+            bool probe = false;
             try
             {
                 if (await Task.Run(() => Storage.Valid(path, item)))
@@ -87,35 +91,54 @@ namespace KartBase
                     verified.Add(item.hash);
                     return path;
                 }
-                for (int attempt = 0; attempt < 3; ++attempt)
+                // AddressOf remains the canonical URL for old and new game code.
+                // Both paths serve identical bytes, so a partial file can use either.
+                string address = AddressOf(item.hash);
+                bool production = Server == Home.Address + "/kart-client";
+                bool useCdn = production && !checkingCdn && Time.realtimeSinceStartup >= retryCdnAt;
+                probe = useCdn && retryCdnAt > 0;
+                if (probe) checkingCdn = true;
+                int attempts = production ? (useCdn ? 2 : 1) : 3;
+                for (int attempt = 0; attempt < attempts; ++attempt)
                 {
+                    if (useCdn && attempt == 1) retryCdnAt = Time.realtimeSinceStartup + 60;
                     if (File.Exists(temp) && new FileInfo(temp).Length >= item.bytes)
                     {
                         if (await Task.Run(() => Storage.Valid(temp, item))) break;
                         File.Delete(temp);
                     }
                     long offset = File.Exists(temp) ? new FileInfo(temp).Length : 0;
-                    using var request = new UnityWebRequest(AddressOf(item.hash), UnityWebRequest.kHttpVerbGET);
+                    bool alias = useCdn && attempt == 0;
+                    string url = alias ? ResourceHost + address.Substring(Home.Address.Length) + ".bin" : address;
+                    using var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET);
                     request.timeout = 120;
                     request.redirectLimit = 0;
                     if (offset > 0) request.SetRequestHeader("Range", "bytes=" + offset + "-");
                     request.downloadHandler = new DownloadHandlerFile(temp, offset > 0) { removeFileOnAbort = false };
+                    float started = Time.realtimeSinceStartup;
                     var op = request.SendWebRequest();
                     while (!op.isDone)
                     {
                         long count = offset + (long)request.downloadedBytes;
-                        if (count > item.bytes) { request.Abort(); break; }
+                        if (count > item.bytes || (alias && count == offset && Time.realtimeSinceStartup - started > 8))
+                        {
+                            request.Abort();
+                            break;
+                        }
                         progress[item.hash] = count;
                         await Awaitable.NextFrameAsync();
                     }
                     progress.Remove(item.hash);
+                    if (request.result == UnityWebRequest.Result.DataProcessingError) throw new IOException(request.error);
                     bool partial = request.responseCode == 206 &&
                         request.GetResponseHeader("Content-Range")?.StartsWith($"bytes {offset}-", StringComparison.Ordinal) == true;
                     bool full = request.responseCode == 200 && offset == 0;
-                    if (!partial && !full)
+                    bool page = request.GetResponseHeader("Content-Type")?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true;
+                    if (page || (!partial && !full))
                     {
-                        // Never append an HTML error, or a whole response from a server that ignored Range.
-                        bool reset = request.responseCode is 416 or 200 or 206;
+                        // Strip the failed alias response but keep the previously
+                        // downloaded prefix for a Range request to the original URL.
+                        bool reset = !alias && request.responseCode is 416 or 200 or 206;
                         string why = request.error;
                         request.Dispose();
                         if (reset) File.Delete(temp);
@@ -124,15 +147,19 @@ namespace KartBase
                             using var part = File.OpenWrite(temp);
                             if (part.Length > offset) part.SetLength(offset);
                         }
-                        if (attempt == 2) throw new IOException("资源下载失败 " + why);
+                        if (attempt + 1 == attempts) throw new IOException("资源下载失败 " + why);
                         continue;
                     }
                     if (request.result != UnityWebRequest.Result.Success)
                     {
-                        if (attempt == 2) throw new IOException("资源下载失败 " + request.error);
+                        if (attempt + 1 == attempts) throw new IOException("资源下载失败 " + request.error);
                         continue;
                     }
-                    if (await Task.Run(() => Storage.Valid(temp, item))) break;
+                    if (await Task.Run(() => Storage.Valid(temp, item)))
+                    {
+                        if (alias && probe) retryCdnAt = 0;
+                        break;
+                    }
                     File.Delete(temp);
                 }
                 if (!File.Exists(temp) || !await Task.Run(() => Storage.Valid(temp, item)))
@@ -144,6 +171,7 @@ namespace KartBase
             }
             finally
             {
+                if (probe) checkingCdn = false;
                 progress.Remove(item.hash);
                 slots.Release();
             }

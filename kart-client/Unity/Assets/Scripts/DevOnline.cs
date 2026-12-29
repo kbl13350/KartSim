@@ -199,11 +199,12 @@ namespace KartClient
             Touch("≡English");
             await picture("menu-languages.png");
             await PressName("≡English", 0);
-            await Until(() => Sees("“English”还没有开放"), "the notice about the language");
+            await Until(() => GameLanguage.Index == 1 && Sees("English") && Sees("Language"), "English in the lobby");
             await PressName("Language", 0);
-            Touch("◦英文");
+            Touch("◦한국어");
             await picture("language.png");
             await PressName("◦中文", 0);
+            Must(GameLanguage.Index == 0 && Sees("中文"), "back to Chinese from the lobby");
             await PressName("全部菜单", 0);
             await PressName("Outside", 0);
             if (Has("Outside")) throw new Exception("Dev test: the menu stays");
@@ -609,12 +610,27 @@ namespace KartClient
 
         public static async Awaitable Run(string account, Func<string, Awaitable> picture, RaceGame game)
         {
+            // The walkthrough asserts Chinese captions. Keep the player's language even on a failed check.
+            int before = GameLanguage.Index;
+            try
+            {
+                if (before != 0) GameLanguage.Select(0);
+                await Walk(account, picture, game);
+            }
+            finally { if (before != GameLanguage.Index) GameLanguage.Select(before); }
+        }
+
+        static async Awaitable Walk(string account, Func<string, Awaitable> picture, RaceGame game)
+        {
             if (account.StartsWith("steps ")) { await WalkSteps(account.Split(' ')[1..], picture, game); return; }
             if (account.StartsWith("gifts ")) { await WalkGifts(account.Split(' ')[1..], picture, game); return; }
             if (WebUi.Wanted) { await RunDesktop(account.Split(' '), picture, game); return; }
             string First = Content.Track("village_R01").title, Other = Content.Track("mine_R02").title;
             var parts = account.Split(' ');
             if (Sees("开始游戏")) throw new Exception("Dev test: the start screen without a login");
+            await PressName("English", 0);
+            Must(GameLanguage.Index == 1 && !Sees("请先登录"), "English on the title page");
+            await PressName("中文", 0);
             await Press("登录");
             await picture("login.png");
             Type("3–24", parts[1]); Type("至少", parts[2]);
@@ -675,6 +691,10 @@ namespace KartClient
             menusBack();
             await Press("更多");
             await picture("account.png");
+            await PressName("한국어", 0);
+            Must(GameLanguage.Index == 2 && Sees("언어") && !Sees("我的账号"), "Korean on the account page");
+            await picture("account-ko.png");
+            await PressName("中文", 0);
             await Press("退出登录");
             await Until(() => Sees("请先登录"), "the logout");
             await Press("登录");

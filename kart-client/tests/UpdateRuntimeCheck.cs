@@ -29,8 +29,10 @@ static class UpdateRuntimeCheck
         {
             var release = Release.Parse(data, system, UpdateKey.Modulus, UpdateKey.Exponent);
             Require(release.serial == 101 && release.notes == "更新测试", "Signed UTF-8 manifest");
-            int zips = system == "macos" || system == "windows" ? 2 : 0;
-            Require(release.Target.folders.Length == zips, "Platform folder selection: " + system);
+            var folders = system == "macos" || system == "windows"
+                ? new[] { "webui/.", "webui/en", "webui/ko", "webui/ui" } : Array.Empty<string>();
+            Require(release.Target.folders.Select(folder => folder.name).OrderBy(name => name, StringComparer.Ordinal)
+                .SequenceEqual(folders), "Platform folder selection: " + system);
             var same = new Installed { code = release.Target.code.source, physics = release.physics.hash };
             var required = release.Required(same).ToList();
             Require(required.Contains(release.Target.art) && !required.Contains(release.Target.code) &&
@@ -118,6 +120,8 @@ static class UpdateRuntimeCheck
         Require(!Storage.Valid(path, code), "Empty file accepted");
         Storage.Extract("webui", good.Target.folders, Local);
         Require(File.Exists("webui/webui.json") && File.ReadAllText("webui/ui/top/1@zz.png") == "sprite", "Desktop archive layout");
+        foreach (string locale in new[] { "en", "ko" })
+            Require(File.ReadAllText($"webui/{locale}/solo/settings0.png") == locale, "Localized settings: " + locale);
         var root = good.Target.folders.Single(x => x.name == "webui/.");
         for (int i = 0; i < 5; ++i)
         {

@@ -2,18 +2,50 @@ using System;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 
 namespace KartBase
 {
     public sealed class Bootstrap : MonoBehaviour
     {
-        Text status, detail, button;
-        RectTransform hit;
-        Image bar;
-        Font font;
+        BootScreen screen;
+        bool transfer;
         Action choice;
         float deadline;
+        string language;
+
+        // This screen runs before the signed game text and art are available.
+        string Local(string message) => (language, message) switch
+        {
+            ("en", "正在启动") => "Starting up",
+            ("ko", "正在启动") => "시작 중",
+            ("en", "正在检查更新") => "Checking for updates",
+            ("ko", "正在检查更新") => "업데이트 확인 중",
+            ("en", "正在准备资源") => "Preparing game files",
+            ("ko", "正在准备资源") => "게임 파일 준비 중",
+            ("en", "正在下载更新") => "Downloading update",
+            ("ko", "正在下载更新") => "업데이트 다운로드 중",
+            ("en", "正在启动游戏") => "Starting game",
+            ("ko", "正在启动游戏") => "게임 시작 중",
+            ("en", "更新未能启动，已恢复上一版本") => "The update failed to start. The previous version has been restored.",
+            ("ko", "更新未能启动，已恢复上一版本") => "업데이트 실행에 실패하여 이전 버전으로 복원했습니다.",
+            ("en", "需要安装新版客户端") => "Install the latest version of the game to continue.",
+            ("ko", "需要安装新版客户端") => "최신 버전의 클라이언트를 설치해 주세요.",
+            ("en", "更新失败，请检查网络和剩余空间") => "Update failed. Check your connection and available storage.",
+            ("ko", "更新失败，请检查网络和剩余空间") => "업데이트에 실패했습니다. 네트워크와 저장 공간을 확인해 주세요.",
+            ("en", "启动失败，重试时将检查是否有可恢复的版本") => "Startup failed. Restart to check for a previous version.",
+            ("ko", "启动失败，重试时将检查是否有可恢复的版本") => "시작하지 못했습니다. 다시 시작하면 복원할 수 있는 버전이 있는지 확인합니다.",
+            ("en", "关闭后请重新打开") => "Close and reopen",
+            ("ko", "关闭后请重新打开") => "종료 후 재실행",
+            ("en", "重新启动") => "Restart",
+            ("ko", "重新启动") => "다시 시작",
+            ("en", "继续下载") => "Continue",
+            ("ko", "继续下载") => "다운로드 계속",
+            ("en", "前往下载") => "Download",
+            ("ko", "前往下载") => "다운로드",
+            ("en", "重试") => "Retry",
+            ("ko", "重试") => "다시 시도",
+            _ => message
+        };
 
         void Start()
         {
@@ -23,64 +55,30 @@ namespace KartBase
             var canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 32000;
-            var scale = gameObject.AddComponent<CanvasScaler>();
-            scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            var scale = gameObject.AddComponent<UnityEngine.UI.CanvasScaler>();
+            scale.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scale.referenceResolution = new Vector2(1440, 810);
-            scale.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            font = Resources.Load<Font>("BootFont") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            RectTransform Box(string name, int width, int height, int y, Color color)
-            {
-                var panel = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
-                panel.SetParent(transform, false);
-                panel.sizeDelta = new Vector2(width, height);
-                panel.anchoredPosition = new Vector2(0, y);
-                panel.GetComponent<Image>().color = color;
-                return panel;
-            }
-            Text Label(string name, string text, int size, int y, Color color)
-            {
-                var label = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-                label.rectTransform.SetParent(transform, false);
-                label.rectTransform.anchoredPosition = new Vector2(0, y);
-                label.rectTransform.sizeDelta = new Vector2(1260, size * 2.5f);
-                label.alignment = TextAnchor.MiddleCenter;
-                label.font = font;
-                label.fontSize = size;
-                label.text = text;
-                label.color = color;
-                label.supportRichText = false;
-                return label;
-            }
-            Color navy = new Color32(10, 31, 68, 255), gold = new Color32(255, 215, 63, 255);
-            var background = Box("Sky", 0, 0, 0, navy);
-            background.anchorMin = Vector2.zero;
-            background.anchorMax = Vector2.one;
-            var title = Label("Title", "KartSim", 94, 160, Color.white);
-            title.fontStyle = FontStyle.BoldAndItalic;
-            status = Label("Status", "正在启动", 36, 28, Color.white);
-            detail = Label("Transfer", "", 26, -80, new Color32(166, 217, 255, 255));
-            Box("Track", 720, 12, -34, new Color32(39, 77, 121, 255));
-            bar = Box("Progress", 720, 12, -34, gold).GetComponent<Image>();
-            bar.rectTransform.pivot = new Vector2(0, 0.5f);
-            bar.rectTransform.anchoredPosition = new Vector2(-360, -34);
-            hit = Box("Action", 360, 84, -194, gold);
-            button = Label("Button", "", 32, -194, navy);
+            scale.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand;
+            // The scaler normally applies its settings just before rendering. The
+            // first animation frame already needs the final canvas dimensions.
+            Canvas.ForceUpdateCanvases();
+            language = PlayerPrefs.GetString("kartsim.language", "zh-CN");
+            var font = Resources.Load<Font>(language == "ko" ? "BootKorean" : "BootFont") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            screen = new BootScreen((RectTransform)transform, font);
             Begin();
         }
 
         void Show(string message)
         {
-            status.text = message;
-            button.text = "";
-            hit.gameObject.SetActive(false);
+            transfer = message is "正在准备资源" or "正在下载更新" or "正在启动游戏";
+            screen.Show(Local(message));
             choice = null;
         }
 
         void Offer(string text, Action action)
         {
             choice = action;
-            hit.gameObject.SetActive(true);
-            button.text = text;
+            screen.Offer(Local(text));
         }
 
         async Task Confirm(long bytes)
@@ -89,7 +87,13 @@ namespace KartBase
 #if DEVELOPMENT_BUILD
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dev-accept-update") >= 0) return;
 #endif
-            Show($"需要下载 {Math.Ceiling(bytes / 1048576d)} MB，建议连接无线网络");
+            double size = Math.Ceiling(bytes / 1048576d);
+            Show(language switch
+            {
+                "en" => $"A {size} MB download is required. Wi-Fi is recommended.",
+                "ko" => $"{size} MB를 다운로드해야 합니다. Wi-Fi 연결을 권장합니다.",
+                _ => $"需要下载 {size} MB，建议连接无线网络"
+            });
             var accept = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             Offer("继续下载", () => accept.TrySetResult(true));
             await accept.Task;
@@ -132,17 +136,17 @@ namespace KartBase
             Offer(Application.isMobilePlatform ? "关闭后请重新打开" : "重新启动", Updates.Restart);
         }
 
+        void OnDestroy() => screen?.Unload();
+
         void Update()
         {
             if (deadline > 0 && Time.realtimeSinceStartup > deadline) Failed();
-            float fraction = Files.Total > 0 ? Mathf.Clamp01((float)Files.Received / Files.Total) : 0;
-            bar.rectTransform.sizeDelta = new Vector2(720 * fraction, 12);
-            detail.text = Files.Total > 0 && choice == null ?
-                $"{Files.Received / 1048576f:0.0} / {Files.Total / 1048576f:0.0} MB" : "";
+            long total = transfer && choice == null ? Files.Total : 0;
+            screen.Tick(total > 0 ? Files.Received : 0, total);
             var pointer = Pointer.current;
             if (choice != null && (Keyboard.current?.enterKey.wasPressedThisFrame == true ||
                 (pointer != null && pointer.press.wasPressedThisFrame &&
-                 RectTransformUtility.RectangleContainsScreenPoint(hit, pointer.position.ReadValue()))))
+                 screen.Contains(pointer.position.ReadValue()))))
                 choice();
         }
     }

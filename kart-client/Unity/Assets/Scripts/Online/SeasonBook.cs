@@ -15,7 +15,7 @@ namespace KartClient
         public long from, until;
         public bool Open(long now) => from <= now && (until <= 0 || now < until);
         /// <summary>"12-24 06:00 至 01-07 05:59", in Beijing's time.</summary>
-        public string Dates => string.Join(" 至 ", new[] { from > 0 ? SeasonBook.Beijing(from)[5..] : "", until > 0 ? SeasonBook.Beijing(until - 1)[5..] : "长期" }.Where(part => part != ""));
+        public string Dates => string.Join(GameLanguage.Translate(" 至 "), new[] { from > 0 ? SeasonBook.Beijing(from)[5..] : "", until > 0 ? SeasonBook.Beijing(until - 1)[5..] : GameLanguage.Translate("长期") }.Where(part => part != ""));
     }
     sealed class SeasonGoods { public int category, itemId, count, days; public string name; }
     sealed class SeasonReward { public int stockId; public string name; public SeasonGoods[] items; }
@@ -119,14 +119,23 @@ namespace KartClient
             "REQUEST_ID_CONFLICT" => "请求冲突，请刷新重试", "INVALID_RESPONSE" => "无法连接活动服务，请重试", "NETWORK_ERROR" => "活动服务暂不可用 · DATA_SERVICE_UNAVAILABLE", _ => "活动服务暂不可用 · " + refused.Code,
         };
 
-        public static string Told(this IEnumerable<SeasonGoods> items) => string.Join("、", items.Select(one => one.name + (one.days > 0 ? $"（{one.days}天）" : "") + (one.count > 1 ? $" ×{one.count}" : "")));
+        // Keep the original names in inventory data. Format each reward before
+        // joining the list so quantities and durations remain attached to it.
+        public static string ItemLabel(string name, int days, int count)
+        {
+            string label = GameLanguage.Translate(name);
+            if (days > 0) label = GameLanguage.Translate($"{label}（{days}天）");
+            return count > 1 ? $"{label} ×{count}" : label;
+        }
+
+        public static string Told(this IEnumerable<SeasonGoods> items) => string.Join(GameLanguage.Translate("、"), items.Select(one => ItemLabel(one.name, one.days, one.count)));
 
         /// <summary>What a colour is written with in the original's sentences.</summary>
         public static string Plain(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\[/?color[^\]]*\]", "");
 
         static readonly System.Text.RegularExpressions.Regex slot = new("%[sd]");
         /// <summary>One of the original's sentences with its numbers and names put in.</summary>
-        public static string Filled(string text, params object[] values) { int at = 0; return slot.Replace(text, _ => at < values.Length ? values[at++].ToString() : ""); }
+        public static string Filled(string text, params object[] values) { int at = 0; return slot.Replace(GameLanguage.Translate(text), _ => at < values.Length ? values[at++].ToString() : ""); }
 
         public static string Clock(int minutes) => $"{minutes / 60:00}:{minutes % 60:00}";
 
@@ -171,7 +180,7 @@ namespace KartClient
             return quest.periodEnd <= 0 ? "无期限" : $"{Part(quest.periodStart)} ~ {Part(quest.periodEnd - 60000)}";
         }
 
-        public static string Told(QuestReward reward) => reward.currency is { Length: > 0 } || reward.emblem > 0 || reward.passPoints > 0 || reward.count <= 1 ? reward.name : $"{reward.name} ×{reward.count}";
+        public static string Told(QuestReward reward) => reward.currency is { Length: > 0 } || reward.emblem > 0 || reward.passPoints > 0 || reward.count <= 1 ? GameLanguage.Translate(reward.name) : ItemLabel(reward.name, 0, reward.count);
 
         const string SeenKey = ".questSeen.";
         /// <summary>The tasks that were not listed before; from now on they are known. At the first time none is told to be new.</summary>

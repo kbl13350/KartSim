@@ -24,7 +24,7 @@ namespace KartClient.Editor
             Directory.CreateDirectory(output);
             AssetDatabase.Refresh();
             var sources = KartBase.Art.Sources();
-            foreach (string key in new[] { "GameFont", "KartToon", "ui_loading", "touch_left", "race/race", "city/city", "arena/arena", "school/school", "item_etc" })
+            foreach (string key in new[] { "GameFont", "Korean", "KoreanLicense", "KartToon", "ui_loading", "touch_left", "race/race", "city/city", "arena/arena", "school/school", "item_etc" })
                 if (!sources.ContainsKey(key)) throw new BuildFailedException($"Missing art: {key}. Export resources for the Unity client first.");
             var entries = sources.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToArray();
             var build = new AssetBundleBuild

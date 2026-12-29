@@ -91,7 +91,7 @@ try {
     if (scene.teamFull) hud.startTeamBoostGaugeFull();
     const from = scene.items ? now - (scene.since ?? 1000) : now - (scene.teamFull ?? 600), own = body(racers[scene.own]);
     const input = { body: own, currentLap: 2, totalLaps: 3, elapsedMs: scene.finished ?? now, bestMs: 31230, boostRatio: 0.4, teamBoostRatio: scene.teamGauge ?? 0, teamBooster: !!scene.team,
-      rank: { rank: scene.own + 1, riderCount: racers.length, rows }, speedSlots: [0, 1].map(i => i < (scene.boosters ?? 0) ? 6 : -1), speedSlotDisabled: [false, false], speedSlotWindowStartMs: 0,
+      rank: { rank: scene.own + 1, riderCount: racers.length, rows }, speedSlots: scene.speedSlots ?? [-1, -1], speedSlotDisabled: [], speedSlotWindowStartMs: 0,
       ghosts: racers.flatMap((racer, i) => racer.own || racer.out ? [] : [{ ...body(racer), markerTint: dyes[i] }]) };
     for (const before of [600, 0]) hud.update(input, from - before, 1600, 900);
     if (items) for (const [state, start] of [[{ ...scene.feed, infoCard: undefined, startItemFlash: undefined, overlay: undefined, cloud: undefined, ...scene.before }, from - 500], [scene.feed, from]]) {

@@ -261,7 +261,7 @@ namespace KartClient
             {
                 var track = Track(buying);
                 bool held = Desk.Held(23, track.item) > 0;
-                void Purchase() => hall.Do("activate", track.kind, 0, $"确定使用{(held ? Title(buying) + "兑换券" : track.price + " 电池")}兑换{Title(buying)}吗？", true, _ => modal = "confirm", new() { ["price"] = held ? 0 : track.price });
+                void Purchase() => hall.Do("activate", track.kind, 0, $"确定使用{(held ? GameLanguage.Translate(Title(buying)) + "兑换券" : track.price + " 电池")}兑换{GameLanguage.Translate(Title(buying))}吗？", true, _ => modal = "confirm", new() { ["price"] = held ? 0 : track.price });
                 u.Draw("passBuy", new Easel.Hooks
                 {
                     visible = (name, _) => name.StartsWith("btn_Banner") ? name is "btn_Banner0" or "btn_Banner11" : null,

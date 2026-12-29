@@ -171,7 +171,8 @@ namespace KartClient
             second.Add((Icon("설정"), "快速进入设置", ShowQuickSettings, false));
             second.Add((Icon("설정"), "语言", () => { bool open = menu.Find("语言"); CloseMenu(); ToggleMenu(!open); }, false));
             Column(1, "快速进入", second);
-            if (languages) Column(2, "语言", new() { (Icon("설정"), "中文", null, false), (Icon("설정"), "English", () => Language("English"), false), (Icon("설정"), "한국어", () => Language("한국어"), false) });
+            if (languages) Column(2, "语言", GameLanguage.Names.Select((name, i) =>
+                (Icon("설정"), name, i == GameLanguage.Index ? null : (Action)(() => GameLanguage.Select(i)), false)).ToList());
         }
 
         void CloseMenu()
@@ -179,9 +180,6 @@ namespace KartClient
             if (menu) { menu.gameObject.SetActive(false); UnityEngine.Object.Destroy(menu.gameObject); onPage.shown = WebFocus.byKey; }
             menu = null;
         }
-
-        /// <summary>This client has its words only in Chinese.</summary>
-        void Language(string language) => NotYet(language);
 
         // ---- the shortcuts
 

@@ -1,0 +1,16 @@
+{
+  "touch/arena/duo/38.png": [[0, 0, 70, 76, "Rank", "위", {"color": "#ffffff", "outline": "#20345b", "italic": true, "stroke": 2, "size": 34, "background": "clear"}]],
+  "touch/arena/flag/49.png": [[0, 0, 84, 22, "Race Time", "경기 시간", {"color": "#ffffff", "size": 17, "background": "clear"}]],
+  "touch/arena/flag/53.png": [[0, 0, 84, 22, "Race Time", "경기 시간", {"color": "#ffffff", "size": 17, "background": "clear"}]],
+  "touch/arena/flag/55.png": [[0, 0, 132, 58, "Gold Flag", "황금 깃발", {"color": "#ffda47", "outline": "#734400", "stroke": 2, "background": "clear"}]],
+  "touch/arena/flag/57.png": [[0, 0, 54, 54, "Blue", "블루", {"color": "#39d1ff", "size": 24, "background": "clear"}]],
+  "touch/arena/flag/59.png": [[0, 0, 54, 54, "Red", "레드", {"color": "#ff5639", "size": 24, "background": "clear"}]],
+  "touch/arena/room/slotRunner@zz.png": [[140, 2, 39, 22, "Red", "레드", {"color": "#ffffff", "size": 15}]],
+  "touch/race/card/difficulty.png": [[0, 0, 40, 18, "Level", "난이도", {"color": "#ffffff", "outline": "#121325", "size": 13, "background": "clear"}]],
+  "touch/race/lucci/0.png": [[0, 0, 128, 32, "+0 Lucci", "+0 루찌", {"color": "#ffda47", "outline": "#141420", "stroke": 2, "size": 24, "background": "clear"}]],
+  "touch/race/lucci/10.png": [[0, 0, 128, 32, "+10 Lucci", "+10 루찌", {"color": "#ffda47", "outline": "#141420", "stroke": 2, "size": 24, "background": "clear"}]],
+  "touch/race/lucci/100.png": [[0, 0, 128, 32, "+100 Lucci", "+100 루찌", {"color": "#ffda47", "outline": "#141420", "stroke": 2, "size": 24, "background": "clear"}]],
+  "touch/race/lucci/3.png": [[0, 0, 128, 32, "+3 Lucci", "+3 루찌", {"color": "#ffda47", "outline": "#141420", "stroke": 2, "size": 24, "background": "clear"}]],
+  "touch/race/lucci/44.png": [[0, 0, 128, 32, "+44 Lucci", "+44 루찌", {"color": "#ffda47", "outline": "#141420", "stroke": 2, "size": 24, "background": "clear"}]],
+  "touch/race/result/367.png": [[0, 0, 70, 76, "Rank", "위", {"color": "#ffffff", "outline": "#20345b", "italic": true, "stroke": 2, "size": 34, "background": "clear"}]]
+}

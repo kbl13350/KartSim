@@ -125,7 +125,7 @@ namespace KartClient
                 int state = b.StateOf(name, !lesson.open);
                 b.Frame("RiderSchoolButton", state, x, y, 750, 74);
                 if (SchoolPack.Of(SchoolBook.Name).Picture($"{lesson.step.icon}_{state + 1}") is { } icon) b.Draw(icon, x + 41 - icon.width / 2f, y + 39 - icon.height / 2f, icon.width, icon.height);
-                b.From(name, x + 83, y + 37, 20, cardInks[state]);
+                b.From($"{lesson.index + 1}. {GameLanguage.Translate(lesson.step.name)}", x + 83, y + 37, 20, cardInks[state]);
                 b.Upto(License.Detail(lesson), x + 620, y + 37, 14, lesson.open ? Fact : 0x828282);
                 if (lesson.cleared) b.Art("img_clearIcon_list", x + 674, y + 1);
                 b.Press(name, x, y, 750, 74, () => ShowLesson(lesson, School.Level), !lesson.open);
@@ -167,7 +167,7 @@ namespace KartClient
                     }
                     if (Board(name) is not { } lesson) return;
                     if (lesson.cleared) b.Art("img_clearIcon", at.x + 529, at.y + 61);
-                    string text = $"{lesson.step.name}    {License.Detail(lesson, License.Pro)}";
+                    string text = $"{GameLanguage.Translate(lesson.step.name)}    {GameLanguage.Translate(License.Detail(lesson, License.Pro))}";
                     b.From(text, at.x + 24, at.yMax - 30, 18, 0, alpha: 0.8f);
                     b.From(text, at.x + 24, at.yMax - 31, 18, 0xffffff);
                     if (!lesson.open) b.Fill(at.x, at.y, at.width, at.height, 0xffffff, 0.45f);
@@ -273,12 +273,13 @@ namespace KartClient
                 visible = (name, _) => name switch { "level" => level != License.Pro, "pro" => level == License.Pro, "updateLevelText" => true, _ => null },
                 label = name => name switch
                 {
-                    "capWnd" => SchoolPack.Of(SchoolBook.Name).Text("updateLevelCaption"), "name" => me.nickname, "createTime" => License.Date(me.createdAt)[..10],
+                    "capWnd" => SchoolPack.Of(SchoolBook.Name).Text("updateLevelCaption"), "name" => "", "createTime" => License.Date(me.createdAt)[..10],
                     "level" => License.Name(level) + "驾照", "proLevelExpire" => until > 0 ? License.Date(until) : "", "updateLevelText" => "", _ => null,
                 },
                 button = name => name == "OK" ? (Shut, false, false, "确定") : null,
                 draw = (name, _, at) =>
                 {
+                    if (name == "name") { b.From(me.nickname, at.x, at.center.y, 14, 0, literal: true); return true; }
                     if (name == "bg" && SchoolPack.Of(SchoolBook.Name).Picture("card" + level) is { } card) b.Draw(card, at.x, at.y, at.width, at.height);
                     if (name != "updateLevelText") return false;
                     var lines = License.CardText(level).Split('|');

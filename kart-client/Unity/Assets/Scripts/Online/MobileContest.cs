@@ -34,15 +34,15 @@ namespace KartClient
             var track = Array.Find(Content.Everything, one => one.id == slot.track);
             if (track == null) { SoloNote(SoloPanel(96, 20), "这条赛道还没有开放"); return; }
             SoloCard(track, "本周最佳", ("赛道分数", best != null ? best.points + "分" : "-"), ("纪录", best != null ? $"{ContestView.Clock(best.time)}　{best.record}分" : "-"), ("撞击次数", best != null ? $"{best.crashes} 次　{best.crash}分" : "-"),
-                ("加速次数", best != null ? $"{best.boosters} 次　{best.booster}分" : "-"), ("卡丁车", best != null ? Content.Kart(best.kart)?.title ?? best.kart.ToString() : "-"), ("行驶条件", $"驾驶{ContestView.Engines[slot.engine]}卡丁车"));
+                ("加速次数", best != null ? $"{best.boosters} 次　{best.booster}分" : "-"), ("卡丁车", best != null ? Content.Kart(best.kart)?.title ?? best.kart.ToString() : "-"), ("行驶条件", $"驾驶{GameLanguage.Translate(ContestView.Engines[slot.engine])}卡丁车"));
 
             var about = SoloPanel(96, 0);
             (about.anchorMin, about.offsetMin) = (new Vector2(0, 1), new Vector2(SoloLeft, -96 - 160));
             var total = board.positions[0];
-            Label($"{season.Title}　第{board.week}周", about, TopLeft, new Vector2(20, -8), new Vector2(SoloRight - 300, 42), 27, TextAnchor.MiddleLeft, Gold).Fitted();
+            Label($"{GameLanguage.Translate(season.Title)}　第{board.week}周", about, TopLeft, new Vector2(20, -8), new Vector2(SoloRight - 300, 42), 27, TextAnchor.MiddleLeft, Gold).Fitted();
             Label(season.Dates, about, TopRight, new Vector2(-20, -8), new Vector2(270, 42), 22, TextAnchor.MiddleRight, Soft).Fitted();
             Label(ContestView.Level(total.grade), about, TopLeft, new Vector2(20, -56), new Vector2(170, 90), 46, TextAnchor.MiddleLeft, Color.white, true).Fitted();
-            Label($"赛季　{total.Place()}　{total.points}分\n本周　{board.positions[board.week].Place()}　{view.Points}分", about, TopLeft, new Vector2(196, -56), new Vector2(SoloRight - 216, 90), 25, TextAnchor.MiddleLeft, Color.white).Fitted();
+            Label($"赛季　{GameLanguage.Translate(total.Place())}　{total.points}分\n本周　{GameLanguage.Translate(board.positions[board.week].Place())}　{view.Points}分", about, TopLeft, new Vector2(196, -56), new Vector2(SoloRight - 216, 90), 25, TextAnchor.MiddleLeft, Color.white).Fitted();
 
             var panel = SoloPanel(268, 124);
             float step = (page.rect.height - 268 - 124 - 14) / (week.slots.Length + 0.45f);
@@ -68,9 +68,9 @@ namespace KartClient
             // What is told already comes first; the prizes wait for the next time.
             var news = (dialog ? null : board.awards)?.Where(prize => PlayerPrefs.GetInt(ContestNotice(prize)) == 0).ToArray() ?? Array.Empty<ContestPrize>();
             foreach (var prize in news) PlayerPrefs.SetInt(ContestNotice(prize), 1);
-            if (news.Length > 0) SoloSay("竞争排位赛排名奖励", "竞争排位赛排名奖励已发放至奖励箱。\n" + string.Join("\n", news.Take(4).Select(prize => $"{(prize.week > 0 ? $"第{prize.week}周" : "赛季")}　{ContestView.Level(prize.grade)}　{prize.Place()}")));
+            if (news.Length > 0) SoloSay("竞争排位赛排名奖励", "竞争排位赛排名奖励已发放至奖励箱。\n" + string.Join("\n", news.Take(4).Select(prize => $"{(prize.week > 0 ? $"第{prize.week}周" : "赛季")}　{GameLanguage.Translate(ContestView.Level(prize.grade))}　{GameLanguage.Translate(prize.Place())}")));
             bool ghost = best != null && contestGhost == slot.track;
-            SoloButtons(($"开始 {view.Price(slot.track).Replace(ContestTitle, "")}", Look.Main, 360, () =>
+            SoloButtons(($"开始 {GameLanguage.Translate(view.Price(slot.track).Replace(ContestTitle, ""))}", Look.Main, 360, () =>
             {
                 int engine = WornEngine;
                 if (!board.open) SoloSay(ContestTitle, view.Closed.Replace('|', '\n'));
@@ -88,7 +88,7 @@ namespace KartClient
         {
             const int Shown = 8;
             var (season, board) = (view.Season, view.board);
-            var card = Window(whose ?? ContestTitle, Over(shade, shade), new Vector2(1080, 700));
+            var card = Window(whose ?? ContestTitle, Over(shade, shade), new Vector2(1080, 700), literalTitle: whose != null);
             var tabs = new[] { "赛季排名", "本周排名", "我的排名信息", "奖励信息", "以往赛季" };
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -103,7 +103,7 @@ namespace KartClient
                 y -= high;
                 return row;
             }
-            void Cell(RectTransform row, string text, float x, float wide, TextAnchor anchor = TextAnchor.MiddleLeft, int size = 25) => Label(text, row, TopLeft, new Vector2(x, 0), new Vector2(wide, row.sizeDelta.y), size, anchor, Ink).Fitted();
+            void Cell(RectTransform row, string text, float x, float wide, TextAnchor anchor = TextAnchor.MiddleLeft, int size = 25, bool literal = false) => Label(text, row, TopLeft, new Vector2(x, 0), new Vector2(wide, row.sizeDelta.y), size, anchor, Ink).Literal(literal).Fitted();
             void Turn(int to, int at = 0) => Run(async () =>
             {
                 if (to < 2) view = await server.Contest(season.id, to == 0 ? 0 : board.week);
@@ -117,14 +117,14 @@ namespace KartClient
                 if (board.period != (tab == 0 ? 0 : board.week)) { Turn(tab); return; }
                 int leaves = Mathf.Max(1, Mathf.CeilToInt((board.ranks?.Length ?? 0) / (float)Shown));
                 var mine = board.positions[board.period];
-                Label($"我的排名　{ContestView.Level(mine.grade)}　{mine.Place()}　{mine.points}分", card, BottomLeft, new Vector2(30, 24), new Vector2(660, 60), 26, TextAnchor.MiddleLeft, Quiet).Fitted();
+                Label($"我的排名　{GameLanguage.Translate(ContestView.Level(mine.grade))}　{GameLanguage.Translate(mine.Place())}　{mine.points}分", card, BottomLeft, new Vector2(30, 24), new Vector2(660, 60), 26, TextAnchor.MiddleLeft, Quiet).Fitted();
                 if (board.ranks is not { Length: > 0 }) Label("还没有排名。", card, Center, Vector2.zero, new Vector2(600, 60), 28, TextAnchor.MiddleCenter, Quiet);
                 foreach (var one in (board.ranks ?? Array.Empty<ContestRider>()).Skip(leaf * Shown).Take(Shown))
                 {
                     var row = Line(56, one.me);
                     Cell(row, one.rank.ToString(), 0, 70, TextAnchor.MiddleCenter);
-                    Cell(row, one.name, 84, 300);
-                    Cell(row, one.club, 390, 200, size: 22);
+                    Cell(row, one.name, 84, 300, literal: true);
+                    Cell(row, one.club, 390, 200, size: 22, literal: true);
                     Cell(row, ContestView.Level(one.grade), 596, 110);
                     Cell(row, one.points + "分", 700, 150, TextAnchor.MiddleRight);
                     Clickable(row.GetComponent<Slant>(), () => Run(async () =>
@@ -160,19 +160,19 @@ namespace KartClient
                     if (ahead) continue;
                     Cell(row, at.Place().Replace(" / ", "\n"), 250, 150);
                     Cell(row, at.points + "分", 400, 130);
-                    Cell(row, string.Join("\n", week.slots.Select(slot => $"{TitleOf(slot.track)}　{shown.Of(week.id, slot.track)?.points ?? 0}分")), 560, 460, size: 23);
+                    Cell(row, string.Join("\n", week.slots.Select(slot => $"{GameLanguage.Translate(TitleOf(slot.track))}　{shown.Of(week.id, slot.track)?.points ?? 0}分")), 560, 460, size: 23);
                 }
                 Label("只有完成每周的3个赛道后，该周分数才会反映在赛季排名。", card, Bottom, new Vector2(0, 26), new Vector2(1000, 40), 23, TextAnchor.MiddleCenter, Quiet).Fitted();
             }
             else if (tab == 3)
             {
                 var (weekly, whole) = (season.prizes[board.week], season.prizes[0]);
-                string Gifts(int[] stocks) => string.Join("、", stocks.Where(view.catalog.rewards.ContainsKey).Select(stock => view.catalog.rewards[stock].name));
+                string Gifts(int[] stocks) => string.Join(GameLanguage.Translate("、"), stocks.Where(view.catalog.rewards.ContainsKey).Select(stock => GameLanguage.Translate(view.catalog.rewards[stock].name)));
                 for (int i = 0; i < weekly.Length; i++)
                 {
                     var bar = view.catalog.grades[i * 5];
                     var row = Line(80);
-                    Cell(row, $"{ContestView.Classes[i]}\n{(i > 0 ? $"前{(bar.percent / 100f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%" : $"第1~{bar.rank}名")}", 20, 130, size: 23);
+                    Cell(row, $"{GameLanguage.Translate(ContestView.Classes[i])}\n{(i > 0 ? $"前{(bar.percent / 100f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%" : $"第1~{bar.rank}名")}", 20, 130, size: 23);
                     Cell(row, $"本周　{Gifts(weekly[i].stocks)}\n赛季　{Gifts(whole[i].stocks)}", 160, 860, size: 23);
                 }
             }

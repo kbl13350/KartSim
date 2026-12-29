@@ -218,7 +218,7 @@ namespace KartClient
             var pushes = new List<WebPush>();
             foreach (string row in rows)
             {
-                WebParts.Word(over, row, 686, y + 22, 15, 0x486aa3, TextAnchor.MiddleRight);
+                WebParts.Word(over, row, 686, y + 22, 15, 0x486aa3, TextAnchor.MiddleRight, width: 125);
                 WebParts.Frame(over, "entry/field", 698, y, 330, 32, 6, 1);
                 var ring = Focus(over, 697, y - 1, 332, 34);
                 bool secret = row is PasswordLine or AgainLine;
@@ -415,7 +415,7 @@ namespace KartClient
                 push = Plain(place);
                 (push.look, push.inks) = ($"entry/{(main ? "main" : "second")}-{height}", inks ?? (main ? onBlue : onWhite));
                 push.face = WebUi.Draw(place, push.look, 0, 0, width, height);
-                push.word = WebParts.Word(place, text, width / 2, Mathf.Round(height / 2 + 6), 16, 0xffffff, TextAnchor.MiddleCenter);
+                push.word = WebParts.Word(place, text, width / 2, Mathf.Round(height / 2 + 6), 16, 0xffffff, TextAnchor.MiddleCenter, width: width - 12);
                 push.Show(0);
                 return push;
             }

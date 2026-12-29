@@ -80,7 +80,9 @@ namespace KartClient
             Shape(sign, team ? new Color(0.98f, 0.52f, 0.3f) : Sky, team ? new Color(0.9f, 0.36f, 0.2f) : SkyDeep, 12, 12);
             Label(RoomModes.Label(room), sign, Center, Vector2.zero, sign.sizeDelta - new Vector2(16, 0), 24, TextAnchor.MiddleCenter, Color.white).Fitted();
             float track = Mathf.Max(260, width * 0.3f), name = width - 160 - track - 150;
-            Label(string.IsNullOrEmpty(room.name) ? "未命名房间" : room.name, row, TopLeft, new Vector2(160, 0), new Vector2(name - 12 - (room.gaming ? 98 : 0), 80), 28, TextAnchor.MiddleLeft, Ink).Fitted().supportRichText = false;
+            var title = Label(string.IsNullOrEmpty(room.name) ? "未命名房间" : room.name, row, TopLeft, new Vector2(160, 0), new Vector2(name - 12 - (room.gaming ? 98 : 0), 80), 28, TextAnchor.MiddleLeft, Ink).Fitted();
+            if (!string.IsNullOrEmpty(room.name)) title.Literal();
+            title.supportRichText = false;
             if (room.gaming)
             {
                 var gaming = At("Gaming", row, new Vector2(0, 0.5f), new Vector2(160 + name - 100, 0), new Vector2(88, 36));

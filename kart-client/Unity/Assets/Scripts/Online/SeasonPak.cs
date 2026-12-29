@@ -39,7 +39,7 @@ namespace KartClient
             pak.Position = start + at[0];
             for (int read = 0; read < bytes.Length;) read += pak.Read(bytes, read, bytes.Length - read) is > 0 and var got ? got : throw new EndOfStreamException("season.pak");
             var picture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = name };
-            picture.LoadImage(bytes, true);
+            LocaleArt.Fill(picture, "mobile/season/" + name, bytes);
             return pictures[name] = picture;
         }
 

@@ -54,6 +54,14 @@ def program(cpu):
     return b"MZ" + bytes(0x3A) + struct.pack("<I", 0x80) + bytes(0x40) + b"PE\0\0" + struct.pack("<H", cpu) + bytes(18)
 
 
+def macho(cpu=0x0100000C, platform=2, kind=2, signed=False):
+    commands = [struct.pack("<6I", 0x32, 24, platform, 15 << 16, 18 << 16, 0)]
+    if signed:
+        commands.append(struct.pack("<4I", 0x1D, 16, 72, 16))
+    blob = b"".join(commands)
+    return struct.pack("<8I", 0xFEEDFACF, cpu, 0, kind, len(commands), len(blob), 0, 0) + blob + bytes(16)
+
+
 class ReleaseTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -91,6 +99,22 @@ class ReleaseTest(unittest.TestCase):
             package.writestr(folder + "Data/boot.config", boot)
             if signed:
                 package.writestr(folder + "_CodeSignature/CodeResources", b"fixture")
+        return path
+
+    def unsigned_ios(self, *, info=None, base=None, omit="", files=None):
+        path = self.root / "Unsigned.ipa"
+        metadata = {"CFBundleShortVersionString": VERSION, "CFBundleExecutable": "KartClient",
+                    "CFBundleSupportedPlatforms": ["iPhoneOS"], "MinimumOSVersion": "15.0", **(info or {})}
+        stamp = {"generation": 1, "serial": 100, "version": VERSION, "code": "a" * 32, "physics": "b" * 32,
+                 "aot": ["mscorlib.dll", "Kart.Base.dll"], **(base or {})}
+        items = {"Info.plist": plistlib.dumps(metadata), "KartClient": macho(), "Data/boot.config": BOOT,
+                 "Frameworks/UnityFramework.framework/UnityFramework": macho(kind=6),
+                 "Data/Raw/base.json": json.dumps(stamp), "Data/Raw/aot/mscorlib.dll.bytes": b"fixture",
+                 "Data/Raw/aot/Kart.Base.dll.bytes": b"fixture", **(files or {})}
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as package:
+            for name, data in items.items():
+                if name != omit:
+                    package.writestr("Payload/KartClient.app/" + name, data)
         return path
 
     def run_tool(self, *arguments):
@@ -145,9 +169,53 @@ class ReleaseTest(unittest.TestCase):
         source = self.ios()
         self.run_tool("--ios", source, "--windows", folder)
         ios = json.loads((self.out / "latest.json").read_bytes())["packages"]["ios"]
+        self.assertNotIn("signing", ios)
         self.assertEqual(ios["requires"], "iOS 15.0")
         self.assertEqual(ios["file"], f"KartSim-{VERSION}-iOS-arm64.ipa")
         self.assertEqual(source.read_bytes(), (self.out / ios["file"]).read_bytes())
+
+    def test_unsigned_ios_requires_explicit_consent_and_marks_only_ios(self):
+        source = self.unsigned_ios()
+        self.refused("签名", "--ios", source)
+        self.refused("没有 ", "--unsigned-ios")
+        result = self.run_tool("--ios", source, "--unsigned-ios", "--windows", self.windows())
+        self.assertIn("用户自行签名", result)
+        packages = json.loads((self.out / "latest.json").read_bytes())["packages"]
+        self.assertNotIn("signing", packages["windows"])
+        ios = packages["ios"]
+        self.assertEqual(ios["signing"], "user")
+        self.assertEqual(ios["sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+        self.assertEqual(source.read_bytes(), (self.out / ios["file"]).read_bytes())
+
+    def test_unsigned_ios_rejects_signed_or_wrong_platform(self):
+        self.refused("未签名", "--unsigned-ios", "--ios", self.ios())
+        for message, args in [
+            ("签名", {"files": {"embedded.mobileprovision": b"test"}}),
+            ("签名", {"files": {"KartClient": macho(signed=True)}}),
+            ("签名", {"files": {"Frameworks/UnityFramework.framework/UnityFramework": macho(kind=6, signed=True)}}),
+            ("模拟器", {"info": {"CFBundleSupportedPlatforms": ["iPhoneSimulator"]}}),
+            ("模拟器", {"files": {"KartClient": macho(platform=7)}}),
+            ("arm64", {"files": {"KartClient": macho(cpu=0x01000007)}}),
+            ("主程序", {"omit": "KartClient"}),
+            ("程序不完整", {"files": {"KartClient": b"invalid"}}),
+            ("开发版", {"files": {"Data/boot.config": "player-connection-mode=Listen\n" + BOOT}}),
+        ]:
+            with self.subTest(args=args):
+                self.refused(message, "--unsigned-ios", "--ios", self.unsigned_ios(**args))
+
+    def test_unsigned_ios_requires_complete_base_and_secure_network(self):
+        for message, args in [
+            ("基础包信息", {"omit": "Data/Raw/base.json"}),
+            ("基础包信息", {"files": {"Data/Raw/base.json": "not JSON"}}),
+            ("基础包信息", {"base": {"serial": 0}}),
+            ("基础包信息", {"base": {"version": VERSION + ".2"}}),
+            ("AOT", {"omit": "Data/Raw/aot/Kart.Base.dll.bytes"}),
+            ("传输", {"info": {"NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}}}),
+            ("传输", {"info": {"NSAppTransportSecurity": {
+                "NSExceptionDomains": {"example.org": {"NSExceptionAllowsInsecureHTTPLoads": True}}}}}),
+        ]:
+            with self.subTest(args=args):
+                self.refused(message, "--unsigned-ios", "--ios", self.unsigned_ios(**args))
 
     def test_base_version_from_isolated_build(self):
         version = VERSION + ".12"

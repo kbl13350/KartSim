@@ -11,6 +11,7 @@ namespace KartClient
     /// <summary>
     /// Development builds only: drives the race with recorded keys and takes pictures, then quits.
     /// KartClient -dev-keys keys.txt -dev-out folder -dev-shots 1,5,20.   keys.txt holds one key mask per tick.
+    /// Add -dev-ai-v1 for masks exported from an AI v1 run. -dev-keyboard always drives as a player.
     /// -dev-early ms presses forward so long before GO; the log tells the first two seconds.
     /// -dev-small ms (with -dev-touch) lets the kart drive by itself and presses the small boost button so long before GO; 0: never.
     /// -dev-worn slot:item,… is worn besides, the pet in the race too.
@@ -39,7 +40,12 @@ namespace KartClient
             var game = UnityEngine.Object.FindAnyObjectByType<RaceGame>();
             // -dev-keyboard sends the keys through the keyboard device instead, as a player's would arrive.
             bool keyboard = Array.IndexOf(arguments, "-dev-keyboard") >= 0;
-            if (!keyboard) game.DevKeys = tick => tick < keys.Length ? keys[tick] : KartKeys.None;
+            if (!keyboard)
+            {
+                const KartKeys aiV1 = (KartKeys)(1u << 31); // KC_AI_V1 in kart_client.h
+                var mode = Array.IndexOf(arguments, "-dev-ai-v1") >= 0 ? aiV1 : KartKeys.None;
+                game.DevKeys = tick => (tick < keys.Length ? keys[tick] : KartKeys.None) | mode;
+            }
             else InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             float limit = float.Parse(Value("-dev-seconds") ?? "200");
             Application.runInBackground = true;

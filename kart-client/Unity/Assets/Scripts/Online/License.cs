@@ -104,8 +104,8 @@ namespace KartClient
         public string Lock(int level)
         {
             if (level == Pro) return State.baseLevel < Pro - 1 ? "获得L1驾照后才能挑战PRO驾照。" : null;
-            if (level > State.baseLevel + 1) return $"请先获得{Name(level - 1)}驾照。";
-            return level > State.tryLevel ? $"等级达到{gloves[level]}后才能挑战{Name(level)}驾照。" : null;
+            if (level > State.baseLevel + 1) return $"请先获得{GameLanguage.Translate(Name(level - 1))}驾照。";
+            return level > State.tryLevel ? $"等级达到{GameLanguage.Translate(gloves[level])}后才能挑战{GameLanguage.Translate(Name(level))}驾照。" : null;
         }
 
         public LicenseView[] Steps(int level)
@@ -139,21 +139,21 @@ namespace KartClient
             string rule = step.rule switch
             {
                 "rival" => $"战胜对手（{Time(step.rivalMs)}）", "drill" => "按提示完成驾驶练习", "finish" => "完成比赛（无 AI 车手）",
-                _ => step.timeMs > 0 ? $"限时 {Seconds(step.timeMs)}" : "完成比赛",
+                _ => step.timeMs > 0 ? $"限时 {GameLanguage.Translate(Seconds(step.timeMs))}" : "完成比赛",
             };
-            return view.cleared ? $"{rule}  最佳 {Time(view.bestMs)}" : rule;
+            return view.cleared ? $"{GameLanguage.Translate(rule)}  最佳 {Time(view.bestMs)}" : rule;
         }
 
         /// <summary>The right side of its card. The boards of PRO are the same every period, so they name the course.</summary>
-        public static string Detail(LicenseView view, int level) => level == Pro ? $"{TrackTitle(view.step.track)}  {Detail(view)}" : Detail(view);
+        public static string Detail(LicenseView view, int level) => level == Pro ? $"{GameLanguage.Translate(TrackTitle(view.step.track))}  {Detail(view)}" : Detail(view);
         public static string TrackTitle(string track) => Content.Track(track)?.title ?? track;
         /// <summary>The PRO lessons name their boards instead of an icon.</summary>
         public static string Icon(LicenseStep step, int level) => level != Pro ? step.icon : step.rule == "rival" ? "missionIcon_L2_3_shadow" : "missionIcon_L3_6_timeattack";
         public static int Limit(LicenseStep step) => step.rule is "time" or "item" ? step.timeMs : 0;
 
-        public static string Subject(LicenseView view, int level) => $"{Name(level)}驾照  {view.index + 1}. {view.step.name}{(Limit(view.step) > 0 ? $"（限时 {Seconds(Limit(view.step))}）" : "")}";
+        public static string Subject(LicenseView view, int level) => $"{GameLanguage.Translate(Name(level))}驾照  {view.index + 1}. {GameLanguage.Translate(view.step.name)}{(Limit(view.step) > 0 ? $"（限时 {GameLanguage.Translate(Seconds(Limit(view.step)))}）" : "")}";
         /// <summary>The time of its window, or null.</summary>
-        public static string SubjectTime(LicenseStep step) => Limit(step) > 0 ? $"限时 {Seconds(Limit(step))}" : step.rule == "rival" ? $"对手 {Time(step.rivalMs)}" : null;
+        public static string SubjectTime(LicenseStep step) => Limit(step) > 0 ? $"限时 {GameLanguage.Translate(Seconds(Limit(step)))}" : step.rule == "rival" ? $"对手 {Time(step.rivalMs)}" : null;
         /// <summary>The two halves of its briefing; "|" breaks lines.</summary>
         public static string Briefing(LicenseStep step, int half) =>
             SchoolPack.Of(SchoolBook.Name).Text($"{step.step}_{half}") + (half == 2 && step.rule == "finish" ? "|（网页版暂无 AI 车手，到达终点即可通过）" : "");
@@ -161,11 +161,11 @@ namespace KartClient
 
         public int Record(string track) => Array.Find(State.records, one => one.track == track)?.bestMs ?? 0;
         public bool Reached(LicenseQualify what) => Record(what.track) is > 0 and var best && best <= what.timeMs;
-        public static string QualifyTitle(LicenseQualify what) => $"排位计时赛以标准为基准，在{Time(what.timeMs)}内完成{TrackTitle(what.track)}赛道";
+        public static string QualifyTitle(LicenseQualify what) => $"排位计时赛以标准为基准，在{Time(what.timeMs)}内完成{GameLanguage.Translate(TrackTitle(what.track))}赛道";
         public string QualifyRecord(LicenseQualify what) => Record(what.track) is > 0 and var best ? Time(best) + (best <= what.timeMs ? " ✓" : "") : "-";
         public bool CanClaim => !State.qualified && State.baseLevel >= Pro - 1 && Table.pro.qualify.All(Reached);
         /// <summary>What the emblem is for; "|" breaks lines.</summary>
-        public string EmblemText => SchoolPack.Of(SchoolBook.Name).Text("licenseProInfo2").Replace("%s", MyRoomBook.Emblems.TryGetValue(Table.pro.emblemId, out var emblem) ? emblem.name : "PRO挑战资格");
+        public string EmblemText => SchoolPack.Of(SchoolBook.Name).Text("licenseProInfo2").Replace("%s", MyRoomBook.Emblems.TryGetValue(Table.pro.emblemId, out var emblem) ? GameLanguage.Translate(emblem.name) : GameLanguage.Translate("PRO挑战资格"));
         /// <summary>How long PRO lasts, or null.</summary>
         public string Until => State.level == Pro ? $"PRO驾照有效期至 {Date(State.proUntil)}" : null;
 
@@ -191,8 +191,8 @@ namespace KartClient
             {
                 var answer = await server.Request<LicenseAnswer>("/api/license/run", new JObject { ["requestId"] = Guid.NewGuid().ToString(), ["step"] = step.step, ["elapsedMs"] = outcome.ms });
                 State = answer.state;
-                string text = $"任务成功！记录 {Time(outcome.ms)}";
-                if (answer.run.reward is { } reward) text += "\n" + $"恭喜获得驾照任务奖励{reward.name}。";
+                string text = GameLanguage.Translate($"任务成功！记录 {Time(outcome.ms)}");
+                if (answer.run.reward is { } reward) text += "\n" + GameLanguage.Translate($"恭喜获得驾照任务奖励{GameLanguage.Translate(reward.name)}。");
                 else if (answer.run.newBest) text += "\n刷新了这一关的最佳记录。";
                 if (Table.licenses.FirstOrDefault(one => one.steps.Any(other => other.step == step.step)) is { } license && CanTake(license.level)) text += "\n所有任务都已完成，点击“获得驾照”按钮领取驾照吧！";
                 return text;

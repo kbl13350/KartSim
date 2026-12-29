@@ -136,7 +136,7 @@ namespace KartClient
             var ground = Round(row, lesson.open ? Color.white : new Color(0.6f, 0.64f, 0.72f), lesson.open ? new Color(0.84f, 0.9f, 1) : new Color(0.52f, 0.56f, 0.64f), 8);
             float side = Mathf.Min(size.y - 20, 120);
             SchoolImage(row, SchoolPicture($"{License.Icon(lesson.step, level)}_{(lesson.open ? 1 : 4)}"), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(side, side));
-            Label($"{lesson.index + 1}. {lesson.step.name}", row, new Vector2(0, 0.5f), new Vector2(side + 28, 24), new Vector2(size.x - side - 150, 46), 32, TextAnchor.MiddleLeft, Ink, true).Fitted();
+            Label($"{lesson.index + 1}. {GameLanguage.Translate(lesson.step.name)}", row, new Vector2(0, 0.5f), new Vector2(side + 28, 24), new Vector2(size.x - side - 150, 46), 32, TextAnchor.MiddleLeft, Ink, true).Fitted();
             string detail = License.Detail(lesson, level);
             if (InLines(detail, 25, size.x - side - 150).Count > 1) detail = detail.Replace("  最佳", "\n最佳");
             Label(detail, row, new Vector2(0, 0.5f), new Vector2(side + 28, -39), new Vector2(size.x - side - 150, 66), 25, TextAnchor.UpperLeft, lesson.open ? Quiet : QuietOff).Fitted();
@@ -193,7 +193,7 @@ namespace KartClient
                 Label(schoolWords.Aggregate(License.Briefing(step, half), (words, one) => words.Replace(one.key, one.button)), card, TopLeft, new Vector2(x, -324), new Vector2(548, 120), 26, TextAnchor.UpperLeft, Ink).Wrapped();
             }
             Label("挑战阶段完成奖励", card, BottomLeft, new Vector2(34, 128), new Vector2(360, 38), 24, TextAnchor.MiddleLeft, Quiet);
-            Label(School.Reward(step) + (lesson.cleared ? "　（已领取）" : ""), card, BottomLeft, new Vector2(34, 84), new Vector2(560, 44), 29, TextAnchor.MiddleLeft, Ink).Fitted();
+            Label(GameLanguage.Translate(School.Reward(step)) + (lesson.cleared ? "　（已领取）" : ""), card, BottomLeft, new Vector2(34, 84), new Vector2(560, 44), 29, TextAnchor.MiddleLeft, Ink).Fitted();
             if (License.SubjectTime(step) is { } time) Label(time, card, BottomLeft, new Vector2(34, 38), new Vector2(560, 44), 29, TextAnchor.MiddleLeft, new Color(0.9f, 0.35f, 0.1f)).Fitted();
             Push(card, "关闭", BottomRight, new Vector2(-330, 30), new Vector2(200, 94), Look.Second, 34, Close);
             Push(card, "开始", BottomRight, new Vector2(-30, 30), new Vector2(284, 94), Look.Main, 42, () => { Close(); SchoolRace(() => School.Race(step, level, SchoolSaid)); }, true);
@@ -221,8 +221,8 @@ namespace KartClient
             const float scale = 1.5f;
             var picture = At("Card", card, new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(291, 194) * scale);
             SchoolImage(picture, SchoolPicture("card" + level), Center, Vector2.zero, picture.sizeDelta);
-            void Line(string text, float x, float y, Color color) => Label(text, picture, TopLeft, new Vector2(x, -y) * scale, new Vector2(140, 16) * scale, 21, TextAnchor.MiddleLeft, color).Fitted();
-            Line(me.nickname, 103, 70, Color.black);
+            void Line(string text, float x, float y, Color color, bool literal = false) => Label(text, picture, TopLeft, new Vector2(x, -y) * scale, new Vector2(140, 16) * scale, 21, TextAnchor.MiddleLeft, color).Literal(literal).Fitted();
+            Line(me.nickname, 103, 70, Color.black, literal: true);
             Line(License.Date(me.createdAt)[..10], 103, 95, Color.black);
             if (level < License.Pro) Line(License.Name(level) + "驾照", 103, 120, Color.black);
             else { Line(SchoolPack.Of(SchoolBook.Name).Text("proLevelExpire"), 104, 123, new Color(0.28f, 0.42f, 0.64f)); Line(License.Date(until), 104, 141, Color.white); }

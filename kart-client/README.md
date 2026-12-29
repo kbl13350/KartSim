@@ -45,10 +45,10 @@ python3 tools/hud.py && python3 tools/lobby.py && python3 tools/solo_pictures.py
 最后打包（`Unity/DesktopOnly/webui` 只随电脑版发布）：
 
 ```bash
-python3 tools/webui.py && python3 tools/webui_rooms.py
+python3 tools/webui.py && python3 tools/webui_rooms.py && python3 tools/webui_languages.py
 ```
 
-5. 根据 `Unity/Assets/GameFont/Art/GameFont.otf` 生成更新页用的小字体。用 Unity 打开 `Unity/`，运行 `Assets/Scenes/Race.unity`。编辑器直接读取本机的导出目录和 Unity 项目中的美术资源。
+5. 从 `GameFont.otf` 和 `Korean.ttf` 生成更新页用的小字体。用 Unity 打开 `Unity/`，运行 `Assets/Scenes/Race.unity`。编辑器直接读取本机的导出目录和 Unity 项目中的美术资源。
 
 ```bash
 python3 tools/boot_font.py
@@ -56,7 +56,42 @@ python3 tools/boot_font.py
 
 `kart-train` 的资源比仓库旧时，用环境变量 `KART_RESOURCE_ROOT` 指定另一份资源。用 `KARTSIM_CONTENT` 指定其他 `Content/` 目录时，导出、运行和发布应使用相同的值。
 
+已有旧角色包时，运行 `python3 tools/content.py riders && python3 tools/export.py` 补齐房间表情并刷新索引。导出器会升级缺少 `roomClips` 的普通坐姿角色包。热更新时要一起发布游戏代码、`Game/catalog.json` 和更新后的 `Content/riders/`。摩托车和自带角色的特殊车辆沿用网页版的原有姿势。
+
 开发版可以加 `-dev-files <kart-client 的绝对路径>` 读取本机导出文件。先用 Unity 菜单 `Kart/Build/Update art for active target` 为对应平台生成 `Builds/art/<平台>`。运行 `python3 tests/test_hot_resources.py` 可检查资源迁移和加载入口，Unity 导入后还会解析本机所有 KPK 的元数据。
+
+## 界面语言
+
+默认中文，可切换为 English 或 한국어。电脑版在「设置 → 显示/音量 → 语言」选择，点击「确定」生效，取消或按 Esc 保留原语言。手机版点大厅齿轮，在「我的账号」的音量下方选择语言，立即生效。登录页也可以切换。偏好保存在本机的 `PlayerPrefs` 键 `kartsim.language`，取值为 `zh-CN`、`en`、`ko`。
+
+已有完整导出资源时，从 `kart-client/` 补齐三语资源可单独运行以下命令。
+
+```bash
+node tools/export_languages.mjs
+python3 tools/webui_languages.py
+python3 tools/boot_font.py
+```
+
+第一条命令也由 `tools/export.py` 执行。译文来自 `../client/src/i18n`、`tools/languages*.json`、`tools/language_tracks.json` 和 `tools/locale/*.json`。输出为 `Game/languages.json`。玩家输入、昵称和聊天原文应使用 `Text.Literal()` 或 `literal: true`。服务端开启房间聊天翻译后，译文跟随界面语言。
+
+先生成中文界面、移动端 Game 数据和 Content/solo 内容，再执行第二条命令。它读取已有语言图片和 `tools/webui_captions.json`、`tools/locale_art/*.json` 的像素区域、文字和排版，保留原图。桌面图在 `Unity/DesktopOnly/webui/en` 和 `ko` 中。比赛、驾照及移动端使用 `Game/locale-ui.pak`，进入剧情时加载 `Game/locale-cards.pak`。新增界面或活动后须重新导出和检查，未匹配的普通文案仍按原文显示。
+
+### 语言验收
+
+在已完成资源导出的客户端目录运行。C# 检查需要 .NET SDK，可将 `UNITY_CONTENTS` 指向本机 Unity.app/Contents。最后一项在隔离副本中运行 Unity Play Mode，需要可用的图形设备和 `UNITY` 指向的编辑器。
+
+```bash
+node tools/audit_languages.mjs
+python3 tools/audit_data_languages.py --full --report .work/language-data.json
+node --test tests/export_languages.test.mjs
+python3 -m unittest discover -s tests -p 'test_*languages.py'
+python3 -m unittest discover -s tests -p 'test_locale_pictures.py'
+python3 tools/locale_audit/run.py --unity "$UNITY"
+```
+
+`.work/language-audit.tsv` 列出每个 C# 文件的文案匹配情况。数据检查覆盖导出包和服务端配置，排除内部资源标识等非显示字段。图像测试检查排版边界、章节卡片所有状态和两种语言的文件。Play Mode 检查登录、四个设置页签、移动账号、输入保留、图像切换，以及 `webui` 目录下每棵窗口树的绘制和隐藏文案。逐窗结果与截图在 `.work/locale-ui-check`。模板测试无法验证所有账号、限时活动、联网状态和设备尺寸，长文仍需语境复核。
+
+热更新一起发布游戏代码、译文表、两份图片语言包、含韩文字体的美术包及桌面图片目录 `webui/en`、`webui/ko`。启动检查更新页的文字和小字体随基础包发布。韩文字体使用 Noto Sans KR Bold 子集，授权见 `Unity/Assets/GameFont/Art/KoreanLicense.bytes`。
 
 ## 资源从哪里下载
 

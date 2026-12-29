@@ -51,12 +51,46 @@ namespace KartClient
             Changer(feed, 38, feed.itemChangers, feed.itemUsable);
             Aim(feed);
             Card(feed);
-            if (feed.tutorial != null) over.Draw(feed.tutorial == "avoidTeamkill" ? "avoidTeamTuto01" : feed.slotChangers == 0 ? "changerTuto01" : "changerTuto02", 9, 786, 223, 106);
+            if (feed.tutorial != null) Tutorial(feed);
             Talisman(feed);
             Notices(feed);
             Log(feed);
             Gains(feed);
             over.End();
+        }
+
+        void Tutorial(ItemFeed feed)
+        {
+            bool team = feed.tutorial == "avoidTeamkill";
+            if (GameLanguage.Index == 0)
+            {
+                over.Draw(team ? "avoidTeamTuto01" : feed.slotChangers == 0 ? "changerTuto01" : "changerTuto02", 9, 786, 223, 106);
+                return;
+            }
+            over.Fill(9, 786, 282, 106, 0x0d1826, 0.8f);
+            over.Fill(9, 786, 5, 106, 0xffd23f);
+            void Key(int action, string text, float top)
+            {
+                over.Fill(24, top, 64, 32, 0xffc500);
+                over.Write(GameOptions.CapOf(action), 27, top, 58, 32, 16, 0x301f00, align: 0);
+                over.Write(text, 100, top, 182, 32, 16, 0xffffff);
+            }
+            if (team)
+            {
+                over.Write("组队赛中，飞碟类、导弹类道具", 24, 810, 252, 28, 17, 0xffffff, align: 0);
+                over.Write("不会攻击到自己的队友。", 24, 838, 252, 28, 17, 0xffffff, align: 0);
+            }
+            else if (feed.slotChangers == 0)
+            {
+                Key(7, "使用道具更换卡", 798);
+                over.Write("道具箱中获得的道具可以进行变更。", 24, 837, 252, 20, 14, 0xffffff);
+                over.Write("一定几率出现特殊道具。", 24, 857, 252, 20, 14, 0xffffff);
+            }
+            else
+            {
+                Key(6, "使用道具换位卡", 800);
+                Key(7, "使用道具更换卡", 846);
+            }
         }
 
         // ---- the slots, the current one on the right
@@ -190,7 +224,8 @@ namespace KartClient
                     float left = x + 47, wide = 196;
                     PhoneMark.Beside(over, notice.phone, notice.text, ref left, y - 2, ref wide, 20, 16, alpha: alpha);
                     over.Write(notice.text, left, y - 2, wide, 20, 16, good ? 0xbfe9ff : 0xffcdd4, Black, alpha: alpha);
-                    over.Draw(good ? "applied" : "attacked", x + 45, y + 22, 74, 22, alpha: alpha);
+                    if (GameLanguage.Index == 0) over.Draw(good ? "applied" : "attacked", x + 45, y + 22, 74, 22, alpha: alpha);
+                    else over.Write(good ? "获得效果" : "已被攻击", x + 47, y + 22, 196, 22, 17, good ? 0x00dfff : 0xff8724, Black, alpha: alpha);
                     y += 50;
                 }
             }
@@ -219,8 +254,8 @@ namespace KartClient
         {
             if (feed.lucciAt is { } at && ItemShow.NoticeAlpha(feed.now - at) is > 0 and var alpha)
             {
-                if (RaceArt.Picture($"lucci/{feed.lucci}") is { } picture) over.Draw(picture, Mathf.Floor((1600 - picture.width) / 2f), 560, picture.width, picture.height, alpha: alpha);
-                else over.Write($"+{feed.lucci} 金币", 600, 560, 400, 32, 20, 0xffde00, Black, 0, alpha: alpha);
+                if (GameLanguage.Index == 0 && RaceArt.Picture($"lucci/{feed.lucci}") is { } picture) over.Draw(picture, Mathf.Floor((1600 - picture.width) / 2f), 560, picture.width, picture.height, alpha: alpha);
+                else over.Write($"+{feed.lucci} {GameLanguage.Translate("金币")}", 600, 560, 400, 32, 20, 0xffde00, Black, 0, alpha: alpha);
             }
             if (feed.abuseUntil is { } until && feed.now < until)
             {

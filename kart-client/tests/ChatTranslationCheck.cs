@@ -53,8 +53,24 @@ static class ChatTranslationCheck
         return told;
     }
 
+    static void CheckLanguageChange()
+    {
+        var old = new TaskCompletionSource<string>();
+        int calls = 0, changes = 0;
+        var translations = new RoomTranslations("room",
+            _ => ++calls == 1 ? old.Task : Task.FromResult("한국어"), () => 0);
+        var lines = new[] { new RoomTranslations.Line(1, "original", Array.Empty<(int, string)>()) };
+        translations.Sync(lines, () => changes++);
+        translations.Clear();
+        translations.Sync(lines, () => changes++);
+        old.SetResult("English");
+        if (changes != 1 || translations.Of(1, "original") != "한국어")
+            throw new Exception("A late reply replaced a translation after switching language.");
+    }
+
     static void Main(string[] args)
     {
+        CheckLanguageChange();
         Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         Console.WriteLine(JsonConvert.SerializeObject(JArray.Parse(File.ReadAllText(args[0])).Select(Play)));
     }

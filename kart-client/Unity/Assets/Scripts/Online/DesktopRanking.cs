@@ -104,7 +104,7 @@ namespace KartClient
                 float y = 193 + 42 * i;
                 int ink = row.self ? 0xffe248 : 0xffffff;
                 WebParts.Word(over, row.rank.ToString(), 1016.4f, y, 14, ink, TextAnchor.MiddleCenter);
-                WebParts.Word(over, row.nickname, 1053, y, 14, ink);
+                WebParts.Word(over, row.nickname, 1053, y, 14, ink).Literal();
                 WebParts.Word(over, row.kartName, 1201, y, 14, ink);
                 WebParts.Word(over, Clock(row.bestMs), 1402.4f, y, 14, ink, TextAnchor.MiddleCenter);
                 if (row.hasReplay) WebUi.Press(over, $"观看 {row.nickname} 的录像", 991, 166 + 42 * i, 458, 42, () => WatchReplay(RankedReplay(rankTrack, rankMode, row), () => (view, desk.ToRace, tipsOpen) = ("timeattack", true, false), OpenRanking, text => RankSay("回放：" + text)));

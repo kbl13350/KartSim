@@ -69,6 +69,7 @@ namespace KartClient
         /// </summary>
         public static Text Marked(this Text name, RoomMember member, float apart = 0, bool beside = false, float foot = 0)
         {
+            name.Literal();
             if (member is not { phone: true }) return name;
             var place = name.rectTransform;
             name.supportRichText = false;
@@ -152,6 +153,7 @@ namespace KartClient
         /// <summary>Fills a talk of many rows (with rich text) with what was said; what a player at a phone says begins with the sign.</summary>
         public static void Talk(Text words, IEnumerable<(string line, bool phone)> said)
         {
+            words.Literal();
             var counter = new TextGenerator();
             var lines = said.ToArray();
             string room = lines.Any(one => one.phone) ? Room(words, counter) : null;

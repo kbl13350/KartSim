@@ -80,8 +80,8 @@ namespace KartClient
                 var pictures = new Texture2D[this.pictures];
                 for (int i = 0; i < pictures.Length; i++)
                 {
-                    pictures[i] = await KartBase.Art.LoadAsync<Texture2D>($"{home}/cover/{name}-{i}");
-                    if (home == "school" && !WebUi.Wanted && KartBase.Art.Load<Texture2D>($"{home}/cover/{name}-{i}-touch") is { } touch && touch) pictures[i] = touch;  // it names the button, not the key
+                    pictures[i] = await LocaleArt.TouchAsync($"{home}/cover/{name}-{i}");
+                    if (home == "school" && !WebUi.Wanted && LocaleArt.Touch($"{home}/cover/{name}-{i}-touch") is { } touch && touch) pictures[i] = touch;  // it names the button, not the key
                     pictures[i].wrapMode = TextureWrapMode.Repeat;
                 }
                 var read = await Task.Run(() =>
@@ -116,9 +116,9 @@ namespace KartClient
         public static Texture2D Picture(string name)
         {
             if (pictures.TryGetValue(name, out var known)) return known;
-            var found = KartBase.Art.Load<Texture2D>("race/" + name);
-            if (!found) found = KartBase.Art.Load<Texture2D>("arena/" + name);
-            return pictures[name] = found ? found : KartBase.Art.Load<Texture2D>("school/" + name);
+            var found = LocaleArt.Touch("race/" + name);
+            if (!found) found = LocaleArt.Touch("arena/" + name);
+            return pictures[name] = found ? found : LocaleArt.Touch("school/" + name);
         }
 
         public static Cover Cover(string name)

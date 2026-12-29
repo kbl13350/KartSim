@@ -19,7 +19,7 @@ namespace KartClient
         static RoomMember Member(JToken from) => new()
         {
             playerId = (string)from["playerId"], name = (string)from["name"], initial = (string)from["initial"], slot = (int)from["slot"],
-            ready = (bool?)from["ready"] ?? false, changing = (bool?)from["changing"] ?? false, gm = (bool?)from["gm"] ?? false, ai = (bool?)from["ai"] ?? false,
+            ready = (bool?)from["ready"] ?? false, changing = (bool?)from["changing"] ?? false, gm = from["gm"] is JValue { Value: true }, ai = (bool?)from["ai"] ?? false,
             team = (int?)from["team"], equipment = Equipment.Read(from["equipment"]), phone = PhoneMark.Of(from),
         };
 

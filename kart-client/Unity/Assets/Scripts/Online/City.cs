@@ -48,6 +48,7 @@ namespace KartClient
         long beat;
         KartState previous, state;
         KartKeys pressed;
+        readonly KeyboardDrift drift = new();
         bool resetAsked, forwardAnew;
         float steer;
         Vector4 fog, fogColor;
@@ -257,7 +258,8 @@ namespace KartClient
 
         KartKeys Keys()
         {
-            bool driving = Driving, small = DriveInput.TouchSmallBoost, reset = DriveInput.ResetPressed();
+            bool driving = Driving && Application.isFocused, small = DriveInput.TouchSmallBoost, reset = DriveInput.ResetPressed();
+            drift.Listen(driving);
             DriveInput.TouchSmallBoost = false;
             var keys = driving ? DriveInput.Read() : KartKeys.None;
             resetAsked |= driving && reset;
@@ -271,17 +273,22 @@ namespace KartClient
                 stopping &= speed > 6;
                 if (!brakes && (stopping || !Halted)) keys |= stopping ? KartKeys.Reverse : KartKeys.Forward;
             }
-            steer = ((keys & KartKeys.Left) != 0 ? 1 : 0) - ((keys & KartKeys.Right) != 0 ? 1 : 0);
+            var pedal = !DriveInput.TouchForward || !driving ? KartKeys.None :
+                stopping ? KartKeys.Reverse : Halted ? KartKeys.None : KartKeys.Forward;
+            drift.Sample(keys, pedal);
+            if (!driving) forwardAnew = false;
+            steer = drift.Steer(keys);
             return keys;
         }
 
         void Tick(double at, KartKeys keys, double now)
         {
+            var changes = drift.Drain(ref keys, (now - at) * 0.001, forwardAnew && state.physicsState <= 2);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (DevKeys != null) keys = Driving ? DevKeys(this, at) : KartKeys.None;
+            if (DevKeys != null) { keys = Driving ? DevKeys(this, at) : KartKeys.None; changes = null; }
 #endif
             pressed = keys;
-            physics.Keys(at, forwardAnew && state.physicsState <= 2 ? keys & ~KartKeys.Forward : keys);
+            physics.Keys(at, keys, changes);
             forwardAnew = false;
             if (resetAsked) physics.AskReset();
             resetAsked = false;
@@ -377,9 +384,11 @@ namespace KartClient
             Close(null);
         }
 
+        void OnDisable() => drift.Listen(false);
+
         void OnApplicationFocus(bool here)
         {
-            if (!here && running) physics.LetGo();
+            if (!here && running) { drift.Listen(false); forwardAnew = false; physics.LetGo(); }
         }
 
         void Close(string reason)

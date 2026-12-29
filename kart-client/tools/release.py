@@ -1,6 +1,6 @@
 """Turns the built apps in kart-client/Builds/ into the files behind the site's download page.
 
-    python3 tools/release.py [--macos KartClient.app] [--android KartClient.apk] [--windows folder] [--ios KartClient.ipa] [--out folder] [--clean]
+    python3 tools/release.py [--macos KartClient.app] [--android KartClient.apk] [--windows folder] [--ios KartClient.ipa] [--unsigned-ios] [--out folder] [--clean]
 
 Writes into docker-data/download/, which the web server shows as /download/:
     KartSim-<version>-macOS-arm64.zip, KartSim-<version>-Android-arm64.apk, KartSim-<version>-Windows-x64.zip, KartSim-<version>-iOS-arm64.ipa
@@ -48,6 +48,7 @@ class App:
     arch: str
     requires: str
     warnings: list[str] = field(default_factory=list)
+    signing: str | None = None
 
     @property
     def file(self):
@@ -178,8 +179,85 @@ def read_android(path):
     return app
 
 
-def read_ios(path):
-    """Keep the exact IPA signed by the owner. The catalog does not grant a device permission to install it."""
+def check_ios_binary(package, name, kind):
+    """Both the simulator and a device may use arm64. Inspect the actual Mach-O platform."""
+    with package.open(name) as binary:
+        header = binary.read(32)
+        if len(header) != 32:
+            stop(f"IPA 中的程序不完整 {name}")
+        magic, cpu, _, filetype, count, size, _, _ = struct.unpack("<8I", header)
+        if magic != 0xFEEDFACF or cpu != 0x0100000C or filetype != kind:
+            stop(f"IPA 需要 arm64 真机程序 {name}")
+        if size > package.getinfo(name).file_size - 32 or count > size // 8:
+            stop(f"IPA 中的程序头损坏 {name}")
+        device = False
+        for _ in range(count):
+            head = binary.read(8)
+            if len(head) != 8:
+                stop(f"IPA 中的程序头不完整 {name}")
+            cmd, length = struct.unpack("<II", head)
+            if length < 8 or length > size or length % 8:
+                stop(f"IPA 中的程序头损坏 {name}")
+            if cmd == 0x1D:  # LC_CODE_SIGNATURE, including an ad-hoc signature
+                stop(f"IPA 已带代码签名 {name}")
+            if cmd == 0x32:  # LC_BUILD_VERSION, PLATFORM_IOS = 2, PLATFORM_IOSSIMULATOR = 7
+                if length < 24 or binary.read(4) != struct.pack("<I", 2):
+                    stop(f"IPA 需要 iOS 真机程序，不能用模拟器包 {name}")
+                device = True
+                binary.seek(length - 12, 1)
+            else:
+                binary.seek(length - 8, 1)
+            size -= length
+        if size or not device:
+            stop(f"无法确认 IPA 的真机平台 {name}")
+
+
+def check_unsigned_ios(package, root, info, boot):
+    names = package.namelist()
+    if len(set(names)) != len(names) or any(".." in name.split("/") or "\\" in name or name.startswith("/") for name in names):
+        stop("IPA 中有重复或异常路径")
+    if any("_CodeSignature" in name.split("/") or name.endswith("/embedded.mobileprovision") for name in names):
+        stop("--unsigned-ios 只接受未签名且不带描述文件的 IPA")
+    if info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"] or info.get("DTPlatformName", "iphoneos") != "iphoneos":
+        stop("IPA 必须是 iOS 真机版，不能用模拟器包")
+    if not isinstance(info.get("MinimumOSVersion"), str) or not info["MinimumOSVersion"]:
+        stop("IPA 缺少最低 iOS 版本号")
+    if boot not in (root + "Data/boot.config", root + "Frameworks/UnityFramework.framework/Data/boot.config"):
+        stop("IPA 中的 Unity boot.config 路径异常")
+    transport = info.get("NSAppTransportSecurity", {})
+    domains = transport.get("NSExceptionDomains", {}) if isinstance(transport, dict) else None
+    if (not isinstance(domains, dict) or any(v for k, v in transport.items() if k.startswith("NSAllows"))
+            or any(not isinstance(settings, dict) or any(v for k, v in settings.items() if k.endswith("AllowsInsecureHTTPLoads"))
+                   for settings in domains.values())):
+        stop("未签名 IPA 不能放宽网络传输设置，请检查 NSAppTransportSecurity")
+    executable = info.get("CFBundleExecutable")
+    if not isinstance(executable, str) or not executable or "/" in executable or root + executable not in names:
+        stop("IPA 缺少主程序")
+    check_ios_binary(package, root + executable, 2)  # MH_EXECUTE
+    framework = root + "Frameworks/UnityFramework.framework/UnityFramework"
+    if framework in names:
+        check_ios_binary(package, framework, 6)  # MH_DYLIB
+    raw = boot.removesuffix("boot.config") + "Raw/"
+    if raw + "base.json" not in names:
+        stop("IPA 缺少基础包信息 Data/Raw/base.json")
+    try:
+        base = json.loads(package.read(raw + "base.json"))
+    except ValueError:
+        stop("IPA 基础包信息无法解析")
+    if (not isinstance(base, dict) or not isinstance(info.get("CFBundleShortVersionString"), str)
+            or base.get("version") != info["CFBundleShortVersionString"]
+            or any(type(base.get(k)) is not int or base[k] <= 0 for k in ("generation", "serial"))
+            or any(not isinstance(base.get(k), str) or not re.fullmatch("[0-9a-f]{32}", base[k]) for k in ("code", "physics"))):
+        stop("IPA 基础包信息不完整或版本不一致")
+    aot = base.get("aot")
+    if (not isinstance(aot, list) or not all(dll in aot for dll in ("mscorlib.dll", "Kart.Base.dll"))
+            or any(not isinstance(dll, str) or "/" in dll or raw + "aot/" + dll + ".bytes" not in names
+                   or not package.getinfo(raw + "aot/" + dll + ".bytes").file_size for dll in aot)):
+        stop("IPA 缺少基础包 AOT 元数据")
+
+
+def read_ios(path, unsigned=False):
+    """Copy the original IPA unchanged. Only explicitly opted-in files may require user signing."""
     with zipfile.ZipFile(path) as package:
         names = package.namelist()
         plists = [name for name in names if re.fullmatch(r"Payload/[^/]+\.app/Info.plist", name)]
@@ -189,12 +267,16 @@ def read_ios(path):
         info = plistlib.loads(package.read(plists[0]))
         if "iPhoneOS" not in info.get("CFBundleSupportedPlatforms", []):
             stop("需要真机 iOS 版，不能用模拟器包")
-        if root + "_CodeSignature/CodeResources" not in names:
+        if not unsigned and root + "_CodeSignature/CodeResources" not in names:
             stop("IPA 缺少签名文件")
         boot = next((name for name in names if name.startswith(root) and name.endswith("/Data/boot.config")), None)
         if not boot:
             stop("IPA 中缺少 Unity 的 boot.config")
         check("iOS 版", package.read(boot).decode("utf-8"))
+        if unsigned:
+            check_unsigned_ios(package, root, info, boot)
+            return App("ios", path, info["CFBundleShortVersionString"], "arm64", "iOS " + info["MinimumOSVersion"],
+                       ["IPA 未签名，需要用户自行签名后安装"], signing="user")
         if info.get("NSAppTransportSecurity", {}).get("NSAllowsArbitraryLoads"):
             stop("iOS 版允许普通 http，请重新打正式版")
         return App("ios", path, info["CFBundleShortVersionString"], "arm64", "iOS " + info["MinimumOSVersion"],
@@ -294,6 +376,8 @@ def release(apps, out, released, clean=False):
         target = out / app.file
         write(target, lambda part: PACKERS[app.platform](app, part))
         packages[app.platform] = {"file": app.file, "bytes": target.stat().st_size, "sha256": digest(target), "arch": app.arch, "requires": app.requires}
+        if app.signing:
+            packages[app.platform]["signing"] = app.signing
         print(f"{target}  {packages[app.platform]['bytes'] / 1e6:.0f} MB", flush=True)
     latest = {"version": version, "released": released, "packages": packages}
     write(out / "latest.json", lambda part: part.write_text(json.dumps(latest, ensure_ascii=False, indent=2) + "\n", "utf-8"))
@@ -307,18 +391,19 @@ def release(apps, out, released, clean=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     for platform in BUILDS:
         parser.add_argument("--" + platform, type=Path)
     parser.add_argument("--out", type=Path, default=CLIENT.parent / "docker-data" / "download")
     parser.add_argument("--clean", action="store_true")
+    parser.add_argument("--unsigned-ios", action="store_true", help="仅接受未签名的 arm64 真机 IPA，标记为用户自行签名")
     args = parser.parse_args()
     apps = []
     for platform, usual in BUILDS.items():
         path = (getattr(args, platform) or usual).resolve()
         if path.exists():
-            apps.append(READERS[platform](path))
-        elif getattr(args, platform):
+            apps.append(read_ios(path, unsigned=True) if platform == "ios" and args.unsigned_ios else READERS[platform](path))
+        elif getattr(args, platform) or (platform == "ios" and args.unsigned_ios):
             stop(f"没有 {path}")
         else:
             print(f"没有 {NAMES[platform][0]} 版（{path}），这次不发布它")

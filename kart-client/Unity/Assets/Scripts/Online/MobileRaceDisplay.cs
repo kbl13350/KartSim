@@ -108,28 +108,21 @@ namespace KartClient
                 float x = racer.member.phone ? 43 : 46, wide = (state == null ? RowWidth - 6 : 164) - x;
                 string name = RaceNews.Unnamed(race, racer) ? RaceNews.Nobody : racer.member.name;
                 PhoneMark.Beside(sheet, racer.member.phone, name, ref x, y, ref wide, high, 19);
-                sheet.Write(name, x, y, wide, high, 19, ink);
+                sheet.Write(name, x, y, wide, high, 19, ink, literal: !RaceNews.Unnamed(race, racer));
                 if (state != null) sheet.Write(state, RowWidth - 94, y, 90, high, 17, ink, align: 1);
             }
         }
 
         void Announce(string banner, float ms)
         {
-            var (from, stay, fade) = banner switch
-            {
-                "winner" => (new Rect(210, 322, 210, 110), 700, 1000),
-                "finish" => (new Rect(0, 322, 210, 110), 700, 300),
-                "retire" => (new Rect(0, 106, 292, 110), 2700, 350),
-                _ => (new Rect(0, 0, 374, 106), 2700, 350),
-            };
-            var (grow, alpha) = RaceNews.Pop(ms, 100, stay, fade);
+            var (from, grow, alpha) = RaceNews.BannerFrame(banner, ms);
             if (alpha <= 0) return;
             // On the band that the mobile game has for its COMPLETE.
             float width = sheet.Root.rect.width, height = sheet.Root.rect.height, y = height * 0.26f - 80;
             sheet.Fill(-200, y, width + 400, 160, banner is "retire" or "raceOver" ? 0x24508f : 0xe07a20, 0.85f * alpha);
             sheet.Fill(-200, y, width + 400, 5, 0xffe68c, alpha);
             sheet.Fill(-200, y + 155, width + 400, 5, 0xffe68c, alpha);
-            sheet.Draw(RaceArt.Picture("banner"), width / 2 - from.width * 0.7f, y + 80 - from.height * 0.7f, from.width * 1.4f, from.height * 1.4f, from, alpha, grow: grow);
+            RaceNews.DrawBanner(sheet, banner, from, width / 2, y + 80, 1.4f, grow, alpha);
         }
 
         void Talk(float width)

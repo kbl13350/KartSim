@@ -81,9 +81,11 @@ namespace KartClient
         public Dictionary<string, GarageKart> karts;
         public Dictionary<string, GarageWeight> weights;
         public Dictionary<string, GarageRow[]> body;
-        public Dictionary<int, Dictionary<string, int[][]>> grid;
+        // Json.NET reads Type.FullName for these dictionaries. IL2CPP crashes on a jagged
+        // array as a generic argument. Lists preserve the same JSON rows and indexing.
+        public Dictionary<int, Dictionary<string, List<int[]>>> grid;
         public Dictionary<string, int> partScores;
-        public Dictionary<int, int[][]> skillScores;
+        public Dictionary<int, List<int[]>> skillScores;
         public GaragePart[] parts;
         public Dictionary<string, string> models, words;
         public Dictionary<string, GarageFilm> films;
@@ -215,7 +217,7 @@ namespace KartClient
         /// <summary>The picture of that name; other than plain letters are written as their numbers.</summary>
         public static Texture2D Art(string name) => !WebUi.Wanted ? pictures[name] : WebUi.Has("garage/" + name) ? WebUi.Picture("garage/" + name) : null;
         public static string Spelled(string name) => string.Concat(name.Select(letter => letter is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_' or '-' or '@' ? letter.ToString() : $"~{(int)letter:x}"));
-        public static string Word(string key) => Book.words.TryGetValue(key, out string text) ? text : key;
+        public static string Word(string key) => Book.words.TryGetValue(key, out string text) ? GameLanguage.Translate(text) : key;
 
         public static string SlotName(int slot, string family) => slot == 3 ? family == "legacy" ? "部件" : "加速器" : slot == 0 ? "引擎" : slot == 1 ? "方向盘" : "车轮";
 
@@ -247,7 +249,7 @@ namespace KartClient
             if (family is not ("x" or "v1")) return null;
             int score = Scores(kart, new GarageBuild())[made[slot]], grade = 4;
             var ranges = Book.grid[kart.Grade][Fields[made[slot]]];
-            for (int i = ranges.Length - 1; i >= 0; i--) if (score >= ranges[i][0]) { grade = 4 - i; break; }
+            for (int i = ranges.Count - 1; i >= 0; i--) if (score >= ranges[i][0]) { grade = 4 - i; break; }
             string quality = Word(grade switch { 1 => "loGradeUnique", 2 => "loGradeLegend", 3 => "loGradeRare", _ => "loGradeAverage" });
             return new GaragePart { family = family, slot = Slots[slot], itemId = family == "v1" ? 2 : 1, grade = grade, builtIn = true, name = $"{(family == "v1" ? "V1" : "X")} {quality} 基本 {SlotName(slot, family)}" };
         }

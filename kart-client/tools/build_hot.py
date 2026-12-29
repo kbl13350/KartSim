@@ -110,7 +110,7 @@ def prepare(root, system, base):
         plugin = assets / "Plugins" / PLATFORMS[system].plugin
         if not plugin.is_file():
             raise FileNotFoundError(f"请先构建物理插件 {plugin}")
-        if not (assets / "GameFont/Resources/BootFont.otf").is_file():
+        if not all((assets / "GameFont/Resources" / font).is_file() for font in ("BootFont.otf", "BootKorean.ttf")):
             raise FileNotFoundError("请先执行 python3 tools/boot_font.py")
     for name in ("Builds", "Unity/Assets", "Unity/Packages", "Unity/ProjectSettings", "native", ".work/il2cpp"):
         path = root / name

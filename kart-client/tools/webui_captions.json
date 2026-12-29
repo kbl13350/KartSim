@@ -1,0 +1,591 @@
+{
+  "garage/tutorial-img_floterPopup_01.png": [
+    [234,49,278,69,"What is kart tuning?","카트 튜닝이 뭐야?",{"size":20,"color":"#2a3750","background":"#fff"}]
+  ],
+  "garage/tutorial-img_floterPopup_02.png": [
+    [391,153,168,67,"UPGRADE","업그레이드",{"size":25,"background":["#fcaa21","#c25103"],"outline":"#783516","radius":10,"italic":true,"padding":6}],
+    [27,250,692,67,"Tune your kart to improve its performance\nand unlock new skills.","카트를 튜닝하면 성능이 향상되고\n새로운 능력이 추가됩니다.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_03.png": [
+    [234,49,278,69,"How do I tune my kart?","카트는 어떻게 튜닝해?",{"size":20,"color":"#2a3750","background":"#fff"}]
+  ],
+  "garage/tutorial-img_floterPopup_04.png": [
+    [272,37,202,30,"Tuning Cube","튜닝 큐브",{"size":17,"color":"#fff","sample":275}],
+    [27,250,692,67,"Redeem this item in the shop.","상점에서 교환할 수 있습니다.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_06.png": [
+    [272,37,202,30,"Particle Activator","입자 활성기",{"size":17,"color":"#fff","sample":275}],
+    [27,250,692,67,"Redeem this item in the shop.","상점에서 교환할 수 있습니다.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_08.png": [
+    [234,49,278,69,"Let's learn how to tune a kart!","지금부터 카트 튜닝을 배워 보자!",{"size":17,"color":"#2a3750","background":"#fff"}]
+  ],
+  "garage/tutorial-img_floterPopup_09.png": [
+    [149,39,203,21,"My karts","보유 카트",{"size":12,"color":"#12538c"}],
+    [401,37,192,23,"Parts","파츠",{"size":12,"color":"#d6e1fa"}],
+    [27,250,692,67,"Under My karts, choose the kart you want to tune.","보유 카트에서 튜닝할 카트를 선택하세요.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_11.png": [
+    [135,31,83,14,"Selected kart","선택한 카트",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [287,36,100,23,"Ion V1\nSpeed / Rare","이온 V1\n스피드 / 레어",{"size":8,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [290,60,70,10,"Drift","드리프트",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [290,70,70,10,"Acceleration","가속력",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [290,80,70,10,"Cornering","코너링",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [290,90,70,10,"Boost duration","부스터 지속 시간",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [290,100,70,10,"Nitro charge","게이지 충전",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [136,129,243,29,"Ion V1\nSpeed kart · Special skills","이온 V1\n스피드 카트 · 특수 능력",{"size":8,"color":"#fff","align":"left","padding":4,"background":["#39485c","#293448"]}],
+    [138,161,70,9,"Tuning Cube","튜닝 큐브",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#34384a"}],
+    [208,175,176,46,"No Tuning Cube equipped.\nEquip one to unlock new kart skills\nwith a Particle Activator.","튜닝 큐브가 없습니다.\n큐브를 장착한 뒤 입자 활성기를 사용해\n카트의 특수 능력을 강화하세요.",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#212635"}],
+    [27,250,692,67,"Your kart's tuning screen will open.","선택하면 카트 튜닝 화면이 열립니다.",{"size":18,"color":"#2a3750"}],
+    [339,161,36,8,"Guide","가이드",{"size":6,"color":"#fff","sample":374}],
+    [397,31,98,9,"My karts","보유 카트",{"size":7,"color":"#1e65c8"}],
+    [506,30,100,11,"Parts","파츠",{"size":7,"color":"#d6e1fa"}],
+    [341,230,40,9,"Equip","장착",{"size":6,"color":"#fff","sample":342}]
+  ],
+  "garage/tutorial-img_floterPopup_12.png": [
+    [146,63,120,17,"Tuning Cube","튜닝 큐브",{"size":10,"color":"#fff","sample":224,"align":"left"}],
+    [521,64,67,15,"Tuning guide","튜닝 가이드",{"size":9,"color":"#fff","sample":586}],
+    [270,91,333,46,"No Tuning Cube equipped.\nEquip one to unlock new kart skills\nwith a Particle Activator.","튜닝 큐브가 없습니다.\n큐브를 장착한 뒤 입자 활성기를 사용해\n카트의 특수 능력을 강화하세요.",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [522,193,76,18,"Equip","장착",{"size":10,"color":"#fff","sample":521}],
+    [27,250,692,67,"Click Equip.","장착을 클릭하세요.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_13.png": [
+    [254,23,238,17,"Equip Tuning Cube","튜닝 큐브 장착",{"size":11,"color":"#fff"}],
+    [262,44,222,21,"Select an item to use.","사용할 아이템을 선택하세요.",{"size":10,"color":"#2a3750"}],
+    [249,134,248,53,"Choose a Tuning Cube. This consumes one cube.\nFor rental karts, skills expire with the kart.","장착할 튜닝 큐브를 선택하세요. 큐브 1개가 소모됩니다.\n기간제 카트는 기간이 끝나면 능력도 사라집니다.",{"size":9,"color":"#2a3750","align":"left","padding":6}],
+    [303,208,64,17,"OK","확인",{"size":10,"color":"#fff"}],
+    [379,208,64,17,"Cancel","취소",{"size":10,"color":"#2a3750"}],
+    [27,250,692,67,"Equip a Tuning Cube first.\nYou can get one in the shop.","먼저 튜닝 큐브를 장착하세요.\n상점에서 교환할 수 있습니다.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_14.png": [
+    [311,31,124,13,"Kart tuning","카트 튜닝",{"size":9,"color":"#fff","background":"#111"}],
+    [253,85,85,19,"Ion V1","이온 V1",{"size":9,"color":"#fff","background":"#202020"}],
+    [407,85,83,19,"Tuning Cube","튜닝 큐브",{"size":9,"color":"#fff","background":"#202020"}],
+    [283,200,180,18,"Equip this cube?","이 큐브를 장착하시겠습니까?",{"size":9,"color":"#fff"}],
+    [330,223,39,10,"Equip","장착",{"size":7,"color":"#fff"}],
+    [377,223,39,10,"Cancel","취소",{"size":7,"color":"#2a3750"}],
+    [27,250,692,67,"Equip it!","장착하세요!",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_15.png": [
+    [146,63,120,17,"Tuning Cube","튜닝 큐브",{"size":10,"color":"#fff","sample":224,"align":"left"}],
+    [521,64,67,15,"Tuning guide","튜닝 가이드",{"size":9,"color":"#fff","sample":586}],
+    [270,91,333,46,"Standard Tuning Cube equipped.\nThe cube is inactive.\nActivate it for new skills. Protected skills won't change.","일반 튜닝 큐브를 장착했습니다.\n아직 활성화되지 않았습니다.\n활성화하면 새 능력을 얻습니다. 보호 중인 능력은 유지됩니다.",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [522,193,76,18,"Equip activator","활성기 장착",{"size":10,"color":"#2a3750","sample":521}],
+    [27,250,692,67,"Use a Particle Activator to unlock two special skills.","입자 활성기로 두 가지 특수 능력을 활성화할 수 있습니다.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_16.png": [
+    [146,63,120,17,"Tuning Cube","튜닝 큐브",{"size":10,"color":"#fff","sample":224,"align":"left"}],
+    [521,64,67,15,"Tuning guide","튜닝 가이드",{"size":9,"color":"#fff","sample":586}],
+    [270,91,333,46,"Standard Tuning Cube equipped.\nThe cube is inactive.\nActivate it for new skills. Protected skills won't change.","일반 튜닝 큐브를 장착했습니다.\n아직 활성화되지 않았습니다.\n활성화하면 새 능력을 얻습니다. 보호 중인 능력은 유지됩니다.",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [522,193,76,18,"Equip activator","활성기 장착",{"size":10,"color":"#2a3750","sample":521}],
+    [27,250,692,67,"Click Equip activator.","활성기 장착을 클릭하세요.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_17.png": [
+    [254,23,238,17,"Equip activator","활성기 장착",{"size":11,"color":"#fff"}],
+    [262,44,222,21,"Select an item to use.","사용할 아이템을 선택하세요.",{"size":10,"color":"#2a3750"}],
+    [249,134,248,28,"Uses one Black Particle Activator.\nRandom skills won't fall below the last saved level.","블랙 입자 활성기 1개가 소모됩니다.\n무작위 능력은 이전 강화 수치보다 낮아지지 않습니다.",{"size":9,"color":"#2a3750","align":"left","padding":6}],
+    [303,208,64,17,"OK","확인",{"size":10,"color":"#fff"}],
+    [379,208,64,17,"Cancel","취소",{"size":10,"color":"#2a3750"}],
+    [27,250,692,67,"Next, equip a Particle Activator.\nYou can buy one in the shop.","이제 입자 활성기를 장착하세요.\n상점에서 구매할 수 있습니다.",{"size":18,"color":"#2a3750"}],
+    [249,162,248,25,"No saved level. Levels will be random.","저장된 강화 수치가 없어 무작위로 적용됩니다.",{"size":9,"color":"#b82230","align":"left","padding":6}]
+  ],
+  "garage/tutorial-img_floterPopup_18.png": [
+    [135,31,83,14,"Selected kart","선택한 카트",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [287,36,100,23,"Ion V1\nSpeed / Rare","이온 V1\n스피드 / 레어",{"size":8,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [290,60,70,10,"Drift","드리프트",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [290,70,70,10,"Acceleration","가속력",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [290,80,70,10,"Cornering","코너링",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [290,90,70,7,"Boost duration","부스터 지속 시간",{"size":6,"color":"#fff","sample":358,"align":"left","padding":4}],
+    [290,100,13,10,"","",{"size":6,"color":"#fff","sample":289,"align":"left","padding":4}],
+    [136,129,164,29,"Ion V1\nSpeed kart · Special skills","이온 V1\n스피드 카트 · 특수 능력",{"size":8,"color":"#fff","align":"left","padding":4,"background":["#39485c","#293448"]}],
+    [138,161,70,9,"Tuning Cube","튜닝 큐브",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#34384a"}],
+    [208,175,176,46,"Standard Tuning Cube equipped.\nThe cube is inactive.\nActivate it for new skills. Protected skills won't change.","일반 튜닝 큐브를 장착했습니다.\n아직 활성화되지 않았습니다.\n활성화하면 새 능력을 얻습니다. 보호 중인 능력은 유지됩니다.",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#212635"}],
+    [27,250,692,67,"Tuning complete! Which skills did you get?","튜닝 완료! 어떤 능력을 얻었을까요?",{"size":18,"color":"#2a3750"}],
+    [397,31,98,9,"My karts","보유 카트",{"size":7,"color":"#1e65c8"}],
+    [506,30,100,11,"Parts","파츠",{"size":7,"color":"#d6e1fa"}],
+    [341,230,40,9,"Activate","활성화",{"size":6,"color":"#2a3750","sample":342}],
+    [305,98,138,9,"Activate Tuning Cube","튜닝 큐브 활성화",{"size":7,"color":"#fff","sample":313}],
+    [305,126,138,20,"Cube activated!\nNew skills have been assigned.","큐브를 활성화했습니다!\n새 능력을 얻었습니다.",{"size":7,"color":"#2a3750","background":"#fff"}],
+    [355,153,38,10,"OK","확인",{"size":7,"color":"#fff"}]
+  ],
+  "garage/tutorial-img_floterPopup_19.png": [
+    [115,31,83,14,"Selected kart","선택한 카트",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [267,36,100,23,"Ion V1\nSpeed / Rare","이온 V1\n스피드 / 레어",{"size":8,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [270,60,70,10,"Drift","드리프트",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [270,70,70,10,"Acceleration","가속력",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [270,80,70,10,"Cornering","코너링",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [270,90,70,10,"Boost duration","부스터 지속 시간",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [270,100,70,10,"Nitro charge","게이지 충전",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [116,129,243,29,"Ion V1\nSpeed kart · Special skills","이온 V1\n스피드 카트 · 특수 능력",{"size":8,"color":"#fff","align":"left","padding":4,"background":["#39485c","#293448"]}],
+    [118,161,70,9,"Tuning Cube","튜닝 큐브",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#34384a"}],
+    [188,175,176,46,"Standard Tuning Cube equipped.\nChance of gaining a boost when using a Magnet · Lv. 1\nLonger boost duration · Lv. 1","일반 튜닝 큐브를 장착했습니다.\n자석 사용 시 일정 확률로 부스터 획득 · 1단계\n부스터 지속 시간 증가 · 1단계",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#212635"}],
+    [27,250,692,67,"Wow, the kart got an upgrade!","와! 카트 성능이 좋아졌어요!",{"size":18,"color":"#2a3750"}],
+    [319,161,36,8,"Guide","가이드",{"size":6,"color":"#fff","sample":354}],
+    [321,230,40,9,"Reset","초기화",{"size":6,"color":"#2a3750","sample":322}],
+    [272,230,40,9,"Protect","능력 보호",{"size":6,"color":"#fff","sample":271}],
+    [386,67,241,72,"Standard Tuning Cube equipped.\nChance of gaining a boost when using a Magnet · Lv. 1\nLonger boost duration · Lv. 1","일반 튜닝 큐브를 장착했습니다.\n자석 사용 시 일정 확률로 부스터 획득 · 1단계\n부스터 지속 시간 증가 · 1단계",{"size":11,"color":"#fff","align":"left","padding":4}],
+    [592,202,42,28,"Protect","보호",{"size":9,"color":"#fff","sample":594}]
+  ],
+  "garage/tutorial-img_floterPopup_21.png": [
+    [234,49,278,69,"Got the hang of tuning?","이제 튜닝하는 법을 알겠지?",{"size":20,"color":"#2a3750","background":"#fff"}]
+  ],
+  "garage/tutorial-img_floterPopup_22.png": [
+    [146,63,120,17,"Tuning Cube","튜닝 큐브",{"size":10,"color":"#fff","sample":224,"align":"left"}],
+    [521,64,67,15,"Tuning guide","튜닝 가이드",{"size":9,"color":"#fff","sample":586}],
+    [270,91,333,46,"Standard Tuning Cube equipped.\nChance of gaining a boost when using a Magnet · Lv. 1\nLonger boost duration · Lv. 1","일반 튜닝 큐브를 장착했습니다.\n자석 사용 시 일정 확률로 부스터 획득 · 1단계\n부스터 지속 시간 증가 · 1단계",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [522,193,76,18,"Reset","초기화",{"size":10,"color":"#2a3750","sample":521}],
+    [27,250,692,67,"Wait, I can reset it too?","잠깐, 초기화도 할 수 있다고?",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_23.png": [
+    [234,49,278,69,"Don't like the new skills?\nReset the cube to start over.","새 능력이 마음에 들지 않아?\n큐브를 초기화하고 다시 해 봐.",{"size":17,"color":"#2a3750","background":"#fff"}]
+  ],
+  "garage/tutorial-img_floterPopup_24.png": [
+    [27,250,692,67,"You'll need a Reset Wrench to reset your cube.","튜닝 큐브를 초기화하려면 초기화 렌치가 필요합니다.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_26.png": [
+    [146,63,120,17,"Tuning Cube","튜닝 큐브",{"size":10,"color":"#fff","sample":224,"align":"left"}],
+    [521,64,67,15,"Tuning guide","튜닝 가이드",{"size":9,"color":"#fff","sample":586}],
+    [270,91,333,46,"Standard Tuning Cube equipped.\nChance of gaining a boost when using a Magnet · Lv. 1\nLonger boost duration · Lv. 1","일반 튜닝 큐브를 장착했습니다.\n자석 사용 시 일정 확률로 부스터 획득 · 1단계\n부스터 지속 시간 증가 · 1단계",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [522,193,76,18,"Reset","초기화",{"size":10,"color":"#2a3750","sample":521}],
+    [27,250,692,67,"Click Reset.","초기화를 클릭하세요.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_27.png": [
+    [254,23,238,17,"Reset","초기화",{"size":11,"color":"#fff"}],
+    [262,44,222,21,"Select an item to use.","사용할 아이템을 선택하세요.",{"size":10,"color":"#2a3750"}],
+    [249,134,248,53,"Use a Reset Wrench to remove the cube's skills.\nYou'll receive one Tuning Cube Crystal.\nA protected skill stays but uses one protection charge.","초기화 렌치로 튜닝 큐브의 능력을 초기화합니다.\n튜닝 큐브 결정 1개를 받습니다.\n보호한 능력은 유지되며 보호 횟수가 1회 차감됩니다.",{"size":9,"color":"#2a3750","align":"left","padding":6}],
+    [303,208,64,17,"OK","확인",{"size":10,"color":"#fff"}],
+    [379,208,64,17,"Cancel","취소",{"size":10,"color":"#2a3750"}],
+    [27,250,692,67,"Use a Reset Wrench.\nIf you need one, visit the shop.","초기화 렌치를 사용하세요.\n렌치가 없으면 상점에서 구매하세요.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_28.png": [
+    [146,63,120,17,"Tuning Cube","튜닝 큐브",{"size":10,"color":"#fff","sample":224,"align":"left"}],
+    [521,64,67,15,"Tuning guide","튜닝 가이드",{"size":9,"color":"#fff","sample":586}],
+    [270,91,333,46,"Standard Tuning Cube equipped.\nThe cube is inactive.\nActivate it for new skills. Protected skills won't change.","일반 튜닝 큐브를 장착했습니다.\n아직 활성화되지 않았습니다.\n활성화하면 새 능력을 얻습니다. 보호 중인 능력은 유지됩니다.",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [270,137,331,14,"Previous skills","이전 능력",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [270,151,331,32,"[Empty]\n[Empty]","[비어 있음]\n[비어 있음]",{"size":10,"color":"#d6e1fa","align":"left","padding":6}],
+    [522,193,76,18,"Equip activator","활성기 장착",{"size":10,"color":"#2a3750","sample":521}],
+    [27,250,692,67,"The skills have been reset.\nNow you can tune your kart again!","능력이 초기화되었습니다.\n다시 튜닝할 수 있어요!",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_29.png": [
+    [234,49,278,69,"Want to keep a skill?\nUse a Tuning Lock!","지키고 싶은 능력이 있어?\n튜닝 보호 잠금장치를 사용해 봐!",{"size":17,"color":"#2a3750","background":"#fff"}]
+  ],
+  "garage/tutorial-img_floterPopup_30.png": [
+    [30,225,686,90,"A Tuning Lock protects one skill\nwhen you reset the cube.","튜닝 보호 잠금장치는 초기화할 때\n능력 하나를 보호해 줍니다.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_32.png": [
+    [115,31,83,14,"Selected kart","선택한 카트",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [267,36,100,23,"Ion V1\nSpeed / Rare","이온 V1\n스피드 / 레어",{"size":8,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [270,60,70,10,"Drift","드리프트",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [270,70,70,10,"Acceleration","가속력",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [270,80,70,10,"Cornering","코너링",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [270,90,70,10,"Boost duration","부스터 지속 시간",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [270,100,70,10,"Nitro charge","게이지 충전",{"size":6,"color":"#fff","sample":338,"align":"left","padding":4}],
+    [116,129,243,29,"Ion V1\nSpeed kart · Special skills","이온 V1\n스피드 카트 · 특수 능력",{"size":8,"color":"#fff","align":"left","padding":4,"background":["#39485c","#293448"]}],
+    [118,161,70,9,"Tuning Cube","튜닝 큐브",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#34384a"}],
+    [188,175,176,46,"Standard Tuning Cube equipped.\nChance of gaining a boost when using a Magnet · Lv. 1\nLonger boost duration · Lv. 1","일반 튜닝 큐브를 장착했습니다.\n자석 사용 시 일정 확률로 부스터 획득 · 1단계\n부스터 지속 시간 증가 · 1단계",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#212635"}],
+    [27,250,692,67,"Click Protect skill.","능력 보호를 클릭하세요.",{"size":18,"color":"#2a3750"}],
+    [319,161,36,8,"Guide","가이드",{"size":6,"color":"#fff","sample":354}],
+    [321,230,40,9,"Reset","초기화",{"size":6,"color":"#2a3750","sample":322}],
+    [272,230,40,9,"Protect","능력 보호",{"size":6,"color":"#fff","sample":271}],
+    [512,34,85,17,"Tuning guide","튜닝 가이드",{"size":12,"color":"#fff","sample":596}],
+    [377,89,75,35,"","",{"size":1,"color":"#fff","sample":452}],
+    [391,204,106,23,"Protect skill","능력 보호",{"size":13,"color":"#fff"}],
+    [512,204,104,23,"Reset","초기화",{"size":13,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_33.png": [
+    [254,23,238,17,"Protect skill","능력 보호",{"size":11,"color":"#fff"}],
+    [262,44,222,21,"Select an item to use.","사용할 아이템을 선택하세요.",{"size":10,"color":"#2a3750"}],
+    [249,134,248,53,"A Tuning Lock keeps one skill safe for four resets.\nOnly one skill can be protected at a time.","튜닝 보호 잠금장치로 능력 하나를 4회 보호합니다.\n한 번에 한 가지 능력만 보호할 수 있습니다.",{"size":9,"color":"#2a3750","align":"left","padding":6}],
+    [303,208,64,17,"OK","확인",{"size":10,"color":"#fff"}],
+    [379,208,64,17,"Cancel","취소",{"size":10,"color":"#2a3750"}],
+    [27,250,692,67,"Choose a Tuning Lock.\nIf you need one, buy it in the shop.","튜닝 보호 잠금장치를 선택하세요.\n없으면 상점에서 구매하세요.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_34.png": [
+    [254,63,238,17,"Protect skill","능력 보호",{"size":11,"color":"#fff"}],
+    [255,84,235,34,"Select a skill to keep.\nResetting won't remove this skill.","보호할 능력을 선택하세요.\n초기화해도 이 능력은 유지됩니다.",{"size":10,"color":"#2a3750"}],
+    [278,123,182,10,"Missile may turn into Golden Missile · Lv. 2","미사일 획득 시 황금 미사일로 변환 · 2단계",{"size":8,"color":"#102946","align":"left","background":"#13a1f8"}],
+    [278,140,182,10,"Missile may turn into Golden Missile · Lv. 2","미사일 획득 시 황금 미사일로 변환 · 2단계",{"size":8,"color":"#102946","align":"left","background":"#13a1f8"}],
+    [278,150,181,13,"Longer boost duration · Lv. 1","부스터 지속 시간 증가 · 1단계",{"size":8,"color":"#2a3750","background":"#fff","align":"left"}],
+    [303,200,64,17,"OK","확인",{"size":10,"color":"#fff"}],
+    [379,200,64,17,"Cancel","취소",{"size":10,"color":"#2a3750"}],
+    [27,250,692,67,"Choose the skill you want to protect.","보호할 능력을 선택하세요.",{"size":18,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_35.png": [
+    [247,27,83,14,"Selected kart","선택한 카트",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [399,32,100,23,"Ion V1\nSpeed / Rare","이온 V1\n스피드 / 레어",{"size":8,"color":"#fff","align":"left","padding":4,"background":"#121b28"}],
+    [402,56,70,10,"Drift","드리프트",{"size":6,"color":"#fff","sample":470,"align":"left","padding":4}],
+    [402,66,70,10,"Acceleration","가속력",{"size":6,"color":"#fff","sample":470,"align":"left","padding":4}],
+    [402,76,70,10,"Cornering","코너링",{"size":6,"color":"#fff","sample":470,"align":"left","padding":4}],
+    [402,86,70,10,"Boost duration","부스터 지속 시간",{"size":6,"color":"#fff","sample":470,"align":"left","padding":4}],
+    [402,96,70,10,"Nitro charge","게이지 충전",{"size":6,"color":"#fff","sample":470,"align":"left","padding":4}],
+    [248,125,243,29,"Ion V1\nSpeed kart · Special skills","이온 V1\n스피드 카트 · 특수 능력",{"size":8,"color":"#fff","align":"left","padding":4,"background":["#39485c","#293448"]}],
+    [250,157,70,9,"Tuning Cube","튜닝 큐브",{"size":7,"color":"#fff","align":"left","padding":4,"background":"#34384a"}],
+    [320,171,176,46,"Standard Tuning Cube equipped.\nGolden Missile Lv. 2 · 4 protections left\nLonger boost duration · Lv. 1","일반 튜닝 큐브 장착\n황금 미사일 2단계 · 남은 보호 4회\n부스터 지속 시간 증가 · 1단계",{"size":7,"color":"#ffed69","align":"left","padding":4,"background":"#212635"}],
+    [27,250,692,67,"The skill is protected.\nWhat happens if you reset it now?","능력을 보호했어요.\n이제 초기화하면 어떻게 될까요?",{"size":18,"color":"#2a3750"}],
+    [451,157,36,8,"Guide","가이드",{"size":6,"color":"#fff","sample":486}],
+    [453,226,40,9,"Reset","초기화",{"size":6,"color":"#2a3750","sample":454}],
+    [404,226,40,9,"Change","변경",{"size":6,"color":"#fff","sample":403}],
+    [357,226,40,9,"Unlock","보호 해제",{"size":6,"color":"#fff","sample":356}]
+  ],
+  "garage/tutorial-img_floterPopup_36.png": [
+    [146,63,120,17,"Tuning Cube","튜닝 큐브",{"size":10,"color":"#fff","sample":224,"align":"left"}],
+    [521,64,67,15,"Tuning guide","튜닝 가이드",{"size":9,"color":"#fff","sample":586}],
+    [270,91,333,46,"Standard Tuning Cube equipped.\nThe cube is inactive.\nActivate it for new skills. Protected skills won't change.","일반 튜닝 큐브를 장착했습니다.\n아직 활성화되지 않았습니다.\n활성화하면 새 능력을 얻습니다. 보호 중인 능력은 유지됩니다.",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [270,137,331,14,"Previous skills","이전 능력",{"size":10,"color":"#fff","align":"left","padding":6}],
+    [270,151,331,32,"Golden Missile Lv. 2 · Protected for 3 more resets\n[Empty]","황금 미사일 2단계 · 남은 보호 횟수 3회\n[비어 있음]",{"size":10,"color":"#ffec44","align":"left","padding":6}],
+    [522,193,76,18,"Equip activator","활성기 장착",{"size":10,"color":"#2a3750","sample":521}],
+    [24,239,698,85,"The protected skill is still here!\nProtection lasts for a limited number of resets.\nCheck how many uses you have left.","보호한 능력은 그대로예요!\n보호 횟수에는 제한이 있으니\n남은 횟수를 꼭 확인하세요.",{"size":17,"color":"#2a3750"}]
+  ],
+  "garage/tutorial-img_floterPopup_37.png": [
+    [234,49,278,69,"That's it for the tutorial!\nNow try tuning your kart.","튜닝 가이드는 여기까지!\n이제 직접 카트를 튜닝해 봐!",{"size":17,"color":"#2a3750","background":"#fff"}]
+  ],
+  "season/promotion0.jpg": "ui/home-promo0.jpg",
+  "season/promotion1.jpg": "ui/home-promo1.jpg",
+  "season/promotion10.jpg": "ui/home-promo10.jpg",
+  "season/promotion11.jpg": "ui/home-promo11.jpg",
+  "season/promotion12.jpg": "ui/home-promo12.jpg",
+  "season/promotion2.jpg": "ui/home-promo2.jpg",
+  "season/promotion3.jpg": "ui/home-promo3.jpg",
+  "season/promotion4.jpg": "ui/home-promo4.jpg",
+  "season/promotion5.jpg": "ui/home-promo5.jpg",
+  "season/promotion6.jpg": "ui/home-promo6.jpg",
+  "season/promotion7.jpg": "ui/home-promo7.jpg",
+  "season/promotion8.jpg": "ui/home-promo8.jpg",
+  "season/promotion9.jpg": "ui/home-promo9.jpg",
+  "solo/loading.png": [
+    [0,0,480,120,"KartRider","카트라이더",{"size":77,"background":"clear","italic":true,"padding":12,"outline":"#082538","stroke":6,"shadow":"#071a36","color":["#fffcd9","#fff04f","#ffd22c"]}],
+    [1720,1690,1400,92,"The race will start shortly.","잠시 후 게임이 시작됩니다.",{"size":34,"background":"clear","align":"right","color":"#ffed33","outline":"#000","stroke":2,"padding":4}]
+  ],
+  "tacho/24/21.png": [
+    [0,0,64,46,"XUN","XUN",{"size":22,"background":"clear","italic":true,"padding":5,"color":"#47464b","outline":"#201f25","stroke":1}]
+  ],
+  "tacho/24/22.png": [
+    [0,0,64,46,"XUN","XUN",{"size":22,"background":"clear","italic":true,"padding":5,"color":"#fff","outline":"#b01a18","stroke":1.8,"shadow":"#ff320d"}]
+  ],
+  "tacho/24/6.png": [
+    [4,10,64,52,"XUN","XUN",{"size":24,"background":["#521b1a","#832229"],"italic":true,"padding":5,"color":["#fff","#ff9a9a","#ae4e5c"],"outline":"#732122","stroke":2}],
+    [76,11,84,70,"XUN","XUN",{"size":34,"background":["#521b1a","#832229"],"italic":true,"padding":5,"color":["#fff","#ff9a9a","#ae4e5c"],"outline":"#732122","stroke":2}]
+  ],
+  "tacho/9/21.png": [
+    [0,0,64,46,"XUN","XUN",{"size":22,"background":"clear","italic":true,"padding":5,"color":"#47464b","outline":"#201f25","stroke":1}]
+  ],
+  "tacho/9/22.png": [
+    [0,0,64,46,"XUN","XUN",{"size":22,"background":"clear","italic":true,"padding":5,"color":"#fff","outline":"#b01a18","stroke":1.8,"shadow":"#ff320d"}]
+  ],
+  "tacho/9/6.png": [
+    [4,10,64,52,"XUN","XUN",{"size":24,"background":["#521b1a","#832229"],"italic":true,"padding":5,"color":["#fff","#ff9a9a","#ae4e5c"],"outline":"#732122","stroke":2}],
+    [76,11,84,70,"XUN","XUN",{"size":34,"background":["#521b1a","#832229"],"italic":true,"padding":5,"color":["#fff","#ff9a9a","#ae4e5c"],"outline":"#732122","stroke":2}]
+  ],
+  "ui/banner-0.png": [
+    [0,0,297,109,"NEW RECORD","신기록",{"size":62,"background":"clear","italic":true,"padding":12,"outline":"#ab5609","stroke":4,"shadow":"#813f04","color":["#fffcd9","#fff04f","#ffd22c"]}],
+    [0,109,363,95,"FINAL LAP","마지막 바퀴",{"size":59,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}],
+    [0,204,286,96,"LAP 2","2번째 바퀴",{"size":57,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}],
+    [0,300,286,96,"LAP 3","3번째 바퀴",{"size":57,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}],
+    [0,396,286,96,"LAP 4","4번째 바퀴",{"size":57,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}]
+  ],
+  "ui/banner-1.png": [
+    [0,0,286,96,"LAP 5","5번째 바퀴",{"size":57,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}],
+    [0,96,300,110,"GOLD FLAG","골든 플래그",{"size":53,"background":"clear","italic":true,"padding":12,"outline":"#ab5609","stroke":4,"shadow":"#813f04","color":["#fffcd9","#fff04f","#ffd22c"]}],
+    [300,96,212,110,"WIN","승리",{"size":72,"background":"clear","italic":true,"padding":12,"outline":"#ab5609","stroke":4,"shadow":"#813f04","color":["#fffcd9","#fff04f","#ffd22c"]}],
+    [0,206,212,104,"GO!","출발!",{"size":75,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}]
+  ],
+  "ui/banner-2.png": [
+    [0,0,374,106,"RACE OVER","경기 종료",{"size":61,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}],
+    [0,106,292,110,"DNF","미완주",{"size":72,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}],
+    [0,216,200,106,"DRAW","무승부",{"size":57,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}],
+    [200,216,212,106,"FINISH","완주",{"size":57,"background":"clear","italic":true,"padding":12,"outline":"#ab5609","stroke":4,"shadow":"#813f04","color":["#fffcd9","#fff04f","#ffd22c"]}],
+    [0,322,210,110,"FINISH","완주",{"size":57,"background":"clear","italic":true,"padding":12,"outline":"#ab5609","stroke":4,"shadow":"#813f04","color":["#fffcd9","#fff04f","#ffd22c"]}],
+    [210,322,210,110,"WIN","승리",{"size":76,"background":"clear","italic":true,"padding":12,"outline":"#ab5609","stroke":4,"shadow":"#813f04","color":["#fffcd9","#fff04f","#ffd22c"]}]
+  ],
+  "ui/banner-3.png": [
+    [0,294,250,98,"GO!","출발!",{"size":74,"background":"clear","italic":true,"padding":12,"outline":"#232d49","stroke":3,"shadow":"#111733"}]
+  ],
+  "ui/home-event-promise-down.png": [
+    [56,7,51,26,"Promise","약속",{"size":14,"sample":57,"color":"#873505","outline":"#fff295","stroke":0.7}]
+  ],
+  "ui/home-event-promise-over.png": [
+    [56,7,51,26,"Promise","약속",{"size":14,"sample":57,"color":"#873505","outline":"#fff295","stroke":0.7}]
+  ],
+  "ui/home-event-promise.png": [
+    [56,7,51,26,"Promise","약속",{"size":14,"sample":57,"color":"#873505","outline":"#fff295","stroke":0.7}]
+  ],
+  "ui/home-event-wish-down.png": [
+    [56,7,51,26,"Wishes","소원",{"size":14,"sample":57,"color":"#873505","outline":"#fff295","stroke":0.7}]
+  ],
+  "ui/home-event-wish-over.png": [
+    [56,7,51,26,"Wishes","소원",{"size":14,"sample":57,"color":"#873505","outline":"#fff295","stroke":0.7}]
+  ],
+  "ui/home-event-wish.png": [
+    [56,7,51,26,"Wishes","소원",{"size":14,"sample":57,"color":"#873505","outline":"#fff295","stroke":0.7}]
+  ],
+  "ui/home-event-wishReady-down.png": [
+    [56,7,51,26,"Wishes","소원",{"size":14,"sample":57,"color":"#125556","outline":"#9dfff5","stroke":0.7}]
+  ],
+  "ui/home-event-wishReady-over.png": [
+    [56,7,51,26,"Wishes","소원",{"size":14,"sample":57,"color":"#125556","outline":"#9dfff5","stroke":0.7}]
+  ],
+  "ui/home-event-wishReady.png": [
+    [56,7,51,26,"Wishes","소원",{"size":14,"sample":57,"color":"#125556","outline":"#9dfff5","stroke":0.7}]
+  ],
+  "ui/home-events.png": [
+    [18,18,160,48,"Events","이벤트",{"size":32,"align":"left","background":"#0c172c","padding":12}],
+    [15,237,184,43,"Treasure Hunt","보물찾기",{"size":23,"background":"#0c172c"}],
+    [203,237,184,43,"Featured Items","추천 아이템",{"size":23,"background":"#0c172c"}]
+  ],
+  "ui/home-popup0.jpg": [
+    [192,13,594,141,"Panda World is here!","판다 테마 오픈!",{"size":54,"background":["#145442","#042a24"],"color":["#ffffba","#ffcc32"],"padding":9,"radius":36,"shadow":"#111b36"}],
+    [0,516,978,52,"Nature meets technology in Yaozhu City. Your adventure begins now!","자연과 기술이 어우러진 뱀부 시티에서 모험을 시작하세요!",{"size":24,"background":"#063314","color":"#e1ffc4","padding":9,"radius":0,"shadow":"#111b36"}]
+  ],
+  "ui/home-promo0.jpg": [
+    [14,48,372,175,"","",{"size":1,"background":["#145442","#042a24"],"color":"#fff","padding":9,"radius":15,"shadow":"#111b36"}],
+    [24,54,352,38,"WINTER 2026  •  NEW THEME","2026 겨울 신규 테마",{"size":19,"background":"keep","color":"#c7ffcb","padding":1}],
+    [18,91,364,74,"Panda Yaozhu City","판다 뱀부 시티",{"size":40,"background":"keep","color":["#85ffce","#39ecce"],"padding":8,"shadow":"#071f26","italic":true}],
+    [24,164,350,48,"NOW OPEN","지금 만나 보세요!",{"size":27,"background":"keep","color":["#ffffba","#ffcc32"],"padding":1}]
+  ],
+  "ui/home-promo1.jpg": [
+    [14,9,412,59,"Panda Story Mode","판다 시나리오 모드",{"size":38,"background":["#145442","#042a24"],"color":["#85ffce","#39ecce"],"padding":9,"radius":8,"shadow":"#111b36"}],
+    [15,68,208,49,"NOW OPEN","신규 오픈",{"size":25,"background":["#ff9042","#c24315"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}],
+    [0,184,355,54,"Join Dao and his friends to protect\nthe mysterious city of Yaozhu!","다오와 친구들과 함께\n신비한 뱀부 시티를 지켜 주세요!",{"size":17,"background":"#06361d","color":"#c8ffcc","padding":9,"radius":0,"shadow":"#111b36"}]
+  ],
+  "ui/home-promo10.jpg": [
+    [88,9,600,60,"Christmas Pack Exchange","크리스마스 패키지 교환 이벤트",{"size":37,"background":["#3275ba","#074776"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}],
+    [60,122,26,16,"PACK","세트",{"size":9,"background":"#5c411b","color":"#ffedb8","radius":2}],
+    [185,210,591,28,"","",{}],
+    [190,210,124,28,"Ruby Box ×3","루비 상자 ×3",{"size":15,"background":"keep","color":"#1659a2","padding":1}],
+    [324,210,130,28,"Opal Box ×3","오팔 상자 ×3",{"size":15,"background":"keep","color":"#1659a2","padding":1}],
+    [464,210,159,28,"Christmas Parcel ×300","크리스마스 꾸러미 ×300",{"size":15,"background":"keep","color":"#1659a2","padding":1}],
+    [633,210,138,28,"Pixel Token ×50","픽셀 토큰 ×50",{"size":15,"background":"keep","color":"#1659a2","padding":1}]
+  ],
+  "ui/home-promo11.jpg": [
+    [28,16,618,78,"Solo RP Races  •  Speed & Item","개인 스피드전 · 아이템전 RP 경기",{"size":37,"background":["#143374","#061944"],"color":["#85ffce","#39ecce"],"padding":9,"radius":8,"shadow":"#111b36"}],
+    [31,99,249,81,"NOW OPEN!","지금 참여하세요!",{"size":35,"background":["#ffae37","#ad3e08"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}]
+  ],
+  "ui/home-promo12.jpg": [
+    [74,4,628,58,"Year of the Red Sheep Pack","붉은 양의 해 패키지",{"size":38,"background":["#c9400e","#8b2413"],"color":["#ffffba","#ffcc32"],"padding":9,"radius":8,"shadow":"#111b36"}],
+    [36,122,26,16,"PACK","세트",{"size":9,"background":"#5c411b","color":"#ffedb8","radius":2}],
+    [132,89,513,22,"Redeem this pack in the shop and open it for these rewards!","이벤트 기간 중 상점에서 패키지를 교환하고 열면 아래 아이템을 받을 수 있어요!",{"size":14,"background":"#ffc174","color":"#62200a","radius":3}],
+    [150,207,626,31,"","",{}],
+    [155,207,157,31,"Red Sheep XUN · Permanent","붉은 양 XUN · 무제한",{"size":13,"background":"keep","color":"#632305","padding":1}],
+    [322,207,131,31,"Red Sheep Goggles · Permanent","붉은 양 고글 · 무제한",{"size":13,"background":"keep","color":"#632305","padding":1}],
+    [463,207,149,31,"Red Sheep Balloon ×100","붉은 양 풍선 ×100",{"size":13,"background":"keep","color":"#632305","padding":1}],
+    [622,207,149,31,"Mini Red Sheep · Permanent","미니 붉은 양 · 무제한",{"size":13,"background":"keep","color":"#632305","padding":1}]
+  ],
+  "ui/home-promo2.jpg": [
+    [74,6,628,81,"","",{"size":1,"background":["#145442","#042a24"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}],
+    [90,7,596,26,"PANDA 2026   •   LIMITED EXCHANGE","2026 판다 테마 한정 교환",{"size":15,"background":"keep","color":"#ccffed","padding":1}],
+    [80,32,616,52,"Paobao's Explorer Pack","파오바오의 탐험 패키지",{"size":38,"background":"keep","color":["#ffffba","#ffcc32"],"padding":8,"shadow":"#071f26","italic":true}],
+    [53,113,26,16,"PACK","세트",{"size":9,"background":"#5c411b","color":"#ffedb8","radius":2}],
+    [565,142,60,14,"Lucci","루찌",{"size":10,"background":"#126ccf"}],
+    [159,195,616,43,"","",{}],
+    [164,195,76,43,"Paobao\nPermanent","파오바오\n무제한",{"size":13,"background":"keep","color":"#edfffb","padding":1}],
+    [250,195,85,43,"Yaozhu Racer XUN\nPermanent","야오주 레이서 XUN\n무제한",{"size":13,"background":"keep","color":"#edfffb","padding":1}],
+    [345,195,80,43,"Paobao Balloon\n×100","파오바오 풍선\n×100",{"size":13,"background":"keep","color":"#edfffb","padding":1}],
+    [435,195,91,43,"Mini BB Robot\nPermanent","미니 BB 로봇\n무제한",{"size":13,"background":"keep","color":"#edfffb","padding":1}],
+    [536,195,93,43,"5,000 Lucci Card\n×1","5,000 루찌 카드\n×1",{"size":13,"background":"keep","color":"#edfffb","padding":1}],
+    [639,195,131,43,"Ethen's Chip\n×50","에띠의 칩\n×50",{"size":13,"background":"keep","color":"#edfffb","padding":1}]
+  ],
+  "ui/home-promo3.jpg": [
+    [85,6,606,81,"","",{"size":1,"background":["#aa2534","#741627"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}],
+    [90,7,596,26,"PANDA 2026   •   LIMITED EXCHANGE","2026 판다 테마 한정 교환",{"size":15,"background":"keep","color":"#ffe0ce","padding":1}],
+    [94,32,588,52,"Shao's Scout Pack","샤오의 정찰 패키지",{"size":38,"background":"keep","color":["#ffffba","#ffcc32"],"padding":8,"shadow":"#071f26","italic":true}],
+    [32,114,26,16,"PACK","세트",{"size":9,"background":"#5c411b","color":"#ffedb8","radius":2}],
+    [683,142,59,14,"Lucci","루찌",{"size":10,"background":"#126ccf"}],
+    [507,145,35,26,"XUN","XUN",{"size":13,"background":"#2f293f","color":"#ffdfaf","radius":9}],
+    [138,195,638,43,"","",{}],
+    [143,195,59,43,"Shao\nPermanent","샤오\n무제한",{"size":13,"background":"keep","color":"#ffe8d7","padding":1}],
+    [212,195,78,43,"Yaozhu Board XUN\nPermanent","야오주 보드 XUN\n무제한",{"size":13,"background":"keep","color":"#ffe8d7","padding":1}],
+    [300,195,67,43,"Shao Balloon\n×100","샤오 풍선\n×100",{"size":13,"background":"keep","color":"#ffe8d7","padding":1}],
+    [377,195,92,43,"Flying Drone Bee\nPermanent","플라잉 드론비\n무제한",{"size":13,"background":"keep","color":"#ffe8d7","padding":1}],
+    [479,195,90,43,"XUN Part Shard\n×100","XUN 파츠 조각\n×100",{"size":13,"background":"keep","color":"#ffe8d7","padding":1}],
+    [579,195,78,43,"Ethen's Bolt\n×30","에띠의 볼트\n×30",{"size":13,"background":"keep","color":"#ffe8d7","padding":1}],
+    [667,195,104,43,"5,000 Lucci Card\n×1","5,000 루찌 카드\n×1",{"size":13,"background":"keep","color":"#ffe8d7","padding":1}]
+  ],
+  "ui/home-promo4.jpg": [
+    [8,59,453,120,"","",{"size":1,"background":["#0b2225","#050d16"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}],
+    [13,62,442,62,"Panda Yaozhu Expressway","판다 야오주 고속도로",{"size":33,"background":"keep","color":["#85ffce","#39ecce"],"padding":8,"shadow":"#071f26","italic":true}],
+    [18,122,430,53,"NEW TRACK","신규 트랙",{"size":25,"background":"keep","color":["#ffffba","#ffcc32"],"padding":1}]
+  ],
+  "ui/home-promo5.jpg": [
+    [8,59,453,120,"","",{"size":1,"background":["#0b2225","#050d16"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}],
+    [13,62,442,62,"Panda Secret Gate of Yaozhu City","판다 야오주성의 비밀 문",{"size":33,"background":"keep","color":["#85ffce","#39ecce"],"padding":8,"shadow":"#071f26","italic":true}],
+    [18,122,430,53,"NEW TRACK","신규 트랙",{"size":25,"background":"keep","color":["#ffffba","#ffcc32"],"padding":1}]
+  ],
+  "ui/home-promo6.jpg": [
+    [83,4,610,54,"Fluid BB Core Fusion Event","유동형 BB 코어 합성 이벤트",{"size":34,"background":["#303b0d","#101602"],"color":"#edff5d","padding":9,"radius":8,"shadow":"#111b36"}],
+    [146,126,57,22,"×10","×10",{"size":15,"background":"#192105","color":"#dfff69"}],
+    [427,126,57,22,"×20","×20",{"size":15,"background":"#192105","color":"#dfff69"}],
+    [25,197,57,22,"×30","×30",{"size":15,"background":"#192105","color":"#dfff69"}],
+    [282,197,57,22,"×50","×50",{"size":15,"background":"#192105","color":"#dfff69"}],
+    [539,197,57,22,"×100","×100",{"size":15,"background":"#192105","color":"#dfff69"}],
+    [271,112,39,11,"PANDA","판다",{"size":8,"background":"#1d4276","color":"#fff399","radius":3}],
+    [207,126,153,22,"Panda Balloon ×30","판다 풍선 ×30",{"size":15,"background":"#152002"}],
+    [505,126,153,22,"BB Wand · 30 days","BB 핸드봉 · 30일",{"size":15,"background":"#152002"}],
+    [83,197,174,21,"Meibao Smart Goggles · Permanent","메이바오 스마트 고글 · 무제한",{"size":13,"background":"#182006"}],
+    [340,197,180,21,"Drone Bee Aura · Permanent","드론비 오라 · 무제한",{"size":13,"background":"#182006"}],
+    [597,197,179,21,"Bamboo Breeze Booster ×1","대나무 숲의 숨결 부스터 ×1",{"size":13,"background":"#182006"}],
+    [0,217,258,21,"Fuse once only","1회만 합성 가능",{"size":13,"background":"#081108","color":"#70ffc2"}],
+    [258,217,258,21,"Fuse once only","1회만 합성 가능",{"size":13,"background":"#081108","color":"#70ffc2"}],
+    [516,217,260,21,"Fuse once only","1회만 합성 가능",{"size":13,"background":"#081108","color":"#70ffc2"}]
+  ],
+  "ui/home-promo7.jpg": [
+    [298,15,431,92,"Dao's Exchange","다오의 교환소",{"size":45,"background":["#143374","#061944"],"color":["#85ffce","#39ecce"],"padding":9,"radius":16,"shadow":"#111b36"}],
+    [405,111,204,52,"LIMITED TIME","기간 한정",{"size":22,"background":["#168ddd","#1164af"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}]
+  ],
+  "ui/home-promo8.jpg": [
+    [41,19,695,76,"Boom Hill's Mystery Gifts","붐힐의 신비한 선물",{"size":43,"background":["#2794dd","#1045bc"],"color":"#fff","padding":9,"radius":8,"shadow":"#111b36"}]
+  ],
+  "ui/home-promo9.jpg": [
+    [46,8,688,62,"Christmas Parcel  •  Limited Time","크리스마스 선물 꾸러미 기간 한정",{"size":34,"background":["#aa2534","#741627"],"color":["#ffffba","#ffcc32"],"padding":9,"radius":8,"shadow":"#111b36"}],
+    [106,94,564,21,"Open a Christmas Parcel for a chance to get these rewards and more!","크리스마스 선물 꾸러미를 열면 아래 아이템 등을 받을 수 있어요!",{"size":14,"background":"#73171c","color":"#fff8bb","padding":9,"radius":2,"shadow":"#111b36"}],
+    [0,198,776,40,"","",{}],
+    [5,198,136,40,"Golden Reindeer XUN\nPermanent","황금 순록 XUN\n무제한",{"size":13,"background":"keep","color":"#fff5e7","padding":1}],
+    [151,198,107,40,"Bazzi Snowman XUN\nPermanent","배찌 눈사람 XUN\n무제한",{"size":13,"background":"keep","color":"#fff5e7","padding":1}],
+    [268,198,108,40,"Elizabeth\nPermanent","엘리자베스\n무제한",{"size":13,"background":"keep","color":"#fff5e7","padding":1}],
+    [386,198,143,40,"Elizabeth Xmas Outfit\nPermanent","엘리자베스 크리스마스 의상\n무제한",{"size":13,"background":"keep","color":"#fff5e7","padding":1}],
+    [539,198,96,40,"Frog Lei Lei\nPermanent","개구리 레이 레이\n무제한",{"size":13,"background":"keep","color":"#fff5e7","padding":1}],
+    [645,198,126,40,"Lei Lei Xmas Outfit\nPermanent","레이 레이 크리스마스 의상\n무제한",{"size":13,"background":"keep","color":"#fff5e7","padding":1}]
+  ],
+  "ui/mark-hot.png": [
+    [0,0,36,34,"HOT","인기",{"size":13,"background":["#fff97b","#c87d04"],"points":5,"border":"#c87d04","radius":0,"color":"#673302","outline":"#ffecab","stroke":0.75,"padding":2}],
+    [36,0,36,34,"HOT","인기",{"size":13,"background":["#fff97b","#ffc21a"],"points":5,"border":"#c87d04","radius":0,"color":"#673302","outline":"#ffecab","stroke":0.75,"padding":2}]
+  ],
+  "ui/mark-limited.png": [
+    [0,0,34,34,"LTD","한정",{"size":13,"background":["#ffad18","#a63804"],"points":11,"border":"#a63804","radius":0,"color":"#fff5bb","outline":"#8d340a","stroke":0.75,"padding":2}],
+    [34,0,34,34,"LTD","한정",{"size":13,"background":["#ffad18","#ff551b"],"points":11,"border":"#a63804","radius":0,"color":"#fff5bb","outline":"#8d340a","stroke":0.75,"padding":2}]
+  ],
+  "ui/mark-new.png": [
+    [0,0,40,30,"NEW","신상",{"size":13,"background":["#ff5830","#b7180c"],"points":0,"border":"#b7180c","radius":3,"color":"#fff5bb","outline":"#8d340a","stroke":0.75,"padding":2}],
+    [40,0,40,30,"NEW","신상",{"size":13,"background":["#ff5830","#f81f0c"],"points":0,"border":"#b7180c","radius":3,"color":"#fff5bb","outline":"#8d340a","stroke":0.75,"padding":2}]
+  ],
+  "ui/race-best.png": [
+    [0,0,84,22,"Best lap","베스트 랩",{"size":17,"background":"clear","color":"#fff","shadow":"#030824"}]
+  ],
+  "ui/race-time.png": [
+    [0,0,84,22,"Race time","경기 시간",{"size":17,"background":"clear","color":"#fff","shadow":"#030824"}]
+  ],
+  "ui/result-boost.png": [
+    [0,0,58,22,"Boosts","부스터",{"size":14,"background":"clear","color":"#fff","shadow":"#030824"}]
+  ],
+  "ui/result-crash.png": [
+    [0,0,58,22,"Crashes","충돌",{"size":14,"background":"clear","color":"#fff","shadow":"#030824"}]
+  ],
+  "ui/result-lucci.png": [
+    [0,0,46,22,"Lucci","루찌",{"size":14,"background":"clear","color":"#fff","shadow":"#030824"}]
+  ],
+  "ui/result-rp.png": [
+    [0,0,46,22,"XP","경험치",{"size":14,"background":"clear","color":"#fff","shadow":"#030824"}]
+  ],
+  "ui/result-times.png": [
+    [0,0,16,22,"×","회",{"size":14,"background":"clear","color":"#fff","shadow":"#030824"}]
+  ],
+  "ui/room-faces.png": [
+    [112,86,260,54,"Emotes","이모티콘",{"size":36,"sampleRow":76,"align":"left","color":"#edf8ff"}],
+    [119,258,133,42,"Laugh","웃음",{"size":24,"color":"#e3f1ff","sampleRow":254}],
+    [278,258,133,42,"Surprised","놀람",{"size":24,"color":"#e3f1ff","sampleRow":254}],
+    [437,258,133,42,"Cry","울음",{"size":24,"color":"#e3f1ff","sampleRow":254}],
+    [596,258,133,42,"Angry","화남",{"size":24,"color":"#e3f1ff","sampleRow":254}],
+    [119,426,133,42,"Greet","인사",{"size":24,"color":"#e3f1ff","sampleRow":422}],
+    [278,426,133,42,"Love","사랑",{"size":24,"color":"#e3f1ff","sampleRow":422}],
+    [437,426,133,42,"Play dumb","시치미",{"size":24,"color":"#e3f1ff","sampleRow":422}],
+    [596,426,133,42,"Sleep","잠자기",{"size":24,"color":"#e3f1ff","sampleRow":422}]
+  ],
+  "ui/room-votes.png": [
+    [86,95,270,46,"Yes","찬성",{"size":32,"sampleRow":89}],
+    [528,95,270,46,"No","반대",{"size":32,"sampleRow":89}]
+  ],
+  "ui/shop-box.png": [
+    [126,16,628,50,"Redeem item","아이템 교환",{"size":33}],
+    [467,107,330,42,"Item name","아이템 이름",{"size":26,"color":"#2a3750","align":"left"}],
+    [467,231,330,42,"Item price","아이템 가격",{"size":26,"color":"#2a3750","align":"left"}]
+  ],
+  "ui/shop-buy-down.png": [
+    [12,9,156,44,"Redeem","교환",{"size":27,"color":"#775310"}]
+  ],
+  "ui/shop-buy-off.png": [
+    [12,9,156,44,"Redeem","교환",{"size":27,"color":"#696969"}]
+  ],
+  "ui/shop-buy-over.png": [
+    [12,9,156,44,"Redeem","교환",{"size":27,"color":"#775310"}]
+  ],
+  "ui/shop-buy.png": [
+    [12,9,156,44,"Redeem","교환",{"size":27,"color":"#775310"}]
+  ],
+  "ui/shop-cancel-down.png": [
+    [18,12,188,50,"Cancel","취소",{"size":27,"color":"#273348"}]
+  ],
+  "ui/shop-cancel-off.png": [
+    [18,12,188,50,"Cancel","취소",{"size":27,"color":"#696969"}]
+  ],
+  "ui/shop-cancel-over.png": [
+    [18,12,188,50,"Cancel","취소",{"size":27,"color":"#45669a"}]
+  ],
+  "ui/shop-cancel.png": [
+    [18,12,188,50,"Cancel","취소",{"size":27,"color":"#41516c"}]
+  ],
+  "ui/shop-coupon-down.png": [
+    [216,32,222,54,"Enter coupon","교환권 입력",{"size":29,"color":"#d5e6ff","outline":"#161f33","stroke":1.5}]
+  ],
+  "ui/shop-coupon-over.png": [
+    [216,32,222,54,"Enter coupon","교환권 입력",{"size":29,"color":"#fff","outline":"#161f33","stroke":1.5}]
+  ],
+  "ui/shop-coupon.png": [
+    [216,32,222,54,"Enter coupon","교환권 입력",{"size":29,"color":"#fff","outline":"#161f33","stroke":1.5}]
+  ],
+  "ui/shop-free-down.png": [
+    [190,32,256,54,"Get coupons","포인트 받기",{"size":29,"color":"#d5e6ff","outline":"#161f33","stroke":1.5}]
+  ],
+  "ui/shop-free-off.png": [
+    [190,32,256,54,"Get coupons","포인트 받기",{"size":29,"color":"#bbb","outline":"#161f33","stroke":1.5}]
+  ],
+  "ui/shop-free-over.png": [
+    [190,32,256,54,"Get coupons","포인트 받기",{"size":29,"color":"#fff","outline":"#161f33","stroke":1.5}]
+  ],
+  "ui/shop-free.png": [
+    [190,32,256,54,"Get coupons","포인트 받기",{"size":29,"color":"#fff","outline":"#161f33","stroke":1.5}]
+  ],
+  "ui/shop-gacha-down.png": [
+    [12,11,226,50,"Featured item log","추천 아이템 기록",{"size":25,"color":"#273348"}]
+  ],
+  "ui/shop-gacha-over.png": [
+    [12,11,226,50,"Featured item log","추천 아이템 기록",{"size":25,"color":"#45669a"}]
+  ],
+  "ui/shop-gacha.png": [
+    [12,11,226,50,"Featured item log","추천 아이템 기록",{"size":25,"color":"#41516c"}]
+  ],
+  "ui/shop-gift-down.png": [
+    [12,9,156,44,"Gift","선물",{"size":27,"color":"#652049"}]
+  ],
+  "ui/shop-gift-off.png": [
+    [12,9,156,44,"Gift","선물",{"size":27,"color":"#696969"}]
+  ],
+  "ui/shop-gift-over.png": [
+    [12,9,156,44,"Gift","선물",{"size":27,"color":"#fff"}]
+  ],
+  "ui/shop-gift.png": [
+    [12,9,156,44,"Gift","선물",{"size":27,"color":"#fff"}]
+  ],
+  "ui/shop-hint.png": [
+    [10,10,230,36,"Enter an item name","아이템 이름 입력",{"size":19,"align":"left","padding":5}]
+  ],
+  "ui/shop-reset-down.png": [
+    [88,16,172,58,"Reset","초기 상태",{"size":32,"color":"#273348"}]
+  ],
+  "ui/shop-reset-over.png": [
+    [88,16,172,58,"Reset","초기 상태",{"size":32,"color":"#45669a"}]
+  ],
+  "ui/shop-reset.png": [
+    [88,16,172,58,"Reset","초기 상태",{"size":32,"color":"#41516c"}]
+  ],
+  "ui/shop-search-down.png": [
+    [39,9,47,28,"Search","검색",{"size":16,"color":"#fff","sample":39}]
+  ],
+  "ui/shop-search-over.png": [
+    [39,9,47,28,"Search","검색",{"size":16,"color":"#fff","sample":39}]
+  ],
+  "ui/shop-search.png": [
+    [39,9,47,28,"Search","검색",{"size":16,"color":"#fff","sample":39}]
+  ],
+  "ui/shop-tip.png": [
+    [252,57,122,28,"Item price","아이템 가격",{"size":20,"color":"#e3eaf2","sample":255}]
+  ]
+}
