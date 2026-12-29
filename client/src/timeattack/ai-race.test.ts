@@ -111,6 +111,18 @@ function harness(finish = true, recording: Uint8Array = fixture()) {
     isRaceFinished: () => lifecycle.phase>=3, countdownPhase:1, finishAcceptedPhase:3, refreshTachometer() {} });
   return { ai, lifecycle, commands, steps, host, update, counts: () => ({ saved, returned }) };
 }
+test("AI v1 recordings keep one drift request per Shift hold across ticks", () => {
+  const f = parsedFixture();
+  f.ticks[0].edges = [{ action: 1, down: true }, { action: 4, down: true }];
+  f.ticks[1].edges = [{ action: 1, down: false }, { action: 0, down: true }];
+  const h = harness(true, bytes(f));
+  for (let wall = 1000; !h.ai.result && wall < 12000; wall += 16) {
+    h.ai.clock.advance(wall, false, h.update, () => h.lifecycle.phase === 1 ? h.lifecycle.startAtMs : undefined);
+  }
+  assert.equal(h.ai.cursor, 2);
+  assert.deepEqual(h.commands.filter((command: any) => command.kind === "drift-start"),
+    [{ kind: "drift-start", direction: -1 }]);
+});
 test("AI race is identical at 30/60/144 Hz and with stalls; human controls cannot change it", () => {
   const outputs = [30,60,144].map(fps => {
     const h=harness(); let wall=1000; h.ai.clock.advance(wall,false,h.update);

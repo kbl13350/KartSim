@@ -3,6 +3,8 @@
 import { activeLicenseItems } from "../license/license-item-race";
 import { activeHazardTraps } from "../item/hazard-traps";
 import { aiRaceForLifecycle } from "./ai-race";
+import type { DrivingInputMode } from "../input/driving-input";
+import { mergeGamepadEdges } from "../input/gamepad-edges";
 
 export interface DrivingCommand {
   kind: string;
@@ -33,12 +35,12 @@ interface LifecycleInputOwner {
 
 export interface DrivingInputBridgeHost {
   host: {
-    input: { drain(): { cancelled: boolean; transitions: InputTransition[] } };
+    input: { readonly replaying?: boolean; drain(): { cancelled: boolean; transitions: InputTransition[] } };
     drivingInput: {
       cancel(): void;
       snapshot(): DrivingSnapshot;
       dispatch(transitions: InputTransition[],
-        accept: (transition: InputTransition, state: unknown) => void): void;
+        accept: (transition: InputTransition, state: unknown) => void, mode?: DrivingInputMode): void;
     };
     autoForward: {
       cancel(): void;
@@ -100,7 +102,7 @@ export function drainTimeAttackDrivingInput(bridge: DrivingInputBridgeHost,
     if (!ai.result && host.getLifecycle().phase === dependencies.racingPhase &&
         nowMs > (host.getLifecycle().startAtMs ?? nowMs) && ai.cursor < ai.input.ticks.length) {
       host.drivingInput.dispatch(ai.input.ticks[ai.cursor]!, (command) =>
-        bridge.handleDrivingCommand(command as DrivingCommand, nowMs - ai.clock.tickMs, inputTime));
+        bridge.handleDrivingCommand(command as DrivingCommand, nowMs - ai.clock.tickMs, inputTime), "ai-v1");
     }
     return;
   }
@@ -120,9 +122,9 @@ export function drainTimeAttackDrivingInput(bridge: DrivingInputBridgeHost,
   host.autoForward.setRaceState(active,
     phase === dependencies.racingPhase &&
       !host.getLifecycle().isStartBoosterWindow(nowMs));
-  const gamepad = host.gamepad.poll(host.getGamepadPads(), host.getGamepadMap());
-  const all = gamepad.length === 0 ? drained.transitions
-    : [...drained.transitions, ...gamepad];
+  // A polled pad describes the current frame, not a past keyboard/touch tick.
+  const gamepad = host.input.replaying ? [] : host.gamepad.poll(host.getGamepadPads(), host.getGamepadMap());
+  const all = mergeGamepadEdges(drained.transitions, gamepad);
   // 驾照考试 item steps: Ctrl, Alt and Z are item keys (道具赛), not the nitro.
   const transitions = items
     ? items.routeInput(all, nowMs, phase === dependencies.racingPhase) : all;

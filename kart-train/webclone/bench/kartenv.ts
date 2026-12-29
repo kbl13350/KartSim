@@ -539,7 +539,7 @@ export class KartEnv {
     if ((runtime.physicsState !== 3 && runtime.physicsState !== 4) || runtime.dualBoosterState !== 8) return undefined;
     if (keys.boost && !this.held.boost) return undefined;  // the driver presses the key on this very tick
     const tap = this.held.boost ? BOOST_RETAP : BOOST_TAP;
-    this.acc.dispatch(tap, effect => this.route(effect));
+    this.acc.dispatch(tap, effect => this.route(effect), "ai-v1");
     this.taps++;
     return tap;
   }
@@ -550,7 +550,7 @@ export class KartEnv {
       const want = !!keys[name];
       if (want !== !!this.held[name]) { events.push({ action, down: want }); this.held[name] = want; }
     }
-    if (events.length) this.acc.dispatch(events, effect => this.route(effect));
+    if (events.length) this.acc.dispatch(events, effect => this.route(effect), "ai-v1");
   }
 
   private advance(): Obs {

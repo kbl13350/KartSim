@@ -17,6 +17,7 @@
 enum KcKey : uint32_t {
   KC_FORWARD = 1, KC_REVERSE = 2, KC_LEFT = 4, KC_RIGHT = 8, KC_DRIFT = 16, KC_BOOST = 32, KC_EXCEED = 64,
   KC_SWAP = 128,  // Alt, swaps the two boosters
+  KC_AI_V1 = 1u << 31,  // kc_step only: legacy AI v1 key masks from a development replay
 };
 
 /** Everything the client draws. Only 4-byte fields, so the layout is the same on every platform. */
@@ -48,6 +49,9 @@ struct KcState {
   // For what a kart shows: a wheel stands on an obstacle or the kart is moved past the physics, so its tyres leave no marks;
   // and how often it hit a wall hard enough for sparks (consumeVehicleCrashEffectRequest), from 0 like landingSequence.
   int32_t skidBlocked, crashSequence;
+  // The three visible speed slots in use order (-1 empty, 6 ordinary, 14 team).
+  // Only slots converted during the current team gauge window flash.
+  int32_t speedSlots[3], speedSlotDisabledMask, teamSlotsLeftMs;
 };
 
 KC_API int32_t kc_state_size();
@@ -86,6 +90,9 @@ KC_API void kc_start(void* race, const int32_t* held, int32_t count);
 KC_API void kc_hold_forward_before_go(void* race);
 /** One tick (kc_tick_ms) with these keys held. After the finish (done 1) the kart rolls on without a driver. */
 KC_API void kc_step(void* race, uint32_t keys);
+/** One player tick with the intermediate held masks in chronological order, followed by keys.
+    A change within a single mask releases old buttons before pressing new ones. */
+KC_API void kc_step_inputs(void* race, uint32_t keys, const uint32_t* changes, int32_t count);
 /** The reset key, which a solo race takes with the next kc_step: the kart blinks, stands on the track at the current section
     after 500 ms and drives after 1000. Nothing happens while a reset runs. The game asks for one by itself where the web
     does (falling, stuck, a rail's end). */
@@ -128,6 +135,8 @@ KC_API void kc_mission(void* race, const KcMission* mission);
  * controller's turn), run drives (then the course's rules, with what kc_mission_entered tells), end counts the laps.
  */
 KC_API void kc_mission_begin(void* race, uint32_t keys);
+/** Begin one mission tick with the same player input as kc_step_inputs. */
+KC_API void kc_mission_inputs(void* race, uint32_t keys, const uint32_t* changes, int32_t count);
 KC_API void kc_mission_run(void* race);
 KC_API void kc_mission_end(void* race);
 /** Ends the race here, before the finish line; 0 when it does not run. */
@@ -342,9 +351,11 @@ KC_API int32_t kc_route_ahead(void* race, float metres, float* point, float* dir
 KC_API int32_t kc_race_schedule(void* race, double startAtMs);
 /** finishDeadline and raceOverAt on the client's clock, negative while unknown; resultsReady once the results are there. */
 KC_API void kc_race_end(void* race, double finishDeadlineMs, double raceOverAtMs, int32_t resultsReady);
-/** The keys held now. Presses and releases are what differs from the last call, in the order forward, reverse, left, right,
-    drift, booster, exceed, swap. Call it in every tick, also when nothing changed: a reversed steering is read here. */
+/** The keys held now. Release before press when several buttons changed in a sample.
+    Call in every tick, even when nothing changed: reversed steering is read here. */
 KC_API void kc_race_keys(void* race, double nowMs, uint32_t keys);
+/** Same as kc_race_keys with the intermediate held masks, as in kc_step_inputs. Does not advance time. */
+KC_API void kc_race_inputs(void* race, double nowMs, uint32_t keys, const uint32_t* changes, int32_t count);
 /** The same with the ordered presses themselves: (action, down) pairs, actions as in kc_step_events. */
 KC_API void kc_race_key_events(void* race, double nowMs, const int32_t* actionDownPairs, int32_t count);
 /** Lets go of everything and stops drifting (the window lost the focus). */

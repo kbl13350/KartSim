@@ -30,6 +30,7 @@ export interface RemoteMotionFrameOptions {
 const float = Math.fround;
 // Far peers of an older client send only every 512ms; leave room for packet/frame latency.
 export const REMOTE_EXTRAPOLATION_LIMIT_MS = 600;
+const MAX_INTEGRATION_MS = 200;
 /**
  * Not in the release: the fastest spin-up (rad/s²) that a snapshot's torque may
  * drive. About 99 of 100 samples of ordinary steering and drifting stay below
@@ -38,6 +39,12 @@ export const REMOTE_EXTRAPOLATION_LIMIT_MS = 600;
  * until the next packet it spun the drawn kart around.
  */
 export const REMOTE_SPIN_ACCELERATION_LIMIT = 20;
+// The packet velocity already includes the last physics step. An impact's
+// force must not be applied again for every step until the next packet.
+// 99.5% of the acceleration samples in an eight-kart contact race were below
+// 150 m/s². Even a sustained force may add at most 12 m/s per prediction.
+const REMOTE_ACCELERATION_LIMIT = 150;
+const REMOTE_VELOCITY_CHANGE_LIMIT = 12;
 const identity = (): RailMatrix => [
   { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 },
 ];
@@ -83,6 +90,8 @@ export class RemoteMotionPredictor {
   previousTick?: number;
   /** How old the replaced snapshot was when its successor arrived (ms): the time a wrong guess could grow. */
   replacedAge = 0;
+  private acceleration: Vector = [0, 0, 0];
+  private accelerateMs = 0;
   position: Vector = [0, 0, 0];
   velocity: Vector = [0, 0, 0];
   angular: Vector = [0, 0, 0];
@@ -126,6 +135,14 @@ export class RemoteMotionPredictor {
     if (this.snapshot && this.previousTick !== undefined)
       this.replacedAge = currentTick - this.snapshotTick;
     this.snapshot = structuredClone(snapshot);
+    this.acceleration = [
+      float(snapshot.vector5C[0] / this.mass),
+      float(snapshot.vector5C[1] / this.mass),
+      float(snapshot.vector5C[2] / this.mass),
+    ];
+    const strength = Math.hypot(...this.acceleration);
+    this.accelerateMs = strength > REMOTE_ACCELERATION_LIMIT ? 0 :
+      Math.min(REMOTE_EXTRAPOLATION_LIMIT_MS, Math.floor(1000 * REMOTE_VELOCITY_CHANGE_LIMIT / strength));
     this.snapshotTick = acceptedTick;
     this.snapshotAgeDisplay = 0;
     this.previousTick = undefined;
@@ -167,18 +184,19 @@ export class RemoteMotionPredictor {
     this.updateEligibility(nowTick, options);
     const snapshot = this.snapshot;
     if (!snapshot) return;
-    if (nowTick < (this.previousTick ?? this.snapshotTick))
+    const fromTick = this.previousTick ?? this.snapshotTick;
+    if (nowTick < fromTick)
       throw new Error("Remote frame clock moved backwards");
     if (options.bypass) {
       this.previousTick = nowTick;
       return;
     }
-    if (this.previousTick === undefined) {
+    const reanchored = this.previousTick === undefined;
+    if (reanchored) {
       this.position = [...snapshot.position];
       this.velocity = [...snapshot.linearVelocity];
       this.angular = [...snapshot.angularVelocity];
       this.restoreRotation();
-      this.previousTick = this.snapshotTick;
     }
     if (options.locked) {
       this.position = [...snapshot.position];
@@ -187,23 +205,29 @@ export class RemoteMotionPredictor {
       // Bound the total age of a prediction, not just one render frame. During
       // packet loss an old falling velocity/force must not integrate forever.
       // Locked/bypassed time also ages the snapshot and cannot extend this limit.
-      let remainingMs = Math.min(200, Math.max(0,
-        Math.min(nowTick, this.snapshotTick + REMOTE_EXTRAPOLATION_LIMIT_MS) -
-          this.previousTick));
+      const elapsed = Math.max(0, Math.min(nowTick,
+        this.snapshotTick + REMOTE_EXTRAPOLATION_LIMIT_MS) - fromTick);
+      let remainingMs = Math.min(MAX_INTEGRATION_MS, elapsed);
+      // A delayed batch may replace a prediction already past sample + 200 ms.
+      // Dropping that time pulls even a kart driving straight backwards. Use
+      // the reported velocity for the excess, without prolonging forces or spin.
+      if (reanchored && this.replacedAge > 0 && elapsed > remainingMs) {
+        this.position = add(this.position, scale(this.velocity, float((elapsed - remainingMs) * float(0.001))));
+      }
       const spin = Math.hypot(...inertiaProduct(this.inertia, snapshot.vector68));
       const applied = spin > REMOTE_SPIN_ACCELERATION_LIMIT
         ? scale(snapshot.vector68, REMOTE_SPIN_ACCELERATION_LIMIT / spin)
         : snapshot.vector68;
+      let forceMs = Math.max(0, this.accelerateMs - (fromTick - this.snapshotTick));
       while (remainingMs > 0) {
         const sliceMs = Math.min(remainingMs, 10);
         remainingMs -= sliceMs;
         const seconds = float(float(sliceMs) * float(0.001));
-        const acceleration: Vector = [
-          float(snapshot.vector5C[0] / this.mass),
-          float(snapshot.vector5C[1] / this.mass),
-          float(snapshot.vector5C[2] / this.mass),
-        ];
-        this.velocity = add(this.velocity, scale(acceleration, seconds));
+        if (forceMs > 0) {
+          const appliedMs = Math.min(sliceMs, forceMs);
+          this.velocity = add(this.velocity, scale(this.acceleration, float(appliedMs * float(0.001))));
+          forceMs -= appliedMs;
+        }
         const gyroscopic = cross(this.angular,
           inertiaProduct(this.inertia, this.angular));
         const torque: Vector = [

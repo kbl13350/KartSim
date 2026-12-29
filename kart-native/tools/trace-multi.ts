@@ -18,7 +18,7 @@ import { DrivingInputAccumulator, DrivingAction as A } from "./src/input/driving
 import { AutoForwardAssist } from "./src/input/auto-forward.ts";
 import { ActiveRaceCoordinator } from "./src/multiplayer/active-race-coordinator.ts";
 import { LocalRaceController } from "./src/multiplayer/local-race-controller.ts";
-import { updateRaceSession } from "./src/multiplayer/race-session-update.ts";
+import { presentRaceSession, updateRaceSession } from "./src/multiplayer/race-session-update.ts";
 import { captureOutgoingMotion } from "./src/multiplayer/outgoing-race-motion.ts";
 import { GameMotionDecoder, GameMotionEncoder } from "./src/multiplayer/payload.ts";
 import { itemRaceVehicleSpec } from "./src/physics/item-race-tuning.ts";
@@ -503,6 +503,7 @@ class Racer {
     this.fightNow = this.coordinator.deathmatch?.serverNow ?? 0;
     const early = [...this.later, ...this.tickOps]; this.tickOps = []; this.later = [];
     updateRaceSession(this.session, { nowMs: () => this.now, lteKeyMap: undefined, states: world.localRaceControllerDependencies.runtime.states });
+    presentRaceSession(this.session);
     if (!this.coordinatorRan && this.local.scheduled && relative >= 6000 + this.env.tickMs - START_OBSTACLE_PHASE_MS)
       this.env.obstacles.run(this.env.world, this.obstacleTime, () => {});
     this.write(early);

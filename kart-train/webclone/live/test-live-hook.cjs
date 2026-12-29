@@ -69,6 +69,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
   const lifecycle = { phase: 1, startAtMs: 100 };
   const host = { kartView: { animation: { clips: [] }, visualConfig: { ...visual } }, userProfile: { equipment: { itemIds: { 52: 789 } } }, session: { lifecycle, selection: {} }, input: { isEnabled: true, records: [], cancelGameplayInput() { held.clear(); },
       setTouchAction(action, down) { transitions.push({action,down}); if (down) held.add(action); else held.delete(action); } },
+    drivingInput: { mode: 'player' },
     getPhysics: () => physics, getTrack: () => ({ data: { trackId: 'test', sections: [], lapTarget: 1 }, surface: {}, getRouteState: () => ({ section: 0 }) }),
     shell: { halted: false } };
   const hook = moduleOut.exports;
@@ -82,6 +83,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     hook.aiBeforeInput({ host }, 16);  // the countdown of a time-attack race on a map that has an AI driver
     lifecycle.phase = 2; hook.aiBeforeInput({ host }, 132);
     assert.equal(window.__aiLive.race, undefined, 'the player drives');
+    assert.equal(host.drivingInput.mode, 'player');
     assert.equal(clock.held, false);
     assert.equal(transitions.length, 0);
     assert.equal(hook.aiKeepsRecord(host), true, 'and the race is the player\'s own record');
@@ -330,7 +332,9 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     hook.aiBeforePlacement(host);hook.aiBeforeInput({host},0);
     lifecycle.phase=2;keys.up=true;hook.aiBeforeInput({host},100);
     assert.ok(window.__aiLive.race);assert.ok(held.has(2));
+    assert.equal(host.drivingInput.mode, 'ai-v1');
     hook.aiReadyShown();
+    assert.equal(host.drivingInput.mode, 'player');
     assert.equal(window.__aiLive.race,undefined);assert.equal(held.size,0);
     assert.equal(document.documentElement.classList.contains('ks-ai-race-screen'),false);
     assert.equal(hook.aiKeepsRecord(host),false);
@@ -340,18 +344,22 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     changeMode('manual');
     hook.aiBeforePlacement(host); hook.aiBeforeInput({host},0);
     assert.equal(host.currentPlayerSlot,undefined); assert.equal(window.__aiLive.race,undefined);
+    assert.equal(host.drivingInput.mode, 'player');
     assert.equal(hook.aiKeepsRecord(host),true); assert.equal(transitions.length,0);
     assert.ok(document.documentElement.classList.contains('ks-ai-race-screen'),'manual races hide the overlays too');
     changeMode('replay');
     const nextLifecycle={phase:1,startAtMs:200}; host.session.lifecycle=nextLifecycle;
     hook.aiBeforeInput({host},100);
     assert.equal(window.__aiLive.race,undefined,'empty replay mode must never fall back to AI');
+    assert.equal(host.drivingInput.mode, 'player');
     assert.equal(hook.aiKeepsRecord(host),true);
     changeMode('ai'); nextLifecycle.startAtMs=300; hook.aiBeforeInput({host},100);
     assert.ok(window.__aiLive.race); keys.up=true; nextLifecycle.phase=2; hook.aiBeforeInput({host},300);
     const activeRace=window.__aiLive.race; changeMode('ai');
     assert.deepEqual(window.__aiLive.race,activeRace,'clicking the selected mode must not interrupt driving');
+    assert.equal(host.drivingInput.mode, 'ai-v1');
     assert.ok(held.has(2)); changeMode('manual');
+    assert.equal(host.drivingInput.mode, 'player');
     assert.equal(window.__aiLive.race,undefined); assert.equal(held.size,0);
     assert.equal(hook.aiKeepsRecord(host),false,'AI-assisted race remains excluded after returning to manual');
     changeMode('ai'); hook.aiBeforeInput({host},316);
@@ -377,6 +385,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     assert.equal(host.currentPlayerSlot, 0, 'the same start slot as the drivers');
     frame(0);                                        // the countdown: the race is taken for recording
     assert.ok(window.__aiLive.race); assert.equal(clock.held, true, 'the page runs in whole 16 ms steps, as in training');
+    assert.equal(host.drivingInput.mode, 'ai-v1', 'recorded demonstrations use the same drift rules as playback');
     assert.equal(hook.aiKeepsRecord(host), true, 'the player drove: the race stays their own record');
     frame(84, { code: 'ArrowUp', down: true });      // forward goes down during the countdown and stays down
     lifecycle.phase = 2;
@@ -393,6 +402,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     frame(148);
     const saved = window.__aiLive.last;
     assert.equal(window.__aiLive.race, undefined); assert.equal(clock.held, false);
+    assert.equal(host.drivingInput.mode, 'player');
     assert.equal(transitions.length, 0, 'the end of the race lets go of nothing either');
     assert.equal(saved.race.drivenBy, 'player');
     assert.deepEqual([saved.race.trackId, saved.race.kart.itemId, saved.race.raceMs, saved.race.ticks, saved.timing.tickMs, saved.timing.repeat],
@@ -465,12 +475,15 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     if(mode!=='replay-track') assert.equal(host.currentPlayerSlot,0);
     hook.aiBeforeInput({host},0);
     if(['replay-track','replay-pet','replay-tuning','replay-laps'].includes(mode)) {
+      assert.equal(host.drivingInput.mode, 'player');
       assert.equal(window.__aiLive.race,undefined); assert.equal(held.size,0); assert.equal(window.__aiLive.enabled,false);
       console.log('PASS '+mode+' mismatch refused before pressing keys'); return;
     }
+    assert.equal(host.drivingInput.mode, 'ai-v1');
     lifecycle.phase=2;
     hook.aiBeforeInput({host},100);
     if(mode==='replay-start') {
+      assert.equal(host.drivingInput.mode, 'player');
       assert.equal(held.size,0); assert.match(window.__aiLive.last.state,/起步状态不匹配/);
       console.log('PASS mismatched initial state refuses playback'); return;
     }
@@ -478,6 +491,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     if(mode==='replay-edges') assert.equal(JSON.stringify(transitions),JSON.stringify(recording.ticks[0].edges));
     if(mode==='replay-f8') {
       events.keydown({code:'F8',repeat:false,preventDefault(){}});
+      assert.equal(host.drivingInput.mode, 'player');
       assert.equal(held.size,0); assert.equal(window.__aiLive.race,undefined);
       assert.equal(hook.aiKeepsRecord(host),false);
       console.log('PASS replay F8 releases keys and preserves record exclusion'); return;
@@ -489,6 +503,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     if(mode==='replay-finish') { lifecycle.phase=3; lifecycle.finishElapsedMs=32; lifecycle.finishAtMs=132; }
     hook.aiBeforeInput({host},132);
     assert.equal(held.size,0,'end of stream must release keys');
+    assert.equal(host.drivingInput.mode, 'player');
     assert.equal(window.__aiLive.last.ticks.length,2);
     assert.equal(hook.aiKeepsRecord(host),false,'replays cannot become player records');
     assert.ok(window.__aiLive.last.environment.rules.visual);
@@ -534,6 +549,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     return;
   }
   const box = document.body.children.find(el => el.className === 'ks-ai-keys');
+  assert.equal(host.drivingInput.mode, 'ai-v1', 'AI driving uses v1 from the countdown');
   assert.ok(box && !box.hidden);
   assert.equal(window.__aiLive.keyStyle, 'current');
   assert.equal(box.dataset.style, 'current');
@@ -551,6 +567,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
   keys.up = keys.down = true;
   hook.aiBeforeInput({ host }, now += 16);
   events.keydown({ code: 'F8', repeat: false, preventDefault() {} });
+  assert.equal(host.drivingInput.mode, 'player', 'F8 restores manual drift rules immediately');
   assert.ok(box.hidden && lights.every(el => !el.classList.contains('is-held')));
   assert.equal(held.size, 0);
   assert.equal(window.__aiLive.enabled, false);

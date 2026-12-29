@@ -280,6 +280,12 @@ namespace KartClient
         /// <summary>When the race ends, on this client's clock.</summary>
         public void End(double? finishDeadlineMs, double? raceOverAtMs, bool results) => kc_race_end(Race, finishDeadlineMs ?? -1, raceOverAtMs ?? -1, results ? 1 : 0);
         public void Keys(double nowMs, KartKeys keys) => kc_race_keys(Race, now = nowMs, (uint)keys);
+        /// <summary>Dispatch all key changes once, before Step advances the multiplayer race.</summary>
+        public void Keys(double nowMs, KartKeys keys, List<KartKeys> changes)
+        {
+            if (changes == null || changes.Count == 0) Keys(nowMs, keys);
+            else kart.SubmitKeys("kc_race_inputs", keys, changes, now = nowMs);
+        }
         public void LetGo() => kc_race_cancel_keys(Race);
         public void AskReset() => kart.Rescue();
         public void ClearPeers() => peerCount = 0;

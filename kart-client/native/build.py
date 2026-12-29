@@ -63,12 +63,18 @@ def fingerprint(files, settings):
     return digest.hexdigest()
 
 
+def runtime_flags(target):
+    # Even one wasm3 guard slot needs over 8 GiB of contiguous virtual address space.
+    # Use explicit bounds checks on iOS, including the simulator.
+    return ['-Dd_m3GuardedMemory=0'] if target in ('ios', 'ios-simulator') else []
+
+
 def inputs(target):
     headers = sorted(HERE.glob('*.h'), key=lambda p: p.name) + sorted(ENGINE.glob('*.h'), key=lambda p: p.name)
     shared = SOURCES + [p for p in headers if p != HERE / 'bridge.h']
     stamp = {'target': target, 'physics': fingerprint(shared, PRECISE)}
     if target != 'wasm':
-        stamp['host'] = fingerprint([HERE / 'bridge.h', HERE / 'bridge.cpp'], RUNTIME)
+        stamp['host'] = fingerprint([HERE / 'bridge.h', HERE / 'bridge.cpp'], [RUNTIME, *runtime_flags(target)])
     return stamp
 
 
@@ -187,7 +193,7 @@ def host(target):
                 *args, '/c', source, '/Fo' + str(obj))
         else:
             args = ['-std=c++17', '-Wall', '-Wextra', '-Wno-unused-parameter'] if cpp else ['-std=gnu11']
-            run(*(cxx if cpp else cc), *flags, *PRECISE, *args, '-I' + str(ENGINE), '-I' + str(m3), '-c', source, '-o', obj)
+            run(*(cxx if cpp else cc), *flags, *PRECISE, *runtime_flags(target), *args, '-I' + str(ENGINE), '-I' + str(m3), '-c', source, '-o', obj)
         return obj
 
     with ThreadPoolExecutor(max_workers=int(os.getenv('JOBS', '6'))) as pool:

@@ -19,7 +19,7 @@ function plain(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-test("readable input accumulator stays equivalent to the released implementation", () => {
+test("AI v1 input stays equivalent to the released implementation", () => {
   const actual = new DrivingInputAccumulator();
   const reference = new context.ReferenceInput();
   const actions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 25, 26];
@@ -51,7 +51,7 @@ test("readable input accumulator stays equivalent to the released implementation
     const actualEffects = [];
     const referenceEffects = [];
     assert.equal(
-      actual.dispatch([event], (effect) => actualEffects.push(effect)),
+      actual.dispatch([event], (effect) => actualEffects.push(effect), "ai-v1"),
       reference.dispatch([event], (effect) => referenceEffects.push(effect)),
       `consumed count at event ${index}`,
     );

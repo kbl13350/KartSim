@@ -1,6 +1,6 @@
 // 禁止 Link（--no-link）: which key presses begin a "Link" drift, and the filter that keeps them from being pressed.
 //
-// What the game does (client/src/driving, client/src/input/driving-input.ts):
+// AI v1 training and playback rules (client/src/driving, client/src/input/driving-input.ts):
 //   - A drift begins when the drift key and a direction are down together: on the press of the drift key while a
 //     direction is held, or on the press of a direction while a drift key that has not begun a drift is held.
 //   - When a drift ends, the kart's 小喷 (the drift-exit instant boost) waits for 0.5 s
@@ -29,7 +29,7 @@ export interface LinkKeys { up: boolean; down: boolean; left: boolean; right: bo
 export class LinkGuard {
   /** The keys pressed for the last decision. */
   private held: Partial<LinkKeys> = {};
-  /** The held drift key has begun a drift (the game's driftStartedThisHold). */
+  /** AI v1 has already requested a drift for this hold. */
   private started = false;
   /** Link starts that were pressed, and drift presses the filter left out, since reset(). */
   links = 0; blocked = 0;

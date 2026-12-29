@@ -11,7 +11,7 @@ export interface ApplicationConstructionOps {
   makeCanvasDiagnostics(root: HTMLElement, canvas: HTMLCanvasElement,
     shellName: () => any, report: (message: string, error: boolean) => void): any;
   makeTouchControls(root: HTMLElement,
-    touch: (action: any, pressed: any) => void,
+    touch: (action: any, pressed: any, timeStamp?: number) => void,
     pause: () => void,
     autoForward: (enabled: boolean) => void,
     nitroSeamless: (enabled: boolean) => void): any;
@@ -95,7 +95,7 @@ export function initializeApplication(owner: any, root: HTMLElement,
     });
   owner.input.setEnabled(false);
   owner.touchControls = ops.makeTouchControls(root,
-    (action, pressed) => owner.input.setTouchAction(action, pressed),
+    (...args) => owner.input.setTouchAction(...args),
     () => owner.togglePause(),
     enabled => owner.setAutoForwardEnabled(enabled),
     enabled => owner.setNitroSeamlessMode(enabled));

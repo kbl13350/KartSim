@@ -2,6 +2,8 @@ import type { SurfaceDescriptor, Vector3 } from "./continuous-motion";
 
 export interface SteeringInput {
   rawSteer: number;
+  repeatedCountersteer?: boolean;
+  reverse?: number;
   steeringInverted: boolean;
   forward: number;
 }
@@ -96,7 +98,17 @@ export function applySteeringTireForces(context: SteeringTireContext, seconds: n
   const groundSpeed = float(Math.sqrt(float(float(forwardSpeed * forwardSpeed) +
     float(lateralSpeed * lateralSpeed))));
   const direction = forwardSpeed > 0 ? float(1) : float(-1);
-  const rawSteer = float(input.rawSteer);
+  // Player input assist, before the CN tyre response. On repeated four-key
+  // pulls, coast the steering if current yaw alone would cross the travel
+  // direction before decay ends. Never change the trigger impulse or timers.
+  const requested = float(input.rawSteer);
+  const yaw = body.angularVelocity.y * requested;
+  const coast = input.repeatedCountersteer && input.forward > 0 && !input.reverse &&
+    !input.steeringInverted && !motorcycle &&
+    runtime.activeDrift && !runtime.triggerPhase && runtime.driftDecay > 0 &&
+    requested * runtime.triggerRawSteer < 0 && forwardSpeed > 0 && yaw > 0 &&
+    lateralSpeed * requested < forwardSpeed * yaw * runtime.driftDecay;
+  const rawSteer = coast ? 0 : requested;
   const steer = float(rawSteer * (input.steeringInverted ? float(-1) : float(1)));
   const maxSteerRadians = float(float(PI * float(tuning.maxSteerDeg)) / float(180));
   let steeringAngle = float(steer * maxSteerRadians);

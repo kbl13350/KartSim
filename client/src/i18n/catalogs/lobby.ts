@@ -1264,6 +1264,10 @@ export const lobbyTranslations: Record<string, readonly [string, string]> = {
     "You have been removed from the room.",
     "방에서 강퇴되었습니다."
   ],
+  "房间连续 10 分钟只有你一人，已自动解散。": [
+    "The room closed automatically after you were alone for 10 minutes.",
+    "10분 동안 혼자 있어 방이 자동으로 닫혔습니다."
+  ],
   "未知的房间玩法": [
     "Unknown room mode",
     "알 수 없는 방 모드"

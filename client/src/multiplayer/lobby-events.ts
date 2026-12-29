@@ -82,9 +82,14 @@ export function receiveLobbyEvent(host: LobbyEventHost, event: LobbyEvent,
       host.gameplay = previous.gameplay === "tierItem" ? "item" : "ordinary";
       return;
     }
-    host.options.status(event.type === "left" && !event.requestId
-      ? tr("你已被移出房间。") : tr("已返回多人大厅。"));
-    if (host.channelName) void host.list(host.channelName, host.page);
+    const timedOut = event.type === "left" && event.code === "ROOM_IDLE_TIMEOUT";
+    if (timedOut) {
+      host.options.status(tr("房间连续 10 分钟只有你一人，已自动解散。"), true);
+    } else {
+      host.options.status(event.type === "left" && !event.requestId
+        ? tr("你已被移出房间。") : tr("已返回多人大厅。"));
+    }
+    if (host.channelName) void host.list(host.channelName, host.page, timedOut);
     return;
   }
 

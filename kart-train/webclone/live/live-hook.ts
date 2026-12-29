@@ -872,6 +872,7 @@ function leave(why: string, ms = 0): void {
   const current = race;
   if (!current) return;
   race = undefined;
+  current.host.drivingInput.mode = "player";
   // A driver's keys are let go; the player's own keys are theirs and stay as they are.
   if (!current.demo) try { press(current, undefined); } catch { /* the race is gone */ }
   try { current.restoreDualBoost?.(); } catch { /* the race is gone */ }
@@ -966,6 +967,8 @@ function beforeInput(stage: any, nowMs: number): void {
       return;
     }
     race = file ? begin(host, lifecycle, file, nowMs) : beginDemo(host, lifecycle, nowMs);
+    // Drivers, replays and recorded demonstrations all use v1 drift rules.
+    host.drivingInput.mode = "ai-v1";
     updateControls();
     showKeys(race.held);
     // A race the player drove themselves stays theirs: only a driver's or a replay's race is kept out of the records.

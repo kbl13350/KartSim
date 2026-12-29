@@ -79,7 +79,8 @@ M3Result prepare(Loaded& next) {
   if (const M3Result bad = m3_SetResourceLimit(next.runtime, c_m3Limit_MemoryBytes, MEMORY)) return bad;
   IM3Module module = nullptr;
   if (const M3Result bad = m3_ParseModule(next.environment, &module, next.code.data(), static_cast<uint32_t>(next.code.size()))) return bad;
-  if (const M3Result bad = m3_LoadModule(next.runtime, module)) { m3_FreeModule(module); return bad; }
+  // m3_LoadModule transfers ownership even on failure. ~Loaded releases it with the runtime.
+  if (const M3Result bad = m3_LoadModule(next.runtime, module)) return bad;
   next.module = module;
   const struct { const char* name; const char* type; M3RawCall call; } links[] = {
     { "fd_write", "i(i*i*)", written }, { "fd_read", "i(iiii)", refused }, { "fd_close", "i(i)", refused }, { "fd_seek", "i(iIii)", refused },

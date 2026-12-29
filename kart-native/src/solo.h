@@ -22,6 +22,7 @@ struct SoloOptions {
   bool restsAtGo = false;
   /** A key counts so long before its frame (asked only by the start boost's window). A recorded run: one tick. */
   double keyLeadMs = 0;
+  DrivingInputMode inputMode = DrivingInputMode::Player;
   /** Left and right break a trap's bubble sooner; the keys of a recorded run do not. */
   bool keysEscape = true;
   /** 极速方程: the kart stands so far beside the middle of the start line, in no slot. */

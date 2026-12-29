@@ -4,6 +4,7 @@ import {
   itemReverseDrivingEffect, type ItemCommand, type ItemDirectionKey, type ItemInputRouter,
 } from "../input/item-input";
 import { pressTrapEscape } from "../item/hazard-traps";
+import type { GameplayInputQueue } from "../input/gameplay-input-queue";
 
 export interface RaceSessionCommand { kind: string; [key: string]: unknown }
 export interface RaceSessionAction { kind: string; [key: string]: unknown }
@@ -76,7 +77,7 @@ export interface RaceSessionUpdateHost {
     localPresentation?: { motion?: unknown };
   };
   host: {
-    input: {
+    input: Partial<Pick<GameplayInputQueue, "hasTimedInput" | "replayBefore">> & {
       drain(keyMap?: unknown): InputBatch;
       cancelAll(): void;
     };
@@ -282,7 +283,23 @@ export function presentRaceSession(host: RaceSessionUpdateHost): void {
 export function updateRaceSession(host: RaceSessionUpdateHost,
   dependencies: RaceSessionUpdateDependencies): void {
   if (!host.active || host.disposed) return;
-  host.now = dependencies.nowMs();
+  const nowMs = dependencies.nowMs();
+  const input = host.host.input;
+  if (!host.resultVisible && !host.notice?.visible && input.hasTimedInput &&
+      host.runtime.local.lifecycle.state === dependencies.states.Racing) {
+    input.replayBefore?.(host.now, nowMs, tick => {
+      advanceRaceSession(host, dependencies, tick, true);
+      return host.active && !host.disposed && !host.resultVisible && !host.notice?.visible &&
+        host.runtime.local.lifecycle.state === dependencies.states.Racing;
+    });
+    if (!host.active || host.disposed) return;
+  }
+  advanceRaceSession(host, dependencies, nowMs, false);
+}
+
+function advanceRaceSession(host: RaceSessionUpdateHost,
+  dependencies: RaceSessionUpdateDependencies, nowMs: number, replaying: boolean): void {
+  host.now = nowMs;
   try {
     const local = host.runtime.local;
     const physics = local.physics;
@@ -321,7 +338,7 @@ export function updateRaceSession(host: RaceSessionUpdateHost,
       lifecycle.state !== dependencies.states.Result;
     const actions = host.runtime.update(host.now,
       host.host.autoForward.apply(snapshot), false);
-    if (sampleFramerate) host.host.clientFramerate.sample(host.now);
+    if (sampleFramerate && !replaying) host.host.clientFramerate.sample(host.now);
     host.host.touchControls.setAutoForwardActive(
       host.host.autoForward.isActive(snapshot));
     if (host.disposed) return;

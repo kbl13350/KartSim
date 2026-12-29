@@ -43,6 +43,17 @@ namespace KartClient
         public int skidBlocked;
         /// <summary>How often it hit a wall so hard that sparks fly.</summary>
         public int crashSequence;
+        public int speedSlot0, speedSlot1, speedSlot2, speedSlotDisabledMask, teamSlotsLeftMs;
+
+        /// <summary>Item ID for a speed slot. Only newly converted boosters flash during the one-second lock, as in item-slot-hud.ts.</summary>
+        public readonly int BoosterIcon(int slot)
+        {
+            if (slot >= slotCapacity) return -1;
+            int item = slot switch { 0 => speedSlot0, 1 => speedSlot1, 2 => speedSlot2, _ => -1 };
+            if (teamSlotsLeftMs > 0 && (speedSlotDisabledMask & (1 << slot)) != 0 && (1000 - teamSlotsLeftMs) / 100 % 2 == 1)
+                return 6; // ordinary booster
+            return item;
+        }
 
         public bool Finished => done == 1;
         public bool Boosting => physicsState > 2 && physicsState < 17;
@@ -189,6 +200,36 @@ namespace KartClient
         /// What it was given since the reset has to be given again.</summary>
         public void Start(List<int> held) => kc_start(race, held.ToArray(), held.Count / 2);
         public void Step(KartKeys keys) => kc_step(race, (uint)keys);
+
+        /// <summary>All changes since the previous physics tick, then the final held keys. Advances exactly one tick.</summary>
+        public void Step(KartKeys keys, List<KartKeys> changes)
+        {
+            if (changes == null || changes.Count == 0) Step(keys);
+            else SubmitKeys("kc_step_inputs", keys, changes);
+        }
+
+        internal void BeginMission(KartKeys keys, List<KartKeys> changes)
+        {
+            if (changes == null || changes.Count == 0) Native.Call("kc_mission_begin", race, (uint)keys);
+            else SubmitKeys("kc_mission_inputs", keys, changes);
+        }
+
+        // Reuse the transfer buffer for all three player paths. The updater's
+        // fixed bridge copies only the populated prefix into Wasm memory.
+        uint[] keyMasks = new uint[8];
+        internal unsafe void SubmitKeys(string operation, KartKeys keys, List<KartKeys> changes, double? nowMs = null)
+        {
+            int count = changes.Count;
+            if (count > keyMasks.Length) keyMasks = new uint[count];
+            for (int i = 0; i < count; i++) keyMasks[i] = (uint)changes[i];
+            fixed (uint* masks = keyMasks)
+            {
+                var samples = Cell.In(masks, checked(count * sizeof(uint)));
+                if (nowMs.HasValue) Native.Call(operation, race, nowMs.Value, (uint)keys, samples, count);
+                else Native.Call(operation, race, (uint)keys, samples, count);
+            }
+        }
+
         /// <summary>Asks for the way back onto the road, which takes its time (<see cref="Track"/>).</summary>
         public void Rescue() => kc_rescue(race);
 

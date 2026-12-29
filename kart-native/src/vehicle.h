@@ -81,6 +81,7 @@ struct DrivingInput {
   double forward = 0, reverse = 0, steer = 0, rawSteer = 0;
   bool steeringInverted = false, rawDriftHeld = false, derivedDriftHeld = false;
   double actionMarkerWord = 0;
+  bool repeatedCountersteer = false;
 };
 
 // The 90 runtime numbers of driving/initial-state.ts, in index order.

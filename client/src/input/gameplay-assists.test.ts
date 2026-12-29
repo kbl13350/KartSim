@@ -57,6 +57,8 @@ test("manual nitro grace window and wraparound match Zl0", () => {
     let available = false;
     const vehicle = {
       tryConsumeNormalBooster: () => { calls.push("consume"); return available; },
+      armDualBooster() {},
+      dualBoosterState: () => 0,
       cancelNitroSeamless: () => calls.push("cancel"),
       queueNitroSeamless: () => calls.push("queue"),
     };

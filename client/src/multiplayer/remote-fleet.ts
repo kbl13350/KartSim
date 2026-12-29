@@ -306,8 +306,7 @@ export class RemoteFleet {
         peer.smoother.observe(peer.motion.copyPose(), tick, reanchored,
           options.locked || options.bypass, track && anchor
             ? pose => constrainRemotePose(track, pose, anchor, footprint) : undefined,
-          // A reset puts the kart somewhere else: no gliding there.
-          anchor?.resetStartedAt === undefined ? peer.motion.replacedAge : 0);
+          peer.motion.replacedAge, anchor, tick - peer.motion.snapshotTick);
         this.giants.get(playerId)?.updateVehicle(now, () => {});
       }
     } catch (error) {
@@ -407,15 +406,18 @@ export class RemoteFleet {
   /** The drawn (smoothed) pose; collisions read the raw prediction instead. */
   copyWebPose(playerId: string) {
     const peer = this.remotes.get(playerId);
-    const raw = peer?.motion.copyPose();
-    if (!raw || this.disposed) return undefined;
-    const pose = peer!.smoother.displayed ?? raw;
+    if (!peer || this.disposed) return undefined;
+    // A packet can arrive between simulation and a redraw in the same ms.
+    // Until update() consumes it, copyPose() is empty: keep the last picture
+    // or the presenter falls back to the starting grid for one frame.
+    const pose = peer.smoother.displayed ?? peer.motion.copyPose();
+    if (!pose) return undefined;
     return {
       position: { x: pose.position[0], y: pose.position[2],
         z: Math.fround(-pose.position[1]) },
       ...webBasis(pose.rotation),
       visualScale: this.giants.get(playerId)?.visualScale() ??
-        { ...(peer?.visualScale ?? { x: 1, y: 1, z: 1 }) },
+        { ...(peer.visualScale ?? { x: 1, y: 1, z: 1 }) },
     };
   }
 

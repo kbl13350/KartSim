@@ -347,7 +347,7 @@ export function driveByEdges(env: any): { edges: ReplayEdge[]; readonly held: Dr
       if (key) held[key] = edge.down;
     }
     if ((env.rescues ?? 0) !== rescues) { rescues = env.rescues; applyKeys(held); return; }
-    env.acc.dispatch(drive.edges, (effect: any) => env.route(effect));
+    env.acc.dispatch(drive.edges, (effect: any) => env.route(effect), "ai-v1");
     env.held = { ...held };
   };
   return drive;

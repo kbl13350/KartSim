@@ -9,6 +9,7 @@ import type {
 import { resourceButtonName, resourceSettingName } from "./settings-window-assets";
 import { withItemHudOptions } from "./item-hud-options";
 import { tr } from "../i18n/locale";
+import { keyboardEventCode } from "../input/action-bindings";
 import {
   activateSettingsControl, applySettingsGraphicsPreset, applySettingsPreset,
   changeSettingsVolume, closeSettingsCombo, moveSettingsSelection,
@@ -155,8 +156,15 @@ function volumeGeometry(rectangle: UiRectangle, value: number): {
     thumb: { x: area.x + volumeThumb(value), y: rectangle.y - 3, width: 8, height: 20 } };
 }
 
-function repeatedKeyIndex(index: number): number {
+function primaryKeyIndex(index: number): number {
+  if (index === 20) return 8;
   return index >= 10 && index <= 17 ? index - 10 : index;
+}
+
+/** A primary can take an alternate. An alternate can only take its own primary. */
+function canSwapKeys(target: number, occupied: number): boolean {
+  const primary = primaryKeyIndex(target);
+  return target === primary ? primaryKeyIndex(occupied) !== occupied : occupied === primary;
 }
 
 function staticCheckState(name: string): boolean {
@@ -788,9 +796,9 @@ export class SettingsWindow {
 
   keyActionLabel(index: number): string {
     const remap: Record<number, number> = {
-      0: 2, 1: 1, 2: 0, 3: 3, 20: 8, 21: 10, 22: 11,
+      0: 2, 1: 1, 2: 0, 3: 3, 21: 10, 22: 11,
     };
-    const base = index === 20 ? 8 : repeatedKeyIndex(index);
+    const base = primaryKeyIndex(index);
     return `${this.text(`#sb(kartKey${remap[base] ?? base})`)}` +
       (base !== index ? tr("（备用）") : "");
   }
@@ -848,6 +856,7 @@ export class SettingsWindow {
   }
 
   keyBindingLabel(index: number, editing: boolean): string {
+    if (index === 17) return ""; // Disabled placeholder with no keyboard or gamepad slot.
     const key = this.dependencies.keyboardLabel(this.keyValue(index, editing));
     const gamepad = this.dependencies.gamepadLabel(this.draft.gamepadMap[index]);
     return gamepad === "" ? key : key === "" ? gamepad : `${key} / ${gamepad}`;
@@ -855,22 +864,28 @@ export class SettingsWindow {
 
   recordKey(code: string): void {
     const index = this.keyFocus;
+    if (index === undefined) return;
     const key = this.dependencies.browserKeyCode(code);
     this.element.focus();
     if (!this.dependencies.validKeyCode(key)) {
       this.showKeyError("invalidKey");
       return;
     }
-    const used = this.dependencies.keyActions.some(action =>
+    const conflicts = this.dependencies.keyActions.filter(action =>
       action.index !== index && ![18, 19].includes(action.index) &&
       this.draft.keyMap[action.index] === key);
-    if (used) {
-      this.showKeyError("alreadyUsedKey");
-      return;
+    const changes: Record<number, number> = { [index]: key };
+    const occupied = conflicts[0]?.index;
+    if (occupied !== undefined) {
+      if (conflicts.length > 1 || this.draft.keyMap[index] === key || !canSwapKeys(index, occupied)) {
+        this.showKeyError("alreadyUsedKey");
+        return;
+      }
+      changes[occupied] = this.draft.keyMap[index]!;
     }
-    this.keyChanges[index!] = key;
+    Object.assign(this.keyChanges, changes);
     this.draft = { ...this.draft,
-      keyMap: { ...this.draft.keyMap, [index!]: key } };
+      keyMap: { ...this.draft.keyMap, ...changes } };
     this.render();
   }
 
@@ -1232,7 +1247,7 @@ export class SettingsWindow {
     }
     if (this.keyFocus !== undefined) {
       event.preventDefault();
-      this.recordKey(event.code);
+      this.recordKey(keyboardEventCode(event));
       return;
     }
     if (/^F\d+$/.test(event.code)) event.preventDefault();

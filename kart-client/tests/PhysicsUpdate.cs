@@ -42,11 +42,105 @@ static class PhysicsUpdate
         return path;
     }
 
-    static void ExpectFailure(Action attempt)
+    static PhysicsException ExpectFailure(Action attempt)
     {
         try { attempt(); }
-        catch (PhysicsException) { return; }
+        catch (PhysicsException ex) { return ex; }
         throw new Exception("invalid physics operation succeeded");
+    }
+
+    static void CheckLoadFailure()
+    {
+        // (module (memory 16385)) parses, then exceeds the 1 GiB runtime limit by one
+        // Wasm page. The runtime now owns the module, even though loading failed.
+        byte[] tooLarge = { 0, 97, 115, 109, 1, 0, 0, 0, 5, 5, 1, 0, 0x81, 0x80, 1 };
+        var error = ExpectFailure(() => Native.Open(tooLarge));
+        if (!error.Message.Contains("runtime memory limit exceeded")) throw error;
+    }
+
+    // Drive the 98.288 s fixture's opening as a player. Use only its pedals,
+    // turns and Shift to reach known windows without setting any vehicle state.
+    static void CheckTaps(KartPhysics solo, JToken ticks, Action<KartState> keep)
+    {
+        var actions = new[] { KartKeys.Left, KartKeys.Right, KartKeys.Forward, KartKeys.Reverse, KartKeys.Drift };
+        var prefix = new KartKeys[285];
+        var held = KartKeys.None;
+        for (int i = 0; i < prefix.Length; ++i)
+        {
+            foreach (var edge in ticks[i]["edges"])
+            {
+                int index = (int)edge["action"];
+                if ((uint)index < actions.Length)
+                    held = (bool)edge["down"] ? held | actions[index] : held & ~actions[index];
+            }
+            prefix[i] = held;
+        }
+        solo.AutoDualBoost(false);
+        KartState Tap(int tick, KartKeys keys, KartKeys tap, bool duringNitro = false)
+        {
+            solo.Reset();
+            for (int i = 0; i < tick; ++i)
+                solo.Step(duringNitro && i == 187 ? prefix[i] | KartKeys.Boost : prefix[i]);
+            solo.Step(keys, new List<KartKeys> { keys ^ tap });
+            var state = solo.State;
+            keep(state);
+            if (state.raceMs != (tick + 1) * 16 || state.collisionSequence != 0)
+                throw new Exception($"bad {tap} trace at {tick * 16} ms");
+            return state;
+        }
+        const KartKeys gas = KartKeys.Forward, right = gas | KartKeys.Right;
+        if (Tap(149, gas | KartKeys.Left, gas).physicsState != 2) throw new Exception("lost throttle re-press");
+        var nitro = Tap(187, right, KartKeys.Boost);
+        if (nitro.physicsState != 3 || nitro.boosterSlots != 0) throw new Exception("lost nitro tap");
+        if (Tap(231, right, KartKeys.Boost, duringNitro: true).dualBoosterState != 6)
+            throw new Exception("lost manual dual boost tap");
+        for (int i = 232; i < 251; ++i) solo.Step(prefix[i]);
+        keep(solo.State);
+        if (solo.State.physicsState != 10) throw new Exception("manual dual boost did not start");
+        if (Tap(285, gas, KartKeys.Exceed).exceedActive != 1) throw new Exception("lost Exceed tap");
+    }
+
+    static void CheckTeamBoosters(byte[] scene, Action<KartState> keep)
+    {
+        using var race = new RacePhysics(Copy(scene), new RaceOptions { team = 1, speed = 7, autoDualBoost = 1 });
+        race.Schedule(4000);
+        const int normal = ItemIdx.Booster, team = ItemIdx.TeamBooster;
+        int tick = 0;
+        KartState Advance(RaceEvent until = RaceEvent.None, KartKeys tap = KartKeys.None)
+        {
+            RaceState frame;
+            do
+            {
+                if (++tick > 3000) throw new Exception($"missing team race event {until}");
+                double t = tick * race.TickMs;
+                var keys = KartKeys.Forward | tap;
+                // After gaining speed, alternate a left drift and driving straight to fill both slots.
+                if (tick >= 480 && tick % 120 < 60) keys |= KartKeys.Left | KartKeys.Drift;
+                race.Keys(t, keys);
+                frame = race.Step(t);
+            } while ((frame.events & until) != until);
+            var state = race.Kart;
+            keep(state);
+            return state;
+        }
+        void Icons(KartState state, int first, int second = -1)
+        {
+            if (state.BoosterIcon(0) != first || state.BoosterIcon(1) != second || state.BoosterIcon(2) != -1)
+                throw new Exception($"wrong speed slot icons at tick {tick}, expected {first}, {second}, -1");
+        }
+
+        Icons(Advance(RaceEvent.GaugeFull), normal);
+        race.TeamGauge(1);
+        for (int ms = 0; ms <= 1200; ms += 16)
+        {
+            var state = Advance(ms == 0 ? RaceEvent.TeamGaugeFull : RaceEvent.None);
+            if (state.speedSlot0 != team || state.speedSlotDisabledMask != (ms < 1000 ? 1 : 0))
+                throw new Exception($"wrong team booster or lock at {ms} ms after conversion");
+            Icons(state, ms < 1000 && ms / 100 % 2 == 1 ? normal : team);
+        }
+        Icons(Advance(RaceEvent.GaugeFull), team, normal);
+        Icons(Advance(tap: KartKeys.Swap), normal, team);
+        Icons(Advance(tap: KartKeys.Boost), team);
     }
 
     static unsafe byte[] Run(byte[] scene, JObject recording)
@@ -81,6 +175,73 @@ static class PhysicsUpdate
                 if (!end.Finished || end.rescues != 0 || end.finishMs != (int)recording["race"]["raceMs"])
                     throw new Exception($"unexpected result {end.finishMs}, rescues {end.rescues}");
                 Console.WriteLine($"{n} matching ticks, {end.finishMs} ms, zero rescues");
+                if (n == 6144 && end.finishMs == 98288) CheckTaps(solo, recording["ticks"], Keep);
+            }
+            const KartKeys gas = KartKeys.Forward, shift = KartKeys.Drift;
+            solo.Reset();
+            solo.Step(KartKeys.None, new List<KartKeys> { gas });
+            Keep(solo.State);
+            if (solo.State.physicsState != 1 || solo.State.raceMs != 16) throw new Exception("lost GO tap");
+            foreach (var turn in new[] { KartKeys.Left, KartKeys.Right })
+            {
+                var other = turn == KartKeys.Left ? KartKeys.Right : KartKeys.Left;
+                solo.Reset();
+                for (int i = 0; i < 100; ++i) solo.Step(gas);
+                // Whichever direction went down last wins, even when both are
+                // still held and the final mask would have lost the order.
+                solo.Step(gas | turn | other, new List<KartKeys> { gas | other });
+                Keep(solo.State);
+                if (solo.State.steering * (turn == KartKeys.Left ? 1 : -1) <= 0)
+                    throw new Exception($"lost order of opposite turns, last {turn}");
+                solo.Step(gas | shift);
+                solo.Step(gas | turn);
+                if (solo.State.drifting != 0) throw new Exception($"false Shift overlap, {turn}");
+
+                foreach (bool mission in new[] { false, true })
+                {
+                    solo.Reset();
+                    for (int i = 0; i < 100; ++i) solo.Step(gas);
+                    // All keys up before the tyres see a turn must leave the
+                    // next drift available. A Shift tap with a held turn counts.
+                    solo.Step(gas, new List<KartKeys> { gas | turn, gas | turn | shift, gas | turn });
+                    Keep(solo.State);
+                    if (solo.State.drifting != 0 || solo.State.raceMs != 1616)
+                        throw new Exception($"empty drift, {turn}");
+                    var tap = new List<KartKeys> { gas | turn, gas | turn | shift };
+                    if (mission)
+                    {
+                        solo.BeginMission(gas | turn, tap);
+                        Native.Call("kc_mission_run", solo.Handle);
+                        Native.Call("kc_mission_end", solo.Handle);
+                    }
+                    else solo.Step(gas | turn, tap);
+                    Keep(solo.State);
+                    if (solo.State.drifting != 1 || solo.State.raceMs != 1632)
+                        throw new Exception($"missed short drift, {turn}, mission={mission}");
+                }
+            }
+            // Keep the original turn and Shift held. Tap the other direction once during
+            // drift decay and once after it. Only the player can start the second drift.
+            const KartKeys aiV1 = (KartKeys)(1u << 31); // KC_AI_V1
+            foreach (var turn in new[] { KartKeys.Left, KartKeys.Right })
+            foreach (var mode in new[] { KartKeys.None, aiV1 })
+            {
+                var counter = turn == KartKeys.Left ? KartKeys.Right : KartKeys.Left;
+                solo.Reset();
+                solo.Start(new List<int>());
+                for (int tick = 0; tick <= 124; tick++)
+                {
+                    var keys = KartKeys.Forward | mode;
+                    if (tick >= 70) keys |= turn;
+                    if (tick >= 76) keys |= KartKeys.Drift;
+                    if ((tick >= 79 && tick < 82) || tick == 124) keys |= counter;
+                    solo.Step(keys);
+                    var state = solo.State;
+                    Keep(state);
+                    if ((tick == 81 && state.drifting == 0) || (tick == 123 && state.drifting != 0) ||
+                        (tick == 124 && state.drifting != (mode == aiV1 ? 0 : 1)))
+                        throw new Exception($"drift mismatch at {tick}, {turn}, AI v1 = {mode == aiV1}");
+                }
             }
             solo.Reset();
             solo.Start(new List<int>());
@@ -94,6 +255,7 @@ static class PhysicsUpdate
             Keep(solo.LapTimes().Length);
         }
 
+        CheckTeamBoosters(scene, Keep);
         using var race = new RacePhysics(Copy(scene), new RaceOptions { items = 1, itemBoosterFactor = 1 });
         race.Schedule(4000);
         for (int i = 1; i <= 680; ++i)
@@ -101,9 +263,14 @@ static class PhysicsUpdate
             double t = i * race.TickMs;
             if (i == 300) race.SetItemSlots(new[] { 1, 2 });
             if (i == 310) race.Apply("spin", 300);
-            race.Keys(t, KartKeys.Forward);
+            if (i == 420)
+                race.Keys(t, KartKeys.Forward | KartKeys.Left, new List<KartKeys> { KartKeys.Forward | KartKeys.Left | KartKeys.Drift });
+            else race.Keys(t, KartKeys.Forward);
             Keep(race.Step(t));
             Keep(race.Kart);
+            if (i == 300 && (race.Items.slot0 != 1 || race.Items.slot1 != 2 || race.Kart.BoosterIcon(0) != -1))
+                throw new Exception("item race slots mixed with speed boosters");
+            if (i == 420 && race.Kart.drifting == 0) throw new Exception("lost multiplayer Shift tap");
             Keep(race.Items);
             Keep(race.Distance);
             Keep(race.RouteAhead(4) ?? default(Vector3));
@@ -150,8 +317,10 @@ static class PhysicsUpdate
         var scene = Scene(args[1], "village_R01");
         var recording = args.Length > 2 ? JObject.Parse(File.ReadAllText(args[2])) : null;
         Native.Open(null);
+        CheckLoadFailure();
         byte[] baseline = Run(scene, recording);
         Native.Open(wasm);
+        CheckLoadFailure();
         ExpectFailure(() => Native.Open(Array.Empty<byte>()));
         ExpectFailure(() => Native.Open(new byte[16]));
         ExpectFailure(() => Native.Call("kc_not_found"));

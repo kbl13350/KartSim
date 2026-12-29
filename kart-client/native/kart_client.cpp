@@ -76,11 +76,12 @@ struct Race {
 
   /** A tick of the solo race. `recorded`: its keys come from a recording, which the web plays one tick late: that lets
       the start boost's window reach further; and none of them breaks a trap's bubble. */
-  void stepSolo(std::vector<InputEvent> keys, bool recorded) {
+  void stepSolo(std::vector<InputEvent> keys, bool recorded, DrivingInputMode mode = DrivingInputMode::Player) {
     endMulti();
     if (resetKey) for (bool down : { true, false }) { InputEvent key; key.action = DrivingAction::Reset; key.down = down; keys.push_back(key); }
     resetKey = false;
     solo->options.keyLeadMs = recorded && !solo->options.autoDualBoost ? scene.tickMs : 0;
+    solo->options.inputMode = recorded ? DrivingInputMode::AiV1 : mode;
     solo->options.keysEscape = !recorded;
     solo->crash = solo->scrape = 0;
     solo->frame(solo->frameClock + scene.tickMs, keys.data(), static_cast<int>(keys.size()));
@@ -106,17 +107,40 @@ template <typename Part> auto runMulti(void* race, Part part) -> decltype(part(*
   return run(race, [&](Race& r) { return r.multi ? part(*r.multi) : Answer(); });
 }
 
-/** The presses and releases between two sets of held keys, forward first; returns how many (up to 8). */
-int edgesOf(uint32_t& held, uint32_t keys, InputEvent* events) {
+/** The presses and releases between two sets of held keys (up to 8).
+    Resolve an unsampled switch as a release then a press. This keeps both
+    steering directions symmetric and never invents a Shift + turn overlap. */
+int edgesOf(uint32_t& held, uint32_t keys, InputEvent* events, bool aiV1 = false) {
   static const struct { uint32_t bit; int action; } order[] = {
     { KC_FORWARD, DrivingAction::Forward }, { KC_REVERSE, DrivingAction::Reverse }, { KC_LEFT, DrivingAction::SteerLeft },
     { KC_RIGHT, DrivingAction::SteerRight }, { KC_DRIFT, DrivingAction::Drift }, { KC_BOOST, DrivingAction::UseItemOrBooster },
     { KC_EXCEED, DrivingAction::GaugeState }, { KC_SWAP, DrivingAction::ReorderItems } };
   int count = 0;
-  for (const auto& key : order)
-    if ((keys ^ held) & key.bit) { events[count].action = key.action; events[count].down = (keys & key.bit) != 0; count++; }
+  const auto emit = [&](uint32_t changed) {
+    if (!changed) return;
+    for (const auto& key : order)
+      if (changed & key.bit) events[count++] = {key.action, (keys & key.bit) != 0};
+  };
+  if (aiV1) emit(keys ^ held);  // legacy mask recordings depend on the old order
+  else {
+    emit(held & ~keys);
+    emit(keys & ~held);
+  }
   held = keys;
   return count;
+}
+
+std::vector<InputEvent> playerEvents(uint32_t& held, uint32_t keys, const uint32_t* changes, int32_t count) {
+  std::vector<InputEvent> events;
+  const auto append = [&](uint32_t mask) {
+    if (mask == held) return;
+    InputEvent edges[8];
+    const int n = edgesOf(held, mask, edges);
+    events.insert(events.end(), edges, edges + n);
+  };
+  for (int32_t i = 0; i < count; ++i) append(changes[i]);
+  append(keys);
+  return events;
 }
 
 std::vector<InputEvent> eventsOf(const int32_t* pairs, int32_t count) {
@@ -223,16 +247,20 @@ KC_API void kc_mission(void* race, const KcMission* mission) {
 }
 
 KC_API void kc_mission_begin(void* race, uint32_t keys) {
+  kc_mission_inputs(race, keys, nullptr, 0);
+}
+
+KC_API void kc_mission_inputs(void* race, uint32_t keys, const uint32_t* changes, int32_t count) {
   run(race, [&](Race& r) {
-    InputEvent events[10];
-    int count = edgesOf(r.soloKeys, keys, events);
-    if (r.resetKey) for (bool down : { true, false }) { events[count].action = DrivingAction::Reset; events[count++].down = down; }
+    auto events = playerEvents(r.soloKeys, keys, changes, count);
+    if (r.resetKey) for (bool down : { true, false }) events.push_back({DrivingAction::Reset, down});
     r.resetKey = false;
     r.endMulti();
     r.solo->options.keyLeadMs = 0;
+    r.solo->options.inputMode = DrivingInputMode::Player;
     r.solo->options.keysEscape = true;
     r.solo->crash = r.solo->scrape = 0;
-    r.solo->begin(r.solo->frameClock + r.scene.tickMs, events, count);
+    r.solo->begin(r.solo->frameClock + r.scene.tickMs, events.data(), static_cast<int>(events.size()));
   });
 }
 KC_API void kc_mission_run(void* race) { run(race, [](Race& r) { r.solo->run(); }); }
@@ -366,10 +394,18 @@ KC_API void kc_hold_forward_before_go(void* race) {
 }
 
 KC_API void kc_step(void* race, uint32_t keys) {
+  kc_step_inputs(race, keys, nullptr, 0);
+}
+
+KC_API void kc_step_inputs(void* race, uint32_t keys, const uint32_t* changes, int32_t count) {
   run(race, [&](Race& r) {
+    if (!(keys & KC_AI_V1)) {
+      r.stepSolo(playerEvents(r.soloKeys, keys, changes, count), false);
+      return;
+    }
     InputEvent events[8];
-    const int count = edgesOf(r.soloKeys, keys, events);
-    r.stepSolo(std::vector<InputEvent>(events, events + count), false);
+    const int n = edgesOf(r.soloKeys, keys & ~KC_AI_V1, events, true);
+    r.stepSolo(std::vector<InputEvent>(events, events + n), false, DrivingInputMode::AiV1);
   });
 }
 
@@ -381,6 +417,10 @@ KC_API void kc_rescue(void* race) {
 }
 
 KC_API float kc_tick_ms(void* race) { return static_cast<float>(of(race).scene.tickMs); }
+
+static int32_t teamSlotsLeftMs(const Runtime& rt) {
+  return rt.teamSlotWindowEndMs > 0 ? static_cast<int32_t>(js::max(0, rt.teamSlotWindowEndMs - rt.currentUpdateMs)) : 0;
+}
 
 KC_API void kc_get_state(void* race, KcState* out) {
   Race& r = of(race);
@@ -403,6 +443,13 @@ KC_API void kc_get_state(void* race, KcState* out) {
   out->reverseScalar = static_cast<float>(rt.currentReverseSnapshot);
   out->boosterSlots = static_cast<int32_t>(countBoosterSlots(v));
   out->slotCapacity = rt.speedSlotCount;
+  for (int i = 0; i < 3; ++i) {
+    out->speedSlots[i] = -1;
+    if (v.itemMode || i >= rt.speedSlotCount) continue;
+    out->speedSlots[i] = static_cast<int32_t>(rt.speedSlots[i]);
+    if (rt.speedSlotDisabled[i]) out->speedSlotDisabledMask |= 1 << i;
+  }
+  out->teamSlotsLeftMs = teamSlotsLeftMs(rt);
   out->physicsState = static_cast<int32_t>(rt.physicsState);
   out->dualBoosterState = static_cast<int32_t>(rt.dualBoosterState);
   out->dualBoosterMode = static_cast<int32_t>(rt.dualBoosterMode);
@@ -789,10 +836,13 @@ KC_API void kc_race_end(void* race, double finishDeadlineMs, double raceOverAtMs
 }
 
 KC_API void kc_race_keys(void* race, double nowMs, uint32_t keys) {
+  kc_race_inputs(race, nowMs, keys, nullptr, 0);
+}
+
+KC_API void kc_race_inputs(void* race, double nowMs, uint32_t keys, const uint32_t* changes, int32_t count) {
   runMulti(race, [&](MultiplayerRace& multi) {
-    InputEvent events[8];
-    const int count = edgesOf(of(race).multiKeys, keys, events);
-    multi.dispatchKeys(nowMs, events, count);
+    const auto events = playerEvents(of(race).multiKeys, keys, changes, count);
+    multi.dispatchKeys(nowMs, events.data(), static_cast<int>(events.size()));
   });
 }
 
@@ -875,7 +925,7 @@ KC_API void kc_race_state(void* race, double nowMs, KcRaceState* out) {
   out->bestLapMs = whole(multi->bestLapMs);
   out->lapStartMs = multi->timedLap != 0 ? whole(multi->lapStartedAtMs - multi->lifecycle.startAtMs) : 0;
   out->teamGauge = static_cast<float>(rt.teamGaugeValue);
-  out->teamSlotsLeftMs = rt.teamSlotWindowEndMs > 0 ? whole(js::max(0, rt.teamSlotWindowEndMs - rt.currentUpdateMs)) : 0;
+  out->teamSlotsLeftMs = teamSlotsLeftMs(rt);
   out->teamGaugeFullAgeMs = multi->hasTeamGaugeFull ? since(multi->teamGaugeFullAtMs) : -1;
   out->resetAgeMs = multi->reset.phase != 0 ? (multi->reset.startMs != 0 ? since(multi->reset.startMs) : 0) : -1;
   out->kartHits = static_cast<int32_t>(multi->kartHits);

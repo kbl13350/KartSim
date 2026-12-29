@@ -183,3 +183,15 @@ test("the replaced snapshot's age is what it was predicted for", () => {
   predictor.clear();
   assert.equal(predictor.replacedAge, 0);
 });
+
+test("a crash impulse is not reapplied, and normal acceleration has one budget per packet", () => {
+  for (const [acceleration, expected] of [[500, 0], [120, 12], [25, 12], [10, 6]] as const) {
+    const predictor = makePredictor(snapshot({
+      position: [0, 0, 0], linearVelocity: [0, 0, 0], vector5C: [2.5 * acceleration, 0, 0],
+    }));
+    for (let now = 1_040; now < horizonTick; now += 16) predictor.update(now, moving);
+    predictor.update(horizonTick, moving);
+    assert.ok(Math.abs(predictor.velocity[0] - expected) < 1e-4,
+      `acceleration ${acceleration} produced ${predictor.velocity[0]} m/s`);
+  }
+});

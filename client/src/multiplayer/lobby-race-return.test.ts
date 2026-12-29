@@ -148,6 +148,25 @@ test("timeout cancels a pending race and keeps the room animating independently 
   assert.equal(f.frames.size, 0);
 });
 
+test("single-player timeout returns to the same lobby page and explains the closure once", t => {
+  const f = fixture();
+  const room = f.snapshot("open");
+  room.hostId = "me";
+  room.members = room.members.filter(member => member.playerId === "me");
+  Object.assign(f.lobby, { channelName: room.channelName, page: 2 });
+  const list = t.mock.method(f.lobby, "list", async () => {});
+  f.receive(room);
+  const timeout = { type: "left", roomId: room.roomId, code: "ROOM_IDLE_TIMEOUT" };
+  f.lobby.receive({ ...timeout, roomId: "old" });
+  assert.equal(f.state.room, room);
+  f.lobby.receive(timeout);
+  f.lobby.receive(timeout);
+  assert.equal(f.state.room, undefined);
+  assert.equal(f.frames.size, 0);
+  assert.deepEqual(f.errors, ["房间连续 10 分钟只有你一人，已自动解散。"]);
+  assert.deepEqual(list.mock.calls.map(call => call.arguments), [[room.channelName, 2, true]]);
+});
+
 test("a late joiner waits in the room without a loading screen or race preparation", () => {
   const f = fixture();
   const late = f.snapshot("loading");

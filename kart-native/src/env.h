@@ -20,6 +20,7 @@ constexpr int SteerLeft = 0, SteerRight = 1, Forward = 2, Reverse = 3, Drift = 4
 }
 
 struct InputEvent { int action = 0; bool down = false; };
+enum class DrivingInputMode { Player, AiV1 };
 
 /** What the accumulator reports its effects to: the race (`DrivingInputReporter`). */
 struct CommandSink {
@@ -30,7 +31,7 @@ struct CommandSink {
 
 /** input/driving-input.ts DrivingInputAccumulator */
 struct DrivingInputAccumulator {
-  bool leftHeld = false, rightHeld = false, rawDriftHeld = false, derivedDriftHeld = false, driftStartedThisHold = false;
+  bool leftHeld = false, rightHeld = false, rawDriftHeld = false, derivedDriftHeld = false;
   double forwardSource = 0, reverseSource = 0, rawSteer = 0;
   bool swapForwardReverse = false, invertSteering = false;
   int actionMarkerWord = 0;
@@ -38,14 +39,18 @@ struct DrivingInputAccumulator {
   int driftPressCount = 0;
   bool driftReleaseMarker = false;
 
-  void dispatch(const InputEvent* events, int count, CommandSink& env);
+  void dispatch(const InputEvent* events, int count, CommandSink& env, DrivingInputMode mode = DrivingInputMode::Player);
   /** Lets go of every key; the counters and marks of the drift key stay. */
   void cancel();
   DrivingInput snapshot() const;
 
  private:
-  void dispatchOne(const InputEvent& event, CommandSink& env);
-  void updateDriftChord(bool pressed, CommandSink& env);
+  bool aiDriftRequested = false;
+  int lastCounter = 0;
+  bool repeatedCountersteer = false;
+  void clearPull() { lastCounter = 0; repeatedCountersteer = false; }
+  void dispatchOne(const InputEvent& event, CommandSink& env, DrivingInputMode mode, bool canSteer);
+  void updateDriftChord(bool pressed, CommandSink& env, DrivingInputMode mode, bool canSteer);
   void setRawSteer(double direction);
 };
 

@@ -181,13 +181,13 @@ void SoloRace::begin(double nowMs, const InputEvent* keys, int count, bool keysL
     std::vector<InputEvent> driving;
     for (int i = 0; i < count; i++)
       if (keys[i].action < DrivingAction::UseItemOrBooster || keys[i].action > DrivingAction::ReorderItems + 1) driving.push_back(keys[i]);
-    if (!driving.empty()) acc.dispatch(driving.data(), static_cast<int>(driving.size()), *this);
+    if (!driving.empty()) acc.dispatch(driving.data(), static_cast<int>(driving.size()), *this, options.inputMode);
   } else {
     if (options.keysEscape && racing() && effects.has(ItemEffectKind::Trap)) {
       for (int i = 0; i < count; i++)
         if (keys[i].down && (keys[i].action == DrivingAction::SteerLeft || keys[i].action == DrivingAction::SteerRight)) effects.escapePress();
     }
-    if (count > 0) acc.dispatch(keys, count, *this);
+    if (count > 0) acc.dispatch(keys, count, *this, options.inputMode);
   }
   applied = acc.snapshot();
   if (options.items) {

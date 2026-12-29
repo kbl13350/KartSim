@@ -23,7 +23,7 @@ test("forward/reverse, steering options and cancel update the physics snapshot",
   assert.equal(input.snapshot().rawSteer, 0);
 });
 
-test("drift starts once per hold when steering begins, then reports its release", () => {
+test("a repeated down on an already held direction is ignored until release", () => {
   const input = new DrivingInputAccumulator();
   const effects = [];
   const report = (effect) => effects.push(effect);

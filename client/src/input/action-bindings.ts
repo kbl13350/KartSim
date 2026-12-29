@@ -78,6 +78,19 @@ export function browserScanCode(code: string): number | undefined {
   return scanCodeByBrowserCode[code];
 }
 
+/** Preserve physical bindings. Some keyboards only report the key name and location. */
+export function keyboardEventCode(event: KeyboardEvent): string {
+  const { code, key, location } = event;
+  if (code && code !== "Unidentified") return code;
+  if (key === "Shift") {
+    if (location === 1) return "ShiftLeft";
+    if (location === 2) return "ShiftRight";
+  }
+  if (key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown")
+    return key;
+  return code;
+}
+
 /** One physical key may trigger multiple bound action slots. */
 export function keyboardActionsForCode(
   code: string,

@@ -10,11 +10,13 @@ import { sampleWrongWay, wrongWayOf } from "../ui/wrong-way-warning";
 import { autopilotOf } from "../ui/autopilot-prank";
 import { formulaOf } from "../formula/formula-runtime";
 import { aiRaceOf } from "./ai-race";
+import type { GameplayInputQueue } from "../input/gameplay-input-queue";
 
 // Presentation owners still come from the generated client. Their renderer,
 // physics and asset types will be narrowed as those systems are migrated.
 interface LegacyFrameHost {
   [name: string]: any;
+  input?: GameplayInputQueue;
   paused: boolean;
   resourceVersion: string;
   frameTimeSeconds: number;
@@ -87,9 +89,10 @@ export function updateTimeAttackStage(
     return;
   }
   const rawNowMs = frame.nowMs;
+  const previousMs = stage.milliseconds;
   stage.milliseconds = rawNowMs;
   const effectiveNowMs = host.session.lifecycle.effectiveTime(rawNowMs);
-  const aiFrameMs = stage.effectiveNowMs ? Math.max(0, effectiveNowMs - stage.effectiveNowMs) : 0;
+  const elapsedMs = stage.effectiveNowMs ? Math.max(0, effectiveNowMs - stage.effectiveNowMs) : 0;
   stage.effectiveNowMs = effectiveNowMs;
   stage.ui?.trackInfoCard?.update(effectiveNowMs);
   const mark = host.workProfiler
@@ -102,7 +105,24 @@ export function updateTimeAttackStage(
     host.getTrack().expireEventEffects(effectiveNowMs);
     if (host.resourceVersion === "p3553") host.clientFramerate.sample(effectiveNowMs);
   } else {
-    host.presentationClockMs += ai ? aiFrameMs : host.frameTimeSeconds * 1000;
+    // Split only live racing time. A pause/resume or restart changes the
+    // relation between raw DOM time and the session clock.
+    if (!ai && !host.shell.halted && host.session.lifecycle.phase === dependencies.racingPhase &&
+        host.input?.hasTimedInput && elapsedMs === Math.trunc(rawNowMs) - Math.trunc(previousMs)) {
+      host.input.replayBefore(previousMs, rawNowMs, tick => {
+        const effective = host.session.lifecycle.effectiveTime(tick);
+        host.getTrack().updateMovingRoads(effective);
+        host.nitroSeamless.update(host.getPhysics(), effective);
+        stage.updateDriving(tick);
+        return host.shell.started && !host.shell.halted &&
+          host.session.lifecycle.phase === dependencies.racingPhase;
+      });
+      if (!host.shell.started) {
+        stage.released = true;
+        return;
+      }
+    }
+    host.presentationClockMs += ai ? elapsedMs : host.frameTimeSeconds * 1000;
     host.getTrack().updateMovingRoads(effectiveNowMs);
     host.workProfiler?.mark("moving-roads", dependencies.nowMs());
     if (!ai) host.nitroSeamless.update(host.getPhysics(), effectiveNowMs);

@@ -4,7 +4,7 @@ import { node, nodeName, paintText, prepare, type BmlLibrary, type Node as BmlNo
   type WindowView } from "../ui/bml-kit";
 import { gameRoot, gameWindowLibrary, popupLayer, showGameMessage, trapPopupKeys,
   type PopupLayer } from "../ui/game-popups";
-import { actionBindings, DEFAULT_KEY_MAP, keyboardActionsForCode } from "./action-bindings";
+import { actionBindings, DEFAULT_KEY_MAP, keyboardActionsForCode, keyboardEventCode } from "./action-bindings";
 import type { KeyMap } from "./action-bindings";
 import { DrivingAction } from "./driving-input";
 import type { NitroSeamlessMode } from "./nitro-seamless";
@@ -218,7 +218,7 @@ export class TouchDrivingControls {
 
   constructor(
     readonly root: HTMLElement,
-    readonly onAction: (action: number, down: boolean) => void,
+    readonly onAction: (action: number, down: boolean, timeStamp?: number) => void,
     readonly onPause: () => void,
     readonly onAutoForwardChange: (allowed: boolean) => void = () => {},
     readonly onNitroSeamlessChange: (mode: NitroSeamlessMode) => void = () => {},
@@ -517,16 +517,16 @@ export class TouchDrivingControls {
       if (event.pointerType === "touch") this.touchPointers.add(event.pointerId);
       if (!alreadyPressed) {
         button.setAttribute("aria-pressed", "true");
-        this.dispatchAction(action, true);
+        this.dispatchAction(action, true, event.timeStamp);
       }
     }, events);
-    const release = (event: PointerEvent): void => this.releasePointer(event.pointerId);
+    const release = (event: PointerEvent): void => this.releasePointer(event.pointerId, event.timeStamp);
     button.addEventListener("pointerup", release, events);
     button.addEventListener("pointercancel", release, events);
     button.addEventListener("lostpointercapture", release, events);
   }
 
-  releasePointer(pointer: number): void {
+  releasePointer(pointer: number, timeStamp?: number): void {
     const action = this.pointers.get(pointer);
     if (action === undefined) return;
     this.pointers.delete(pointer);
@@ -535,11 +535,11 @@ export class TouchDrivingControls {
     if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
     if (![...this.pointers.values()].includes(action)) {
       button.setAttribute("aria-pressed", "false");
-      this.dispatchAction(action, false);
+      this.dispatchAction(action, false, timeStamp);
     }
   }
 
-  dispatchAction(action: ButtonAction, down: boolean): void {
+  dispatchAction(action: ButtonAction, down: boolean, timeStamp?: number): void {
     if (action === "pause") {
       if (down) this.onPause();
       return;
@@ -549,12 +549,12 @@ export class TouchDrivingControls {
       : action === DrivingAction.SteerRight ? DrivingAction.ModeImpulseNegative
       : action
       : action;
-    this.onAction(dispatched, down);
+    this.onAction(dispatched, down, timeStamp);
   }
 
   onTouchEnd = (event: TouchEvent): void => {
     if (event.touches.length === 0)
-      for (const pointer of this.touchPointers) this.releasePointer(pointer);
+      for (const pointer of this.touchPointers) this.releasePointer(pointer, event.timeStamp);
   };
 
   refresh(): void {
@@ -694,7 +694,7 @@ export class TouchDrivingControls {
   };
 
   onKeyDown = (event: KeyboardEvent): void => {
-    if (event.repeat || keyboardActionsForCode(event.code, this.keyMap).length === 0 ||
+    if (event.repeat || keyboardActionsForCode(keyboardEventCode(event), this.keyMap).length === 0 ||
         (event.target instanceof HTMLElement &&
           event.target.closest("input, textarea, select, [contenteditable]"))) return;
     this.usingGamepad = false;

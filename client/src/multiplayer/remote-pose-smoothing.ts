@@ -9,19 +9,18 @@
  * jump grows with speed (≈ speed × timing error), which players see as other
  * karts flickering back and forth at high speed.
  *
- * The smoother keeps the physics prediction untouched (collisions, rank and
- * slipstream still read it) and only changes what is drawn: at a re-anchor it
+ * The smoother keeps the collision prediction untouched. At a re-anchor it
  * measures the offset between where the kart was drawn (advanced by its
  * velocity) and the new prediction, then bleeds that offset out over the next
  * ~100–300 ms so the drawn kart glides onto the prediction instead of jumping.
- * A correction larger than SNAP_DISTANCE / SNAP_ANGLE is a reset or warp and is
- * shown at once. The distance grows by what the kart can drive while its last
- * packet was the only news: a racer who hit a wall in that time is far from the
- * prediction without having been moved, and glides there as well.
+ * Race packets themselves tell us whether the kart warped. A prediction
+ * racing on past a wall can be far from the next prediction after a bounce,
+ * even when the two sampled positions are only centimetres apart.
  */
 import { matrixFromQuaternion, quaternionFromMatrix,
   type Quaternion } from "../driving/orientation-math";
 import type { RailMatrix } from "../driving/rail-frame";
+import { REMOTE_EXTRAPOLATION_LIMIT_MS } from "./remote-motion";
 
 type Vector = [number, number, number];
 
@@ -36,6 +35,12 @@ export interface SmoothedRemotePose {
   rotation: RailMatrix;
 }
 
+interface RaceSample {
+  position: Vector;
+  linearVelocity: Vector;
+  resetStartedAt?: number;
+}
+
 /**
  * Metres, on top of what the kart can drive between two packets: a larger
  * correction is a teleport (reset, warp) and is not blended.
@@ -43,6 +48,10 @@ export interface SmoothedRemotePose {
 export const SNAP_DISTANCE = 8;
 /** After a longer silence the kart may be anywhere: gliding there would only sweep it through the scenery. */
 export const MAX_PREDICTED_MS = 1_000;
+// Keep a moving picture through a two-second outage. The integral of the
+// quadratic decay adds at most 800 ms of horizontal travel, never physics.
+const COAST_MS = 2400;
+const COAST_END_MS = REMOTE_EXTRAPOLATION_LIMIT_MS + COAST_MS;
 /** Radians: a larger rotation correction is shown at once. */
 export const SNAP_ANGLE = Math.PI / 2;
 /** The offset bleeds out over the packet gap, within these bounds (ms). */
@@ -50,6 +59,8 @@ export const MIN_BLEND_MS = 100;
 export const MAX_BLEND_MS = 300;
 /** Metres per second: a large offset takes longer than the packet gap, up to MAX_BLEND_MS. */
 export const BLEND_SPEED = 40;
+/** After a longer outage, allow extra time instead of rushing across the track in 300 ms. */
+const MAX_BLEND_SPEED = 60;
 
 const IDENTITY: Quaternion = { w: 1, x: 0, y: 0, z: 0 };
 
@@ -60,6 +71,20 @@ const sub = (left: Vector, right: Vector): Vector =>
 const scale = (vector: Vector, factor: number): Vector =>
   [vector[0] * factor, vector[1] * factor, vector[2] * factor];
 const length = (vector: Vector): number => Math.hypot(vector[0], vector[1], vector[2]);
+const dot = (a: Vector, b: Vector): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+function coast(pose: RawRemotePose, ageMs: number): RawRemotePose {
+  // Wire coordinates have z up. Neither gravity nor spin runs past the horizon.
+  // Integrate (1-u)^2 from the frozen pose, independent of display frame rate.
+  const left = Math.max(0, (COAST_END_MS - ageMs) / COAST_MS);
+  const seconds = COAST_MS / 3000 * (1 - left ** 3);
+  const [vx, vy] = pose.velocity;
+  return {
+    position: [pose.position[0] + vx * seconds, pose.position[1] + vy * seconds, pose.position[2]],
+    rotation: pose.rotation,
+    velocity: [vx * left * left, vy * left * left, 0],
+  };
+}
 
 function multiply(left: Quaternion, right: Quaternion): Quaternion {
   return {
@@ -100,6 +125,8 @@ export class RemotePoseSmoother {
   private remainingMs = 0;
   private lastTick?: number;
   private lastReanchorTick?: number;
+  private lastSampleTick?: number;
+  private lastSample?: RaceSample;
   private last?: { displayed: SmoothedRemotePose; velocity: Vector };
   /** The pose to draw after the latest `observe`; undefined before any pose. */
   displayed?: SmoothedRemotePose;
@@ -114,43 +141,71 @@ export class RemotePoseSmoother {
    * before remembering the displayed pose, so a corrected landing cannot
    * carry an underground offset into the next packet's blend.
    * `predictedMs` is how long the previous packet was the only news of the kart;
-   * 0 where the kart was put somewhere (a reset).
+   * `sample` is the actual race packet before any prediction. Its age is
+   * measured from the mapped simulation tick, including time in transit.
    */
   observe(raw: RawRemotePose | undefined, nowTick: number, reanchored: boolean,
     passthrough = false,
     constrain?: (pose: SmoothedRemotePose) => SmoothedRemotePose,
-    predictedMs = 0): SmoothedRemotePose | undefined {
+    predictedMs = 0, sample?: RaceSample, ageMs = 0): SmoothedRemotePose | undefined {
     if (!raw || passthrough) {
       this.reset();
       this.displayed = raw ? { position: raw.position, rotation: raw.rotation } : undefined;
       if (this.displayed && constrain) this.displayed = constrain(this.displayed);
       return this.displayed;
     }
+    if (sample && ageMs > REMOTE_EXTRAPOLATION_LIMIT_MS && sample.resetStartedAt === undefined) {
+      raw = coast(raw, ageMs);
+    }
     const dt = this.lastTick === undefined ? 0 : Math.max(0, nowTick - this.lastTick);
+    // At 15 fps every frame can contain a packet. The previous correction
+    // must still advance, without spending this frame's time on the new one.
+    const keep = this.remainingMs > 0 ? Math.max(0, 1 - dt / this.remainingMs) : 1;
     if (reanchored) {
+      const sampleTick = nowTick - ageMs;
       if (this.last) {
-        const expected = add(this.last.displayed.position, scale(this.last.velocity, dt / 1000));
+        const { displayed, velocity } = this.last;
+        // After a rebound the target is already behind us. Using the old
+        // velocity or the previous correction pushes one more frame into the wall.
+        const rebound = sample && dot(velocity, velocity) > 0 && dot(velocity, raw.velocity) <= 0 &&
+          dot(velocity, sub(raw.position, displayed.position)) <= 0;
+        const expected = add(displayed.position, scale(rebound ? raw.velocity : velocity, dt / 1000));
         const offset = sub(expected, raw.position);
         const twist = normalize(multiply(quaternionFromMatrix(this.last.displayed.rotation),
           conjugate(quaternionFromMatrix(raw.rotation))));
         const gap = nowTick - (this.lastReanchorTick ?? nowTick);
-        // The part of the offset still being blended out is no news of the kart.
-        const moved = length(sub(offset, this.offset));
-        const reach = SNAP_DISTANCE + Math.min(predictedMs, MAX_PREDICTED_MS) / 1000 *
-          Math.max(length(this.last.velocity), length(raw.velocity));
-        if (moved > reach || rotationAngle(twist) > SNAP_ANGLE ||
+        const previous = this.lastSample;
+        const moved = sample && previous ? length(sub(sample.position, previous.position))
+          : length(sub(offset, this.offset));
+        // Real racers keep driving after our picture stops. Compare the time
+        // between the two samples, independent of rendering and delivery delay.
+        const travelMs = sample && previous && this.lastSampleTick !== undefined
+          ? Math.max(0, sampleTick - this.lastSampleTick) : Math.min(predictedMs, MAX_PREDICTED_MS);
+        const reach = SNAP_DISTANCE + travelMs / 1000 *
+          Math.max(length(previous?.linearVelocity ?? this.last.velocity),
+            length(sample?.linearVelocity ?? raw.velocity));
+        // The marker can stay on for two seconds, including resumed driving.
+        const reset = sample?.resetStartedAt !== undefined &&
+          (previous?.resetStartedAt !== sample.resetStartedAt || moved > SNAP_DISTANCE);
+        // A paused client had no intervening pictures. Advancing the old
+        // velocity for the whole pause could put it hundreds of metres ahead.
+        if (dt > MAX_BLEND_MS || reset || moved > reach ||
             offset.some(value => !Number.isFinite(value))) {
           this.clearOffset();
         } else {
-          this.offset = offset;
-          this.twist = twist;
-          this.remainingMs = Math.min(MAX_BLEND_MS, Math.max(MIN_BLEND_MS, gap,
-            length(offset) / BLEND_SPEED * 1000));
+          this.offset = rebound ? offset : sub(offset, scale(this.offset, 1 - keep));
+          // A spin can require an instant heading change without a position jump.
+          this.twist = rotationAngle(twist) > SNAP_ANGLE ? IDENTITY :
+            normalize(multiply(conjugate(scaleRotation(this.twist, 1 - keep)), twist));
+          const distance = length(this.offset);
+          this.remainingMs = Math.max(distance / MAX_BLEND_SPEED * 1000,
+            Math.min(MAX_BLEND_MS, Math.max(MIN_BLEND_MS, gap, distance / BLEND_SPEED * 1000)));
         }
       }
       this.lastReanchorTick = nowTick;
+      this.lastSampleTick = sampleTick;
+      this.lastSample = sample;
     } else if (this.remainingMs > 0 && dt > 0) {
-      const keep = Math.max(0, 1 - dt / this.remainingMs);
       this.remainingMs = Math.max(0, this.remainingMs - dt);
       if (this.remainingMs === 0 || keep === 0) this.clearOffset();
       else {
@@ -188,6 +243,8 @@ export class RemotePoseSmoother {
     this.clearOffset();
     this.lastTick = undefined;
     this.lastReanchorTick = undefined;
+    this.lastSampleTick = undefined;
+    this.lastSample = undefined;
     this.last = undefined;
     this.displayed = undefined;
   }

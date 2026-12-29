@@ -84,20 +84,34 @@ bundle. It can be developed independently of the original minified code.
 - `local-race-runtime.ts`: local multiplayer reset, route events, start schedule,
   elapsed clock and per-frame actions.
 - `remote-motion.ts`, `remote-fleet.ts`: remote clock mapping, pose prediction,
-  peer vehicle lifetime and collision processing.
-- `remote-pose-smoothing.ts` (not in the release): the drawn pose of a remote
-  kart glides onto each new packet's prediction over ~100–300 ms instead of
-  jumping with it; collisions, rank and slipstream still read the raw
-  prediction. Resets, corrections over 90° and corrections farther than the kart
-  can drive on one packet plus 8 m (warps) snap at once; a racer who hit a wall
-  since the last packet glides back. Used by the race `RemoteFleet` and the
-  卡丁城 `CityFleet`.
+  peer vehicle lifetime and collision processing. Prediction ignores impact
+  accelerations above 150 m/s² and limits the speed change from a single force
+  sample to 12 m/s. A late packet replacing a running prediction covers time
+  beyond the 200 ms integration limit at the reported velocity, up to 600 ms.
+  Redraws between receipt and simulation keep the last displayed pose.
+- `remote-pose-smoothing.ts`: `RemoteFleet` and 卡丁城 `CityFleet` blend corrections
+  every frame, even when every frame receives a new packet. Typical corrections
+  take 100–300 ms. Larger ones move at up to 60 m/s relative to the prediction.
+  Race resets and physically implausible jumps between sampled positions take
+  effect immediately. Check reach against the actual sample interval, even when
+  the picture has stopped. A turn over 90° changes only the heading immediately.
+  When both position and velocity indicate a rebound, start the first corrected
+  frame with the new velocity so the kart does not drive farther into the wall.
+  Collisions use the unsmoothed prediction. In races, after the 600 ms physics
+  horizon the displayed kart coasts horizontally for up to 2,400 ms. Its speed
+  falls as `(1 - t / 2400)²` for elapsed milliseconds `t` since that horizon.
+  This adds at most 800 ms of travel at the last predicted velocity. The next
+  correction starts at the reduced speed. Falling and spinning stop at 600 ms.
+  The Unity counterparts are `RemoteFleet.cs` and `RemoteFleetMotion.cs`.
+  `MultiRace.cs` skips render interpolation across resets and warps. Run
+  `node kart-client/tests/remote_fleet_check.mjs` from the repository root to
+  compare seven opponents in both clients, including gaps of 640–2,048 ms.
 - `remote-pose-grounding.ts`: constrains the smoothed pose to the road layer
   selected by the latest received position, including slope and wheel-footprint
   checks. Landing corrections are remembered by the smoother, so an old falling
   prediction cannot keep the model underground after a correct packet arrives.
   Jumps are not pulled down and gaps do not retain a previous floor height.
-  Both fleets use the local track's collision queries. Prediction also stops
+  Both fleets use the local track's collision queries. Physics prediction stops
   after 600 ms without a fresh sample, allowing the 512 ms distant-peer cadence
   of older clients while bounding stale motion.
 - `race-driving-scales.ts`: leader-gap catchup and charger multipliers plus

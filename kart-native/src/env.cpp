@@ -10,7 +10,22 @@ static inline int setActionBits(int word, int onBit, int offBit, bool enabled) {
   return enabled ? (word & ~offBit) | onBit : (word & ~onBit) | offBit;
 }
 
-void DrivingInputAccumulator::dispatch(const InputEvent* events, int count, CommandSink& env) {
+void DrivingInputAccumulator::dispatch(const InputEvent* events, int count, CommandSink& env, DrivingInputMode mode) {
+  // Tyres only see the steering at the end of this batch. A whole chord pressed
+  // and released between samples must not start decay with zero steering force.
+  // Still dispatch every key, including stops, pedal taps and item commands.
+  if (mode != DrivingInputMode::Player) clearPull();
+  bool canSteer = true;
+  if (mode == DrivingInputMode::Player && count > 1) {
+    bool left = leftHeld, right = rightHeld;
+    for (int i = 0; i < count; ++i) {
+      const InputEvent& event = events[i];
+      if (event.action == DrivingAction::SteerLeft) left = event.down;
+      if (event.action == DrivingAction::SteerRight) right = event.down;
+      if (event.action == DrivingAction::Forward && forwardBatchGate) break;
+    }
+    canSteer = left || right;
+  }
   for (int i = 0; i < count; i++) {
     const InputEvent& event = events[i];
     if (event.action == DrivingAction::Forward) {
@@ -21,13 +36,14 @@ void DrivingInputAccumulator::dispatch(const InputEvent* events, int count, Comm
         break;
       }
     }
-    dispatchOne(event, env);
+    dispatchOne(event, env, mode, canSteer);
   }
 }
 
 void DrivingInputAccumulator::cancel() {
-  leftHeld = rightHeld = rawDriftHeld = derivedDriftHeld = driftStartedThisHold = false;
+  leftHeld = rightHeld = rawDriftHeld = derivedDriftHeld = aiDriftRequested = false;
   forwardSource = reverseSource = 0;
+  clearPull();
   actionMarkerWord = setActionBits(actionMarkerWord, 1, 2, false);
   actionMarkerWord = setActionBits(actionMarkerWord, 4, 8, false);
   setRawSteer(0);
@@ -39,6 +55,7 @@ DrivingInput DrivingInputAccumulator::snapshot() const {
   view.reverse = swapForwardReverse ? forwardSource : reverseSource;
   view.steer = rawSteer * (invertSteering ? -1 : 1);
   view.rawSteer = rawSteer;
+  view.repeatedCountersteer = repeatedCountersteer;
   view.steeringInverted = invertSteering;
   view.rawDriftHeld = rawDriftHeld;
   view.derivedDriftHeld = derivedDriftHeld;
@@ -46,48 +63,53 @@ DrivingInput DrivingInputAccumulator::snapshot() const {
   return view;
 }
 
-void DrivingInputAccumulator::dispatchOne(const InputEvent& event, CommandSink& env) {
+void DrivingInputAccumulator::dispatchOne(const InputEvent& event, CommandSink& env, DrivingInputMode mode, bool canSteer) {
   switch (event.action) {
     case DrivingAction::SteerLeft:
       if (event.down) {
+        if (leftHeld && mode == DrivingInputMode::Player) return;
         setRawSteer(1);
         leftHeld = true;
       } else {
         leftHeld = false;
         setRawSteer(rightHeld ? -1 : 0);
       }
-      updateDriftChord(event.down, env);
+      updateDriftChord(event.down, env, mode, canSteer);
       return;
     case DrivingAction::SteerRight:
       if (event.down) {
+        if (rightHeld && mode == DrivingInputMode::Player) return;
         setRawSteer(-1);
         rightHeld = true;
       } else {
         rightHeld = false;
         setRawSteer(leftHeld ? 1 : 0);
       }
-      updateDriftChord(event.down, env);
+      updateDriftChord(event.down, env, mode, canSteer);
       return;
     case DrivingAction::Forward:
       forwardSource = event.down ? 1 : 0;
+      if (!event.down) clearPull();
       actionMarkerWord = setActionBits(actionMarkerWord, 1, 2, event.down);
       env.routeEffect(event.down ? Command::ForwardDown : Command::ForwardUp, 0);
       return;
     case DrivingAction::Reverse:
       reverseSource = event.down ? 1 : 0;
+      if (event.down) clearPull();
       actionMarkerWord = setActionBits(actionMarkerWord, 4, 8, event.down);
       env.routeEffect(event.down ? Command::ReverseDown : Command::ReverseUp, 0);
       return;
     case DrivingAction::Drift:
+      if (event.down && rawDriftHeld && mode == DrivingInputMode::Player) return;
       rawDriftHeld = event.down;
       if (event.down) {
         driftPressCount = (driftPressCount + 1) & 0xffff;
         driftReleaseMarker = false;
       } else {
         driftReleaseMarker = true;
-        driftStartedThisHold = false;
+        aiDriftRequested = false;
       }
-      updateDriftChord(event.down, env);
+      updateDriftChord(event.down, env, mode, canSteer);
       return;
     case DrivingAction::UseItemOrBooster:
       if (event.down) env.routeEffect(Command::UseItemOrBooster, 0);
@@ -96,7 +118,10 @@ void DrivingInputAccumulator::dispatchOne(const InputEvent& event, CommandSink& 
       if (event.down) env.routeEffect(Command::ReorderItems, 0);
       return;
     case DrivingAction::Reset:
-      if (event.down) env.routeEffect(Command::Reset, 0);
+      if (event.down) {
+        clearPull();
+        env.routeEffect(Command::Reset, 0);
+      }
       return;
     case DrivingAction::GaugeState:
       if (event.down) env.routeEffect(Command::InstantAcceleration, 0);
@@ -106,12 +131,27 @@ void DrivingInputAccumulator::dispatchOne(const InputEvent& event, CommandSink& 
   }
 }
 
-void DrivingInputAccumulator::updateDriftChord(bool pressed, CommandSink& env) {
+void DrivingInputAccumulator::updateDriftChord(bool pressed, CommandSink& env, DrivingInputMode mode, bool canSteer) {
+  // Only a repeated same-side counter under uninterrupted throttle + Shift.
+  repeatedCountersteer = false;
+  if (mode != DrivingInputMode::Player || !rawDriftHeld || !forwardSource || reverseSource) {
+    clearPull();
+  } else if (pressed && leftHeld && rightHeld) {
+    repeatedCountersteer = lastCounter == rawSteer;
+    lastCounter = static_cast<int>(rawSteer);
+  } else if (pressed && rawSteer == lastCounter) {
+    lastCounter = 0;
+  }
   if (pressed) {
-    if (!rawDriftHeld || rawSteer == 0 || driftStartedThisHold) return;
-    driftStartedThisHold = true;
+    // A new direction while Shift stays down also requests a drift. The vehicle checks driftDecay.
+    if (!rawDriftHeld || rawSteer == 0) return;
+    if (mode == DrivingInputMode::AiV1) {
+      // AI v1 recordings and training use one request per Shift hold, even if the vehicle rejected it.
+      if (aiDriftRequested) return;
+      aiDriftRequested = true;
+    }
     derivedDriftHeld = true;
-    env.routeEffect(Command::DriftStart, rawSteer > 0 ? 1 : -1);
+    if (canSteer) env.routeEffect(Command::DriftStart, rawSteer > 0 ? 1 : -1);
     return;
   }
   derivedDriftHeld = rawDriftHeld;
@@ -386,7 +426,7 @@ StepResult KartEnv::stepEdges(const InputEvent* edges, int count, Keys& fileHeld
   }
   // After a rescue the race has forgotten the keyboard: the held keys are pressed again the way applyKeys does.
   if (rescues != seenRescues) { seenRescues = rescues; applyKeys(fileHeld); }
-  else { acc.dispatch(edges, count, *this); held = fileHeld; }
+  else { acc.dispatch(edges, count, *this, DrivingInputMode::AiV1); held = fileHeld; }
   const StepResult result = advance();
   if (traceFile) traceRaceTick(traceFile, traceIndex, traceOwner);
   return result;
@@ -405,7 +445,7 @@ bool KartEnv::tapDualBooster(const Keys& keys) {
   lastTap[0].action = DrivingAction::UseItemOrBooster; lastTap[0].down = !held.boost;
   lastTap[1].action = DrivingAction::UseItemOrBooster; lastTap[1].down = held.boost;
   lastTapCount = 2;
-  acc.dispatch(lastTap, 2, *this);
+  acc.dispatch(lastTap, 2, *this, DrivingInputMode::AiV1);
   taps++;
   return true;
 }
@@ -423,7 +463,7 @@ void KartEnv::applyKeys(const Keys& keys) {
   key(keys.drift, held.drift, DrivingAction::Drift);
   key(keys.boost, held.boost, DrivingAction::UseItemOrBooster);
   key(keys.exceed, held.exceed, DrivingAction::GaugeState);
-  if (count) acc.dispatch(events, count, *this);
+  if (count) acc.dispatch(events, count, *this, DrivingInputMode::AiV1);
 }
 
 StepResult KartEnv::advance() {

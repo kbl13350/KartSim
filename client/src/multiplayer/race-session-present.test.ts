@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { DEFAULT_KEY_MAP, keyboardActionsForCode } from "../input/action-bindings";
+import { DrivingAction, DrivingInputAccumulator } from "../input/driving-input";
+import { GameplayInputQueue } from "../input/gameplay-input-queue";
+import { installShopTestDom } from "../shop/shop-test-dom";
 import { renderRaceSession, type RaceSessionLifecycleHost } from "./race-session-lifecycle";
 import { updateRaceSession, type RaceSessionUpdateHost } from "./race-session-update";
 
@@ -74,6 +78,35 @@ test("the scene follows the race once per drawn frame, just before drawing", () 
   draw();
   assert.deepEqual(events, ["simulate 1001", "simulate 1002", "simulate 1003", "scene 1003",
     "draw 1003", "draw 1003", "simulate 1004", "scene 1004", "draw 1004"]);
+});
+
+test("a multiplayer input burst advances the local controls in order but presents once", t => {
+  const { host, update, draw, shown, events } = session();
+  const dom = installShopTestDom();
+  const queue = new GameplayInputQueue({ keyMap: DEFAULT_KEY_MAP,
+    resolveActions: keyboardActionsForCode, editableTarget: () => false });
+  t.after(() => { queue.dispose(); dom.restore(); });
+  const controls = new DrivingInputAccumulator();
+  const samples: number[] = [];
+  Object.assign(host.host, { input: queue, clientFramerate: { sample(ms: number) { samples.push(ms); } } });
+  Object.assign(host, { controls });
+  const snapshots: number[][] = [];
+  const original = host.runtime.update;
+  host.runtime.update = ms => {
+    snapshots.push([ms, controls.snapshot().steer, +controls.snapshot().rawDriftHeld]);
+    return original(ms);
+  };
+  dom.key("keydown", "ArrowLeft", { timeStamp: 1004 });
+  queue.setTouchAction(DrivingAction.Drift, true, 1005);
+  queue.setTouchAction(DrivingAction.Drift, false, 1012);
+  dom.key("keyup", "ArrowLeft", { timeStamp: 1013 });
+  update(1033);
+  draw();
+  assert.deepEqual(snapshots, [[1003, 0, 0], [1004, 1, 0], [1005, 1, 1],
+    [1011, 1, 1], [1012, 1, 0], [1013, 0, 0], [1033, 0, 0]]);
+  assert.deepEqual(samples, [1033]);
+  assert.equal(shown.length, 1);
+  assert.deepEqual(events.slice(-2), ["scene 1033", "draw 1033"]);
 });
 
 test("race events and the result pages reach the scene in their own tick", () => {

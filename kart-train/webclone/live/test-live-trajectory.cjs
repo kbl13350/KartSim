@@ -151,7 +151,9 @@ if(fs.existsSync(gameFixture)) {
 
 // driveByEdges: a file's ordered events reach the env as they are; after the env's own rescue the held keys are pressed again.
 const dispatched=[], pressed=[];
-const env={rescues:0,held:{},acc:{dispatch:(events,route)=>{dispatched.push(events.map(event=>`${event.action}${event.down?'+':'-'}`).join(' '));route('effect');}},
+const env={rescues:0,held:{},acc:{dispatch:(events,route,mode)=>{
+  assert.equal(mode,'ai-v1','trajectory replay must use v1 drift rules');
+  dispatched.push(events.map(event=>`${event.action}${event.down?'+':'-'}`).join(' '));route('effect');}},
   route(){},applyKeys(held){pressed.push(Object.keys(held).filter(key=>held[key]).join(' '));}};
 const drive=driveByEdges(env);
 drive.edges=[{action:2,down:true},{action:5,down:true},{action:5,down:false}]; env.applyKeys({});

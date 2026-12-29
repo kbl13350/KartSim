@@ -1,5 +1,7 @@
 export interface NitroVehicle {
   tryConsumeNormalBooster(input: unknown): boolean;
+  armDualBooster(): void;
+  dualBoosterState(): number;
   cancelNitroSeamless(): void;
   queueNitroSeamless(): void;
 }
@@ -23,10 +25,15 @@ export class NitroSeamlessQueue {
 
   press(vehicle: NitroVehicle, input: unknown, timeMs: number): boolean {
     if (this.mode === "off") return false;
-    if (!vehicle.tryConsumeNormalBooster(input) && this.mode === "manual") {
+    if (vehicle.tryConsumeNormalBooster(input)) return true;
+
+    // A real Ctrl press during a boost can reserve its second stage. Keep this
+    // out of the per-substep seamless retries so they cannot press Ctrl for us.
+    vehicle.armDualBooster();
+    if (this.mode === "manual" && vehicle.dualBoosterState() !== 6) {
       this.buffered = true;
       this.bufferedAtMs = Math.trunc(timeMs) >>> 0;
-    }
+    } else this.cancel();
     return true;
   }
 
