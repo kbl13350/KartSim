@@ -4,15 +4,14 @@ import { newRequestId } from "../account/rewards";
 import { _7, ny } from "../generated/ui.js";
 import { trackDisplayTitle } from "../resources/track-names";
 import { translateItemName } from "../i18n/item-names";
-import { AIKartPicker } from "../ui/ai-kart-picker";
-import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, beatsAIRun, type AIKart } from "./ai-run-selection";
+import { AIKartPicker, stockKartProfile } from "../ui/ai-kart-picker";
+import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, beatsAIRun, findAIKart, type AIKart } from "./ai-run-selection";
 import { AIKeyOverlay } from "../ui/ai-key-overlay";
 import { AIRankingWindow, aiTime } from "../ui/ai-ranking-window";
 import { AIRunChoiceDialog, type AIRunChoice } from "../ui/ai-run-choice";
 import { RankingReadyWindow, type RankingSettings } from "../ui/ranking-ready-window";
 import { openMessengerMessage } from "../ui/messenger-dialogs";
 import type { BmlLibrary } from "../ui/bml-kit";
-import { defaultLocalProfile } from "../ui/local-profile";
 import { openReadyHome, type ReadyHomeController } from "./ready-home";
 import type { ReadyTrack, TrackChoice } from "./ready-flow";
 import { AIFrameClock, MAX_AI_FILE_BYTES, parseAIInput, type AIInputRecording } from "./ai-input-file";
@@ -55,7 +54,7 @@ async function identify(controller: ReadyHomeController, bytes: Uint8Array, sele
   if (!library) throw new Error("游戏资源库尚未准备好。");
   const [tracks, garage] = await Promise.all([library.timeAttackTrackCatalog(), library.timeAttackGarageCatalog()]);
   const track = tracks.find(track => track.id.toLowerCase() === input.trackId.toLowerCase());
-  const kart = (garage.karts as AIKart[]).find(kart => kart.itemId === input.kartId && aiKartAllowed(kart));
+  const kart = findAIKart(garage.karts as AIKart[], input.kartId);
   if (!track || !kart) throw new Error("当前游戏无法使用所选赛道或原厂车辆。");
   return { input, track, kart };
 }
@@ -212,7 +211,7 @@ async function chooseKart(controller: ReadyHomeController, state: State): Promis
   const window = state.window; if (!environment || !window || window.closed) return;
   return new Promise((resolve, reject) => {
     void AIKartPicker.open({ library, root: controller.host.root, catalog: garage as never, environment,
-      stageBinding: controller.host.toonStageBinding, selectedKartItemId: state.kart.itemId,
+      stageBinding: controller.host.toonStageBinding, selectedKart: state.kart,
       selectedCharacterItemId: selection.characterItemId!,
       onHover: () => controller.host.getInterfaceAudio()?.playHover(),
       onActivate: () => controller.host.getInterfaceAudio()?.playClick(),
@@ -241,8 +240,7 @@ async function loadPreview(controller: ReadyHomeController, state: State): Promi
     const [environment, catalog] = await Promise.all([controller.acquireReadyToonEnvironment(library), library.timeAttackGarageCatalog()]);
     const character = catalog.characters.find(entry => entry.itemId === selection.characterItemId && entry.path === selection.characterPath);
     if (!environment || !character || state.window !== window || state.kart !== kart) return;
-    const profile = defaultLocalProfile();
-    profile.equipment.itemIds[1] = character.itemId; profile.equipment.itemIds[3] = kart.itemId;
+    const profile = stockKartProfile(kart, character.itemId);
     const preview = await (ny as unknown as { load(...args: unknown[]): Promise<{ dispose(): void; render(context: CanvasRenderingContext2D, rect: unknown, time: number): void }> })
       .load(library, kart, character, environment, controller.host.toonStageBinding, profile);
     if (state.window !== window || state.kart !== kart) { preview.dispose(); return; }
@@ -390,7 +388,8 @@ async function buildReadyAIRanking(controller: ReadyHomeController): Promise<voi
     const selection = controller.host.getSelection();
     const track = tracks.find(track => track.id === selection?.trackId) ?? tracks[0];
     const karts = (garage.karts as AIKart[]).filter(aiKartAllowed);
-    const kart = karts.find(kart => kart.itemId === selection?.vehicleItemId) ?? karts.find(kart => kart.itemId === 1587) ?? karts[0];
+    const kart = karts.find(kart => kart.itemId === selection?.vehicleItemId &&
+      (kart.itemId !== 0 || kart.systemKey === selection.vehicleSystemKey)) ?? karts.find(kart => kart.itemId === 1587) ?? karts[0];
     if (!track || !kart) return;
     state = { track, kart, laps: await trackLaps(controller, track.id), settings: ruleSettings(),
       owner: owner(session), saving: new Map(), rows: new Map(), busy: false, generation: 0, message: "" };

@@ -4,11 +4,13 @@
  * (like the OB replay in replay-session.ts, without `observe`): the builder takes the Ghost from
  * here, and the result touches neither the time attack records nor the AI 榜.
  */
+import { tr } from "../i18n/locale";
 import type { StoryMission } from "../story/story-data";
 import type { StoryRaceOutcome } from "../story/story-race";
 import type { ReadyOptions, ReadySelection } from "./ready-flow";
 import type { ReadyHomeController } from "./ready-home";
 import { storyGhostSources } from "./ready-story";
+import { findAIKart, type AIKart } from "./ai-run-selection";
 
 export interface AIVersusRequest {
   trackId: string;
@@ -35,6 +37,13 @@ export async function startAIVersus(controller: ReadyHomeController, request: AI
     rival: undefined } as unknown as StoryMission;
   const source = storyGhostSources(request.ksv, request.trackId, mission, catalog as never).sources[0];
   if (!source) throw new Error("AI 的录像里没有车手。");
+  if (source.equipment.kart === 0) {
+    // KSV has no system key. Only AI runs give zero an unambiguous meaning.
+    const practice = findAIKart(catalog.karts as AIKart[], 0);
+    if (!practice) throw new Error(tr("缺少练习用卡丁车。"));
+    source.equipment.systemKey = practice.systemKey;
+    source.equipment.kartPath = practice.path;
+  }
   source.equipment.playerName = request.riderName;
   const restore = (): void => {
     host.setSelection(previous);

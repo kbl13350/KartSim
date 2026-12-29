@@ -124,7 +124,12 @@ func (a *API) createAIRun(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	kart, ok := directory.Find("catalog:3:" + strconv.Itoa(config.KartID))
+	key := "catalog:3:" + strconv.Itoa(config.KartID)
+	if config.KartID == 0 {
+		// All system karts share item ID 0. AI runs reserve it for practice V1.
+		key = "system:practiceKart"
+	}
+	kart, ok := directory.Find(key)
 	if !ok {
 		return errAIInput
 	}

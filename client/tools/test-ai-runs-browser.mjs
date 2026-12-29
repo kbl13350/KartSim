@@ -86,16 +86,19 @@ async function openKart(page) {
     return {paper:v.options.catalog.karts.some(k=>/dummybox/i.test(k.internalId)||/[纸紙]箱/.test(k.title)),
       stock:v.options.stockKartSelection, count:v.options.catalog.karts.length, taiwan:v.options.catalog.karts.some(k=>k.itemId===50119),
       categories:v.topTabs.map(t=>t.category), gear:v.options.catalog.equipment.length,
-      selected:v.draftProfile.equipment.itemIds[3]};
+      system:v.options.catalog.karts.filter(k=>k.itemId===0).map(k=>k.systemKey),
+      selected:v.draftProfile.equipment.itemIds[3],selectedSystem:v.draftProfile.equipment.systemKart};
   });
   assert.equal(info.paper,false,'paper kart offered');assert.equal(info.stock,true);
   assert.ok(info.count>1000,'AI garage did not include the full catalog');assert.equal(info.taiwan,true);
   assert.deepEqual(info.categories,['kart']);assert.equal(info.gear,0);
+  assert.deepEqual(info.system,['practiceKart']);
+  if(info.selected===0)assert.equal(info.selectedSystem,'practiceKart');
   return info;
 }
 async function searchKart(page,id) {
   const input=page.getByRole('textbox',{name:'搜索车辆名称或编号'});
-  await input.fill(String(id));await input.press('Enter');
+  await input.fill(id===0?'练习用卡丁车 V1':String(id));await input.press('Enter');
   await garageHit(page,'item',id);
 }
 async function pickKart(page,id) {
@@ -113,6 +116,9 @@ async function start(page,path) {
     kart:window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.kartTitle}));
   if(main.track!=='village_R01')await pickTrack(page,'village_R01');
   if(main.kart.replace(/\s/g,'')!=='疾影迅')await pickKart(page,1587);
+  return startSelected(page,path);
+}
+async function startSelected(page,path) {
   await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow?.view.buttons.some(b=>b.label==='开始 (F5)'&&!b.disabled));
   const chooser=page.waitForEvent('filechooser');if(starts++%2)await click(page,'开始 (F5)');else await page.keyboard.press('F5');await (await chooser).setFiles(path);
   await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started,null,{timeout:30000});
@@ -187,14 +193,24 @@ try {
   assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.kartTitle),previousKart);
   await pickKart(page,50119);
   assert.deepEqual(await page.evaluate(()=>window.__kartRenderQaApp.userProfile),profileBefore,'AI selection changed account equipment');
-  const twChooser=page.waitForEvent('filechooser');await click(page,'开始 (F5)');await (await twChooser).setFiles(own(fixture));
-  await page.waitForFunction(()=>window.__kartRenderQaApp.shell.started,null,{timeout:30000});
-  const taiwanId=await page.evaluate(()=>{window.qaAI=window.__kartRenderQaApp.session.selection.aiRace;return window.qaAI.id});
+  const taiwanId=await startSelected(page,own(fixture));
   assert.equal(await page.evaluate(()=>window.qaAI.input.kartId),50119);
   await cadence(page,60);const taiwanRun=await finished(page);assert.equal(taiwanRun.error,undefined);
   await page.waitForFunction(()=>window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai.message?.includes('已保存'));
   assert.deepEqual(await download(owner.token,taiwanId,'replay'),Buffer.from(taiwanRun.replay));
   console.log('PASS: native full garage, cancel/stock profile isolation, Taiwan run and KSV',catalog.count,taiwanId);
+
+  // Switch back from a catalog kart to the starter, then reopen the picker with a zero ID.
+  await pickKart(page,0);
+  assert.equal((await openKart(page)).selected,0);
+  await garageHit(page,'confirm');
+  const practiceId=await startSelected(page,own(fixture));
+  assert.deepEqual(await page.evaluate(()=>[window.qaAI.input.kartId,window.__kartRenderQaApp.session.selection.vehicleSystemKey]),[0,'practiceKart']);
+  await cadence(page,60);const practiceRun=await finished(page);assert.equal(practiceRun.error,undefined);
+  await page.waitForFunction(()=>{const ai=window.__kartRenderQaApp.readyCoordinator.aiRankingWindow.options.ai;
+    return ai.message?.includes('已保存')&&ai.pending===0});
+  assert.deepEqual(await download(owner.token,practiceId,'replay'),Buffer.from(practiceRun.replay));
+  console.log('PASS: practice V1 selection, run and KSV',practiceId);
 
   // One 指法 under two frame schedules. The AI 榜 keeps one record of a 指法, so the first is deleted before the second is sent.
   const same=own(source);
@@ -237,6 +253,8 @@ try {
   console.log('PASS: pending upload rerun from My Uploads',pending.id);
   // Restart and cancel a pending full run through the same application controls.
   const cancelled=own(source),cancelId=await start(page,cancelled);
+  // The shell starts before the first lifecycle tick enables countdown pause.
+  await page.waitForFunction(()=>window.__kartRenderQaApp.session.lifecycle.phase===1);
   await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__kartRenderQaApp.paused),true);
   await page.keyboard.press('Escape');
   if(source!==fixture){

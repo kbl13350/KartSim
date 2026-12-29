@@ -31,6 +31,7 @@ export async function pendingAIResults(owner: string): Promise<PendingAIResult[]
   return [...memory.values()].filter(entry => entry.owner === owner);
 }
 export async function forgetAIResult(key: string): Promise<void> {
-  memory.delete(key);
   try { await transaction("readwrite", store => store.delete(key)); } catch { /* Retry is idempotent. */ }
+  // A pending list read started before the delete can still return this run. Clear memory after it completes.
+  memory.delete(key);
 }

@@ -3,11 +3,48 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { AI_RUN_RULES, aiKartAllowed, aiRunLaps, beatsAIRun, searchAIKarts, type AIKart } from "./ai-run-selection";
 import { parseAIInput } from "./ai-input-file";
+import { startAIVersus } from "./ai-versus";
+import { encodeRunReplay } from "./ranked-race";
+import type { ReadySelection } from "./ready-flow";
+import type { ReadyHomeController } from "./ready-home";
 import { decodeReplayFile } from "./replay-file";
 import { ghostEquipmentFromKsv } from "./ghost-equipment";
+import { storyRaceOf } from "../story/story-race";
 import { filteredGarageItems, garageSubTabs, type GarageSelectionHost } from "../ui/garage-selection";
 
 const kart = (itemId: number, internalId: string, title: string): AIKart => ({ itemId, internalId, title, path: `kart_/${internalId}` });
+const practice = { ...kart(0, "practiceV1", "练习用卡丁车 V1"), systemKey: "practiceKart" };
+const legacy = { ...kart(0, "practiceX", "练习用卡丁车 X"), systemKey: "legacyPracticeX" };
+
+test("AI 大赛只允许练习用卡丁车 V1 使用 0 号", () => {
+  const karts = [legacy, practice, { ...practice, systemKey: undefined }, { ...practice, systemKey: "legacyPractice" },
+    { ...practice, internalId: "practice4" }, { ...practice, itemId: 1 }, { ...practice, title: "纸箱车" }];
+  assert.deepEqual(searchAIKarts(karts, ""), [practice]);
+  assert.deepEqual(searchAIKarts(karts, "练习 V1 0"), [practice]);
+  const file = JSON.parse(readFileSync(new URL("../../../testdata/ai-runs/input.json", import.meta.url), "utf8"));
+  file.conversion.sourceConfiguration.kart = file.race.kart.itemId = 0;
+  assert.equal(parseAIInput(new TextEncoder().encode(JSON.stringify(file))).kartId, 0);
+});
+
+test("与 AI 对战从 0 号 KSV 恢复练习车 V1，保留玩家自己的车辆", async () => {
+  const { recording } = decodeReplayFile(readFileSync(new URL("../../../testdata/ai-runs/finished.ksv", import.meta.url)));
+  const ksv = encodeRunReplay({ record: recording.records[0]! }, { ...recording.players[0]!.equipment, kart: 0 },
+    "village_R01", 32, 7);
+  let race: ReadySelection | undefined;
+  const controller = {
+    host: { getLibrary: () => ({ timeAttackGarageCatalog: async () => ({ karts: [legacy, practice], characters: [] }) }),
+      getSelection: () => ({ vehicleItemId: 1587 }), getReadyOptions: () => ({}), shell: { current: "Race" } },
+    async startRaceFromReady(selection: ReadySelection) { race = selection; },
+  } as unknown as ReadyHomeController;
+  await startAIVersus(controller, { ksv, trackId: "village_R01", trackPath: "track", riderName: "AI",
+    speed: 7, booster: 0, laps: 2, onReturn() {} });
+  assert.equal(race?.vehicleItemId, 1587);
+  const equipment = storyRaceOf(race)?.ghosts[0]?.equipment;
+  assert.equal(equipment?.kart, 0);
+  assert.equal(equipment?.systemKey, practice.systemKey);
+  assert.equal(equipment?.kartPath, practice.path);
+});
+
 test("AI stock choices exclude cardboard identities, including hidden names, without excluding Thunder", () => {
   const thunder = kart(1228, "boxterX", "雷霆 X"), original = kart(1587, "jiying", "疾影迅");
   for (const blocked of [kart(321, "dummyBox", "dummyBox (321)"), kart(795, "dummyBox_facebook", "神秘车辆"),

@@ -20,8 +20,15 @@ export function beatsAIRun(elapsedMs: number, aiElapsedMs: number): boolean {
 }
 
 export function aiKartAllowed(kart: AIKart): boolean {
-  return Number.isInteger(kart.itemId) && kart.itemId > 0 && kart.itemId <= 65535 && !kart.systemKey &&
-    !/dummybox/i.test(kart.internalId) && !/[纸紙]箱/.test(kart.title);
+  // AI uploads and KSV store only a number. Of the system karts sharing 0, only practice V1 can use it.
+  const valid = kart.itemId === 0
+    ? kart.systemKey === "practiceKart" && kart.internalId === "practiceV1"
+    : Number.isInteger(kart.itemId) && kart.itemId > 0 && kart.itemId <= 65535 && !kart.systemKey;
+  return valid && !/dummybox/i.test(kart.internalId) && !/[纸紙]箱/.test(kart.title);
+}
+
+export function findAIKart(karts: AIKart[], id: number): AIKart | undefined {
+  return karts.find(kart => kart.itemId === id && aiKartAllowed(kart));
 }
 
 export function searchAIKarts(karts: AIKart[], query: string): AIKart[] {

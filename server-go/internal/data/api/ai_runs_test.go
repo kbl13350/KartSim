@@ -195,6 +195,15 @@ func TestAIRunHTTP(t *testing.T) {
 	for _, id := range []int{321, 795, 886} {
 		selectedUpload(newUUID(), fmt.Sprintf(`{"trackId":"village_R01","kartId":%d}`, id)).expect(t, 400, "AI_KART_NOT_ALLOWED")
 	}
+	selectedUpload(newUUID(), `{"trackId":"village_R01"}`).expect(t, 400, "INVALID_AI_INPUT")
+	selectedUpload(newUUID(), `{"trackId":"village_R01","kartId":0}`).expect(t, 200, "").json(t, &again)
+	if again.KartID != 0 || again.KartName != "练习用卡丁车 V1" {
+		t.Fatalf("unexpected practice kart: %+v", again)
+	}
+	// A recording made with kart 0 resolves to the same run without an explicit selection.
+	upload(token, newUUID(), bytes.ReplaceAll(source, []byte("1587"), []byte("0"))).expect(t, 409, "AI_RUN_DUPLICATE")
+	result(token, again.ID, "finished", 32, 32, replay).expect(t, 400, "INVALID_AI_RESULT")
+	send(t, "DELETE", fmt.Sprintf("%s/api/ai-runs/%d", h.public.URL, again.ID), nil, bearerHeader(token)).expect(t, 200, "")
 	selectedUpload(newUUID(), `{"trackId":"unknown_track","kartId":1228}`).expect(t, 400, "")
 	selectedUpload(newUUID(), `{"trackId":"village_R01","kartId":1228,"tuning":{}}`).expect(t, 400, "INVALID_AI_INPUT")
 	for _, bad := range []string{`"laps":0`, `"laps":10`, `"speed":-1`, `"speed":10`, `"booster":2`} {

@@ -37,7 +37,10 @@ var trackID = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
 // Check resource identity, not just a display title: some cardboard karts are
 // labelled "神秘车辆". KSV v12 equipment uses signed 16-bit IDs.
 func KartAllowed(id int, internalID, title string) bool {
-	return id > 0 && id <= 65535 && !strings.Contains(strings.ToLower(internalID), "dummybox") &&
+	if id < 0 || id > 65535 || (id == 0 && internalID != "practiceV1") {
+		return false
+	}
+	return !strings.Contains(strings.ToLower(internalID), "dummybox") &&
 		!strings.Contains(title, "纸箱") && !strings.Contains(title, "紙箱")
 }
 

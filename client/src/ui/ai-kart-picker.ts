@@ -8,13 +8,21 @@ interface PickerOptions {
   environment: unknown;
   stageBinding: unknown;
   catalog: { karts: AIKart[]; characters: Array<{ itemId: number; path: string }> };
-  selectedKartItemId: number;
+  selectedKart: AIKart;
   selectedCharacterItemId: number;
   onHover?(): void;
   onActivate?(): void;
   onInteraction?(): void;
 }
 interface GarageView { show(): void; dispose(): void }
+
+export function stockKartProfile(kart: AIKart, characterId: number) {
+  const profile = defaultLocalProfile();
+  profile.equipment.itemIds[1] = characterId;
+  profile.equipment.itemIds[3] = kart.itemId;
+  profile.equipment.systemKart = kart.systemKey;
+  return profile;
+}
 
 /** The single-player garage, using the full resource catalog and a stock-only draft. */
 export class AIKartPicker {
@@ -25,11 +33,10 @@ export class AIKartPicker {
   static async open(options: PickerOptions, done: (kart?: AIKart) => void): Promise<AIKartPicker> {
     const picker = new AIKartPicker(done);
     const karts = options.catalog.karts.filter(aiKartAllowed);
-    const profile = defaultLocalProfile();
-    profile.equipment.itemIds[1] = options.selectedCharacterItemId;
-    profile.equipment.itemIds[3] = options.selectedKartItemId;
+    const { selectedKart, ...garage } = options;
     picker.view = await (C7 as unknown as { load(options: Record<string, unknown>): Promise<GarageView> }).load({
-      ...options, stockKartSelection: true, profile,
+      ...garage, stockKartSelection: true, profile: stockKartProfile(selectedKart, options.selectedCharacterItemId),
+      selectedKartItemId: selectedKart.itemId, selectedKartSystemKey: selectedKart.systemKey,
       // No ownership filter: AI runs can use every playable stock kart.
       catalog: { karts, characters: options.catalog.characters, equipment: [], stuff: [] },
       onConfirm: ({ kart }: { kart: AIKart }) => {

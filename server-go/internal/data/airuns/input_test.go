@@ -7,6 +7,17 @@ import (
 )
 
 func TestAIRunKartPolicy(t *testing.T) {
+	if !KartAllowed(0, "practiceV1", "练习用卡丁车 V1") {
+		t.Fatal("practice V1 should be available as kart 0")
+	}
+	for _, id := range []string{"", "practice4", "practiceblack4", "practiceX"} {
+		if KartAllowed(0, id, "练习用卡丁车 V1") {
+			t.Fatal("allowed another system kart as practice V1", id)
+		}
+	}
+	if KartAllowed(-1, "practiceV1", "练习用卡丁车 V1") || KartAllowed(0, "practiceV1", "纸箱车") {
+		t.Fatal("practice V1 bypassed kart restrictions")
+	}
 	for _, id := range []string{"dummyBox", "dummyBox_facebook", "dummyBox_facebook2", "tw51167_dummyBox_facebookX"} {
 		if KartAllowed(795, id, "神秘车辆") {
 			t.Fatal("allowed cardboard kart", id)
