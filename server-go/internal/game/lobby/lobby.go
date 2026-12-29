@@ -162,6 +162,7 @@ type Client struct {
 	folded          string // names.Fold(name), for the duplicate check
 	accountID       string
 	gm              bool
+	onlineDevice    string // admin online list only
 	resourceVersion string
 	roomID          string
 	equipment       json.RawMessage
@@ -183,7 +184,17 @@ type Client struct {
 }
 
 // NewClient returns a connection that has not said hello yet.
-func NewClient(sink Sink) *Client { return &Client{sink: sink} }
+func NewClient(sink Sink) *Client { return NewClientWithMobileHint(sink, false) }
+
+// NewClientWithMobileHint keeps the browser's device class until hello
+// supplies a more specific value. Native desktop clients send neither.
+func NewClientWithMobileHint(sink Sink, mobile bool) *Client {
+	device := contract.DeviceDesktop
+	if mobile {
+		device = contract.DeviceMobile
+	}
+	return &Client{sink: sink, onlineDevice: device}
+}
 
 func (c *Client) emit(payload []byte) { c.sink.Text(payload) }
 
@@ -236,6 +247,8 @@ type Lobby struct {
 	clients map[string]*Client
 	pending map[*Client]pendingHello // hellos claiming presence
 	closed  bool
+	// A non-nil map means one timer is scheduled for all single-player waits.
+	soloDeadlines map[string]int64
 	// handoffs (RaceHost) maps the handed-off rooms to their IDs; claiming
 	// holds the claims in flight.
 	handoffs map[string]string
@@ -350,7 +363,7 @@ func (l *Lobby) Online() ([]contract.OnlinePlayer, int) {
 	players := make([]contract.OnlinePlayer, 0, len(l.clients))
 	for _, c := range l.clients {
 		player := contract.OnlinePlayer{PlayerID: c.playerID, Name: c.name, AccountID: c.accountID,
-			Lobby: c.lobbyHeld}
+			Lobby: c.lobbyHeld, Device: c.onlineDevice}
 		if r := l.rooms[c.roomID]; r != nil {
 			player.Room = r.name
 			if r.away != nil && r.away.node.Name != "" {
@@ -646,6 +659,12 @@ func (l *Lobby) hello(ctx context.Context, c *Client, in Request) (Reply, error)
 		}
 		then = snapshot
 	}
+	// An unknown or malformed hint never prevents joining.
+	if raw, ok := in.get("device"); ok {
+		if device, _ := decodeString(raw); device == contract.DeviceMobile || device == contract.DeviceDesktop {
+			c.onlineDevice = device
+		}
+	}
 	l.clients[c.playerID] = c
 	return Reply{body: obj{
 		{"type", "welcome"},
@@ -851,8 +870,7 @@ func (l *Lobby) list(typ string, in Request) (obj, error) {
 	if privacy != nil && *privacy != "open" && *privacy != "locked" {
 		return nil, invalid("privacy")
 	}
-	total := 0
-	rooms := make([]obj, 0, 10)
+	var open, full, gaming []*room
 	for _, r := range l.order {
 		if r.gameplay != gameplay || competition.IsTier(gameplay) || (channel != nil && *channel != r.channelName) {
 			continue
@@ -860,10 +878,25 @@ func (l *Lobby) list(typ string, in Request) (obj, error) {
 		if privacy != nil && (*privacy == "locked") != (r.password != "") {
 			continue
 		}
-		if total >= page*10 && len(rooms) < 10 {
-			rooms = append(rooms, r.summary())
+		// Preserve creation order within each group, even for full rooms in a race.
+		switch {
+		case r.gaming():
+			gaming = append(gaming, r)
+		case len(r.members) >= r.capacity:
+			full = append(full, r)
+		default:
+			open = append(open, r)
 		}
-		total++
+	}
+	const pageSize = 10
+	rooms := make([]obj, 0, pageSize)
+	total := 0
+	for _, group := range [][]*room{open, full, gaming} {
+		offset := max(0, page*pageSize-total)
+		total += len(group)
+		for i := offset; i < len(group) && len(rooms) < pageSize; i++ {
+			rooms = append(rooms, group[i].summary())
+		}
 	}
 	return obj{{"type", "rooms"}, {"page", page}, {"total", total}, {"rooms", rooms}}, nil
 }
@@ -982,6 +1015,7 @@ func (l *Lobby) create(c *Client, in Request, check *ownershipCheck) (obj, error
 	l.rooms[r.id] = r
 	l.order = append(l.order, r)
 	c.roomID = r.id
+	l.updateSoloWait(r)
 	l.saveRules(r)
 	return roomReply(r), nil
 }
@@ -1214,6 +1248,7 @@ func allFinished(r *room) bool {
 
 func (l *Lobby) removeRoom(r *room) {
 	r.race.endCheat()
+	delete(l.soloDeadlines, r.id)
 	delete(l.rooms, r.id)
 	if i := slices.Index(l.order, r); i >= 0 {
 		l.order = slices.Delete(l.order, i, i+1)
@@ -2288,6 +2323,14 @@ func (l *Lobby) saveResults(r *room) {
 		LucciRate:  settledRate(rc.rates.Lucci),
 		FinishedAt: l.wall().UnixMilli(),
 	})
+	// The podium can stay open until the last racer returns. Keep its
+	// snapshot and the sequence numbers for late commands, but release
+	// simulation state after recording the distance, items and rewards.
+	rc.current, rc.progress = nil, nil
+	rc.items, rc.perfectStart, rc.lapTrailed = nil, nil, nil
+	rc.giantStates, rc.teamChargeSequences = nil, nil
+	rc.teamGaugeSequences, rc.teamGaugeTargets = nil, nil
+	rc.bravePositions, rc.braveCollisionAt = nil, nil
 }
 
 // settledRate is a rate race.rewards were shown with, for the settlement:
@@ -2646,6 +2689,7 @@ func availableSlot(r *room, team int) int {
 }
 
 func (l *Lobby) broadcastRoom(r *room, except *Client) {
+	l.updateSoloWait(r)
 	if r.away != nil {
 		// Its members follow the room on the game node until it is back.
 		return

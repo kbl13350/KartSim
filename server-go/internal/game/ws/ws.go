@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -181,7 +182,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		return // the upgrader already answered with an HTTP error
 	}
-	c := newConn(&wsLink{socket: socket, writeTimeout: s.opts.WriteTimeout}, s.opts, s.log)
+	c := newConn(&wsLink{socket: socket, writeTimeout: s.opts.WriteTimeout}, s.opts, s.log, r)
 	s.mu.Lock()
 	s.upgrading--
 	if s.closing {
@@ -530,14 +531,25 @@ type closeNote struct {
 // without them.
 const closeFlushTimeout = 2 * time.Second
 
-func newConn(transport link, opts Options, log *slog.Logger) *conn {
+// mobileBrowser checks the WebSocket upgrade or WebRTC offer once. Tablets
+// count as mobile too, even when they omit the Mobile token.
+func mobileBrowser(r *http.Request) bool {
+	if r.Header.Get("Sec-CH-UA-Mobile") == "?1" {
+		return true
+	}
+	ua := strings.ToLower(r.UserAgent())
+	return strings.Contains(ua, "mobile") || strings.Contains(ua, "android") ||
+		strings.Contains(ua, "iphone") || strings.Contains(ua, "ipad") || strings.Contains(ua, "ipod")
+}
+
+func newConn(transport link, opts Options, log *slog.Logger, r *http.Request) *conn {
 	c := &conn{link: transport, opts: opts, log: log,
 		text:    newLimiter(opts.TextRate, opts.TextBurst),
 		rules:   newLimiter(opts.RulesRate, opts.RulesBurst),
 		motion:  newLimiter(opts.MotionRate, opts.MotionBurst),
 		strikes: newLimiter(strikeRate, strikeBurst),
 		wake:    make(chan struct{}, 1), done: make(chan struct{})}
-	c.client = lobby.NewClient(c)
+	c.client = lobby.NewClientWithMobileHint(c, mobileBrowser(r))
 	return c
 }
 

@@ -8,6 +8,63 @@ import (
 	"kartsim/internal/shared/contract"
 )
 
+func TestAdminOnlineDevices(t *testing.T) {
+	h := newAdminHarness(t, harnessOptions{})
+	node := "game-" + h.u
+	id := h.account("rider_"+h.u, "Bob"+h.u, password, false)
+	phone := contract.OnlinePlayer{PlayerID: "phone", Name: "Bob" + h.u, AccountID: id, Device: contract.DeviceMobile}
+	h.heartbeat(node, "一区", "", 10,
+		contract.OnlinePlayer{PlayerID: "pc", Name: "Amy", Device: contract.DeviceDesktop},
+		phone, contract.OnlinePlayer{PlayerID: "guest", Name: "David", Device: contract.DeviceMobile},
+		contract.OnlinePlayer{PlayerID: "old", Name: "Eve"})
+	h.heartbeat("other", "二区", "", 10,
+		contract.OnlinePlayer{PlayerID: "other-phone", Name: "Carl", Device: contract.DeviceMobile})
+
+	for _, tc := range []struct {
+		query, player, device string
+		total, count          int
+	}{
+		{"", "pc", "desktop", 5, 5},
+		{"device=desktop", "pc", "desktop", 1, 1},
+		{"device=unknown", "old", "unknown", 1, 1},
+		{"device=mobile&pageSize=1&page=2", "other-phone", "mobile", 3, 1},
+		{"device=mobile&node=" + node + "&sort=name&order=desc&pageSize=1", "guest", "mobile", 2, 1},
+		{"device=mobile&node=" + node + "&q=RIDER_" + h.u, "phone", "mobile", 1, 1},
+		{"device=desktop&q=Bob", "", "", 0, 0},
+	} {
+		var page struct {
+			Items []onlineRowJSON
+			Total int
+		}
+		h.adminGet("/api/admin/online?"+tc.query, &page)
+		if page.Total != tc.total || page.Items == nil || len(page.Items) != tc.count ||
+			(tc.count > 0 && (page.Items[0].PlayerID != tc.player || page.Items[0].Device != tc.device)) {
+			t.Fatalf("query %q: %+v", tc.query, page)
+		}
+	}
+	h.get("/api/admin/online?device=invalid", h.adminHeader).expect(t, http.StatusBadRequest, "INVALID_QUERY")
+
+	checkDevice := func(want string) {
+		t.Helper()
+		var detail struct{ Account accountRowBody }
+		h.adminGet("/api/admin/accounts/"+id, &detail)
+		if online := detail.Account.Online; online == nil || online.Leaving || online.Device != want {
+			t.Fatalf("account online %+v, want %s", online, want)
+		}
+	}
+	checkDevice("mobile")
+	// Changing devices on the same node must not attach the last heartbeat's
+	// phone badge to the newly claimed session.
+	h.call(contract.PathPresenceRelease, contract.PresenceReleaseRequest{NodeID: node, PlayerID: phone.PlayerID,
+		Name: phone.Name, AccountID: id}).expect(t, http.StatusOK, "")
+	h.call(contract.PathPresenceClaim, contract.PresenceClaimRequest{NodeID: node, PlayerID: "new",
+		Name: phone.Name, AccountID: id}).expect(t, http.StatusOK, "")
+	checkDevice("unknown")
+	h.heartbeat(node, "一区", "", 10, contract.OnlinePlayer{PlayerID: "new", Name: phone.Name,
+		AccountID: id, Device: contract.DeviceDesktop})
+	checkDevice("desktop")
+}
+
 // A kicked or banned account's session shows as leaving until its node
 // drops it at the next heartbeat; a node that left is listed offline for a
 // day; heaps are reported with one decimal.
@@ -22,7 +79,7 @@ func TestAdminLeavingSessionsAndOfflineNodes(t *testing.T) {
 		AccountID: id}).expect(t, http.StatusOK, "")
 	h.call(contract.PathPresenceClaim, contract.PresenceClaimRequest{NodeID: node, PlayerID: "pg", Name: "游客" + u,
 		Guest: true}).expect(t, http.StatusOK, "")
-	kicked := contract.OnlinePlayer{PlayerID: "pk", Name: "被踢" + u, AccountID: id}
+	kicked := contract.OnlinePlayer{PlayerID: "pk", Name: "被踢" + u, AccountID: id, Device: contract.DeviceMobile}
 	guest := contract.OnlinePlayer{PlayerID: "pg", Name: "游客" + u}
 	beat := func(players ...contract.OnlinePlayer) contract.HeartbeatResponse {
 		t.Helper()
@@ -65,7 +122,7 @@ func TestAdminLeavingSessionsAndOfflineNodes(t *testing.T) {
 	var list accountListBody
 	h.adminGet("/api/admin/accounts?q=kicked_"+u, &list)
 	if list.Total != 1 || list.Items[0].Online == nil || !list.Items[0].Online.Leaving ||
-		list.Items[0].Online.NodeID != node || list.Items[0].Online.NodeName != "踢人" {
+		list.Items[0].Online.NodeID != node || list.Items[0].Online.NodeName != "踢人" || list.Items[0].Online.Device != "mobile" {
 		t.Fatalf("account after the kick %+v", list.Items)
 	}
 	h.adminGet("/api/admin/accounts?online=1&q=kicked_"+u, &list)

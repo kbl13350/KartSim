@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"kartsim/internal/game/capacity"
 	"kartsim/internal/shared/nodekey"
@@ -39,6 +40,7 @@ var options = []option{
 	{"tls-cert", "KART_TLS_CERT", "PEM 证书文件：节点直接提供 https/wss"},
 	{"tls-key", "KART_TLS_KEY", "PEM 私钥文件"},
 	{"players", "KART_MAX_PLAYERS", "最大人数：数字或 auto（默认 auto，按硬件计算）"},
+	{"capacity-samples", "KART_CAPACITY_SAMPLES", "本机高峰采样 JSONL 文件，用于校准自动人数"},
 	{"uplink", "KART_UPLINK_MBPS", "本机上行带宽（Mbps），auto 人数按它封顶"},
 	{"players-per-core", "KART_PLAYERS_PER_CORE", "auto 时每个 CPU 承载的人数（默认 40）"},
 	{"reserve-mb", "KART_RESERVE_MB", "auto 时给系统与其他程序预留的内存（MB，默认总内存的 15%，256–2048）"},
@@ -92,6 +94,7 @@ type settings struct {
 	baseDir  string            // relative paths and the default outbox live here
 	hw       capacity.Hardware
 	plan     capacity.Plan
+	estimate *capacity.Estimate
 	auto     bool     // KART_MAX_PLAYERS was auto
 	perCore  int      // players per usable CPU in the plan
 	notes    []string // warnings for the operator
@@ -186,7 +189,7 @@ func (s *settings) derive() error {
 	setDefault("KART_WEBRTC_UDP_PORT", port)
 
 	for _, key := range []string{"KART_CLUSTER_SECRET_FILE", "KART_TLS_CERT", "KART_TLS_KEY", "KART_OUTBOX_DIR",
-		"KART_LOG_FILE", "KART_ANTICHEAT_PLUGIN"} {
+		"KART_LOG_FILE", "KART_ANTICHEAT_PLUGIN", "KART_CAPACITY_SAMPLES"} {
 		if v[key] != "" && v[key] != "off" && !filepath.IsAbs(v[key]) {
 			v[key] = filepath.Join(s.baseDir, v[key])
 		}
@@ -264,7 +267,7 @@ func (s *settings) size() error {
 	var in capacity.Inputs
 	if raw := v["KART_UPLINK_MBPS"]; raw != "" {
 		mbps, err := strconv.ParseFloat(raw, 64)
-		if err != nil || mbps <= 0 || mbps > 1_000_000 {
+		if err != nil || !(mbps > 0) || mbps > 1_000_000 {
 			return errors.New("KART_UPLINK_MBPS（--uplink）必须是正数（Mbps）")
 		}
 		in.UplinkMbps = mbps
@@ -284,6 +287,21 @@ func (s *settings) size() error {
 		in.ReserveMB = n
 	}
 	s.plan = capacity.Suggest(s.hw, in)
+	if file := v["KART_CAPACITY_SAMPLES"]; file != "" {
+		f, err := os.Open(file)
+		if err == nil {
+			var e capacity.Estimate
+			e, err = capacity.Calibrate(f, s.hw, in, v["KART_NODE_ID"], time.Now())
+			f.Close()
+			if err == nil {
+				s.estimate = &e
+				s.plan = e.Plan
+			}
+		}
+		if err != nil {
+			s.note("容量校准失败，沿用硬件估算。%v", err)
+		}
+	}
 	s.perCore = in.PlayersPerCore
 	if s.perCore == 0 {
 		s.perCore = capacity.DefaultPlayersPerCore

@@ -42,10 +42,18 @@ const (
 // ("city:<line>").
 const CityRoomPrefix = "city:"
 
+// Device types for the admin console's online list.
+const (
+	DeviceMobile  = "mobile"
+	DeviceDesktop = "desktop"
+)
+
 // OnlinePlayer is one hello'd WebSocket session on a game node.
 type OnlinePlayer struct {
 	PlayerID string `json:"playerId"`
 	Name     string `json:"name"`
+	// Device is a display hint for this connection, absent on older nodes.
+	Device string `json:"device,omitempty"`
 	// Room is the name of the room the player is in, or CityRoomPrefix and
 	// the line in the 卡丁城; absent in the lobby and from older nodes. The
 	// admin console shows it and the global lobby counts the city players

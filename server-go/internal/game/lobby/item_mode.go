@@ -312,7 +312,9 @@ func (l *Lobby) itemCommand(c *Client, in Request) (obj, error) {
 		return nil, err
 	}
 	rc := r.race
-	if !itemGameplay(r.gameplay) || rc.items == nil {
+	// The ruleset stays on the podium after the live item state is gone.
+	// Late commands still pass through the sequence and phase checks.
+	if !itemGameplay(r.gameplay) || rc.item == nil {
 		return nil, fail(http.StatusBadRequest, "ITEM_UNAVAILABLE")
 	}
 	if !rc.isLoaded(c.playerID) {

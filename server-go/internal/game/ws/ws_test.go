@@ -90,6 +90,48 @@ func TestRepliesAndErrors(t *testing.T) {
 	}
 }
 
+func TestOnlineDeviceFromWebSocketAndHello(t *testing.T) {
+	for _, tc := range []struct {
+		name, agent string
+		device      any
+		want        string
+	}{
+		{"native phone", "", "mobile", contract.DeviceMobile},
+		{"native desktop", "", nil, contract.DeviceDesktop},
+		{"phone browser", "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0)", nil, contract.DeviceMobile},
+		{"tablet browser", "Mozilla/5.0 (Linux; Android 13)", nil, contract.DeviceMobile},
+		{"desktop browser", "Mozilla/5.0 (Macintosh; Intel Mac OS X)", nil, contract.DeviceDesktop},
+		{"explicit desktop", "Mobile Safari", "desktop", contract.DeviceDesktop},
+		{"unknown value", "", "Mobile", contract.DeviceDesktop},
+		{"malformed value", "Mozilla/5.0 (iPad)", true, contract.DeviceMobile},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, url := start(t, Options{})
+			conn, _, err := websocket.DefaultDialer.Dial(url, http.Header{"User-Agent": {tc.agent}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			hello := map[string]any{"type": "hello", "requestId": "h", "protocolVersion": contract.ProtocolVersion,
+				"ruleset": contract.Ruleset, "resourceVersion": "p3553", "name": "Guest", "ticket": "any"}
+			if tc.device != nil {
+				hello["device"] = tc.device
+			}
+			if err := conn.WriteJSON(hello); err != nil {
+				t.Fatal(err)
+			}
+			_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+			var reply map[string]any
+			if err := conn.ReadJSON(&reply); err != nil || reply["type"] != "welcome" {
+				t.Fatalf("hello: %v %v", reply, err)
+			}
+			if players, _ := s.lobby.Online(); len(players) != 1 || players[0].Device != tc.want {
+				t.Fatalf("online: %+v, want device %q", players, tc.want)
+			}
+		})
+	}
+}
+
 func TestReadLimitClosesTheConnection(t *testing.T) {
 	_, url := start(t, Options{})
 	conn := dial(t, url)

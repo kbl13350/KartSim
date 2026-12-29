@@ -87,6 +87,10 @@ func (r *room) removeMember(playerID string) {
 	r.members = kept
 }
 
+func (r *room) gaming() bool {
+	return r.phase != "open" || r.away != nil
+}
+
 func (r *room) summary() obj {
 	value := obj{
 		{"roomId", r.id},
@@ -100,7 +104,7 @@ func (r *room) summary() obj {
 		{"resourceVersion", r.resourceVersion},
 		{"count", len(r.members)},
 		{"locked", r.password != ""},
-		{"gaming", r.phase != "open" || r.away != nil},
+		{"gaming", r.gaming()},
 	}
 	if r.trackID != "" {
 		value = append(value, field{"trackId", r.trackID})

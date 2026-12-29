@@ -39,8 +39,17 @@ type AIRun struct {
 	Self           bool   `json:"self"`
 }
 
+// Use the same projection for the one-off migration and new uploads. The
+// source and replay bytes are only fetched by ID, never copied into the board.
+const insertAIEntries = `INSERT INTO ai_run_entries
+ (id,account_id,filename,track_id,kart_id,kart_name,laps,speed,booster,start_slot,duration_ms,
+  status,elapsed_ms,run_ms,runtime_version,has_replay,created_at)
+ SELECT r.id,r.account_id,r.filename,r.track_id,r.kart_id,r.kart_name,r.laps,r.speed,r.booster,
+  r.start_slot,r.duration_ms,r.status,r.elapsed_ms,r.run_ms,r.runtime_version,r.ksv IS NOT NULL,r.created_at
+ FROM ai_runs r`
+
 const aiColumns = `r.id, r.account_id, a.nickname, r.filename, r.track_id, r.kart_id, r.laps, r.speed, r.booster,
- r.start_slot, r.duration_ms, r.kart_name, r.status, r.elapsed_ms, r.run_ms, r.runtime_version, r.ksv IS NOT NULL, r.created_at`
+ r.start_slot, r.duration_ms, r.kart_name, r.status, r.elapsed_ms, r.run_ms, r.runtime_version, r.has_replay, r.created_at`
 
 func scanAIRun(s interface{ Scan(...any) error }) (AIRun, error) {
 	var r AIRun
@@ -54,7 +63,7 @@ func scanAIRun(s interface{ Scan(...any) error }) (AIRun, error) {
 }
 
 func (s *Store) AIRun(ctx context.Context, id int64) (AIRun, error) {
-	return scanAIRun(s.db.QueryRowContext(ctx, "SELECT "+aiColumns+" FROM ai_runs r JOIN accounts a ON a.id=r.account_id WHERE r.id=?", id))
+	return scanAIRun(s.db.QueryRowContext(ctx, "SELECT "+aiColumns+" FROM ai_run_entries r JOIN accounts a ON a.id=r.account_id WHERE r.id=?", id))
 }
 
 func digestAI(data []byte) string { h := sha256.Sum256(data); return hex.EncodeToString(h[:]) }
@@ -64,9 +73,12 @@ func digestAI(data []byte) string { h := sha256.Sum256(data); return hex.EncodeT
 // that is pending, finished or unfinished. A cancelled record never ran to its
 // end and does not count, and a deleted one is gone. A retry of a saved request
 // answers with its record.
-func (s *Store) CreateAIRun(ctx context.Context, accountID, requestID, filename, kartName string, config airuns.Config, keys airuns.Keys, source []byte, now int64) (AIRun, error) {
+// CreateAIRun returns whether this request inserted a new pending row.
+// Callers retire affected cached pages even if the post-commit read fails.
+func (s *Store) CreateAIRun(ctx context.Context, accountID, requestID, filename, kartName string, config airuns.Config, keys airuns.Keys, source []byte, now int64) (AIRun, bool, error) {
 	hash, input := digestAI(source), airuns.InputHash(config, keys)
 	var id int64
+	var inserted bool
 	// Uploads of one 指法 take turns, so the check and the insert cannot interleave.
 	err := withNamedLock(ctx, s.db, "kartsim_ai_input_"+input[:32], lockWait, func(conn *sql.Conn) error {
 		saved := func() error {
@@ -93,26 +105,44 @@ func (s *Store) CreateAIRun(ctx context.Context, accountID, requestID, filename,
 			return err
 		}
 		// The request key still decides between two different files sent under one request id.
-		if _, err = conn.ExecContext(ctx, `INSERT INTO ai_runs(account_id, request_id, filename, track_id, kart_id, kart_name,
+		err = inTx(ctx, s.db, conn, func(tx *sql.Tx) error {
+			res, err := tx.ExecContext(ctx, `INSERT INTO ai_runs(account_id, request_id, filename, track_id, kart_id, kart_name,
  laps, speed, booster, start_slot, duration_ms, source_hash, input_hash, source, created_at)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id`,
-			accountID, requestID, filename, config.TrackID, config.KartID, kartName, config.Laps, config.Speed,
-			config.Booster, config.StartSlot, config.DurationMs, hash, input, source, now); err != nil {
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				accountID, requestID, filename, config.TrackID, config.KartID, kartName, config.Laps, config.Speed,
+				config.Booster, config.StartSlot, config.DurationMs, hash, input, source, now)
+			if _, duplicate := duplicateKey(err); duplicate {
+				// Another input may have won this account's request ID.
+				// Re-read and compare its digest after this transaction.
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			inserted = true
+			id, err = res.LastInsertId()
+			if err != nil {
+				return err
+			}
+			_, err = tx.ExecContext(ctx, insertAIEntries+" WHERE r.id=?", id)
+			return err
+		})
+		if err != nil || inserted {
 			return err
 		}
 		return saved()
 	})
 	if err != nil {
-		return AIRun{}, err
+		return AIRun{}, inserted, err
 	}
 	run, err := s.AIRun(ctx, id)
 	if err != nil {
-		return AIRun{}, err
+		return AIRun{}, inserted, err
 	}
 	if run.Config != config {
-		return AIRun{}, ErrAIRunConflict
+		return AIRun{}, inserted, ErrAIRunConflict
 	}
-	return run, nil
+	return run, inserted, nil
 }
 
 // fillAIInputHashes gives the uploads saved before input_hash existed theirs.
@@ -187,29 +217,63 @@ func (s *Store) AIRuns(ctx context.Context, f AIRunFilter) ([]AIRun, int, error)
 		add("status=?", f.Status)
 	}
 	where := strings.Join(clauses, " AND ")
-	// Rank within the race's configuration across ALL uploads, including when browsing one's own files.
-	from := ` FROM (SELECT ai_runs.*, ROW_NUMBER() OVER (PARTITION BY track_id,laps,speed,booster,status
- ORDER BY elapsed_ms,created_at,id) AS place FROM ai_runs WHERE ` + where + `) r JOIN accounts a ON a.id=r.account_id`
+	owner := ""
 	if f.AccountID != "" {
-		from += " WHERE r.account_id=?"
+		owner = " AND account_id=?"
 		args = append(args, f.AccountID)
 	}
-	total, err := s.count(ctx, "SELECT COUNT(*)"+from, args)
-	if err != nil {
-		return nil, 0, err
+	// A full public board is an ordered slice of idx_ai_entry_rank. The
+	// page offset already gives the global position; no window is needed.
+	offset := (f.Page - 1) * f.PageSize
+	direct := f.Status == "finished" && f.TrackID != "" && f.Laps >= 0 && f.Speed >= 0 && f.Booster >= 0 && f.AccountID == ""
+	var page string
+	switch {
+	case direct:
+		page = "SELECT id,0 AS place FROM ai_run_entries WHERE " + where + " ORDER BY elapsed_ms,created_at,id LIMIT ? OFFSET ?"
+	case f.Status != "" && f.Status != "finished":
+		page = "SELECT id,0 AS place FROM ai_run_entries WHERE " + where + owner + " ORDER BY created_at,id LIMIT ? OFFSET ?"
+	default:
+		// Rank before filtering by owner. Keep the window narrow, then
+		// resolve display columns and nicknames for at most one page.
+		page = `SELECT id,place FROM (
+ SELECT id,account_id,status,elapsed_ms,created_at,
+   CASE WHEN status='finished' THEN ROW_NUMBER() OVER (
+     PARTITION BY track_id,laps,speed,booster,status ORDER BY elapsed_ms,created_at,id
+   ) ELSE 0 END AS place FROM ai_run_entries WHERE ` + where +
+			`) ranked WHERE 1=1` + owner + ` ORDER BY (status='finished') DESC,
+ CASE WHEN status='finished' THEN elapsed_ms ELSE 0 END,created_at,id LIMIT ? OFFSET ?`
 	}
+	query := "SELECT " + aiColumns + `, p.place FROM (` + page + `) p
+ JOIN ai_run_entries r ON r.id=p.id JOIN accounts a ON a.id=r.account_id
+ ORDER BY (r.status='finished') DESC, CASE WHEN r.status='finished' THEN r.elapsed_ms ELSE 0 END,r.created_at,r.id`
 	list := []AIRun{}
-	args = append(args, f.PageSize, (f.Page-1)*f.PageSize)
-	err = s.queryRows(ctx, "SELECT "+aiColumns+`, CASE WHEN r.status='finished' THEN r.place ELSE 0 END`+from+
-		` ORDER BY (r.status='finished') DESC, CASE WHEN r.status='finished' THEN r.elapsed_ms ELSE 0 END, r.created_at, r.id LIMIT ? OFFSET ?`, args,
-		func(rows *sql.Rows) error {
-			var r AIRun
-			err := rows.Scan(&r.ID, &r.AccountID, &r.Nickname, &r.Filename, &r.TrackID, &r.KartID, &r.Laps, &r.Speed,
-				&r.Booster, &r.StartSlot, &r.DurationMs, &r.KartName, &r.Status, &r.ElapsedMs, &r.RunMs,
-				&r.RuntimeVersion, &r.HasReplay, &r.CreatedAt, &r.Rank)
-			list = append(list, r)
+	var total int
+	err := inTxOptions(ctx, s.db, nil, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM ai_run_entries WHERE "+where+owner, args...).Scan(&total); err != nil {
 			return err
-		})
+		}
+		if offset >= total {
+			return nil
+		}
+		rows, err := tx.QueryContext(ctx, query, append(args, f.PageSize, offset)...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r AIRun
+			if err := rows.Scan(&r.ID, &r.AccountID, &r.Nickname, &r.Filename, &r.TrackID, &r.KartID, &r.Laps, &r.Speed,
+				&r.Booster, &r.StartSlot, &r.DurationMs, &r.KartName, &r.Status, &r.ElapsedMs, &r.RunMs,
+				&r.RuntimeVersion, &r.HasReplay, &r.CreatedAt, &r.Rank); err != nil {
+				return err
+			}
+			if direct {
+				r.Rank = offset + len(list) + 1
+			}
+			list = append(list, r)
+		}
+		return rows.Err()
+	})
 	return list, total, err
 }
 
@@ -221,28 +285,54 @@ type AIRunResult struct {
 }
 
 // Only pending rows can be completed; the hash makes ambiguous network retries safe.
-func (s *Store) CompleteAIRun(ctx context.Context, id int64, owner string, result AIRunResult, ksv []byte) (AIRun, error) {
+// The bool distinguishes a state change from an idempotent retry.
+func (s *Store) CompleteAIRun(ctx context.Context, id int64, owner string, result AIRunResult, ksv []byte) (AIRun, bool, error) {
 	hash := digestAI(append([]byte(result.Status+"\n"+result.RuntimeVersion+"\n"), ksv...))
-	res, err := s.db.ExecContext(ctx, `UPDATE ai_runs SET status=?,elapsed_ms=?,run_ms=?,runtime_version=?,ksv=?,result_hash=?
+	var changed bool
+	err := inTx(ctx, s.db, nil, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE ai_runs SET status=?,elapsed_ms=?,run_ms=?,runtime_version=?,ksv=?,result_hash=?
  WHERE id=? AND account_id=? AND status='pending'`, result.Status, result.ElapsedMs, result.RunMs, result.RuntimeVersion, ksv, hash, id, owner)
-	if err != nil {
-		return AIRun{}, err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		var existing string
-		var elapsed, run int
-		err = s.db.QueryRowContext(ctx, "SELECT result_hash,elapsed_ms,run_ms FROM ai_runs WHERE id=? AND account_id=?", id, owner).Scan(&existing, &elapsed, &run)
-		if errors.Is(err, sql.ErrNoRows) {
-			return AIRun{}, ErrAIRunMissing
-		}
 		if err != nil {
-			return AIRun{}, err
+			return err
 		}
-		if hash != existing || elapsed != result.ElapsedMs || run != result.RunMs {
-			return AIRun{}, ErrAIRunConflict
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
 		}
+		if n == 0 {
+			var existing string
+			var elapsed, run int
+			err = tx.QueryRowContext(ctx, "SELECT result_hash,elapsed_ms,run_ms FROM ai_runs WHERE id=? AND account_id=?", id, owner).Scan(&existing, &elapsed, &run)
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrAIRunMissing
+			}
+			if err != nil {
+				return err
+			}
+			if hash != existing || elapsed != result.ElapsedMs || run != result.RunMs {
+				return ErrAIRunConflict
+			}
+			return nil
+		}
+		changed = true
+		res, err = tx.ExecContext(ctx, `UPDATE ai_run_entries SET status=?,elapsed_ms=?,run_ms=?,runtime_version=?,has_replay=? WHERE id=?`,
+			result.Status, result.ElapsedMs, result.RunMs, result.RuntimeVersion, ksv != nil, id)
+		if err != nil {
+			return err
+		}
+		if n, err = res.RowsAffected(); err != nil {
+			return err
+		}
+		if n != 1 {
+			return fmt.Errorf("AI leaderboard entry missing for run %d", id)
+		}
+		return nil
+	})
+	if err != nil {
+		return AIRun{}, changed, err
 	}
-	return s.AIRun(ctx, id)
+	run, err := s.AIRun(ctx, id)
+	return run, changed, err
 }
 
 func (s *Store) AIRunFile(ctx context.Context, id int64, replay bool) ([]byte, string, error) {
@@ -259,13 +349,19 @@ func (s *Store) AIRunFile(ctx context.Context, id int64, replay bool) ([]byte, s
 	return data, digest, err
 }
 
-func (s *Store) DeleteAIRun(ctx context.Context, id int64, owner string) error {
-	res, err := s.db.ExecContext(ctx, "DELETE FROM ai_runs WHERE id=? AND account_id=?", id, owner)
-	if err != nil {
+// Return the locked row's actual state for cache invalidation. A result may
+// arrive concurrently with the delete. The FK removes the matching entry.
+func (s *Store) DeleteAIRun(ctx context.Context, id int64, owner string) (track, status string, err error) {
+	err = inTx(ctx, s.db, nil, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, "SELECT track_id,status FROM ai_runs WHERE id=? AND account_id=? FOR UPDATE", id, owner).Scan(&track, &status)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrAIRunMissing
+		}
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "DELETE FROM ai_runs WHERE id=? AND account_id=?", id, owner)
 		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrAIRunMissing
-	}
-	return nil
+	})
+	return
 }

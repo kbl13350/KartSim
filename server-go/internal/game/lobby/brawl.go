@@ -31,7 +31,6 @@ type brawlRace struct {
 	// botIDs are the AI racers' player IDs, by roster order.
 	botIDs []string
 	field  *brawl.Field
-	bots   map[string]*brawl.Bot
 	// positions are every racer's latest place (motion frame coordinates),
 	// sent says when a racer's frame last went to a recipient.
 	positions map[string][3]float64
@@ -129,10 +128,6 @@ func (l *Lobby) startBrawlField(r *room) {
 		}
 	}
 	b.field = brawl.NewField(track, motionRaceTag(rc.id), *rc.startAt, specs, b.seed)
-	b.bots = map[string]*brawl.Bot{}
-	for _, bot := range b.field.Bots() {
-		b.bots[bot.PlayerID] = bot
-	}
 	b.positions = map[string][3]float64{}
 	b.sent = map[[2]string]int64{}
 	l.scheduleBrawlTick(r.id, rc.id)
@@ -156,6 +151,9 @@ func (l *Lobby) brawlTick(roomID, raceID string) {
 	case "countdown", "racing":
 	case "finished":
 		if rc.raceOverAt == nil || now >= *rc.raceOverAt {
+			// The last AI frames have gone out. Only botIDs are part of
+			// the podium snapshot.
+			*rc.brawl = brawlRace{botIDs: rc.brawl.botIDs}
 			return
 		}
 	default:

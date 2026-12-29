@@ -416,6 +416,7 @@ func (a *API) nickname(w http.ResponseWriter, r *http.Request) error {
 	if err := a.store.Rename(r.Context(), account.ID, *nickname); err != nil {
 		return err
 	}
+	a.aiBoards.reset()
 	a.cache.Invalidate(r.Context(), "account:"+account.ID)
 	a.messengerRenamed(r.Context(), account.ID)
 	account.Nickname = *nickname

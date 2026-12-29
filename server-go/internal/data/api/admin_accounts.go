@@ -39,6 +39,7 @@ var (
 type adminOnlineJSON struct {
 	NodeID   string `json:"nodeId"`
 	NodeName string `json:"nodeName"`
+	Device   string `json:"device"`
 	Leaving  bool   `json:"leaving"`
 }
 
@@ -109,34 +110,52 @@ func (a *API) accountPresence(ctx context.Context, ids []string) map[string]*adm
 	if a.cluster == nil || len(ids) == 0 {
 		return nil
 	}
-	nodes, err := a.cluster.AccountNodes(ctx, ids)
+	live, ok := a.onlineNodes(ctx)
+	online := map[string]*adminOnlineJSON{}
+	if !ok {
+		// The claims can still be available without the heartbeat lists.
+		nodes, err := a.cluster.AccountNodes(ctx, ids)
+		if err != nil {
+			a.log.Warn("admin: account presence unavailable", "error", err)
+			return nil
+		}
+		for id, node := range nodes {
+			online[id] = &adminOnlineJSON{NodeID: node, NodeName: node, Device: deviceUnknown}
+		}
+		return online
+	}
+	claims, err := a.cluster.AccountClaims(ctx, ids)
 	if err != nil {
 		a.log.Warn("admin: account presence unavailable", "error", err)
 		return nil
 	}
-	wanted := map[string]bool{}
-	for _, id := range ids {
-		if nodes[id] == "" {
-			wanted[id] = true
-		}
-	}
-	online := map[string]*adminOnlineJSON{}
-	live, ok := a.onlineNodes(ctx)
 	names := map[string]string{}
 	for _, node := range live {
 		names[node.Node.NodeID] = node.Node.Name
-		for _, player := range node.Players {
-			// Listed but no longer holding the account: being dropped.
-			if id := playerAccount(node, player); wanted[id] && online[id] == nil {
-				online[id] = &adminOnlineJSON{NodeID: node.Node.NodeID, NodeName: node.Node.Name, Leaving: true}
-			}
+	}
+	wanted := map[string]bool{}
+	for _, id := range ids {
+		wanted[id] = true
+		node, _, claimed := strings.Cut(claims[id], "|")
+		if name, registered := names[node]; claimed && registered {
+			online[id] = &adminOnlineJSON{NodeID: node, NodeName: cmp.Or(name, node), Device: deviceUnknown}
 		}
 	}
-	if !ok {
-		names = nil
-	}
-	for id, node := range nodes {
-		online[id] = &adminOnlineJSON{NodeID: node, NodeName: cmp.Or(names[node], node)}
+	for _, node := range live {
+		for _, player := range node.Players {
+			id := playerAccount(node, player)
+			if !wanted[id] {
+				continue
+			}
+			// A new session on the same node can precede its first heartbeat.
+			// Only the exact claim may supply that session's device.
+			if entry := online[id]; entry == nil {
+				online[id] = &adminOnlineJSON{NodeID: node.Node.NodeID, NodeName: node.Node.Name,
+					Device: onlineDevice(player), Leaving: true}
+			} else if claims[id] == cache.PresenceValue(node.Node.NodeID, player.PlayerID) {
+				entry.Device = onlineDevice(player)
+			}
+		}
 	}
 	if len(online) == 0 {
 		return nil
@@ -485,6 +504,7 @@ func (a *API) adminPatchAccount(w http.ResponseWriter, r *http.Request) error {
 	}
 	a.cache.Invalidate(ctx, "account:"+before.ID)
 	if request.Nickname != nil && *request.Nickname != before.Nickname {
+		a.aiBoards.reset()
 		a.messengerRenamed(ctx, before.ID)
 	}
 	game := false

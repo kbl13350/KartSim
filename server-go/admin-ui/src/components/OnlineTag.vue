@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AccountRow } from '../api/types'
+import MobileTag from './MobileTag.vue'
 
 // AccountRow.online in a cell: the node, 断开中 for an account that was
 // kicked, banned or logged in elsewhere and is dropped at the node's next
@@ -17,4 +18,11 @@ defineProps<{ online: AccountRow['online'] | undefined }>()
   </el-tooltip>
   <el-tag v-else-if="online" type="success" disable-transitions>{{ online.nodeName || online.nodeId }}</el-tag>
   <span v-else class="muted">离线</span>
+  <MobileTag v-if="online?.device === 'mobile'" class="mobile-tag" />
 </template>
+
+<style scoped>
+.mobile-tag {
+  margin-left: 4px;
+}
+</style>

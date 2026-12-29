@@ -131,7 +131,10 @@ func (a *API) createAIRun(w http.ResponseWriter, r *http.Request) error {
 	if !airuns.KartAllowed(kart.ItemID, kart.InternalID, kart.Title) {
 		return errAIKart
 	}
-	run, err := a.store.CreateAIRun(r.Context(), account.ID, request, name, kart.Title, config, keys, raw, a.nowMillis())
+	run, inserted, err := a.store.CreateAIRun(r.Context(), account.ID, request, name, kart.Title, config, keys, raw, a.nowMillis())
+	if inserted {
+		a.aiBoards.changed(config.TrackID, "pending")
+	}
 	if err != nil {
 		return err
 	}
@@ -168,7 +171,7 @@ func (a *API) listAIRuns(w http.ResponseWriter, r *http.Request) error {
 	if r.URL.Query().Get("mine") == "true" {
 		f.AccountID = account.ID
 	}
-	rows, total, err := a.store.AIRuns(r.Context(), f)
+	rows, total, err := a.aiBoards.list(r.Context(), a.cache, f, a.store.AIRuns)
 	if err != nil {
 		return err
 	}
@@ -234,7 +237,11 @@ func (a *API) completeAIRun(w http.ResponseWriter, r *http.Request) error {
 	if len(ksv) > 0 && airuns.ValidateReplay(ksv, run.Config, result.ElapsedMs, result.RunMs) != nil {
 		return errAIResult
 	}
-	run, err = a.store.CompleteAIRun(r.Context(), id, account.ID, result, ksv)
+	track := run.TrackID
+	run, changed, err := a.store.CompleteAIRun(r.Context(), id, account.ID, result, ksv)
+	if changed {
+		a.aiBoards.changed(track, "pending", result.Status)
+	}
 	if err != nil {
 		return err
 	}
@@ -286,7 +293,11 @@ func (a *API) deleteAIRun(w http.ResponseWriter, r *http.Request) error {
 	if err = a.accountWrite(r.Context(), account.ID); err != nil {
 		return err
 	}
-	if err = a.store.DeleteAIRun(r.Context(), id, account.ID); err != nil {
+	track, status, err := a.store.DeleteAIRun(r.Context(), id, account.ID)
+	if track != "" {
+		a.aiBoards.changed(track, status)
+	}
+	if err != nil {
 		return err
 	}
 	return writeJSON(w, http.StatusOK, map[string]bool{"deleted": true})

@@ -40,6 +40,8 @@ export interface LoginResult {
   account: { id: string; username: string; nickname: string; admin?: boolean }
 }
 
+export type OnlineDevice = 'mobile' | 'desktop' | 'unknown'
+
 export interface AccountRow {
   id: string
   username: string
@@ -67,7 +69,7 @@ export interface AccountRow {
    * leaving: kicked, banned or replaced by a newer login elsewhere; the node
    * drops the session at its next heartbeat (断开中).
    */
-  online: { nodeId: string; nodeName: string; leaving?: boolean } | null
+  online: { nodeId: string; nodeName: string; device: OnlineDevice; leaving?: boolean } | null
 }
 
 export interface LoginRow {
@@ -164,6 +166,7 @@ export interface InventoryRow {
 export interface OnlineRow {
   playerId: string
   name: string
+  device: OnlineDevice
   guest: boolean
   accountId: string | null
   username: string | null

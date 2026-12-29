@@ -62,6 +62,8 @@
 
 **本地新增 `ticket`：**游戏节点先按原顺序校验协议版本、规则集、资源版本与 `name`，然后要求字符串 `ticket`，依次检查：缺失 `TICKET_REQUIRED`；格式或签名错误 `TICKET_INVALID`；过期 `TICKET_EXPIRED`；签给其他节点 `TICKET_WRONG_NODE`；来自其他数据服务 `DATA_NODE_MISMATCH`；已用过 `TICKET_REUSED`；游客票据而节点未开启 `KART_ALLOW_GUESTS` 时 `LOGIN_REQUIRED`（默认如此，`hello` 实际上要求账号票据）。账号票据使用其中的昵称并忽略 `name`（开启游客时游客使用请求中的 `name`）。`hello` 携带的 `equipment` 会向数据服务核对归属：账号不拥有或已过期时返回 403 `ITEM_NOT_OWNED`（不占用昵称；浏览器重读库存、换回新手装备后用新票据重试），数据服务不可达时 `DATA_SERVICE_UNAVAILABLE`。昵称在本节点内不区分大小写去重（`NICKNAME_TAKEN`），本节点上同一账号已有会话时 `ACCOUNT_ONLINE`（同一账号在同一节点重复进入时昵称相同，通常先得到 `NICKNAME_TAKEN`）；这两项在核对装备之前。核对通过后由数据服务在全集群占用昵称与账号：账号被管理员封禁 `ACCOUNT_BANNED`（封禁前领到、还没过期的票据也进不来；错误帧另带数据服务给出的 `until`、`reason`，即 `{"type":"error","code":"ACCOUNT_BANNED","reason":…,"until":…}`），账号已在其他节点在线 `ACCOUNT_ONLINE`（先于昵称检查，所以跨节点重复进入得到它），昵称冲突 `NICKNAME_TAKEN`，数据服务不可达 `DATA_SERVICE_UNAVAILABLE`。一个账号全集群同时只能有一个会话。本节点满员 `SERVER_FULL`、内存紧张 `SERVER_BUSY`（这两项在校验票据之前返回，不消耗票据），节点正在关闭 `SERVER_SHUTTING_DOWN`。Java 版的 `token` 字段不再使用（出现也被忽略）。断开连接时释放昵称与账号占用。连接后 15 秒内（`KART_HELLO_TIMEOUT`）未完成 `hello` 的连接以 1008 关闭；待发送数据积压超过 `KART_SEND_BUFFER_BYTES` 的连接同样以 1008 关闭。节点房间数达到 `KART_MAX_ROOMS` 时 `create` 返回 `ROOM_LIMIT_REACHED`。
 
+`hello` 可带 `device` 供管理后台显示和筛选在线设备。手机和平板客户端发送 `"mobile"`，电脑客户端可省略或发送 `"desktop"`。缺省、其他值和非字符串都不影响握手，服务端按当前连接的浏览器信息辅助识别。详见 [后台设备筛选](server-go/ADMIN.md)。
+
 `clock` 请求携带非负有限数 `clientTick`，回复携带原值和非负有限数 `serverTick`：
 
 ```json
@@ -75,7 +77,7 @@
 
 | 客户端请求类型 | 必要/常见字段 | 对应结果与说明 | 来源 |
 | --- | --- | --- | --- |
-| `list-ordinary` / `list-gameplay` | `page`；后者另有 `gameplay` | `rooms`：`page,total,rooms`，每页最多 10 项 | `client/src/multiplayer/lobby-actions.ts:83-125` |
+| `list-ordinary` / `list-gameplay` | `page`；后者另有 `gameplay` | `rooms` 返回 `page,total,rooms`。筛选后按未开赛有空位、未开赛已满员、游戏中分组，组内按建房顺序，每页最多 10 项 | `server-go/internal/game/lobby/lobby.go`、`client/src/multiplayer/lobby-actions.ts` |
 | `create` | `name,capacity,password,channelName,mode,speed,speedVersion`，普通模式含 `gameplay:"ordinary"` | `room`；建房表单本身不发送赛道，服务端须设定有效默认赛道 | `client/src/multiplayer/lobby-settings.ts:101-123`；`client/src/generated/multiplayer.js:3264-3278` |
 | `join` | `roomId,password` | `room`；已锁房间先让用户填密码 | `client/src/multiplayer/lobby-actions.ts:208-220` |
 | `leave` | `roomId,revision` | `left` 或新房间状态 | `client/src/multiplayer/lobby-actions.ts:128-155` |
@@ -90,6 +92,8 @@
 客户端还发送 `loaded`、`load-failed`、`finish`、`return-room`、`race-chat`、`team-charge`、`giant-state`、`award-motion`、`item`（本地新增，道具赛，见下文“本地新增：道具赛”）、`latency-reply`，高级 P2P 模式还会发送 `p2p-signal` / `p2p-relay`（`client/src/multiplayer/race-start-coordinator.ts:157-172`；`client/src/multiplayer/race-session.ts:134-200`；`client/src/multiplayer/peer-mesh.ts:205,427`）。服务端可发出的已观察事件类型集合见 `client/src/multiplayer/protocol.ts:76-81`，字段校验见 `client/src/multiplayer/server-events.ts:36-127`。不认识的请求要回 `{"type":"error","requestId":"原请求 ID","code":"错误码"}`，避免客户端一直等待。
 
 **本地新增：装备归属。**账号只能使用库存中未过期的物品。`create`、`join`、`equipment` 携带的 `equipment` 由游戏节点在不持有大厅锁时向数据服务核对（`/internal/v1/equipment/verify`）：含不拥有的物品时回复 `{"type":"error","code":"ITEM_NOT_OWNED"}`，命令不生效（按 Java 校验顺序在应用装备处返回）；数据服务不可达时 `DATA_SERVICE_UNAVAILABLE`。`ready`（`ready:true`）核对发送者自己的装备；`start` 重新核对缓存已过期的所有成员，不拥有者被取消准备（房间广播新的 `revision`）且 `start` 返回 `ITEM_NOT_OWNED`；`start` 时同一账号占两个座位返回 `ACCOUNT_ONLINE`。每个会话缓存核对结果：肯定结果用到 min(`validUntil`, 核对后 10 分钟)，否定结果 10 秒。需要核对的命令每个连接每秒 2 次（突发 10），超出回复 429 `RATE_LIMITED`；全节点同时最多 32 个核对，超出 `DATA_SERVICE_UNAVAILABLE`。此外每个连接的文本命令有通用限流（每秒 30 次、突发 60；`create`/`track`/`random-track`/`room-settings` 另限每秒 5 次、突发 20），超出同样回复 `RATE_LIMITED`，持续超出的连接以 1008 关闭。只核对商店出售的分类（角色、喷漆、卡丁车、宠物、气球、头饰……）与系统车：`itemIds[3]` 为 0 时由 `systemKart` 指明系统车，新手礼包的练习车是 `systemKart:"practiceKart"`；改装部件、涂装等其他槽位不核对。新账号的装备就是新手礼包：角色 `itemIds[1]` 为 2 或 3，喷漆 `itemIds[2]` 与染色 `itemIds[70]` 为 6/4/5/7 之一，`itemIds[3]=0` 加 `systemKart:"practiceKart"`。
+
+**单人等待超时。** 公开房和加密房连续 10 分钟处于未开赛且只有 1 人的状态时，服务端自动解散房间，向该玩家推送 `{"type":"left","roomId":"…","code":"ROOM_IDLE_TIMEOUT"}`。该事件不带 `requestId`，玩家保留大厅连接，可以重新建房或加入其他房间。其他玩家加入或开赛时取消计时。再次变为单人等待时从零计时，包含赛后回到房间的情况。聊天、选图、修改密码和换车不会重置计时。
 
 ### 房间状态边界
 

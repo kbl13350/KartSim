@@ -14,6 +14,7 @@ import (
 	"github.com/pion/webrtc/v4"
 
 	"kartsim/internal/game/lobby"
+	"kartsim/internal/shared/contract"
 	"kartsim/internal/shared/netcfg"
 )
 
@@ -94,7 +95,13 @@ func dialRTC(t *testing.T, offerURL string) *rtcClient {
 	}
 	<-gathered
 	body, _ := json.Marshal(map[string]string{"type": "offer", "sdp": pc.LocalDescription().SDP})
-	response, err := http.Post(offerURL, "application/json", bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, offerURL, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Sec-CH-UA-Mobile", "?1")
+	response, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,6 +152,9 @@ func TestWebRTCCarriesTheLobbyProtocol(t *testing.T) {
 	client := dialRTC(t, offerURL)
 	if welcome := client.request(t, rtcHello); welcome["type"] != "welcome" {
 		t.Fatalf("hello: %v", welcome)
+	}
+	if players, _ := s.lobby.Online(); len(players) != 1 || players[0].Device != contract.DeviceMobile {
+		t.Fatalf("missing mobile hint from WebRTC offer: %+v", players)
 	}
 	if clock := client.request(t, `{"type":"clock","clientTick":5,"requestId":"c"}`); clock["type"] != "clock" {
 		t.Fatalf("clock: %v", clock)

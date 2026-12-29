@@ -122,6 +122,12 @@ func summary(s *settings) []string {
 		}
 		sizing = fmt.Sprintf("自动：%s，取最小（%s）", strings.Join(parts, "，"), capacity.LimitName(p.LimitedBy))
 	}
+	if e := s.estimate; e != nil {
+		sizing += fmt.Sprintf("，%d 次采样，人数 P90 %d，资源推算在当前房型下为 %d 人、全满房为 %d 人，自动建议 %d 人", e.Samples, e.Observed, e.Mixed, e.Full, e.Plan.MaxPlayers)
+		if e.Next > 0 {
+			sizing += fmt.Sprintf("，下次可试 %d 人", e.Next)
+		}
+	}
 	conf := s.confPath
 	if conf == "" {
 		conf = "（无，只用命令行与环境变量）"
@@ -180,6 +186,10 @@ func cmdDetect(args []string) error {
 		return err
 	}
 	printSummary(os.Stdout, s)
+	if s.estimate != nil {
+		fmt.Println("按每人负载 P95 计算，整机 CPU 预算 60%，最忙核心 75%。资源推算仅供压测规划，自动人数不超过本次人数 P90。")
+		return nil
+	}
 	fmt.Printf("\n估算依据（NODE.md“自动人数”）：每个可用 CPU %d 人、每人内存 %.1f MB（另加基础 %d MB）、每人上行 %.2f Mbps。\n",
 		s.perCore, capacity.MemoryPerPlayerMB, capacity.BaseMemoryMB, capacity.UplinkPerPlayerMbps)
 	return nil

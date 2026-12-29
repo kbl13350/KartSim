@@ -226,11 +226,12 @@ func TestKickVoteSnapshotAndTimeout(t *testing.T) {
 	h2 := newHarness(t)
 	pair := h2.connectN(2)
 	pairRoom := h2.joinAndReady(pair, h2.create(pair, "ordinary", "speedIndiCombine", 2))
+	beforeKick := h2.clock.pending() // The shared solo-room timer is already running.
 	pairRoom = h2.command(pair[0], map[string]any{"type": "kick", "roomId": pairRoom["roomId"],
 		"playerId": pair[1].playerID})
 	assertEqual(t, len(list(pairRoom["members"])), 1)
 	assertEqual(t, h2.sink(pair[1]).last(t), map[string]any{"type": "left", "roomId": pairRoom["roomId"]})
-	if h2.clock.pending() != 0 {
+	if h2.clock.pending() != beforeKick {
 		t.Fatal("immediate kick scheduled a vote timeout")
 	}
 }

@@ -668,6 +668,52 @@ func TestEndToEnd(t *testing.T) {
 	}
 }
 
+func TestSoloRoomTimeoutWebSocket(t *testing.T) {
+	data := newFakeData()
+	dataServer := httptest.NewServer(data)
+	t.Cleanup(dataServer.Close)
+	n := startNode(t, dataServer.URL, data)
+	create := func(name, password string) (*wsClient, string) {
+		t.Helper()
+		c := dial(t, n.wsURL, nil)
+		c.request(hello(name, sign(t, ticket.Claims{Guest: true})))
+		req := createRoom(equipment())
+		req["password"] = password
+		return c, c.room(req)["roomId"].(string)
+	}
+	checkLeft := func(c *wsClient, id string) {
+		t.Helper()
+		m := c.waitFor(func(m map[string]any) bool { return m["type"] == "left" })
+		if m["roomId"] != id || m["code"] != "ROOM_IDLE_TIMEOUT" || m["requestId"] != nil {
+			t.Fatalf("unexpected timeout notification: %v", m)
+		}
+	}
+
+	alice, publicID := create("Alice", "")
+	n.clock.Advance(time.Minute)
+	bob, lockedID := create("Bob", "2468")
+	list := func() map[string]any {
+		return alice.request(map[string]any{"type": "list-ordinary", "page": 0})
+	}
+	n.clock.Advance(9*time.Minute - time.Millisecond)
+	if m := list(); m["total"] != 2.0 {
+		t.Fatalf("before timeout: %v", m)
+	}
+	n.clock.Advance(time.Millisecond)
+	checkLeft(alice, publicID)
+	if m := list(); m["total"] != 1.0 || m["rooms"].([]any)[0].(map[string]any)["roomId"] != lockedID {
+		t.Fatalf("after first timeout: %v", m)
+	}
+	n.clock.Advance(time.Minute)
+	checkLeft(bob, lockedID)
+	if m := list(); m["total"] != 0.0 {
+		t.Fatalf("after second timeout: %v", m)
+	}
+	// Both connections can still play together without signing in again.
+	newRoom := alice.room(createRoom(equipment()))
+	bob.room(map[string]any{"type": "join", "roomId": newRoom["roomId"], "equipment": equipment()})
+}
+
 func TestDataServiceDown(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

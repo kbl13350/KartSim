@@ -168,6 +168,7 @@ func (l *Lobby) handOff(c *Client, r *room, check *ownershipCheck) (obj, error) 
 		}
 	}
 	r.away = &awayRoom{handoffID: handoffID}
+	l.updateSoloWait(r)
 	reply := roomReply(r)
 	roomID := r.id
 	go func() {

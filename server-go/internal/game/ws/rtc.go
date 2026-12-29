@@ -182,7 +182,7 @@ func (s *Server) serveOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c := newConn(peer, s.opts, s.log)
+	c := newConn(peer, s.opts, s.log, r)
 	s.mu.Lock()
 	s.upgrading--
 	registered = true

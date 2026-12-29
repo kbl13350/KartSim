@@ -287,9 +287,14 @@ func TestBrawlStopsWhenThePlayersLeave(t *testing.T) {
 	room := h.brawlRace([]*Client{host}, brawl.Slots)
 	h.clock.Advance(countdown + 2*time.Second)
 	h.must(host, map[string]any{"type": "leave", "roomId": room["roomId"]})
-	h.clock.Advance(time.Second)
+	// Let the loading deadline pass. Only the lobby-wide solo timer may remain.
+	h.clock.Advance(30 * time.Second)
 	if pending := h.clock.pending(); pending > 1 {
 		t.Fatalf("%d timers left after everyone left", pending)
+	}
+	h.clock.Advance(soloRoomTimeout)
+	if h.clock.pending() != 0 {
+		t.Fatal("timers still running in an empty lobby")
 	}
 }
 

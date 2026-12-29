@@ -122,7 +122,8 @@ const accounts: Row[] = Array.from({ length: 137 }, (_, i) => {
     inventoryCount: (i * 13) % 200,
     onboarded: i % 5 !== 2,
     online: i % 4 === 0
-      ? { nodeId: pick(nodes, i).nodeId, nodeName: pick(nodes, i).name || pick(nodes, i).nodeId, leaving: i % 24 === 8 }
+      ? { nodeId: pick(nodes, i / 4).nodeId, nodeName: pick(nodes, i / 4).name, leaving: i % 24 === 8,
+        device: i % 36 === 0 ? 'unknown' : i % 3 === 0 ? 'desktop' : 'mobile' }
       : null,
   }
 })
@@ -526,9 +527,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
     if (redisDown) return send(res, 200, { items: [], total: 0, page: 1, pageSize: Number(params.get('pageSize') || 20) })
     const online = accounts.filter((row) => row.online).map((row, i) => ({ playerId: `p-${i}`, name: row.nickname, guest: false,
       accountId: row.id, username: row.username, nodeId: (row.online as Row).nodeId, nodeName: (row.online as Row).nodeName,
-      room: i % 3 ? `快来一起玩 ${100 + i}` : '', leaving: !!(row.online as Row).leaving }))
-      .concat([{ playerId: 'g-1', name: '游客甲', guest: true, accountId: '', username: '', nodeId: 'node-a', nodeName: '一区', room: '新手房', leaving: false }])
-    return send(res, 200, list(online, params, { search: ['name', 'username'], filters: ['node'] }))
+      device: (row.online as Row).device, room: i % 3 ? `快来一起玩 ${100 + i}` : '', leaving: !!(row.online as Row).leaving }))
+      .concat([{ playerId: 'g-1', name: '游客甲', guest: true, accountId: '', username: '', nodeId: 'node-a', nodeName: '一区',
+        device: 'mobile', room: '新手房', leaving: false }])
+    return send(res, 200, list(online, params, { search: ['name', 'username'], filters: ['node', 'device'] }))
   }
   if (path === '/api/admin/game-nodes' && method === 'GET') {
     return send(res, 200, { nodes: [

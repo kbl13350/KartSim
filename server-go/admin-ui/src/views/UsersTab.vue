@@ -133,7 +133,7 @@ function banTip(row: AccountRow) {
       <el-table-column label="最后活跃 IP" min-width="130" show-overflow-tooltip>
         <template #default="{ row }">{{ text(row.lastSeenIp) }}</template>
       </el-table-column>
-      <el-table-column label="在线" min-width="110">
+      <el-table-column label="在线" min-width="160">
         <template #default="{ row }"><OnlineTag :online="row.online" /></template>
       </el-table-column>
       <el-table-column label="状态" min-width="290">

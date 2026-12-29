@@ -93,6 +93,7 @@ type Options struct {
 
 // API serves the public and internal handlers.
 type API struct {
+	aiBoards      aiBoardCache
 	translator    *translation.Client
 	translationMu sync.Mutex
 	store         *store.Store

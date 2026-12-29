@@ -15,7 +15,7 @@
 | 概览 | 统计卡片：注册用户总数、今日新增、今日登录人数、当前在线、游戏节点数（在线/总数）、房间数、今日比赛场次、今日点券消费、今日发放；最近注册、最近登录两张小表 |
 | 用户管理 | 表格：账号、昵称、等级、经验、点券、金币、K币、物品数、注册时间、注册 IP、最后登录时间、最后登录 IP、在线（所在节点）、管理员、封禁；搜索：关键字（账号/昵称/IP）、注册时间范围、在线/封禁/管理员筛选；排序；分页。操作：详情（抽屉：基本信息、钱包、物品表、货币流水、登录记录、比赛记录）、编辑（昵称、管理员、GM 玩家、封禁到期与原因、重置密码）、赠送（点券/金币/K币/经验，正数发放、负数扣除，备注）、踢下线 |
 | 登录记录 | 注册与登录记录：时间、类型、账号、昵称、IP、浏览器；按账号/IP/时间/类型搜索 |
-| 在线玩家 | 当前在线的账号与游客：昵称、账号、所在节点、所在房间（有就显示）；按昵称/账号/节点搜索；可踢下线 |
+| 在线玩家 | 查看账号与游客的昵称、设备、账号、节点和房间。按昵称或账号搜索，可同时筛选节点和设备类型。手机玩家带手机图标，登录账号可踢下线 |
 | 服务器节点 | 卡丁城服务器（所有进城玩家去的节点，或自动：跟着城里人最多的节点；`GLOBAL_LOBBY.md`“卡丁城”）；节点管理（后台添加的节点与节点密钥，第 8 节）；游戏节点：节点 ID、名称、地址、玩家/容量（进度条）、房间数、卡丁城人数、启动时间与运行时长、最后心跳、协议版本、状态（正常/超时/满员）、内存、协程数、连接数、进行中的比赛；数据服务自身：版本、启动时间、数据库与 Redis 状态。自动刷新（5 秒） |
 | 货币流水 | `wallet_ledger` 与经验流水：时间、账号、货币、变化、余额、原因、关联；按账号/货币/原因/时间搜索 |
 | 发放记录 | 管理员发放与扣除（`admin_grants`）：时间、管理员、账号、货币、数量、备注 |
@@ -41,6 +41,7 @@
 - 登录记录保留 180 天（与现有每小时清理一起删旧行）。
 - 封禁：`banned_until > now` 的账号登录返回 403 `ACCOUNT_BANNED`（带 `until`、`reason`），封禁时作废该账号所有会话并通知游戏节点断开（复用单点登录踢下线的机制）。检查在密码验证通过之后（密码错误仍是 401 `INVALID_CREDENTIALS`，不暴露封禁），并在创建会话的事务里持有账号行锁进行，封禁取同一把锁，所以不会有封禁之后才建成的会话。作废的会话：删除 `sessions` 行、作废 Redis 会话缓存、以 4001 关闭好友聊天与小屋连接，旧 token 得到 401 `LOGIN_REQUIRED`。重置密码与踢下线做同样的事。入场票据有 2 分钟有效期，所以游戏节点为账号占用在线（`hello`）时数据服务也检查封禁，封禁中的账号得到 `ACCOUNT_BANNED`。
 - 游戏节点心跳增加可选 `stats`：`heapMB`、`goroutines`、`connections`、`races`、`version`；数据服务原样存进节点注册信息，旧节点没有就不显示。`heapMB` 是当前堆上对象占用的内存（runtime/metrics `/memory/classes/heap/objects:bytes`，含尚未回收的对象；上次 GC 后的存活堆在第一次 GC 前一直是 0，不适合显示），`connections` 是打开的客户端连接，`races` 是处于载入、倒计时或比赛中的房间，`version` 是构建时的提交（前 12 位，未提交的改动加 `-dirty`），没有版本信息时为 `dev`。心跳的 `players[]` 另有可选 `room`（玩家所在房间的名称，在大厅时没有）；数据服务把最近一次心跳的玩家列表（去掉昵称或账号被别处占用、将被断开的玩家）存为 `node-online:{节点}`，与节点注册同样 15 秒过期。
+- 设备信息来自当前连接。手机客户端通过 `hello.device` 上报 `mobile`，电脑客户端可以省略或上报 `desktop`。没有有效上报时，用本次 WebSocket 握手或 WebRTC 请求的浏览器信息识别手机和平板，其余按电脑处理。浏览器使用桌面模式时可能被识别为电脑。心跳 `players[].device` 只传分类，旧节点未提供时显示“未知”。设备信息仅供后台展示和筛选，不参与游戏规则或鉴权。
 
 ## 3. 接口（全部要求管理员会话，返回 JSON）
 
@@ -55,7 +56,7 @@
 | `accounts` | 用户名、昵称、注册 IP、最后登录 IP | 注册时间 | `createdAt`、`lastLoginAt`、`level`、`coupon`、`lucci`、`koin` | `online=1`、`banned=1`、`admin=1`（值也可写 `true`；`0`/`false` 等于不筛选）。没有 Redis 时 `online=1` 为空 |
 | `accounts/{id}/inventory` | 物品名称、物品 ID | 最后变化时间 | `updatedAt`、`createdAt`、`expiresAt`（永久的排最后）、`category`、`quantity` | `category`（类别号）。包括已过期、数量为 0 的行 |
 | `logins` | 用户名、昵称、IP | 时间 | `at` | `kind`（`register`/`login`）、`account`、`ip`（完全相同） |
-| `online` | 昵称、用户名 | — | `name`、`username`、`node`、`room` | `node`（节点 ID） |
+| `online` | 昵称、用户名 | — | `name`、`username`、`node`、`room` | `node`（节点 ID）、`device`（`mobile` 手机、`desktop` 电脑、`unknown` 未知，留空为全部） |
 | `ledger` | 关联（`refId`）、备注 | 时间 | `at`、`delta` | `currency`（`coupon`/`lucci`/`koin`/`exp`）、`reason`、`account` |
 | `grants` | 管理员、用户名、昵称 | 时间 | `at`、`amount` | `account`、`admin`（管理员用户名）、`currency`（同上） |
 | `races` | 赛道 ID、房间 ID、比赛 ID | 时间 | `at` | `gameplay`、`track`（赛道 ID）、`account`（参赛账号） |
@@ -75,7 +76,7 @@
 | GET | `/api/admin/accounts/{id}/inventory` | 物品列表（分页、按类别/名称搜索），带商城名称 |
 | POST | `/api/admin/grant` | 现有接口（点券/金币/K币/经验发放与扣除），请求与错误不变；响应的 `account` 改为 `AccountRow` 加 `wallet: {coupon, lucci, koin}`（原有的 `wallet`、`level` 等字段仍在） |
 | GET | `/api/admin/logins` | 登录记录；筛选 `kind`、`account`、`ip` |
-| GET | `/api/admin/online` | 在线玩家（来自游戏节点注册信息）；`q` 匹配昵称/账号 |
+| GET | `/api/admin/online` | 在线玩家。先按 `node`、`device` 和 `q`（昵称或账号）筛选，再统计和分页 |
 | GET | `/api/admin/nodes` | 游戏节点与数据服务状态，卡丁城服务器设置 |
 | PUT | `/api/admin/city-server` | 卡丁城服务器：所有进城玩家去的节点，或自动 |
 | GET | `/api/admin/ledger` | 货币流水（含经验）；筛选 `currency`、`reason`、`account` |
@@ -93,14 +94,14 @@
 
 ## 4. 返回字段（JSON 一律小驼峰；时间为毫秒；没有的值给 `null` 或空串，前端显示“—”）
 
-- `AccountRow`：`id, username, nickname, admin, gm, createdAt, registerIp, lastLoginAt, lastLoginIp, bannedUntil, banReason, banned`（`bannedUntil > now`）`, level, exp, coupon, lucci, koin, inventoryCount, onboarded, online`（`null` 或 `{nodeId, nodeName}`）。`lastLoginAt`、`bannedUntil` 为 0 时给 `null`（过期的封禁仍给出到期时间，`banned` 为 `false`）；旧账号的 `registerIp` 为空串；`admin` 含 `KART_ADMIN_USERNAMES`；`online` 在不在线或 Redis 不可用时为 `null`；没用过经济功能的账号 `lucci` 显示将要发放的初始金币。
+- `AccountRow`：`id, username, nickname, admin, gm, createdAt, registerIp, lastLoginAt, lastLoginIp, bannedUntil, banReason, banned`（`bannedUntil > now`）`, level, exp, coupon, lucci, koin, inventoryCount, onboarded, online`（`null` 或 `{nodeId, nodeName, device, leaving}`）。`lastLoginAt`、`bannedUntil` 为 0 时给 `null`（过期的封禁仍给出到期时间，`banned` 为 `false`）；旧账号的 `registerIp` 为空串；`admin` 含 `KART_ADMIN_USERNAMES`；`online` 在不在线或 Redis 不可用时为 `null`；没用过经济功能的账号 `lucci` 显示将要发放的初始金币。
 - `GET /api/admin/me` → `{id, username, nickname}`
 - `GET /api/admin/accounts/{id}` → `{account: AccountRow, club: null | {id, name, grade}, sessions: 有效会话数, logins: LoginRow[20], races: RaceParticipantRow[20]}`
 - `PATCH /api/admin/accounts/{id}` 请求 `{nickname?, admin?, gm?, bannedUntil?`（0 = 解封）`, banReason?, password?}` → `AccountRow`；错误码沿用注册的 409 `NICKNAME_TAKEN`、400 `INVALID_ACCOUNT_FIELDS`（昵称 ≤ 16 字且规则同注册、密码 8–128 位、`banReason` ≤ 200 字且不含控制字符、`bannedUntil` 不为负且不晚于 9999 年），请求体不是 JSON 400 `INVALID_REQUEST`，以及 409 `CANNOT_MODIFY_SELF`（撤销自己的管理员、封禁自己）。`bannedUntil` 早于现在等于 0；解封时不带 `banReason` 就清空原因，封禁时不带则保留原来的。`KART_ADMIN_USERNAMES` 中的账号无论 `admin` 怎么设都仍是管理员（返回的 `admin` 反映这一点）。封禁与重置密码会作废该账号所有会话并断开游戏连接；每次修改都以管理员用户名写日志
 - `POST /api/admin/accounts/{id}/kick` → `{sessions: 作废的会话数, game: 是否通知了游戏节点}`
 - `InventoryRow`：`id, category, categoryName, itemId, name, systemKey, quantity, expiresAt, source, createdAt, updatedAt`
 - `LoginRow`：`id, at, kind, accountId, username, nickname, ip, userAgent`
-- `OnlineRow`：`playerId, name, guest, accountId, username, nodeId, nodeName, room`（`room` 是所在房间名，在大厅或旧节点为空串；游客的 `accountId`、`username` 为空串）
+- `OnlineRow` 返回 `playerId, name, device, guest, accountId, username, nodeId, nodeName, room, leaving`。在大厅或旧节点时 `room` 为空串。游客的 `accountId`、`username` 为空串。设备取值同筛选参数。用户管理和账号详情也用 `AccountRow.online.device` 标记手机玩家，新连接首次心跳前为 `unknown`。
 - `GET /api/admin/nodes` → `{now, nodes: NodeRow[], data: {version, goVersion, startedAt, goroutines, heapMB, mysql: {ok, latencyMs, error}, redis: {ok, latencyMs, error}}}`；`NodeRow`：`nodeId, name, origin, players, capacity, rooms, full, startedAt, seenAt, protocolVersion, status`（`ok` | `stale`（心跳超过 10 秒）| `full`）`, stats`（`null` 或 `{heapMB, goroutines, connections, races, version}`）`, cityPlayers`（在它卡丁城里的人数，大厅送去的也算；离线节点为 0）。`origin` 为 `null` 表示经数据服务同源访问。节点注册 15 秒没有心跳就过期消失，所以“超时”取 10 秒（漏了两次 5 秒心跳）才能被看到。`mysql`/`redis` 检查失败时 `ok: false`、`latencyMs: null`、`error` 是中文说明（成功时为空串）；Redis 不可用时 `nodes` 为空数组。`choices` 是全局大厅最近 100 次选节点（新的在前，只在内存里，数据服务重启后清空）：`{at, kind`（`race` | `city`）`, roomId?, roomName?, nodeId, nodeName, error?`（没有可用节点时 `NO_GAME_SERVER`，`nodeId` 为空）`, players: [{name, counted, latency`（节点 ID → 毫秒；`null` 未测速）`}], nodes: [{nodeId, name, players, capacity, score`（候选节点的分数；非候选为 `null`）`, excluded?`（`protocol` | `full`）`, cityPlayers?`（卡丁城的选择：当时在它城里的人数）`}], rule?`（卡丁城：`setting` 后台指定 | `crowd` 城里人最多 | `last` 城里没人、跟上一位进城的玩家 | `latency` 城里没人、按延迟）`, setting?, settingExcluded?`（指定的节点没能接收时：`offline` | `full` | `protocol`）`}`，`nodes` 按分数从低到高、非候选排最后；规则见 [`GLOBAL_LOBBY.md`](GLOBAL_LOBBY.md) 第 4 步与“卡丁城”。`city` 是卡丁城服务器设置（MySQL 不可用时为 `null`）：`{nodeId`（空串 = 自动）`, updatedAt, updatedBy, next: {nodeId, nodeName, rule, settingExcluded?, error?}}`，`next` 是现在一位没测速的玩家进城会分到的节点（没有可用节点时 `nodeId` 为空、`error: "NO_GAME_SERVER"`），不写进最近分配
 - `PUT /api/admin/city-server` `{nodeId}`：空串为自动，否则是节点 ID（`[A-Za-z0-9_-]{1,64}`，不能是 `lobby`；可以是当前不在线的节点，它上线前按自动分配），否则 400 `INVALID_CITY_SERVER`；存进 `app_settings` 的 `cityServer` 行，返回与 `GET /api/admin/nodes` 的 `city` 相同的对象，写日志 `admin city server`。只影响之后进城的玩家
 - `LedgerRow`：`id, at, accountId, username, nickname, currency`（`coupon` | `lucci` | `koin` | `exp`）`, delta, balanceAfter, reason, refId, note`。两张流水表合在一起，`id` 是字符串：`w<编号>`（`wallet_ledger`）或 `e<编号>`（`exp_ledger`），保证唯一；经验行的 `balanceAfter` 是变化后的经验
@@ -121,7 +122,7 @@
 - **超级管理员**：`KART_ADMIN_USERNAMES` 里的账号只能由自己修改；其他管理员对它们的 PATCH / 踢下线返回 409 `PROTECTED_ADMIN`（先判断 `CANNOT_MODIFY_SELF`：自己踢自己、撤销自己的管理员、封禁自己仍是那个错误）。
 - **节点离线**：每次心跳后数据服务把节点信息存为 `node-seen:{node}`（24 小时过期，内容为最后一份节点信息；集合 `nodes-seen` 记录有哪些）。`GET /api/admin/nodes` 在注册表里的节点之后，列出 24 小时内见过、但注册表中已没有的节点，`status: "offline"`（字段同 `NodeRow`，`seenAt` 为最后心跳，`stats` 等为最后一份）；节点正常退出（`leave`）也算离线。概览 `nodes` 增加 `offline` 计数（`total` 仍只算注册表里的节点）。`NodeRow.stats.heapMB` 与数据服务的 `heapMB` 改为保留一位小数的数字（例如 `0.6`）；契约里是浮点数，旧节点发的整数照样能解析。新节点发出的小数旧数据服务无法解析，所以先升级数据服务再升级游戏节点。`node-online` 与 `node-seen` 在心跳刷新在线状态之后写入，写失败只记日志，心跳照常成功并返回冲突列表。
 - **心跳里的账号**：心跳的 `players[]` 另有可选 `accountId`（游客与旧节点没有）。Redis 丢了账号映射（重启、清空）时，数据服务据此补回 `node-accounts` 与账号占用（账号键空着或就是该玩家时）；账号被别人占用时该玩家记为冲突，节点断开它。后台把玩家对应到账号时优先用心跳里的 `accountId`，旧节点用 `node-accounts`。
-- **踢下线后的在线状态**：被踢 / 被封 / 被新登录顶替的会话，在游戏节点下次心跳断开前仍在节点的在线列表里，但它的账号占用（`presence-account`）已不是“该节点|该玩家”。这样的行在在线列表里带 `leaving: true`，`AccountRow.online` 为 `{nodeId, nodeName, leaving: true}`（前端显示“断开中”），不再显示为普通在线；概览的 `online` 计数与用户列表的 `online=1` 都不算它们。`OnlineRow` 与 `AccountRow.online` 一律带 `leaving`（平时为 `false`）。下一次心跳后节点断开它，行就消失。
+- **踢下线后的在线状态**：被踢 / 被封 / 被新登录顶替的会话，在游戏节点下次心跳断开前仍在节点的在线列表里，但它的账号占用（`presence-account`）已不是“该节点|该玩家”。这样的行在在线列表里带 `leaving: true`，`AccountRow.online` 为 `{nodeId, nodeName, device, leaving: true}`（前端显示“断开中”），不再显示为普通在线；概览的 `online` 计数与用户列表的 `online=1` 都不算它们。`OnlineRow` 与 `AccountRow.online` 一律带 `leaving`（平时为 `false`）。下一次心跳后节点断开它，行就消失。
 - **进入游戏时的封禁检查**：游戏节点为账号占用在线（`hello`）时，数据服务先查封禁、写入占用后**再查一次**：封禁先提交、再标记在线占用，所以与封禁同时发生的 `hello` 要么被封禁的标记踢掉，要么在第二次检查时被拒绝并释放占用。拒绝时游戏节点把数据服务错误体里的其他字段原样放进 WebSocket 错误帧，即 `{"type":"error","code":"ACCOUNT_BANNED","reason":…,"until":…}`。
 - **新接口**（列表接口都遵守 §3 的分页约定）：
 

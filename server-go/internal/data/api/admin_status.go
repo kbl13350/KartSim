@@ -158,6 +158,7 @@ func (a *API) onlineNodes(ctx context.Context) ([]cache.NodeOnline, bool) {
 type onlineRowJSON struct {
 	PlayerID  string `json:"playerId"`
 	Name      string `json:"name"`
+	Device    string `json:"device"`
 	Guest     bool   `json:"guest"`
 	AccountID string `json:"accountId"`
 	Username  string `json:"username"`
@@ -167,9 +168,20 @@ type onlineRowJSON struct {
 	Leaving   bool   `json:"leaving"`
 }
 
+// Older nodes do not report a device. Never count their players as desktop.
+const deviceUnknown = "unknown"
+
+func onlineDevice(player contract.OnlinePlayer) string {
+	switch player.Device {
+	case contract.DeviceMobile, contract.DeviceDesktop:
+		return player.Device
+	}
+	return deviceUnknown
+}
+
 // adminOnline lists the players of the live game nodes' latest heartbeats,
 // sessions being dropped (leaving) included: q matches the name and
-// username, ?node= keeps one node. Sort keys: name (default, ascending),
+// username, node and device narrow the list. Sort keys: name (default, ascending),
 // username, node, room. Empty while the cluster registry is unavailable.
 func (a *API) adminOnline(w http.ResponseWriter, r *http.Request) error {
 	if _, err := a.requireAdmin(r); err != nil {
@@ -183,14 +195,30 @@ func (a *API) adminOnline(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	deviceFilter, err := oneOfParam(r, "device", contract.DeviceMobile, contract.DeviceDesktop, deviceUnknown)
+	if err != nil {
+		return err
+	}
 	ctx := r.Context()
 	nodes, leaving, _ := a.liveOnline(ctx)
 	var ids []string
+	rows := []onlineRowJSON{}
 	for _, node := range nodes {
+		if nodeFilter != "" && node.Node.NodeID != nodeFilter {
+			continue
+		}
 		for _, player := range node.Players {
-			if id := playerAccount(node, player); id != "" {
-				ids = append(ids, id)
+			device := onlineDevice(player)
+			if deviceFilter != "" && device != deviceFilter {
+				continue
 			}
+			accountID := playerAccount(node, player)
+			if accountID != "" {
+				ids = append(ids, accountID)
+			}
+			rows = append(rows, onlineRowJSON{PlayerID: player.PlayerID, Name: player.Name, Device: device,
+				Guest: accountID == "", AccountID: accountID, NodeID: node.Node.NodeID, NodeName: node.Node.Name,
+				Room: player.Room, Leaving: leaving[node.Node.NodeID+"|"+player.PlayerID]})
 		}
 	}
 	accounts, err := a.store.AccountsByID(ctx, ids)
@@ -198,22 +226,13 @@ func (a *API) adminOnline(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	query := strings.ToLower(list.Query)
-	rows := []onlineRowJSON{}
-	for _, node := range nodes {
-		if nodeFilter != "" && node.Node.NodeID != nodeFilter {
-			continue
-		}
-		for _, player := range node.Players {
-			accountID := playerAccount(node, player)
-			row := onlineRowJSON{PlayerID: player.PlayerID, Name: player.Name, Guest: accountID == "",
-				AccountID: accountID, Username: accounts[accountID].Username, NodeID: node.Node.NodeID,
-				NodeName: node.Node.Name, Room: player.Room, Leaving: leaving[node.Node.NodeID+"|"+player.PlayerID]}
-			if query != "" && !strings.Contains(strings.ToLower(row.Name), query) &&
-				!strings.Contains(strings.ToLower(row.Username), query) {
-				continue
-			}
-			rows = append(rows, row)
-		}
+	for i := range rows {
+		rows[i].Username = accounts[rows[i].AccountID].Username
+	}
+	if query != "" {
+		rows = slices.DeleteFunc(rows, func(row onlineRowJSON) bool {
+			return !strings.Contains(strings.ToLower(row.Name), query) && !strings.Contains(strings.ToLower(row.Username), query)
+		})
 	}
 	key := func(row onlineRowJSON) string {
 		switch list.Sort {

@@ -34,13 +34,21 @@
 
 数据库迁移 27 创建独立 `ai_runs`。迁移 28 给它加上 `input_hash` 列和索引：一条上传的按键时间轴加比赛设置的 SHA-256（`airuns.InputHash`），判断相同指法只查这一列。迁移之前保存的记录这一列为空，等到有人上传同一场比赛、同样时长的指法时，才读出它们的原始文件补算一次（只有这样的旧记录才可能与新上传相同），所以旧记录同样受这条规则约束，升级时不需要另外跑脚本。同一份指法的并发上传用 MySQL 命名锁排队，不会同时通过检查。原始文件、配置、账号、状态、版本及 KSV 在同一记录保存。没有录像数量裁剪。上线需要同时更新客户端和 kart-data。迁移 25、26 留给已在线上使用的公告与聊天功能；迁移器按已执行版本集合运行，允许 GitHub 源码暂时保留这两个版本号。
 
+### 轻量榜单和 Redis
+
+迁移 38 创建 `ai_run_entries`，每份上传对应一条轻量记录，主键与 `ai_runs.id` 相同。迁移自动补齐旧记录。上传和提交结果在同一 MySQL 事务中同步两张表，删除按外键级联。榜单只读取轻量表和当页昵称，按 ID 获取指法或回放时才读取对应文件。前端接口、计时、同分顺序和个人列表内的全服名次均保持不变。
+
+指定完整比赛条件的公开完赛榜按组合索引分页，用页偏移确定名次。其他需要全服排名的列表只对排名字段开窗，按账号筛选放在排名之后。计数和分页共用一个只读快照。
+
+在当前单数据服架构下，Redis 的 `ai-board:v1:` 缓存按赛道、状态、圈数、速度、模式、页码、每页条数和个人筛选账号隔离。普通榜共享不含查看者状态的数据，返回前单独计算 `self` 和地图名。新增待跑记录不影响完赛榜，提交成绩或删除后切换受影响榜单的缓存键。相同结果重试不刷新。下一次访问合并并发请求，只回源一次。改名后刷新昵称，进程重启后使用新键。普通页一小时回收，空首页两分钟回收，越界空页不缓存。Redis 不可用时读取 MySQL 轻量表。如果改为多个写入进程，需要共享变更通知或版本号。
+
 反向代理须允许 8 MiB 文件加 multipart 请求头：在 `/api/ai-runs` 和 `/api/ai-runs/` 路径设置 `client_max_body_size 9m`，仍由接口校验 8 MiB 文件上限。构建生产客户端时使用 `VITE_MULTIPLAYER_SAME_ORIGIN=1 npm run build`。
 
 保存失败时，浏览器 IndexedDB 按后端与登录账号保留结果（禁用时使用页面内存），AI 榜提供重试保存和本地下载。刷新后打开 AI 榜仍能重试。服务端 pending 没有本地结果时可通过“重新跑图”继续。
 
 ## 验证
 
-`go test ./internal/data/airuns` 验证文件及 KSV 格式。设置 `KART_TEST_MYSQL_DSN` 后执行 `go test ./internal/data/api -run '^TestAIRun'`，使用隔离测试数据库验证鉴权、幂等、筛选、排名、保存、全部录像保留，以及相同指法的拒绝（跨账号、改动无关字段、取消和删除后放行、旧记录补算）。
+`go test ./internal/data/airuns` 验证文件及 KSV 格式。设置 `KART_TEST_MYSQL_DSN` 后执行 `go test ./internal/data/api -run '^TestAI(Run|Board|Leaderboard)'`，使用隔离测试数据库验证鉴权、幂等、筛选、排名、保存、全部录像保留，以及相同指法的拒绝（跨账号、改动无关字段、取消和删除后放行、旧记录补算）。
 
 客户端运行 `node --import ./src/physics/node-raw-test-hook.mjs --import tsx --test src/timeattack/ai-race.test.ts src/timeattack/ai-run-selection.test.ts src/timeattack/ai-runs-api.test.ts src/timeattack/replay-file.test.ts`。可用 `AI_INPUT_FIXTURE` 指向用户附件，检查全部 5,770 帧和 2,666 个事件。覆盖 30/60/144 Hz、卡顿、同帧脉冲、人工输入隔离、暂停/恢复、重置、未完成及取消、十分钟录制边界。
 

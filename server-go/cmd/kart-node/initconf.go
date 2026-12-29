@@ -46,6 +46,7 @@ var confSections = []struct {
 	}},
 	{"人数（auto：每次启动按本机硬件重新计算）", []confLine{
 		{"KART_MAX_PLAYERS", "", true},
+		{"KART_CAPACITY_SAMPLES", "本机高峰采样 JSONL 文件，留空使用硬件估算", false},
 		{"KART_UPLINK_MBPS", fmt.Sprintf("本机上行带宽（Mbps）：设置后 auto 人数按每人约 %.2f Mbps 封顶", capacity.UplinkPerPlayerMbps), false},
 		{"KART_PLAYERS_PER_CORE", fmt.Sprintf("每个可用 CPU 承载的人数（默认 %d）", capacity.DefaultPlayersPerCore), false},
 		{"KART_RESERVE_MB", "给系统与其他程序预留的内存（MB）", false},

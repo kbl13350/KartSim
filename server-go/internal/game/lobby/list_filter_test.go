@@ -48,3 +48,49 @@ func TestListRoomFiltersBeforePagination(t *testing.T) {
 		t.Fatal("accepted invalid filter")
 	}
 }
+
+func TestListRoomOrderBeforePagination(t *testing.T) {
+	for _, tc := range []struct{ command, gameplay string }{
+		{"list-ordinary", "ordinary"},
+		{"list-gameplay", "grip"},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			h := newHarness(t)
+			guest := h.connect("Guest")
+			create := func(name string, capacity int) *room {
+				host := h.connect(name)
+				h.command(host, createRequest(map[string]any{
+					"name": name, "capacity": capacity, "gameplay": tc.gameplay,
+				}))
+				return h.lobby.rooms[host.roomID]
+			}
+			fill := func(name string) *room {
+				r := create(name, 2)
+				h.command(h.connect(name+"Guest"), map[string]any{"type": "join", "roomId": r.id})
+				return r
+			}
+
+			fill("RacingFull").phase = "racing"
+			fill("FullA")
+			create("Away", 8).away = &awayRoom{}
+			for i := range 8 {
+				create("Open"+strconv.Itoa(i), 8)
+			}
+			fill("FullB")
+			create("Open8", 4)
+
+			for page, want := range [][]string{
+				{"Open0", "Open1", "Open2", "Open3", "Open4", "Open5", "Open6", "Open7", "Open8", "FullA"},
+				{"FullB", "RacingFull", "Away"},
+			} {
+				result := h.must(guest, map[string]any{"type": tc.command, "gameplay": tc.gameplay, "page": page})
+				assertEqual(t, result["total"], 13)
+				var names []string
+				for _, row := range list(result["rooms"]) {
+					names = append(names, object(row)["name"].(string))
+				}
+				assertEqual(t, names, want)
+			}
+		})
+	}
+}

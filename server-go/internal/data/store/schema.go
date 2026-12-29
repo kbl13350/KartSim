@@ -1137,6 +1137,24 @@ var migrations = []migration{
 			CONSTRAINT fk_couple_partner FOREIGN KEY (partner_id) REFERENCES accounts(id) ON DELETE CASCADE
 		) ` + tableTail,
 	}},
+	// One small row per upload. Files stay in ai_runs under the same ID.
+	{version: 38, statements: []string{
+		`CREATE TABLE IF NOT EXISTS ai_run_entries (
+ id BIGINT NOT NULL PRIMARY KEY,
+ account_id CHAR(36) ` + idColumn + ` NOT NULL,
+ filename VARCHAR(255) NOT NULL, track_id VARCHAR(64) NOT NULL,
+ kart_id INT NOT NULL, kart_name VARCHAR(128) NOT NULL,
+ laps INT NOT NULL, speed INT NOT NULL, booster INT NOT NULL,
+ start_slot INT NOT NULL, duration_ms INT NOT NULL,
+ status VARCHAR(16) NOT NULL, elapsed_ms INT NOT NULL, run_ms INT NOT NULL,
+ runtime_version VARCHAR(128) NOT NULL, has_replay TINYINT NOT NULL,
+ created_at BIGINT NOT NULL,
+ KEY idx_ai_entry_rank(track_id,laps,speed,booster,status,elapsed_ms,created_at,id),
+ KEY idx_ai_entry_owner(account_id,track_id,status,created_at),
+ CONSTRAINT fk_ai_entry_run FOREIGN KEY(id) REFERENCES ai_runs(id) ON DELETE CASCADE
+ ) ` + tableTail,
+		insertAIEntries + ` WHERE NOT EXISTS (SELECT 1 FROM ai_run_entries e WHERE e.id=r.id)`,
+	}},
 }
 
 // LatestSchemaVersion is the version Migrate brings a database to.
