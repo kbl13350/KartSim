@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using KartBase;
 
 static class UpdateRuntimeCheck
@@ -51,6 +52,30 @@ static class UpdateRuntimeCheck
         Console.WriteLine("OK: signed Python releases for four platforms, required files and tampering");
     }
 
+    // Mono's GetName() may fail even when a DLL loaded from bytes has a valid identity.
+    sealed class PathSensitiveAssembly : Assembly
+    {
+        public PathSensitiveAssembly(string name) => FullName = name + ", Version=1.0.0.0, Culture=neutral, PublicKeyToken=null";
+        public override string FullName { get; }
+        public override string CodeBase => throw new Exception("Cannot convert OneDrive/桌面 to CodeBase");
+        public override AssemblyName GetName() => throw new Exception("GetName reads CodeBase");
+        public override AssemblyName GetName(bool copiedName) => throw new Exception("GetName reads CodeBase");
+    }
+
+    static void GameAssemblies()
+    {
+        var release = Read("101");
+        var builtIn = new PathSensitiveAssembly("Kart.Game");
+        var patch = new PathSensitiveAssembly("Kart.Game.U101");
+        Require(release.CheckGameAssembly(builtIn, false) == "Kart.Game", "Bundled assembly");
+        Require(release.CheckGameAssembly(patch, true) == "Kart.Game.U101", "Patched assembly");
+        Reject<InvalidDataException>(() => release.CheckGameAssembly(builtIn, true), "Patch missing serial");
+        Reject<InvalidDataException>(() => Read("102").CheckGameAssembly(patch, true), "Wrong patch serial");
+        Reject<InvalidDataException>(() => release.CheckGameAssembly(new PathSensitiveAssembly("Kart.Game.U1010"), true),
+            "Patch name must match exactly");
+        Console.WriteLine("OK: both assembly paths avoid CodeBase and enforce the expected game identity");
+    }
+
     static void Recovery()
     {
         Directory.CreateDirectory("local");
@@ -82,6 +107,8 @@ static class UpdateRuntimeCheck
         var recovery = Boot();
         Require(recovery.Highest.serial == 102 && recovery.Blocked == 102, "Two failed starts");
         Require(recovery.Select(two).serial == 101 && recovery.Select(null).serial == 101, "Online/offline fallback");
+        Require(Boot(102).Select(null)?.serial == 102, "A new player bundling the blocked release can start offline");
+        Require(Boot().Select(two)?.serial == 101, "The original player must still roll back");
         recovery.Trying(one);
         recovery.Promote(one);
         Require(Boot().Select(two).serial == 101, "Do not re-enter the bad release");
@@ -135,6 +162,7 @@ static class UpdateRuntimeCheck
     public static void Main()
     {
         Signatures();
+        GameAssemblies();
         Recovery();
         FilesAndArchives();
     }

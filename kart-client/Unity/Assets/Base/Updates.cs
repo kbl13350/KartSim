@@ -118,9 +118,7 @@ namespace KartBase
                 if ((int)result != 0) throw new InvalidDataException("加载基础程序集失败 " + dll + " " + result);
             }
 #endif
-            var assembly = Assembly.Load(await File.ReadAllBytesAsync(Files.Ready(chosen.Target.code)));
-            if (assembly.GetName().Name != "Kart.Game.U" + chosen.serial) throw new InvalidDataException("游戏程序集版本错误");
-            return assembly;
+            return Assembly.Load(await File.ReadAllBytesAsync(Files.Ready(chosen.Target.code)));
         }
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -210,7 +208,8 @@ namespace KartBase
                 Native.Open(patchPhysics ? await File.ReadAllBytesAsync(Files.Ready(chosen.physics)) : null);
                 Art.Open(Files.Ready(chosen.Target.art));
                 game = patchCode ? await UpdatedAssembly() : Assembly.Load("Kart.Game");
-                Debug.Log($"Kart update selected serial={chosen.serial} code={game.GetName().Name} wasm={patchPhysics}");
+                string gameName = chosen.CheckGameAssembly(game, patchCode);
+                Debug.Log($"Kart update selected serial={chosen.serial} code={gameName} wasm={patchPhysics}");
             }
             Entered = true;
             var entry = game.GetType("KartClient.GameStart", true).GetMethod("Begin", BindingFlags.Static | BindingFlags.Public);

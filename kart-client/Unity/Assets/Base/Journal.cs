@@ -34,8 +34,11 @@ namespace KartBase
                 try { attempts = JsonConvert.DeserializeObject<Attempts>(File.ReadAllText(FileAt("trying"))) ?? new Attempts(); }
                 catch (JsonException) { attempts = new Attempts(); }
             }
-            if (File.Exists(FileAt("blocked")) && long.TryParse(File.ReadAllText(FileAt("blocked")), out var blocked)) Blocked = blocked;
-            if (attempts.count >= 2 && new[] { Good, Previous }.Any(x => x != null && x.serial != attempts.serial &&
+            // A previous launcher may have blocked the release now bundled with the new player.
+            // Only newer updates can roll back to a release at or above the installed floor.
+            if (File.Exists(FileAt("blocked")) && long.TryParse(File.ReadAllText(FileAt("blocked")), out var blocked)
+                && blocked > floor) Blocked = blocked;
+            if (attempts.count >= 2 && attempts.serial > floor && new[] { Good, Previous }.Any(x => x != null && x.serial != attempts.serial &&
                 x.serial != Blocked && x.serial >= floor && x.@base <= BaseInfo.Generation))
             {
                 Blocked = Math.Max(Blocked, attempts.serial);

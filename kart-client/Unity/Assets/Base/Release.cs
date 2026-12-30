@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
@@ -106,6 +107,16 @@ namespace KartBase
             target.art.Validate();
             manifest.physics.Validate();
             return manifest;
+        }
+
+        internal string CheckGameAssembly(Assembly game, bool patchCode)
+        {
+            // Mono's GetName() also resolves CodeBase, which can fail on non-ASCII Windows paths.
+            // FullName contains the assembly identity without the filesystem path.
+            string name = new AssemblyName(game.FullName).Name;
+            if (name != (patchCode ? "Kart.Game.U" + serial : "Kart.Game"))
+                throw new InvalidDataException("游戏程序集版本错误");
+            return name;
         }
 
         internal IEnumerable<Blob> Required(Installed app)
