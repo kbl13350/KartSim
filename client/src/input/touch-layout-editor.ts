@@ -1,10 +1,11 @@
 import { te } from "../generated/library.js";
 import { tr } from "../i18n/locale";
 import { clipToStage, node, nodeName, paintText, prepare, type BmlLibrary, type Node as BmlNode,
-  type NodeState, type WindowView } from "../ui/bml-kit";
+  type NodeState, type Rect, type WindowView } from "../ui/bml-kit";
 import { gameRoot, gameWindowLibrary, popupLayer, type PopupLayer } from "../ui/game-popups";
 
 export const TOUCH_LAYOUT_STORAGE_KEY = "kartsim.touch-layout";
+const MAX_KEY_SIZE = 144;
 
 export interface TouchButtonPlacement {
   x: number;
@@ -23,7 +24,7 @@ const arrowStep: Record<string, readonly [number, number]> = {
   ArrowDown: [0, 4],
 };
 
-/** The drag handle that resizes the selected key (it follows the key's bottom-right corner). */
+/** The drag handle follows the selected key's free corner. */
 const resizeHandleMarkup = `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -40,7 +41,32 @@ const ERROR_TEXT = "rgb(205,45,35)";
 export const LAYOUT_PANEL = { x: 450, y: 90, width: 700, height: 262 } as const;
 /** Touch-sized: 80 units stay about 35 px tall on a phone (stage scaled to ~0.43). */
 const PANEL_BUTTON = { width: 200, height: 80, gap: 18 } as const;
-export const LAYOUT_PANEL_HINT = "拖动按键调整位置，拖动按键右下角的方块调整大小。";
+export const LAYOUT_PANEL_HINT = "拖动按键调整位置，拖动蓝色方块调整大小。";
+
+/** Keep the panel away from editable keys, including keys saved under its usual position. */
+export function layoutPanelOffset(stage: Rect, controls: readonly Rect[]): { x: number; y: number } {
+  const panel = LAYOUT_PANEL;
+  const sx = stage.width / 1600, sy = stage.height / 900;
+  let best = { x: 0, y: 0 };
+  let least = Infinity;
+  for (const x of [panel.x, 32, 1600 - panel.width - 32]) {
+    for (const y of [panel.y, 900 - panel.height - 32, (900 - panel.height) / 2]) {
+      const left = stage.x + x * sx, top = stage.y + y * sy;
+      const right = left + panel.width * sx, bottom = top + panel.height * sy;
+      let overlap = 0;
+      for (const key of controls) {
+        const w = Math.min(right, key.x + key.width) - Math.max(left, key.x);
+        const h = Math.min(bottom, key.y + key.height) - Math.max(top, key.y);
+        if (w > 0 && h > 0) overlap += w * h;
+      }
+      if (overlap >= least) continue;
+      best = { x: (x - panel.x) * sx, y: (y - panel.y) * sy };
+      if (!overlap) return best;
+      least = overlap;
+    }
+  }
+  return best;
+}
 
 /**
  * The panel tree: a release CaptionDialog (gui_/monocoque frame.bml) with
@@ -91,8 +117,8 @@ export function normalizeTouchPlacement(value: unknown): TouchButtonPlacement | 
     height: value.height === undefined ? value.size : value.height,
   };
   if (finiteWithin(placement.x, 0, 1) && finiteWithin(placement.y, 0, 1) &&
-      finiteWithin(placement.width, 44, 144) &&
-      finiteWithin(placement.height, 44, 144)) {
+      finiteWithin(placement.width, 44, MAX_KEY_SIZE) &&
+      finiteWithin(placement.height, 44, MAX_KEY_SIZE)) {
     return {
       x: placement.x,
       y: placement.y,
@@ -122,8 +148,8 @@ export function resizeTouchButton(
   width: number, height: number, deltaX: number, deltaY: number,
 ): { width: number; height: number } {
   return {
-    width: Math.min(144, Math.max(44, width + deltaX)),
-    height: Math.min(144, Math.max(44, height + deltaY)),
+    width: Math.min(MAX_KEY_SIZE, Math.max(44, width + deltaX)),
+    height: Math.min(MAX_KEY_SIZE, Math.max(44, height + deltaY)),
   };
 }
 
@@ -150,16 +176,25 @@ export function applyTouchPlacement(
   button.style.setProperty("--touch-key-height", `${placement.height}px`);
 }
 
-interface DragState {
+/** Edges may overlap, but every button's centre must remain tappable. */
+export function touchKeysConflict(a: Rect, b: Rect): boolean {
+  const dx = Math.abs(a.x + a.width / 2 - (b.x + b.width / 2));
+  const dy = Math.abs(a.y + a.height / 2 - (b.y + b.height / 2));
+  return (dx < a.width / 2 && dy < a.height / 2) || (dx < b.width / 2 && dy < b.height / 2);
+}
+
+interface EditState {
   pointer: number;
   action: TouchButtonId;
+  before?: TouchButtonPlacement;
+}
+
+interface DragState extends EditState {
   offsetX: number;
   offsetY: number;
 }
 
-interface ResizeState {
-  pointer: number;
-  action: TouchButtonId;
+interface ResizeState extends EditState {
   left: number;
   top: number;
   width: number;
@@ -202,6 +237,8 @@ export class TouchLayoutEditor {
   previousFocus: HTMLElement | null = null;
   drag: DragState | undefined;
   resize: ResizeState | undefined;
+  private gripX = 1;
+  private gripY = 1;
   panelView: WindowView | undefined;
   panelLayer: PopupLayer | undefined;
   panelGeneration = 0;
@@ -236,7 +273,7 @@ export class TouchLayoutEditor {
     // A small square grip in the release blue on the selected key's corner.
     Object.assign(this.resizeHandle.style, { position: "fixed", zIndex: "4", width: "30px", height: "30px",
       border: "2px solid white", borderRadius: "0", background: "rgb(24, 112, 220)", color: "white",
-      boxShadow: "0 1px 4px rgba(0, 0, 0, 0.6)", transform: "translate(calc(-50% + 3px), calc(-50% + 3px))",
+      boxShadow: "0 1px 4px rgba(0, 0, 0, 0.6)",
       cursor: "nwse-resize", touchAction: "none" });
     this.editor.append(this.resizeHandle);
     host.append(this.editor);
@@ -273,6 +310,7 @@ export class TouchLayoutEditor {
 
   cancel(): void {
     if (this.editing) {
+      this.stopInteraction();
       this.apply(this.saved);
       this.finish();
     }
@@ -330,10 +368,19 @@ export class TouchLayoutEditor {
       // Keys pressed on the panel stay in the editor, as on its keys.
       view.element.addEventListener("keydown", event => event.stopPropagation());
       view.show();
+      this.positionPanel();
     }).catch(error => {
       if (generation === this.panelGeneration) this.closePanel();
       console.warn("调整按键窗口打开失败", error);
     });
+  }
+
+  private positionPanel(): void {
+    if (!this.panelLayer) return;
+    const stage = (this.options.stage ?? gameRoot)().getBoundingClientRect();
+    const controls = [...this.buttons.values(), this.resizeHandle].map(key => key.getBoundingClientRect());
+    const { x, y } = layoutPanelOffset(stage, controls);
+    this.panelLayer.element.style.transform = `translate(${x}px, ${y}px)`;
   }
 
   private closePanel(): void {
@@ -346,6 +393,11 @@ export class TouchLayoutEditor {
 
   private bindEditor(): void {
     const options = { signal: this.listeners.signal };
+    this.host.ownerDocument?.defaultView?.addEventListener("resize", () => {
+      if (!this.editing) return;
+      this.stopInteraction();
+      this.positionResizeHandle();
+    }, options);
     this.resizeHandle.addEventListener("pointerdown", event => this.startResize(event), options);
     this.editor.addEventListener("pointermove", event => {
       this.moveDrag(event);
@@ -434,6 +486,7 @@ export class TouchLayoutEditor {
     this.drag = {
       pointer: event.pointerId,
       action: id,
+      before: this.draft[id],
       offsetX: event.clientX - rect.left,
       offsetY: event.clientY - rect.top,
     };
@@ -450,10 +503,11 @@ export class TouchLayoutEditor {
 
   stopDrag(): void {
     if (!this.drag) return;
-    const { pointer, action } = this.drag;
+    const { pointer, action, before } = this.drag;
     this.drag = undefined;
     const button = this.buttons.get(action)!;
     if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
+    this.checkPlacement(action, before);
   }
 
   startResize(event: PointerEvent): void {
@@ -465,6 +519,7 @@ export class TouchLayoutEditor {
     this.resize = {
       pointer: event.pointerId,
       action: this.selected,
+      before: this.draft[this.selected],
       left, top, width, height,
       startX: event.clientX,
       startY: event.clientY,
@@ -475,18 +530,25 @@ export class TouchLayoutEditor {
   moveResize(event: PointerEvent): void {
     if (this.resize?.pointer !== event.pointerId) return;
     event.preventDefault();
-    const { action, left, top, width, height, startX, startY } = this.resize;
-    const size = resizeTouchButton(width, height,
-      event.clientX - startX, event.clientY - startY);
-    this.place(action, left, top, size.width, size.height);
+    const { action, startX, startY } = this.resize;
+    this.resizeFromGrip(action, this.resize, event.clientX - startX, event.clientY - startY);
+  }
+
+  private resizeFromGrip(id: TouchButtonId, rect: Pick<DOMRect, "left" | "top" | "width" | "height">,
+    dx: number, dy: number): void {
+    const size = resizeTouchButton(rect.width, rect.height, dx * this.gripX, dy * this.gripY);
+    const x = this.gripX < 0 ? rect.left + rect.width - size.width : rect.left;
+    const y = this.gripY < 0 ? rect.top + rect.height - size.height : rect.top;
+    this.place(id, x, y, size.width, size.height);
   }
 
   stopResize(): void {
     if (!this.resize) return;
-    const { pointer } = this.resize;
+    const { pointer, action, before } = this.resize;
     this.resize = undefined;
     if (this.resizeHandle.hasPointerCapture(pointer))
       this.resizeHandle.releasePointerCapture(pointer);
+    this.checkPlacement(action, before);
   }
 
   stopInteraction(): void {
@@ -509,12 +571,12 @@ export class TouchLayoutEditor {
     if (!this.editing || !step || event.target !== this.resizeHandle) return;
     event.preventDefault();
     const rect = this.buttons.get(this.selected)!.getBoundingClientRect();
-    const size = resizeTouchButton(rect.width, rect.height, step[0], step[1]);
-    this.place(this.selected, rect.left, rect.top, size.width, size.height);
+    this.resizeFromGrip(this.selected, rect, step[0], step[1]);
   }
 
   place(id: TouchButtonId, left: number, top: number,
     width: number, height: number): void {
+    const before = this.draft[id];
     const placement = {
       x: Math.min(1, Math.max(0, left / Math.max(1, window.innerWidth - width))),
       y: Math.min(1, Math.max(0, top / Math.max(1, window.innerHeight - height))),
@@ -524,12 +586,39 @@ export class TouchLayoutEditor {
     this.draft[id] = placement;
     applyTouchPlacement(this.buttons.get(id)!, placement);
     if (this.editing && id === this.selected) this.positionResizeHandle();
+    // A finger can cross other buttons on the way. Keyboard steps end immediately.
+    if (!this.drag && !this.resize) this.checkPlacement(id, before);
+  }
+
+  private checkPlacement(id: TouchButtonId, before?: TouchButtonPlacement): void {
+    if (!this.editing || this.draft[id] === before) return;
+    const button = this.buttons.get(id)!;
+    const rect = button.getBoundingClientRect();
+    for (const other of this.buttons.values()) {
+      if (other === button || !touchKeysConflict(rect, other.getBoundingClientRect())) continue;
+      if (before) this.draft[id] = before;
+      else delete this.draft[id];
+      applyTouchPlacement(button, before);
+      this.positionResizeHandle();
+      this.setMessage(tr("按键太近，已还原这次调整。"), true);
+      return;
+    }
+    if (this.message) this.setMessage("");
   }
 
   positionResizeHandle(): void {
     const rect = this.buttons.get(this.selected)!.getBoundingClientRect();
-    this.resizeHandle.style.left = `${rect.right}px`;
-    this.resizeHandle.style.top = `${rect.bottom}px`;
+    // Keep enough room to enlarge an edge key without dragging off-screen.
+    // Hold the same corner for the whole gesture, even when shrinking.
+    if (!this.resize) {
+      this.gripX = rect.left + MAX_KEY_SIZE + 18 > window.innerWidth ? -1 : 1;
+      this.gripY = rect.top + MAX_KEY_SIZE + 18 > window.innerHeight ? -1 : 1;
+    }
+    const { style } = this.resizeHandle;
+    style.left = `${this.gripX > 0 ? rect.right : rect.left}px`;
+    style.top = `${this.gripY > 0 ? rect.bottom : rect.top}px`;
+    style.transform = `translate(-50%, -50%) scale(${this.gripX}, ${this.gripY}) translate(3px, 3px)`;
+    this.positionPanel();
   }
 
   apply(layout: TouchLayout): void {

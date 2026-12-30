@@ -35,9 +35,11 @@ const markup = `
         aria-haspopup="dialog" aria-expanded="false">SIM</button>
       <div class="touch-menu-slot" data-touch="ghost-slot" hidden></div>
       <div class="touch-pad">
-        <div class="touch-race-actions" role="group" aria-label="暂停和复位">
-          <button type="button" data-drive="pause" data-action-name="暂停">${icons.pause}</button>
-          <button type="button" data-drive="${DrivingAction.Reset}" data-action-name="复位">${icons.reset}</button>
+        <div class="touch-race-actions" role="group" aria-label="暂停和复位"
+          style="position:absolute; top:max(16px, env(safe-area-inset-top)); right:max(12px, env(safe-area-inset-right));
+            --touch-key-size:64px; display:grid; grid-template-columns:repeat(2, var(--touch-key-size)); gap:var(--touch-key-gap)">
+          <button type="button" data-drive="pause" data-action-name="暂停" style="grid-area:1 / 1">${icons.pause}</button>
+          <button type="button" data-drive="${DrivingAction.Reset}" data-action-name="复位" style="grid-area:1 / 2">${icons.reset}</button>
         </div>
         <div class="touch-modifiers" role="group" aria-label="漂移、氮气和超负荷">
           <button type="button" data-drive="${DrivingAction.Drift}" data-action-name="漂移">${icons.drift}</button>

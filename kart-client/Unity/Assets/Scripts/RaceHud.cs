@@ -12,6 +12,7 @@ namespace KartClient
     {
         /// <summary>The race is laid out at least this wide; on narrower screens all of it shrinks together, as the mobile game's does.</summary>
         const float Width = 1600;
+        internal static float RaceScale(float safeWidth) => Mathf.Min(1, safeWidth / Width);
 
         Text time, lapTime, best, lap, big, completeText;
         RectTransform layer, safe, mapBox;
@@ -108,7 +109,7 @@ namespace KartClient
                 rect.anchorMin = new Vector2(safeArea.xMin / Screen.width, safeArea.yMin / Screen.height);
                 rect.anchorMax = new Vector2(safeArea.xMax / Screen.width, safeArea.yMax / Screen.height);
             }
-            float unit = 900f / Screen.height, scale = Mathf.Min(1, safeArea.width * unit / Width), wide = safeArea.width * unit / scale;
+            float unit = 900f / Screen.height, scale = RaceScale(safeArea.width * unit), wide = safeArea.width * unit / scale;
             foreach (var field in new[] { layer, Game })
             {
                 field.anchorMin = field.anchorMax = Center;

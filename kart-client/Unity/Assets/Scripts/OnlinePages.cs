@@ -226,15 +226,20 @@ namespace KartClient
             Volumes(sheet, -384);
             Label("语言", sheet, TopLeft, new Vector2(36, -460), new Vector2(150, 72), 26, TextAnchor.MiddleLeft, Dim);
             PhoneLanguages(sheet, TopLeft, new Vector2(200, -460), ShowAccount);
-            Push(screen, $"局内显示自己的飞行宠物：{(RiderWear.PetInRace ? "开" : "关")}", BottomLeft, new Vector2(48, 36), new Vector2(500, 88), Look.Second, 32, () =>
+            // All four actions fit beside one another on a 4:3 tablet as well as a wide phone.
+            float width = Mathf.Min(240, (screen.rect.width - 2 * Left - 54) / 4.8f);
+            float petWidth = DriveInput.HasTouch ? 1.8f * width : 500;
+            if (DriveInput.HasTouch)
+                Push(screen, "自定义按键", BottomLeft, new Vector2(Left + petWidth + 18, 36), new Vector2(width, 88), Look.Main, 31, () => menus.ShowTouchLayout(ShowAccount));
+            Push(screen, $"局内显示自己的飞行宠物：{(RiderWear.PetInRace ? "开" : "关")}", BottomLeft, new Vector2(Left, 36), new Vector2(petWidth, 88), Look.Second, 28, () =>
             {
                 PlayerPrefs.SetInt(RiderWear.PetKey, (RiderWear.PetInRace ^= true) ? 1 : 0);
                 PlayerPrefs.Save();
                 ShowAccount();
             });
-            if (!me.onboarded) Push(screen, "领取礼包", BottomRight, new Vector2(-306, 36), new Vector2(240, 88), Look.Main, 32, ShowCreate);
-            else Push(screen, "刷新", BottomRight, new Vector2(-306, 36), new Vector2(240, 88), Look.Second, 32, () => Run(async () => { await server.Refresh(); ShowAccount(); }));
-            Push(screen, "退出登录", BottomRight, new Vector2(-48, 36), new Vector2(240, 88), Look.Second, 32, () => Run(async () => { await server.Leave(); home(); Tell("已退出登录"); }));
+            if (!me.onboarded) Push(screen, "领取礼包", BottomRight, new Vector2(-Left - width - 18, 36), new Vector2(width, 88), Look.Main, 32, ShowCreate);
+            else Push(screen, "刷新", BottomRight, new Vector2(-Left - width - 18, 36), new Vector2(width, 88), Look.Second, 32, () => Run(async () => { await server.Refresh(); ShowAccount(); }));
+            Push(screen, "退出登录", BottomRight, new Vector2(-Left, 36), new Vector2(width, 88), Look.Second, 32, () => Run(async () => { await server.Leave(); home(); Tell("已退出登录"); }));
         }
 
         // ---- cards

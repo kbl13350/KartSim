@@ -37,6 +37,7 @@ namespace KartClient
         public Action StartRace, Resume, Restart, Home;
         /// <summary>The race that ended was for something that counts once.</summary>
         public bool Once;
+        internal bool EditingTouch { get; private set; }
         /// <summary>The page whose task the race was, and whether it was met; null after any other race.</summary>
         public (string title, bool met)? Mission;
         /// <summary>Races on this track, once it is there; shows what is worn now on the kart in the view.</summary>
@@ -94,6 +95,7 @@ namespace KartClient
 
         public virtual void Hide()
         {
+            EditingTouch = false;
             root.SetActive(false);
             if (loading) UnityEngine.Object.Destroy(loading.gameObject);
             loading = null;
@@ -104,6 +106,7 @@ namespace KartClient
         /// <summary>Clears the last screen. Without a title there is no bar, without `backTo` no arrow.</summary>
         internal RectTransform Begin(string title, Action backTo, Behind behind, bool literal = false)
         {
+            EditingTouch = false;
             AtHome = false;
             KartShown = true;
             (KartSpot, Drivers, Booth) = (LobbyKart, null, null);
@@ -244,6 +247,7 @@ namespace KartClient
             Push(screen, "继续比赛", TopLeft, new Vector2(Left, -150), new Vector2(360, 104), Look.Main, 40, () => Resume?.Invoke());
             Push(screen, "重新开始", TopLeft, new Vector2(Left, -280), new Vector2(360, 88), Look.Second, 34, () => Restart?.Invoke());
             Push(screen, "返回大厅", TopLeft, new Vector2(Left, -392), new Vector2(360, 88), Look.Second, 34, () => Home?.Invoke());
+            if (touch) Push(screen, "自定义按键", TopLeft, new Vector2(Left, -504), new Vector2(360, 88), Look.Second, 34, () => ShowTouchLayout(ShowPause));
             Controls(new Vector2(1, 1), new Vector2(-Left, -130));
         }
 
@@ -254,6 +258,13 @@ namespace KartClient
             Push(screen, "继续比赛", TopLeft, new Vector2(Left, -150), new Vector2(360, 104), Look.Main, 40, stay);
             Push(screen, "退出比赛", TopLeft, new Vector2(Left, -280), new Vector2(360, 88), Look.Second, 34, leave);
             Controls(new Vector2(1, 1), new Vector2(-Left, -130));
+        }
+
+        internal void ShowTouchLayout(Action returnTo)
+        {
+            var page = Begin(null, returnTo, Behind.Page);
+            EditingTouch = true;
+            TouchLayoutEditor.Open(page, returnTo);
         }
 
         public void ShowControls()

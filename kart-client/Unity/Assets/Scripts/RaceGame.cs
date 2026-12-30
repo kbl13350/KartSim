@@ -564,11 +564,12 @@ namespace KartClient
             if (phase == Phase.Watching) { task.Watch.Show(raceCamera, follow, track, hud, Mathf.Min(Time.deltaTime, 0.1f)); return; }
             if (DriveInput.PausePressed())
             {
-                if (phase == Phase.Finished && task?.formula != null) { }  // the others are still under way
+                if (hud.Menus.EditingTouch) hud.Menus.Back();
+                else if (phase == Phase.Finished && task?.formula != null) { }  // the others are still under way
                 else if (phase is Phase.Finished or Phase.Home) hud.Menus.Back();
                 else if (!WebUi.Wanted || phase == Phase.Racing) Pause(!paused);  // the web client's countdown cannot be stopped
             }
-            if ((hud.Menus.AtHome || !WebUi.Wanted && (paused || phase == Phase.Finished && !hud.Menus.Once)) && DriveInput.ConfirmPressed())
+            if (!hud.Menus.EditingTouch && (hud.Menus.AtHome || !WebUi.Wanted && (paused || phase == Phase.Finished && !hud.Menus.Once)) && DriveInput.ConfirmPressed())
             {
                 if (!hud.Menus.AtHome) { if (physics?.Fault != null) GoHome(); else Restart(); }
                 else

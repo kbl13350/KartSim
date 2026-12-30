@@ -113,7 +113,7 @@ namespace KartClient
             status = Line(BottomLeft, 14, 6, 320, 23, TextAnchor.MiddleLeft, Color.white);
             hits = Line(BottomRight, -14, 6, 90, 23, TextAnchor.MiddleRight, Gold);
             if (!touch) return;
-            button = touch.AddTap("slot", new Vector2(-600, 270), 190, race.Boost);
+            button = touch.AddTap(TouchLayout.Formula, race.Boost);
             cover = button.gameObject.AddComponent<CanvasGroup>();
             word = Label("", button, Center, Vector2.zero, new Vector2(150, 90), 38, TextAnchor.MiddleCenter, Gold, true).Outlined(new Color(0.05f, 0.1f, 0.2f, 0.9f), 3);
         }
