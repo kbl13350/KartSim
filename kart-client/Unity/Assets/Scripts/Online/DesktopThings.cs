@@ -4,20 +4,14 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using static KartClient.InventoryTabs;
 
 namespace KartClient
 {
     /// <summary>The window 我的物品 as the web client draws it (client/src/ui/garage-selection-view.ts).</summary>
     sealed partial class DesktopPages
     {
-        const int Karts = 1, Riders = 2, Worns = 3, Used = 4, Decor = 5, Counted = 6, Boxes = 24, Cards = 12;
-        static readonly (string name, (string name, int category, int type)[] parts)[] shelves =
-        {
-            ("★星标道具", new[] { ("全部", 0, 0) }), ("卡丁车", new[] { ("全部", 0, 0), ("道具", Server.KartSlot, 1), ("竞速", Server.KartSlot, 2), ("经典测试", -1, 0) }),
-            ("角色", new[] { ("全部", 0, 0), ("角色", 1, 0), ("宠物", -1, 0), ("飞行宠物", 52, 0) }), ("装备", new[] { ("全部", 0, 0), ("电磁波头带", 11, 0), ("气球", 9, 0), ("防尘眼镜", 8, 0), ("手杖", 16, 0) }),
-            ("使用", new[] { ("全部", 0, 0) }), ("装饰", new[] { ("全部", 0, 0), ("炫光", 26, 0), ("喷漆", 2, 0), ("染色剂", 70, 0), ("漂移痕迹", 27, 0), ("车牌", 4, 0) }), ("精品道具", new[] { ("全部", 0, 0) }),
-        };
-        static readonly int[] wearable = { 8, 9, 11, 16 }, decorating = { 2, 4, 26, 27, 70 }, inUse = { 1, 2, 3, 4, 70, 52, 8, 9, 11, 16, 26, 27 }, counted = { 7, 23, 24, 34, 56, 62, 67 };
+        const int Boxes = 24, Cards = 12;
 
         int shelf, part, sheet, finding;
         string find = "";
@@ -106,17 +100,22 @@ namespace KartClient
         OwnedItem[] Things()
         {
             long now = Now;
-            var (_, category, type) = shelves[shelf].parts[part];
+            var (_, category, type) = Shelves[shelf].parts[part];
             bool In(OwnedItem one) => shelf switch
             {
-                0 => !counted.Contains(one.category) && server.IsFavorite(one),
-                Karts => one.category == Server.KartSlot, Riders => one.category is 1 or 52, Worns => wearable.Contains(one.category),
-                Used => inUse.Contains(one.category) && Worn(one), Decor => decorating.Contains(one.category),
-                _ => counted.Contains(one.category) && one.quantity > 0 && (one.category != 23 || one.itemId is 4 or 5),
+                0 => !IsCounted(one.category) && server.IsFavorite(one),
+                Used => Shelf(one.category) >= 0 && Worn(one),
+                Counted => IsCounted(one.category) && one.quantity > 0 && (one.category != 23 || one.itemId is 4 or 5),
+                _ => Shelf(one.category) == shelf,
             };
-            var words = find.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var words = find.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            bool MatchesName(OwnedItem one)
+            {
+                string name = NameOf(Named(one)), shown = GameLanguage.Translate(name);
+                return words.All(word => Matches(name, word) || Matches(shown, word));
+            }
             return server.Owned.Where(one => In(one) && (one.expiresAt == 0 || one.expiresAt > now) && !server.Hidden(one) && (category == 0 || one.category == category && (type == 0 || Named(one).kartType == type))
-                    && (words.Length == 0 || NameOf(Named(one)).ToLowerInvariant() is var name && words.All(name.Contains)))
+                    && (words.Length == 0 || MatchesName(one)))
                 .OrderBy(Order).ThenBy(one => one.category).ThenBy(one => one.category == Server.KartSlot ? -one.itemId : one.itemId).ToArray();
         }
 
@@ -130,19 +129,26 @@ namespace KartClient
             b.Fill(524, 130, 954, 38, 0xffffff);
             b.Frame("TabBoxLarge", 0, 524, 90, 954, 79);
             float x = 522;
-            for (int i = 0; i < shelves.Length; i++)
+            for (int i = 0; i < Shelves.Length; i++)
             {
                 int index = i;
-                float width = b.Wide(shelves[i].name, 16) + 40;
-                ThingTab(b, "tab", shelves[i].name, x, 91, width, 39, i == shelf, () => { (shelf, part) = (index, 0); Turned(); if (index == 0 && Things().Length == 0) Note("没有登记在星标道具中的道具。"); });
+                float width = b.Wide(GameLanguage.Translate(Shelves[i].name), 16) + 40;
+                ThingTab(b, "tab", Shelves[i].name, x, 91, width, 39, i == shelf, () => { (shelf, part) = (index, 0); Turned(); if (index == 0 && Things().Length == 0) Note("没有登记在星标道具中的道具。"); });
                 x += width;
             }
+            // Leave the search button at x=1290 free, including in English and Korean.
             x = 524;
-            for (int i = 0; i < shelves[shelf].parts.Length; i++)
+            var parts = Shelves[shelf].parts;
+            float total = 0;
+            foreach (var tab in parts) total += b.Wide(GameLanguage.Translate(tab.name), 16);
+            float available = 1290 - x;
+            float padding = Mathf.Clamp((available - total) / parts.Length, 8, 38);
+            float scale = Mathf.Min(1, available / (total + padding * parts.Length));
+            for (int i = 0; i < parts.Length; i++)
             {
                 int index = i;
-                float width = b.Wide(shelves[shelf].parts[i].name, 16) + 38;
-                ThingTab(b, "subTab", shelves[shelf].parts[i].name, x, 129, width, 39, i == part, () => { part = index; Turned(); });
+                float width = (b.Wide(GameLanguage.Translate(parts[i].name), 16) + padding) * scale;
+                ThingTab(b, "subTab", parts[i].name, x, 129, width, 39, i == part, () => { part = index; Turned(); });
                 x += width;
             }
             var things = Things();
@@ -181,7 +187,7 @@ namespace KartClient
         {
             var look = Garage.Book.styles[style][on ? 3 : b.StateOf(name)];
             b.Frame(look.frame, x, y, width, height);
-            b.Say(name, x, y, width, height + 1, 16, look.color, 0);
+            b.Sheet.Write(name, x, y, width, height + 1, 16, look.color, align: 0);
             if (!on) b.Press(name, x, y, width, height, pressed);
         }
 
@@ -197,12 +203,12 @@ namespace KartClient
         {
             var item = Named(one);
             string name = NameOf(item);
-            bool many = counted.Contains(one.category), on = !many && Worn(one);
+            bool many = IsCounted(one.category), on = !many && Worn(one);
             var kart = one.category == Server.KartSlot ? Garage.Kart(one.itemId, one.systemKey) : null;
             bool over = b.StateOf(name) > 0;
             Heard.Of(b.PressEarly(name, x, y, 232, 198, () => { if (many) Use(one, name); else Try(one, on); }), false, true);
             b.Slice(kart?.rarity is { } rarity ? "quality" + rarity : on ? "selectedCard" : "unique4@zz", x, y, 232, 198, new Rect(over ? 0 : 232, 0, 232, 198));
-            b.Say(name, x + 5, y + 5, 222, 34, 16, kart?.rarity == 6 ? 0xffde00 : 0x4b4444, 0);
+            b.Sheet.Write(name, x + 5, y + 5, 222, 34, 16, kart?.rarity == 6 ? 0xffde00 : 0x4b4444, align: 0);
             if (many)
             {
                 b.Sign(one.category, one.itemId, x + 5, y + 42, 222, 153, 1.6f);
@@ -214,7 +220,8 @@ namespace KartClient
             {
                 var lower = Garage.Lower(one.category);
                 if (lower != null) b.beat = 0.03f;
-                b.Thing(one.category, one.itemId, x + 5, y + 40, 222, 153, lower: lower ?? 0);
+                if (!b.Thing(one.category, one.itemId, x + 5, y + 40, 222, 153, lower: lower ?? 0))
+                    b.Draw(LocaleArt.Touch(ItemPicture.KindIcon(item.kind)), x + 68, y + 80, 96, 72, tint: 0x62738c);
             }
             if (kart is { Upgradable: true } && server.Build(one.itemId) is { Level: > 0 } build)
             {
@@ -225,7 +232,7 @@ namespace KartClient
             bool starred = server.IsFavorite(one);
             b.Art(starred ? "favoriteItem_2" : "favoriteItem_1", x + 9, y + 167, 22, 22);
             Heard.Of(b.Press("★", x + 9, y + 167, 22, 22, () => Star(one, name, !starred)), false, true);
-            Left(b, one, x, y, 198);
+            Left(b, one, x + 32, y, 198);  // keep the star visible on rentals
         }
 
         /// <summary>What is left of a hired thing's time, at the foot of its card. In the garage's strip the figures are `plain`: from the browser's own font, with more room.</summary>

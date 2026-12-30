@@ -13,8 +13,6 @@ namespace KartClient
         const float Left = Menus.Left, Inner = Menus.SideWidth + 30;
         static readonly (string id, string name, string sign, Color color)[] currencies =
             { ("coupon", "点券", "券", new Color(0.25f, 0.55f, 1)), ("lucci", "金币", "金", new Color(0.98f, 0.68f, 0.08f)), ("koin", "K币", "K", new Color(0.95f, 0.38f, 0.42f)) };
-        static readonly (int category, string name)[] kinds =
-            { (3, "卡丁车"), (1, "角色"), (21, "宠物"), (52, "飞行宠物"), (9, "气球"), (11, "头饰"), (8, "眼镜"), (16, "手杖"), (26, "炫光"), (2, "喷漆"), (70, "染色剂") };
         // Taking these off would leave the driver without a kart, a body or a colour.
         static readonly int[] always = { 1, 2, Server.KartSlot, 70 };
 
@@ -672,13 +670,13 @@ namespace KartClient
             Money(-24);
             var present = server.Owned.Select(o => o.category).ToHashSet();
             var side = new List<(string id, string name)> { ("0", "全部") };
-            side.AddRange(kinds.Where(k => present.Contains(k.category)).Select(k => (k.category.ToString(), k.name)));
-            if (present.Any(category => kinds.All(k => k.category != category))) side.Add(("-1", "其他"));
+            side.AddRange(InventoryTabs.Kinds.Where(k => present.Contains(k.category)).Select(k => (k.category.ToString(), k.name)));
+            if (present.Any(category => InventoryTabs.Shelf(category) < 0)) side.Add(("-1", "其他"));
             if (side.All(s => s.id != kind.ToString())) kind = 0;
             menus.Sidebar(side, kind.ToString(), id => { kind = int.Parse(id); ShowInventory(); }, 80);
             Label("装备会同步到网页版。比赛里看得到车、角色、颜色、气球、头饰、眼镜、手杖和炫光。", page, TopLeft, new Vector2(Inner, -92), new Vector2(900, 40), 22, TextAnchor.MiddleLeft, Soft);
             if (!Abroad) Push(page, "车库", BottomLeft, new Vector2(18, 24), new Vector2(174, 62), Look.Main, 27, ShowGarage);
-            var items = server.Owned.Where(o => kind == 0 || o.category == kind || kind == -1 && kinds.All(k => k.category != o.category)).OrderByDescending(Wearing).ToArray();
+            var items = server.Owned.Where(o => kind == 0 || o.category == kind || kind == -1 && InventoryTabs.Shelf(o.category) < 0).OrderByDescending(Wearing).ToArray();
             Grid(items.Length, "这里还是空的", 136, 262, (card, i) =>
             {
                 var one = items[i];
