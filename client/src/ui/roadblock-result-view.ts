@@ -3,10 +3,11 @@ import { localizedRoadblockTexture } from "./result-art-localization";
 /** Roadblock race HUD and result panels built from the original BML assets. */
 
 import type { ResultNode } from "./multiplayer-result-view";
+import { onPhone } from "./phone-mark";
 
 export interface RoadblockRace {
   roadblock?: { limitMs: number; runnerId: unknown; noRunnerManualReset?: boolean };
-  roster: Array<{ playerId: unknown; team: number | null; slot: number; name: string }>;
+  roster: Array<{ playerId: unknown; team: number | null; slot: number; name: string; device?: string }>;
   roadblockOutcome?: { reason: string; runnerWon: boolean; endAt: number };
   startAt: number;
 }
@@ -206,7 +207,10 @@ export class RoadblockResultView {
         const name = deps.attribute(node, "name");
         const outcome = screen.race?.roadblockOutcome;
         const match = /^roadblockName(\d+)$/.exec(name ?? "");
-        if (match) return { text: screen.resultRoster[Number(match[1])]!.name };
+        if (match) {
+          const player = screen.resultRoster[Number(match[1])]!;
+          return { text: player.name, ...(onPhone(player) ? { phone: "before" } : {}) };
+        }
         if (name === "roadblockRow0") return { visible: outcome?.reason !== "runner-left" };
         if (name === "roadblockRunnerLeft") return { visible: outcome?.reason === "runner-left" };
         if (name === "runnerWin" || name === "runnerLose")

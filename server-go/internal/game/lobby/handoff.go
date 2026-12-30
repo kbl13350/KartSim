@@ -107,7 +107,7 @@ func exportRoom(r *room) contract.RoomState {
 	for _, m := range r.members {
 		state.Members = append(state.Members, contract.RoomMember{
 			PlayerID: m.playerID, Name: m.name, AccountID: m.accountID, GM: m.gm, Slot: m.slot, Ready: m.ready,
-			Team: m.team, Equipment: m.equipment, Initial: m.initial, Changing: m.changing})
+			Team: m.team, Equipment: m.equipment, Initial: m.initial, Device: m.device, Changing: m.changing})
 	}
 	return state
 }
@@ -135,7 +135,7 @@ func importRoom(state contract.RoomState) (*room, error) {
 	for _, m := range state.Members {
 		r.members = append(r.members, &member{playerID: m.PlayerID, name: m.Name, accountID: m.AccountID, gm: m.GM,
 			slot: m.Slot, ready: m.Ready, team: m.Team, equipment: m.Equipment, initial: m.Initial,
-			changing: m.Changing})
+			device: m.Device, changing: m.Changing})
 	}
 	if r.member(r.hostID) == nil {
 		r.hostID = r.members[0].playerID
@@ -461,6 +461,7 @@ func (l *Lobby) attachRacer(c *Client, handoffID string) ([]byte, error) {
 	c.roomID = r.id
 	c.equipment = m.equipment
 	c.initial = m.initial
+	c.device = m.device
 	return encode(roomReply(r)), nil
 }
 

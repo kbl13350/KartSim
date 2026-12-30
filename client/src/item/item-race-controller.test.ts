@@ -861,6 +861,19 @@ test("track hazards hit the kart and are reported with their id", async () => {
   assert.deepEqual(f.physics.itemEffects.applied.at(-1)?.kind, "spin");
 });
 
+test("notices and log rows tell which rider is at a phone, and say nothing of the others", () => {
+  for (const phones of [[RIVAL], []]) {
+    const f = controllerFixture({ phones });
+    serve(f);
+    at(f, 1000);
+    used(f, { useId: 5, itemId: ItemIdx.rocket, targets: [SELF], startAt: server(1000), etaMs: 800 });
+    at(f, 1850);
+    const hud = f.controller.hudState(1850), mark = phones.length ? { phone: true } : {};
+    assert.deepEqual(hud.notices, [{ kind: "bad", itemIdx: 7, text: "对手", ...mark, at: hud.notices[0]!.at }]);
+    assert.deepEqual([hud.log[0]!.attackerPhone, hud.log[0]!.victimPhone], [phones.length ? true : undefined, undefined]);
+  }
+});
+
 test("remote hits drive the presenter, the log and merged good notices", async () => {
   const f = controllerFixture({ teamRace: true });
   const state = await holding(f, [2, -1]);

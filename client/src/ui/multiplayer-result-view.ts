@@ -3,6 +3,7 @@ import { tr } from "../i18n/locale";
 import {
   formatRaceReward, formatRaceRewardLines, parseRaceRewards, type RaceReward,
 } from "../account/rewards";
+import { onPhone } from "./phone-mark";
 
 import { isDuo, isFlag, specialMode, duoColors, type FlagState } from "../multiplayer/rotation-rules";
 export interface ResultNode {
@@ -22,7 +23,7 @@ export interface ResultEntry {
 }
 
 export interface ResultRace {
-  roster: Array<{ playerId: unknown; team?: number | null; name: string }>;
+  roster: Array<{ playerId: unknown; team?: number | null; name: string; device?: string }>;
   /** The room's gameplay and channel: item races show the result titles. */
   gameplay?: unknown;
   channelName?: unknown;
@@ -339,8 +340,10 @@ export class MultiplayerResultView {
       return { visible: result.playerId === localPlayerId };
     if (part === "rank")
       return { text: result.elapsedMs === null ? "x" : String(result.rank) };
-    if (part === "id")
-      return { text: race.roster.find(player => player.playerId === result.playerId)!.name };
+    if (part === "id") {
+      const player = race.roster.find(player => player.playerId === result.playerId)!;
+      return { text: player.name, ...(onPhone(player) ? { phone: "before" } : {}) };
+    }
     if (part === "time") {
       if (result.elapsedMs === null) return { text: tr("未完成") };
       const flag = this.flag?.players[String(result.playerId)];

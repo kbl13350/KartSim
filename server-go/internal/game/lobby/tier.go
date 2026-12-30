@@ -204,7 +204,7 @@ func (l *Lobby) startTier(batch []*tierEntry) {
 	for i, q := range batch {
 		c := q.client
 		total += q.rating
-		r.members = append(r.members, &member{playerID: c.playerID, name: c.name, accountID: c.accountID, gm: c.gm, slot: i, ready: true, equipment: c.equipment, initial: c.initial})
+		r.members = append(r.members, &member{playerID: c.playerID, name: c.name, accountID: c.accountID, gm: c.gm, slot: i, ready: true, equipment: c.equipment, initial: c.initial, device: c.device})
 	}
 	var verified *ownershipCheck
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)

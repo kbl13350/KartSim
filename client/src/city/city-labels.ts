@@ -16,7 +16,7 @@ export interface CityLabelHost {
   library: unknown;
   camera: PerspectiveCamera;
   /** World positions of the karts to label (local first). */
-  heads(): Array<{ id: string; name: string; position: { x: number; y: number; z: number } }>;
+  heads(): Array<{ id: string; name: string; phone?: boolean; position: { x: number; y: number; z: number } }>;
 }
 
 export class CityLabels {
@@ -48,7 +48,7 @@ export class CityLabels {
     if (!width || !height) return;
     const camera = this.host.camera;
     const heads: Array<{ id: string; x: number; y: number }> = [];
-    const names = new Map<string, string>();
+    const names = new Map<string, { name: string; phone?: boolean }>();
     // The race camera sets its matrices directly; its quaternion is not its view.
     const eye = this.eye.setFromMatrixPosition(camera.matrixWorld);
     const forward = this.forward.setFromMatrixColumn(camera.matrixWorld, 2).negate();
@@ -62,14 +62,14 @@ export class CityLabels {
       this.scratch.project(camera);
       if (this.scratch.z > 1) continue;
       heads.push({ id: head.id, x: (this.scratch.x + 1) / 2 * width, y: (1 - this.scratch.y) / 2 * height });
-      names.set(head.id, head.name);
+      names.set(head.id, { name: head.name, phone: head.phone });
     }
     for (const [id, balloon] of this.balloons) if (balloon.until < now) this.balloons.delete(id);
     this.labels.draw(heads as any, id => {
-      const name = names.get(id);
-      if (name === undefined) return undefined;
+      const head = names.get(id);
+      if (!head) return undefined;
       const balloon = this.balloons.get(id);
-      return { name, balloon: balloon && balloon.until - now > 1000 ? balloon.text : undefined };
+      return { ...head, balloon: balloon && balloon.until - now > 1000 ? balloon.text : undefined };
     });
   }
 

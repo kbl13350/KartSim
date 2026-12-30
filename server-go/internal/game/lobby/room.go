@@ -198,6 +198,7 @@ type member struct {
 	team      int // 0 is Java null (individual mode)
 	equipment json.RawMessage
 	initial   *string
+	device    string // contract.DeviceMobile or ""
 	changing  bool
 	// Pending friend invitations die with this membership. Never part of a snapshot.
 	invites map[string]int64
@@ -219,6 +220,9 @@ func (m *member) snapshot() obj {
 	}
 	if m.initial != nil {
 		value = append(value, field{"initial", *m.initial})
+	}
+	if m.device != "" {
+		value = append(value, field{"device", m.device})
 	}
 	if m.changing {
 		value = append(value, field{"changing", true})

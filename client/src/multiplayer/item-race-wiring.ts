@@ -7,6 +7,7 @@ import { ItemRaceController, type ItemRaceConnection } from "../item/item-race-c
 import type { ItemCatalog } from "../item/item-catalog";
 import type { ItemRacePresenter, ItemPresenterPose } from "../item/item-race-presenter-contract";
 import { roadAxis, type Vec3 } from "../item/item-race-rules";
+import { onPhone } from "../ui/phone-mark";
 import { isItemRace } from "./lobby-item-mode";
 
 export interface ActiveItemRaceHost {
@@ -43,7 +44,7 @@ export interface ActiveItemRaceHost {
 export interface ItemRaceRoster {
   raceId?: unknown;
   trackId?: unknown;
-  roster: ReadonlyArray<{ playerId: string; name?: string; team?: 1 | 2 | 3 | 4 | null; equipment?: unknown }>;
+  roster: ReadonlyArray<{ playerId: string; name?: string; team?: 1 | 2 | 3 | 4 | null; equipment?: unknown; device?: string }>;
 }
 
 /** `equipment.itemIds` of a roster entry, if it has one. */
@@ -76,7 +77,7 @@ export function createActiveItemRace(host: ActiveItemRaceHost, race: ItemRaceRos
     roster: race.roster.map(entry => {
       const itemIds = rosterItemIds(entry.equipment);
       return { playerId: entry.playerId, name: entry.name ?? "",
-        team: entry.team ?? null,
+        team: entry.team ?? null, ...(onPhone(entry) ? { phone: true } : {}),
         ...(itemIds !== undefined ? { itemIds } : {}) };
     }),
     teamRace: assets.drivingMode?.team === true,

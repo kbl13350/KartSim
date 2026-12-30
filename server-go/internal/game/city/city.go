@@ -460,6 +460,7 @@ type member struct {
 	playerID  string
 	name      string
 	equipment json.RawMessage
+	device    string
 	state     string
 	pose      Pose
 	// posed: a motion frame or respawn pose set the pose (the spawn point
@@ -487,9 +488,13 @@ func (m *member) object() lobby.Object {
 	if m.vehicle != nil {
 		vehicleID = int(m.vehicle.id)
 	}
-	return lobby.Object{lobby.F("id", int(m.id)), lobby.F("playerId", m.playerID), lobby.F("name", m.name),
+	value := lobby.Object{lobby.F("id", int(m.id)), lobby.F("playerId", m.playerID), lobby.F("name", m.name),
 		lobby.F("equipment", m.equipment), lobby.F("state", m.state), lobby.F("pose", m.pose.object()),
 		lobby.F("seat", m.seat), lobby.F("vehicle", vehicleID)}
+	if m.device != "" {
+		value = append(value, lobby.F("device", m.device))
+	}
+	return value
 }
 
 // instance is one line.
@@ -574,7 +579,7 @@ func (inst *instance) join(c *lobby.Client, profile lobby.Profile, fuel *tank) (
 		}
 	}
 	m := &member{c: c, id: id, playerID: profile.PlayerID, name: profile.Name, equipment: profile.Equipment,
-		state: StateDriving, pose: Pose{X: spawn.X, Y: spawn.Y, Z: spawn.Z, Heading: spawn.Heading},
+		device: profile.Device, state: StateDriving, pose: Pose{X: spawn.X, Y: spawn.Y, Z: spawn.Z, Heading: spawn.Heading},
 		lastMotion: now, skipCheck: true, accountID: profile.AccountID, seat: SeatDriver, tanks: map[string]*tank{},
 		chat: newLimiter(chatRate, chatBurst), emotes: newLimiter(emoteRate, emoteBurst),
 		respawns: newLimiter(respawnRate, respawnBurst), equips: newLimiter(equipRate, equipBurst),
@@ -835,9 +840,13 @@ func (inst *instance) chat(m *member, in lobby.Request, now int64) (lobby.Reply,
 		return lobby.Reply{}, errMuted(until)
 	}
 	inst.chatSeq++
-	payload := lobby.Encode(lobby.Object{lobby.F("type", "city-chat"), lobby.F("instanceId", inst.id),
+	event := lobby.Object{lobby.F("type", "city-chat"), lobby.F("instanceId", inst.id),
 		lobby.F("sequence", inst.chatSeq), lobby.F("id", int(m.id)), lobby.F("playerId", m.playerID),
-		lobby.F("name", m.name), lobby.F("channel", channel), lobby.F("text", text)})
+		lobby.F("name", m.name), lobby.F("channel", channel), lobby.F("text", text)}
+	if m.device != "" {
+		event = append(event, lobby.F("device", m.device))
+	}
+	payload := lobby.Encode(event)
 	// The sender gets the event too (it carries the sequence), so a client
 	// renders every line, its own included, from one place.
 	switch channel {

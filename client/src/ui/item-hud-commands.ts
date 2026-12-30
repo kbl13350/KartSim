@@ -13,6 +13,7 @@ import {
 } from "./item-hud-assets";
 import type { ItemHudLogEntry, ItemHudNotice, ItemHudOptions, ItemHudState } from "./item-hud-state";
 import type { ItemSlotFrame } from "./item-slot-hud";
+import { HUD_MARK_STEP, phoneMarkPanel } from "./phone-mark";
 
 export interface HudPanelCommand {
   kind: "panel";
@@ -129,6 +130,18 @@ function textPanel(input: ItemHudFrameInput, label: Pick<PlacedLabel, "node" | "
   if (!image) return undefined;
   return hudPanel(label.node, `text:${text}`, image, alignedRect(image, label.rect, style),
     fullUv(), alpha);
+}
+
+/** A name, and before that of a player at a phone the sign, at the beginning of the name's place. */
+function namePanels(input: ItemHudFrameInput, label: Pick<PlacedLabel, "node" | "rect">, text: string,
+  style: TextStyle, phone: boolean | undefined, alpha: number): HudPanelCommand[] {
+  const place = phone ? { node: label.node, rect: { ...label.rect, left: label.rect.left + HUD_MARK_STEP } } : label;
+  const name = textPanel(input, place, text, style, alpha);
+  if (!name) return [];
+  const { left, top, bottom } = name.framebufferRect;
+  // The letters stand 3 px within the picture.
+  const mark = phone ? phoneMarkPanel(name.node, left + 2, (top + bottom) / 2, alpha) : undefined;
+  return mark ? [name, mark] : [name];
 }
 
 /** itemStateNotice: full for affectTime, then fading out until lifeTime [还原]. */
@@ -335,8 +348,7 @@ function noticeCommands(assets: ItemHudAssets, input: ItemHudFrameInput,
   const icon = input.noticeIcon(notice.itemIdx);
   if (icon) commands.push(hudPanel(row.icon.node, `notice${notice.itemIdx}`, icon, row.icon.rect,
     fullUv(), alpha));
-  const label = textPanel(input, row.label, notice.text, row.label.style, alpha);
-  if (label) commands.push(label);
+  commands.push(...namePanels(input, row.label, notice.text, row.label.style, notice.phone, alpha));
   const stateTexture = row.state.node.attributes.find(entry => entry.name === "texture")?.value;
   const texture = stateTexture === undefined ? undefined : assets.textures.get(stateTexture);
   if (texture) commands.push(hudPanel(row.state.node, stateTexture!, texture, row.state.rect,
@@ -357,12 +369,10 @@ function logCommands(assets: ItemHudAssets, input: ItemHudFrameInput, index: num
   const background = assets.textures.get(logBackgrounds[team])!;
   commands.push(hudPanel(row.background.node, logBackgrounds[team], background,
     row.background.rect, fullUv(), alpha));
-  const attacker = textPanel(input, row.attacker, entry.attacker,
-    { ...row.attacker.style, color: colors.attacker }, alpha);
-  if (attacker) commands.push(attacker);
-  const victim = textPanel(input, row.victim, entry.victim,
-    { ...row.victim.style, color: colors.victim }, alpha);
-  if (victim) commands.push(victim);
+  commands.push(...namePanels(input, row.attacker, entry.attacker,
+    { ...row.attacker.style, color: colors.attacker }, entry.attackerPhone, alpha));
+  commands.push(...namePanels(input, row.victim, entry.victim,
+    { ...row.victim.style, color: colors.victim }, entry.victimPhone, alpha));
   const icon = input.noticeIcon(entry.itemIdx);
   if (icon) commands.push(hudPanel(row.icon.node, `notice${entry.itemIdx}`, icon, row.icon.rect,
     fullUv(), alpha));

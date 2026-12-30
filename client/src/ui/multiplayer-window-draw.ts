@@ -1,6 +1,7 @@
 import { drawAtlasUv } from "./atlas-slice";
 import { roomChatInputRect, syncRoomEmotionControl } from "./multiplayer-chat-controls";
 import { tr } from "../i18n/locale";
+import { besidePhoneMark, paintNameMark, phoneMarkSize, type MarkedNameStyle } from "./phone-mark";
 import type { WindowFrame, WindowNode, WindowSprite } from "./multiplayer-window-assets";
 import { drawYellowTalkBalloon } from "./talk-balloon-frame";
 
@@ -32,7 +33,9 @@ export interface WindowNodeState {
   text?: string;
   textColor?: string;
   paint?(context: CanvasRenderingContext2D, rectangle: WindowRect): void;
-  lines?: Array<string | { text: string; color: string }>;
+  /** The text is the name of a player at a phone: the sign goes before it, or at the beginning of its place. */
+  phone?: "before" | "beside";
+  lines?: Array<string | { text: string; color: string; phone?: boolean }>;
   label?: string;
   checked?: boolean;
   expanded?: boolean;
@@ -192,25 +195,31 @@ export function drawMultiplayerWindowNode(
     host.context.rect(rect.x, rect.y, rect.width, rect.height);
     host.context.clip();
     host.context.font = `16px '${dependencies.fontFamily}'`;
-    const lines: Array<{ text: string; color: string }> = [];
+    const lines: Array<{ text: string; color: string; phone?: boolean }> = [];
     for (const line of state.lines) {
       const text = typeof line === "string" ? line : line.text;
       const color = typeof line === "string" ? "white" : line.color;
+      // The sign stands before the first row of what a player at a phone says.
+      let phone = typeof line !== "string" && !!line.phone;
       let current = "";
       for (const character of text) {
-        if (current && host.context.measureText(current + character).width > rect.width - 12) {
-          lines.push({ text: current, color });
+        if (current && host.context.measureText(current + character).width >
+            rect.width - 12 - (phone ? phoneMarkSize(16).step : 0)) {
+          lines.push({ text: current, color, phone });
           current = "";
+          phone = false;
         }
         current += character;
       }
-      lines.push({ text: current, color });
+      lines.push({ text: current, color, phone });
     }
-    lines.slice(-Math.floor(rect.height / 24)).forEach((line, index) =>
+    lines.slice(-Math.floor(rect.height / 24)).forEach((line, index) => {
+      const place = { ...rect, x: rect.x + 6, y: rect.y + index * 24 };
+      const style = { family: dependencies.fontFamily, size: 16, kind: "label",
+        color: line.color, align: "left", verticalAlign: "top" } as const;
       dependencies.drawText(host.context, line.text,
-        { ...rect, x: rect.x + 6, y: rect.y + index * 24 },
-        { family: dependencies.fontFamily, size: 16, kind: "label",
-          color: line.color, align: "left", verticalAlign: "top" }));
+        line.phone ? besidePhoneMark(host.context, place, style) : place, style);
+    });
     host.context.restore();
   }
 
@@ -225,23 +234,25 @@ export function drawMultiplayerWindowNode(
   if (text && !state.input && !state.select && node.name !== "CharPanel") {
     const alignment = attribute(node, "textAlign") ??
       (isButton || caption ? "center" : "left");
-    dependencies.drawText(host.context, text,
-      caption && frame ? dependencies.captionRectangle(frame, rect,
-        dependencies.nodeConfig(node, host.config)) : rect,
-      {
-        stroke: /^outline(?:\d+)?$/.test(attribute(node, "textRender") ?? "") ? 1 : 0,
-        strokeColor: dependencies.color(attribute(node, "textColor2") ?? "black"),
-        family: dependencies.fontFamily,
-        size: caption ? 20 : Number(/\d+/.exec(attribute(node, "textRender") ?? "")?.[0] ?? 16),
-        kind: isButton || caption ? "button" : "label",
-        color: state.textColor ?? (caption ? "white" :
-          (style?.states[stateIndex]!.textColor ??
-            dependencies.color(attribute(node, "textColor") ?? "white"))),
-        align: alignment.includes("hcenter") || alignment === "center" ? "center" :
-          alignment.includes("right") ? "right" : "left",
-        verticalAlign: alignment.includes("vcenter") || alignment === "center"
-          ? "center" : "top",
-      });
+    let place = caption && frame ? dependencies.captionRectangle(frame, rect,
+      dependencies.nodeConfig(node, host.config)) : rect;
+    const textStyle: Record<string, unknown> & MarkedNameStyle = {
+      stroke: /^outline(?:\d+)?$/.test(attribute(node, "textRender") ?? "") ? 1 : 0,
+      strokeColor: dependencies.color(attribute(node, "textColor2") ?? "black"),
+      family: dependencies.fontFamily,
+      size: caption ? 20 : Number(/\d+/.exec(attribute(node, "textRender") ?? "")?.[0] ?? 16),
+      kind: isButton || caption ? "button" : "label",
+      color: state.textColor ?? (caption ? "white" :
+        (style?.states[stateIndex]!.textColor ??
+          dependencies.color(attribute(node, "textColor") ?? "white"))),
+      align: alignment.includes("hcenter") || alignment === "center" ? "center" :
+        alignment.includes("right") ? "right" : "left",
+      verticalAlign: alignment.includes("vcenter") || alignment === "center"
+        ? "center" : "top",
+    };
+    if (state.phone === "before") place = paintNameMark(host.context, text, place, textStyle);
+    else if (state.phone) place = besidePhoneMark(host.context, place, textStyle);
+    dependencies.drawText(host.context, text, place, textStyle);
   }
 
   if (!host.paintingOnly && (state.action || state.input || state.select || isButton)) {

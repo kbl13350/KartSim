@@ -15,7 +15,8 @@ import { skyStateAt, clockLabel } from "./city-clock";
 import { CityNetwork, createCityRaceConnection, type CityClient } from "./city-connection";
 import { designHeading, designToWorld, districtAt, nearestRoadPoint, physicsHeading, worldToDesign, type RoadSample } from "./city-coordinates";
 import { CityFleet } from "./city-fleet";
-import { CityLabels } from "./city-labels";
+import { CityLabels, type CityLabelHost } from "./city-labels";
+import { onPhone } from "../ui/phone-mark";
 import type { CityEvent, CityPose, CitySnapshot } from "./city-protocol";
 import { CITY_MAP, CITY_TRACK_ID, registerCityTrack } from "./city-track";
 import { cityWaterLevel, type CityWaterMap } from "./city-water";
@@ -283,15 +284,16 @@ export class CitySession {
         const onFoot = this.onFoot;
         const kart = runtime.local.physics.body.position;
         const local = onFoot?.footWorld() ?? (onFoot?.seat === "passenger" ? undefined : kart);
-        const heads = local
+        const heads: ReturnType<CityLabelHost["heads"]> = local
           ? [{ id: this.host.playerId, name: this.host.accountNickname ?? tr("我"), position: { x: local.x, y: local.y, z: local.z } }]
           : [];
         for (const peer of this.fleet!.peers.values()) {
           const walking = onFoot?.headOf(peer.playerId);
-          if (walking) { heads.push({ id: peer.playerId, name: peer.member.name, position: walking }); continue; }
+          const name = { id: peer.playerId, name: peer.member.name, phone: onPhone(peer.member) };
+          if (walking) { heads.push({ ...name, position: walking }); continue; }
           if (!this.fleet!.presentationVisible(peer.playerId, performance.now())) continue;
           const position = this.fleet!.worldPosition(peer.playerId);
-          if (position) heads.push({ id: peer.playerId, name: peer.member.name, position });
+          if (position) heads.push({ ...name, position });
         }
         if (onFoot) heads.push(...onFoot.parkedHeads());
         if (this.npcs) heads.push(...this.npcs.heads());
@@ -856,7 +858,7 @@ export class CitySession {
         break;
       case "city-chat": {
         const mine = event.playerId === this.host.playerId;
-        this.pushChat(event.text, event.playerId, event.name, event.channel);
+        this.pushChat(event.text, event.playerId, event.name, event.channel, event.device);
         this.labels?.say(mine ? this.host.playerId : event.playerId, event.text, now);
         break;
       }
@@ -890,8 +892,8 @@ export class CitySession {
     }
   }
 
-  private pushChat(text: string, playerId = "system", name = tr("系统"), channel?: string): void {
-    const message = { sequence: ++this.chatSequence, playerId, name, text, channel };
+  private pushChat(text: string, playerId = "system", name = tr("系统"), channel?: string, device?: string): void {
+    const message = { sequence: ++this.chatSequence, playerId, name, text, channel, device };
     for (const listener of this.chatListeners) {
       try { listener(message); } catch (error) { console.warn("聊天显示失败", error); }
     }

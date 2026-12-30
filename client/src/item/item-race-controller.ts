@@ -137,6 +137,8 @@ export interface ItemRaceRosterEntry {
   playerId: string;
   name: string;
   team: 1 | 2 | 3 | 4 | null;
+  /** At a phone client: the notices and the hit log show its sign. */
+  phone?: boolean;
   /** The frozen race equipment `itemIds` (room snapshot `race.roster[i].equipment.itemIds`). */
   itemIds?: unknown;
 }
@@ -1839,7 +1841,8 @@ export class ItemRaceController implements ItemCommandHandler {
     if (hit.useId === 0 || !hit.userId) return;
     this.addLog(hit.userId, this.playerId, hit.itemId, decision.result === "blocked", nowMs);
     if (decision.result === "hit") {
-      this.pushNotice({ kind: "bad", itemIdx: hit.itemId, text: this.nameOf(hit.userId), at: nowMs });
+      this.pushNotice({ kind: "bad", itemIdx: hit.itemId, text: this.nameOf(hit.userId),
+        ...(this.phoneOf(hit.userId) ? { phone: true } : {}), at: nowMs });
     }
   }
 
@@ -2113,6 +2116,8 @@ export class ItemRaceController implements ItemCommandHandler {
   private addLog(attackerId: string, victimId: string, itemIdx: number, failed: boolean, at: number): void {
     const attacker = this.options.roster.find(entry => entry.playerId === attackerId);
     this.log.push({ attacker: this.nameOf(attackerId), victim: this.nameOf(victimId), itemIdx,
+      ...(this.phoneOf(attackerId) ? { attackerPhone: true } : {}),
+      ...(this.phoneOf(victimId) ? { victimPhone: true } : {}),
       failed, team: teamColor(attacker?.team, this.options.teamRace), at });
     while (this.log.length > ITEM_RACE_TUNING.logRows) this.log.shift();
   }
@@ -2126,7 +2131,8 @@ export class ItemRaceController implements ItemCommandHandler {
         return;
       }
     }
-    const notice: ItemHudNotice = { kind: "good", itemIdx, text: this.nameOf(victimId), at };
+    const notice: ItemHudNotice = { kind: "good", itemIdx, text: this.nameOf(victimId),
+      ...(this.phoneOf(victimId) ? { phone: true } : {}), at };
     if (record) record.goodNotice = notice;
     this.pushNotice(notice);
   }
@@ -2134,6 +2140,10 @@ export class ItemRaceController implements ItemCommandHandler {
   private pushNotice(notice: ItemHudNotice): void {
     this.notices.push(notice);
     while (this.notices.length > ITEM_RACE_TUNING.noticeRows) this.notices.shift();
+  }
+
+  private phoneOf(playerId: string): boolean {
+    return !!this.options.roster.find(entry => entry.playerId === playerId)?.phone;
   }
 
   private nameOf(playerId: string): string {

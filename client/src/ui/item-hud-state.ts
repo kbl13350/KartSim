@@ -45,6 +45,8 @@ export interface ItemHudNotice {
   itemIdx: number;
   /** The other rider(s), already formatted (for example "车手A 等2人"). */
   text: string;
+  /** The other rider is at a phone (ui/phone-mark.ts); with several, the first. */
+  phone?: boolean;
   at: number;
 }
 
@@ -52,6 +54,9 @@ export interface ItemHudNotice {
 export interface ItemHudLogEntry {
   attacker: string;
   victim: string;
+  /** Who of the two is at a phone. */
+  attackerPhone?: boolean;
+  victimPhone?: boolean;
   itemIdx: number;
   /** Blocked (shield, angel, …): drawn with itemInfo_failIcon. */
   failed: boolean;

@@ -1,3 +1,4 @@
+import { besidePhoneMark, HUD_MARK_STEP, phoneMarkPanel } from "../ui/phone-mark.ts";
 import { validDraws, sameDraw, rolledSlots } from "../multiplayer/season-rp.ts";
 import { resourceText } from "../i18n/locale.ts";
 import { tr as translateGeneratedLabel } from "../i18n/locale.ts";
@@ -1406,6 +1407,7 @@ class DQ {
           slot: f,
           playerId: p.playerId,
           name: a ? "kartsim" : o ? "KartSim" : p.name,
+          ...(!a && !o && p.phone ? { phone: !0 } : {}), // phone-mark
           rank: u.indexOf(p),
           ...g,
           red: f !== 2 && g.red,
@@ -1511,7 +1513,8 @@ class Bw {
             f = i.notices.find((v) => v.slot === Number(u));
           if (!f || Number(f.red) !== Number(h)) return { visible: !1 };
           if (d === "rid")
-            return { text: "", paint: (v, w) => NQ(v, w, f.name) };
+            return { text: "", paint: (v, w) => NQ(v, f.phone // phone-mark
+              ? besidePhoneMark(v, w, { family: VQ, size: 16, align: "left", verticalAlign: "center" }) : w, f.name) };
           if (d) return { text: d === "rank" ? String(f.rank) : f.text };
           const p = i.now - f.atMs;
           return {
@@ -3355,7 +3358,7 @@ function LJ(n, e, t, i) {
         s.finished && !s.local ? "#0000ff" : "black",
       );
       if (d) {
-        const f = a.x + n.nameRect.left + (s.rank > 9 ? 4 : 0), // brawl(lobby)
+        const f = a.x + n.nameRect.left + (s.rank > 9 ? 4 : 0) + (s.phone ? HUD_MARK_STEP - 3 : 0), // brawl(lobby), phone-mark
           p = n.nameRect.bottom - n.nameRect.top,
           v = a.y + n.nameRect.top + (p - d.height) / 2;
         r.push({
@@ -3377,6 +3380,8 @@ function LJ(n, e, t, i) {
           },
           uv: { left: 0, top: 0, right: 1, bottom: 1 },
         });
+        const mark = s.phone && phoneMarkPanel(o.tree.node, f + 2, v + d.height / 2); // phone-mark
+        mark && r.push(mark);
       }
     }),
     r

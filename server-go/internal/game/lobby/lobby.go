@@ -167,6 +167,7 @@ type Client struct {
 	roomID          string
 	equipment       json.RawMessage
 	initial         *string
+	device          string // contract.DeviceMobile or ""
 
 	// ownership is the session's remembered equipment checks and its
 	// budget for new ones.
@@ -575,6 +576,7 @@ type admitted struct {
 	version   string
 	equipment json.RawMessage
 	initial   *string
+	device    string
 	// lobbyHeld: a global lobby ticket (handoff.go); use is its
 	// ticket.UseRace or ticket.UseCity, handoff the room a race ticket names.
 	lobbyHeld bool
@@ -649,6 +651,7 @@ func (l *Lobby) hello(ctx context.Context, c *Client, in Request) (Reply, error)
 	c.resourceVersion = ad.version
 	c.equipment = ad.equipment
 	c.initial = ad.initial
+	c.device = ad.device
 	c.lobbyHeld = ad.lobbyHeld
 	var then []byte
 	if ad.use == ticket.UseRace {
@@ -738,6 +741,7 @@ func (l *Lobby) admit(c *Client, in Request) (admitted, error) {
 		if ad.initial, err = in.optionalText("initial", 64); err != nil {
 			return ad, err
 		}
+		ad.device = helloDevice(in)
 		ad.playerID, ad.version = claims.PlayerID, version
 		return ad, nil
 	}
@@ -771,9 +775,21 @@ func (l *Lobby) admit(c *Client, in Request) (admitted, error) {
 	if ad.initial, err = in.optionalText("initial", 64); err != nil {
 		return ad, err
 	}
+	ad.device = helloDevice(in)
 	ad.playerID = newUUID()
 	ad.version = version
 	return ad, nil
+}
+
+// helloDevice reads the hello's optional "device" (not in Java). Only
+// contract.DeviceMobile means something; anything else is ignored, so a
+// later client's values do not lock it out.
+func helloDevice(in Request) string {
+	raw, _ := in.get("device")
+	if device, _ := decodeString(raw); device == contract.DeviceMobile {
+		return device
+	}
+	return ""
 }
 
 // ticketField reads the hello ticket: missing or null is TICKET_REQUIRED,
@@ -1011,7 +1027,7 @@ func (l *Lobby) create(c *Client, in Request, check *ownershipCheck) (obj, error
 		team = 1
 	}
 	r.members = append(r.members, &member{playerID: c.playerID, name: c.name,
-		accountID: c.accountID, gm: c.gm, slot: 0, team: team, equipment: c.equipment, initial: c.initial})
+		accountID: c.accountID, gm: c.gm, slot: 0, team: team, equipment: c.equipment, initial: c.initial, device: c.device})
 	l.rooms[r.id] = r
 	l.order = append(l.order, r)
 	c.roomID = r.id
@@ -1103,7 +1119,7 @@ func (l *Lobby) join(c *Client, in Request, check *ownershipCheck) (obj, error) 
 	}
 	c.equipment = equipment
 	r.members = append(r.members, &member{playerID: c.playerID, name: c.name,
-		accountID: c.accountID, gm: c.gm, slot: slot, team: team, equipment: c.equipment, initial: c.initial})
+		accountID: c.accountID, gm: c.gm, slot: slot, team: team, equipment: c.equipment, initial: c.initial, device: c.device})
 	c.roomID = r.id
 	r.revision++
 	l.broadcastRoom(r, c)
@@ -1581,6 +1597,9 @@ func (l *Lobby) chat(c *Client, in Request, inRace bool) (obj, error) {
 	r.chatSequence++
 	message := obj{{"sequence", r.chatSequence}, {"playerId", c.playerID},
 		{"name", c.name}, {"text", text}}
+	if c.device != "" {
+		message = append(message, field{"device", c.device})
+	}
 	r.chat = append(r.chat, message)
 	if len(r.chat) > 32 {
 		r.chat = slices.Delete(r.chat, 0, 1)

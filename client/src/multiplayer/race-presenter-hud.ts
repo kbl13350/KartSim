@@ -4,6 +4,7 @@ import type { BraveHud } from "./brave-hud";
 import type { DeathmatchHud } from "./deathmatch-hud";
 import type { DeathmatchRuntime } from "./deathmatch-runtime";
 import type { Camera } from "three";
+import { onPhone } from "../ui/phone-mark";
 import { sampleWrongWay, type WrongWayPhysics, type WrongWaySample,
   type WrongWayTrack } from "../ui/wrong-way-warning";
 
@@ -24,7 +25,7 @@ export interface RacePresenterHudHost {
   flagHud?: import("./flag-hud").FlagHud;
   deathmatchHud?: DeathmatchHud;
   playerId: unknown;
-  race: { roster: Array<{ playerId: unknown; name: string }>; gameplay?: string };
+  race: { roster: Array<{ playerId: unknown; name: string; device?: string }>; gameplay?: string };
   runtime: RacePresenterItemHudHost["runtime"] & {
     mapping?: {offsetMs:number};
     room?: {race?: {flag?: import("./rotation-rules").FlagState}};
@@ -147,10 +148,14 @@ export function finishRacePresenterFrame(host: RacePresenterHudHost,
   }
   const results = runtime.resultSnapshot();
   if (results) board = dependencies.rankWithResults(board, results);
+  // Not in the release: racers at a phone, whose names get its sign.
+  const phones = new Set<unknown>(race.roster.filter(onPhone).map(racer => racer.playerId));
+  const phone = (id: unknown) => phones.has(id) ? { phone: true } : {};
   board = {
     ...board,
     rows: board.rows.map(row => ({
       ...row,
+      ...phone(row.participantId),
       out: host.rankRoster.out(row.participantId),
       disconnected: remotes.rankDisconnected(row.participantId),
     })),
@@ -184,6 +189,7 @@ export function finishRacePresenterFrame(host: RacePresenterHudHost,
         return {
           playerId: racer.playerId,
           name: racer.name,
+          ...phone(racer.playerId),
           progress: finish ? {
             distance: progress?.distance ?? 0,
             lap: progress?.lap ?? 0,

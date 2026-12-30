@@ -7,12 +7,14 @@ import { tr } from "../i18n/locale";
 /** Maps a room UI node to its live presentation and command state. */
 
 import { paintDeveloperBadge } from "../ui/developer-badge";
+import { onPhone } from "../ui/phone-mark";
 import { paintRandomTeamToggle } from "../ui/random-team-art";
 import { BRAWL_LABEL } from "./lobby-brawl-mode";
 import { itemModeLabel } from "./lobby-item-mode";
 
 interface RoomMember {
   gm?: boolean;
+  device?: string;
   playerId: string;
   name: string;
   ready?: boolean;
@@ -190,7 +192,7 @@ function memberSlotState(host: LobbyRoomStateHost, name: string,
     const bubble = member && host.bubbles.get(member.playerId);
     if (!bubble || bubble.until <= dependencies.nowMs()) return { visible: false };
     if (part === "talkBalloon/nametag") return {
-      visible: true, text: member!.name,
+      visible: true, text: member!.name, ...(onPhone(member) ? { phone: "beside" } : {}),
       textColor: team === 1 ? dependencies.colors.redTeam :
         dependencies.colors.blueTeam,
     };
@@ -268,7 +270,8 @@ function memberSlotState(host: LobbyRoomStateHost, name: string,
       label: tr("开启席位 {value}", { value: String((slot?.slot ?? 0) + 1) }),
       action: slot && !member ? () => host.actions.slot(slot.slot, false) : undefined,
     };
-    case "riderNameLabel": return { visible: !!member, text: member?.name ?? "" };
+    case "riderNameLabel": return { visible: !!member, text: member?.name ?? "",
+      ...(onPhone(member) ? { phone: "before" } : {}) };
     // 50人乱斗: an open seat nobody takes races as AI.
     case "aiHint": return { visible: !member && !!slot?.open };
     case "developerTag": return { visible: member?.gm === true, label: tr("开发者"),
@@ -327,7 +330,7 @@ function roomDetailsState(host: LobbyRoomStateHost, name: string,
       if (!text) return [];
       const color = line.playerId === host.playerId ? dependencies.colors.ownChat : dependencies.colors.otherChat;
       const translated = line.playerId !== host.playerId ? translatedRoomChat(host, line.sequence, text) : undefined;
-      return [{ text: `${line.name}: ${text}`, color },
+      return [{ text: `${line.name}: ${text}`, color, ...(onPhone(line) ? { phone: true } : {}) },
         ...(translated ? [{ text: `[AI] ${translated}`, color }] : [])];
     }) };
     case "트랙카드": return { paint: (canvas: PaintContext, rect: RoomRect) => {

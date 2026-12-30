@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { localizeGeneratedModule } from "./i18n-generated.mjs";
 import { applySeasonModes } from "./season/modes.mjs";
 import { applyBraveCompatibility } from "./brave-compat.mjs";
+import { applyPhoneMark } from "./phone-mark.mjs";
 import { applyDeathmatchCompatibility } from "./deathmatch-compat.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -5954,6 +5955,7 @@ async function writeIfChanged(filename, contents) {
       .replace('    "classicHud",', '    "classicHud",\n    "xmasHud",');
   }
   if (filename === "library.js") {
+    contents = applyPhoneMark(contents);
     contents = contents.replace("经典仪表包未安装或读取失败，请关闭此设置后重试。",
       "经典仪表包未安装或读取失败，请在设置里关闭经典码表与圣诞节码表后重试。");
   }

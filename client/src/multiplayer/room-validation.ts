@@ -37,6 +37,8 @@ export interface RoomMember {
   team: TeamNumber | null;
   changing?: boolean;
   initial?: string;
+  /** "mobile": at a phone client. */
+  device?: string;
   equipment?: RoomEquipment;
   /** A 50人乱斗 AI racer (race rosters only). */
   ai?: true;
@@ -47,6 +49,8 @@ export interface ChatMessage {
   playerId: string;
   name: string;
   text: string;
+  /** "mobile": said at a phone client. */
+  device?: string;
 }
 
 export interface KickVote {
@@ -251,7 +255,8 @@ function gameplayForChannel(gameplay: unknown, channelName: unknown,
 function validChat(value: unknown): value is ChatMessage {
   return record(value) && integer(value.sequence, 1, Number.MAX_SAFE_INTEGER) &&
     text(value.playerId, 1, 64) && text(value.name, 1, 18) &&
-    text(value.text, 1, 120) && !!value.text.trim();
+    text(value.text, 1, 120) && !!value.text.trim() &&
+    (value.device === undefined || text(value.device, 1, 16));
 }
 
 function validChatList(value: unknown): value is ChatMessage[] {
@@ -288,6 +293,7 @@ function validMembers(value: unknown, capacity: number, hostId: string, slotCoun
         (member.gm !== undefined && typeof member.gm !== "boolean") ||
         (member.changing !== undefined && typeof member.changing !== "boolean") ||
         (member.initial !== undefined && !text(member.initial, 0, 64)) ||
+        (member.device !== undefined && !text(member.device, 1, 16)) ||
         (member.equipment !== undefined && !validEquipment(member.equipment))) return undefined;
     ids.add(member.playerId);
     slots.add(member.slot);

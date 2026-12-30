@@ -215,6 +215,29 @@ test("全体受击记录：队伍底图与文字颜色、被挡图标、3 秒后
     itemStateTotalNotice: false } }), []);
 });
 
+test("手机玩家：受击提示与受击记录的名字前有手机标识", () => {
+  const known = globalThis.document;
+  const context = { save() {}, restore() {}, translate() {}, scale() {}, beginPath() {}, roundRect() {}, fill() {},
+    getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }) };
+  globalThis.document = { createElement: () => ({ getContext: () => context }) } as unknown as Document;
+  try {
+    const log = [{ attacker: "手机", victim: "电脑", itemIdx: 7, failed: false, attackerPhone: true, at: 100 },
+      { attacker: "电脑", victim: "手机", itemIdx: 7, failed: false, victimPhone: true, at: 50 }];
+    const commands = frame({ log, notices: [{ kind: "bad", itemIdx: 7, text: "手机", phone: true, at: 100 },
+      { kind: "good", itemIdx: 7, text: "电脑", at: 100 }] }, 1200);
+    const marks = commands.flatMap((command, index) => command.textureName === "phoneMark"
+      ? [{ mark: command, name: commands[index - 1]! }] : []);
+    assert.deepEqual(marks.map(({ name }) => name.textureName), ["text:手机", "text:手机", "text:手机"]);
+    for (const { mark, name } of marks) {
+      assert.equal(mark.worldRect.right, name.worldRect.left - 1);
+      assert.equal(mark.worldRect.bottom - mark.worldRect.top, 18);
+      assert.equal(mark.alpha, name.alpha);
+    }
+  } finally {
+    globalThis.document = known;
+  }
+});
+
 test("道具说明卡：先名称、图标与 Ctrl，再说明；按槽数选气泡、可关闭", () => {
   // itemInfoCard: itemName (10 16 135 62), itemIcon (135 16 181 62), ctrl (188 16 239 67) at adjust 25 115.
   const card = assets.infoCard;

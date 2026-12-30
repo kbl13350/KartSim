@@ -219,6 +219,7 @@ type RoomMember struct {
 	Team      int             `json:"team,omitempty"`
 	Equipment json.RawMessage `json:"equipment,omitempty"`
 	Initial   *string         `json:"initial,omitempty"`
+	Device    string          `json:"device,omitempty"` // DeviceMobile or ""
 	Changing  bool            `json:"changing,omitempty"`
 }
 

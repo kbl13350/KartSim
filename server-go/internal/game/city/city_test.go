@@ -99,6 +99,30 @@ func TestJoinAssignsIdsLinesAndSpawns(t *testing.T) {
 	}
 }
 
+// A member on the phone client carries "device" in snapshots and city-joined.
+func TestMemberDevice(t *testing.T) {
+	h := newHarness(t, Options{Lines: 1})
+	desk, phone := h.player("Desk"), h.player("Phone")
+	profile, _ := h.lobby.Profile(phone.c)
+	profile.Device = "mobile"
+	h.lobby.set(phone.c, profile)
+	h.join(desk, `{"type":"city-join"}`)
+	members := h.join(phone, `{"type":"city-join"}`)["members"].([]any)
+	if _, present := members[0].(map[string]any)["device"]; present || members[1].(map[string]any)["device"] != "mobile" {
+		t.Fatalf("members %v", members)
+	}
+	joined := ofType(desk.sink.events(t), "city-joined")
+	if len(joined) != 1 || joined[0]["member"].(map[string]any)["device"] != "mobile" {
+		t.Fatalf("city-joined %v", joined)
+	}
+	h.must(phone, `{"type":"city-chat","text":"hi","channel":"city"}`)
+	h.must(desk, `{"type":"city-chat","text":"yo","channel":"city"}`)
+	said := ofType(desk.sink.events(t), "city-chat")
+	if len(said) != 2 || said[0]["device"] != "mobile" || said[1]["device"] != nil {
+		t.Fatalf("city-chat %v", said)
+	}
+}
+
 func TestJoinRefusals(t *testing.T) {
 	h := newHarness(t, Options{Lines: 1})
 	stranger := h.player("Nobody")

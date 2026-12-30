@@ -320,7 +320,7 @@ export function pose(position: Vec3, forward: Vec3 = { x: 0, y: 0, z: 1 }): Item
 
 export function controllerFixture(options: { teamRace?: boolean; presenter?: boolean;
   capacity?: number; passives?: ItemPassiveTable; itemIds?: Readonly<Record<string, unknown>>;
-  raceId?: string; trackId?: string; changers?: ItemChangers;
+  raceId?: string; trackId?: string; changers?: ItemChangers; phones?: string[];
   animalBoosters?: ItemCatalog["animalBoosters"] } = {}): ControllerFixture {
   const physics = new FakePhysics();
   if (options.capacity) physics.itemSlotCapacity = options.capacity;
@@ -332,8 +332,9 @@ export function controllerFixture(options: { teamRace?: boolean; presenter?: boo
   const catalog = testItemCatalog({ ...(options.passives ? { passives: options.passives } : {}),
     ...(options.animalBoosters ? { animalBoosters: options.animalBoosters } : {}) });
   const teamRace = options.teamRace ?? false;
-  const itemIds = (playerId: string) => options.itemIds?.[playerId] !== undefined
-    ? { itemIds: options.itemIds[playerId] } : {};
+  const itemIds = (playerId: string) => ({
+    ...(options.itemIds?.[playerId] !== undefined ? { itemIds: options.itemIds[playerId] } : {}),
+    ...(options.phones?.includes(playerId) ? { phone: true } : {}) });
   const controllerOptions: ItemRaceControllerOptions = {
     playerId: SELF,
     roster: [

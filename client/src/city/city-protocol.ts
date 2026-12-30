@@ -22,6 +22,8 @@ export interface CityMember {
   id: number;
   playerId: string;
   name: string;
+  /** "mobile": at a phone client. */
+  device?: string;
   equipment: unknown;
   state: CityMemberState;
   pose?: CityPose;
@@ -96,7 +98,7 @@ export interface CityRescueReply {
 export type CityEvent =
   | { type: "city-joined"; instanceId: string; member: CityMember; vehicle?: CityVehicle }
   | { type: "city-left"; instanceId: string; id: number; playerId: string }
-  | { type: "city-chat"; instanceId: string; sequence: number; id: number; playerId: string; name: string; channel: string; text: string }
+  | { type: "city-chat"; instanceId: string; sequence: number; id: number; playerId: string; name: string; channel: string; text: string; device?: string }
   | { type: "city-emote"; instanceId: string; id: number; emote: number }
   | { type: "city-state"; instanceId: string; id: number; state: CityMemberState }
   | { type: "city-respawn"; instanceId: string; id: number; pose: CityPose }
@@ -138,6 +140,7 @@ export function parseCityMember(value: unknown): CityMember {
   const state = member.state === "parked" || member.state === "afk" ? member.state : "driving";
   return {
     id: member.id as number, playerId: member.playerId, name: member.name,
+    ...(text(member.device) ? { device: member.device } : {}),
     equipment: member.equipment, state, pose: parseCityPose(member.pose),
     seat: parseCitySeat(member.seat), vehicle: Number.isInteger(member.vehicle) ? member.vehicle as number : 0,
   };
@@ -273,6 +276,7 @@ export function parseCityEvent(message: Record<string, unknown>): CityEvent | un
         type, instanceId, id: message.id as number, sequence: finite(message.sequence) ? message.sequence : 0,
         playerId: text(message.playerId) ? message.playerId : "", name: message.name,
         channel: text(message.channel) ? message.channel : "near", text: message.text,
+        ...(text(message.device) ? { device: message.device } : {}),
       };
     case "city-emote":
       if (!Number.isInteger(message.id) || !Number.isInteger(message.emote)) throw new Error("city-emote 数据无效。");

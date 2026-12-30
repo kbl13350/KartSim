@@ -32,7 +32,8 @@ const trackId = (value: unknown) => typeof value === "string" &&
 const chat = (value: unknown) => record(value) &&
   integer(value.sequence, 1, Number.MAX_SAFE_INTEGER) &&
   text(value.playerId, 1, 64) && text(value.name, 1, 18) &&
-  text(value.text, 1, 120) && !!value.text.trim();
+  text(value.text, 1, 120) && !!value.text.trim() &&
+  (value.device === undefined || text(value.device, 1, 16));
 const sdp = (value: unknown) => typeof value === "string" && value.length > 0 &&
   value.length <= 16_384 && /^v=0\r?\n/.test(value) &&
   /(?:^|\n)m=application /m.test(value) &&

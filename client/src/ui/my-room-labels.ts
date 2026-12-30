@@ -4,6 +4,7 @@ import { wrapLobbyChatBubble } from "../multiplayer/lobby-room-helpers";
 import { ImageCache, type MyRoomDataLibrary } from "../myroom/myroom-data";
 import type { MyRoomHead } from "./my-room-scene";
 import { drawYellowTalkBalloon } from "./talk-balloon-frame";
+import { paintNameMark } from "./phone-mark";
 
 /**
  * Name tags and talk balloons over the riders in My Room, on a transparent
@@ -16,6 +17,8 @@ import { drawYellowTalkBalloon } from "./talk-balloon-frame";
 
 export interface MyRoomLabel {
   name: string;
+  /** The rider's player is at a phone (卡丁城). */
+  phone?: boolean;
   /** The text of the balloon, when it is up. */
   balloon?: string;
 }
@@ -95,8 +98,9 @@ export class MyRoomRiderLabels {
     for (const { head, value } of shown) {
       const tagSize = Math.max(11, 16 * scale);
       const tag = { x: head.x - 100 * scale, y: head.y - (8 + 22) * scale, width: 200 * scale, height: 22 * scale };
-      m9(context, value.name, tag, { family: this.fontFamily, size: tagSize, kind: "label",
-        color: "rgb(52, 95, 128)", align: "center", verticalAlign: "center", stroke: 2, strokeColor: "white" });
+      const style = { family: this.fontFamily, size: tagSize, kind: "label",
+        color: "rgb(52, 95, 128)", align: "center", verticalAlign: "center", stroke: 2, strokeColor: "white" } as const;
+      m9(context, value.name, value.phone ? paintNameMark(context, value.name, tag, style) : tag, style);
       if (value.balloon) this.drawBalloon(value.balloon, head.x, tag.y - 2 * scale, scale);
     }
   }

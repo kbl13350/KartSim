@@ -17,6 +17,8 @@ export interface RoomMember {
   team: TeamNumber | null;
   equipment?: unknown;
   initial?: string;
+  /** "mobile": the player is at a phone client (ui/phone-mark.ts); absent for everybody else. */
+  device?: string;
   changing?: boolean;
 }
 
@@ -40,6 +42,8 @@ export interface HelloRequest {
   equipment: unknown;
   initial: string;
   raceRuntime: boolean;
+  /** Only the phone clients send it ("mobile"); this client never does. */
+  device?: "mobile";
   /** One-time entry ticket from the data service, required by game servers. */
   ticket?: string;
 }

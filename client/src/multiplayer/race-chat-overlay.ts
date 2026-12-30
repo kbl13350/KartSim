@@ -1,6 +1,7 @@
 import { tr } from "../i18n/locale";
 /** In-race chat overlay: room/race messages, input gates, drawing, and cleanup. */
 
+import { onPhone, paintPhoneMark, phoneMarkSize } from "../ui/phone-mark";
 import { brawlAiIds } from "./lobby-brawl-mode";
 
 export interface RaceChatMessage {
@@ -9,6 +10,8 @@ export interface RaceChatMessage {
   name: string;
   text: string;
   channel?: string;
+  /** "mobile": said at a phone client. */
+  device?: string;
 }
 
 export interface RaceChatChannel { id: string; label: string; description: string }
@@ -62,10 +65,6 @@ function loadingLine(room: RaceChatRoom): string | undefined {
   return room.phase === "loading" && room.race
     ? tr("已加载 {value}/{value2} 人，等待统一起跑", { value: String(room.race.loadedIds.filter(id => !brawlAiIds(room.race).has(id as string)).length), value2: String(room.members.length) })
     : undefined;
-}
-
-function messageText(message: RaceChatMessage, channelLabel?: string): string {
-  return `${channelLabel ? `[${channelLabel}] ` : ""}${message.name} : ${message.text}`;
 }
 
 export class RaceChatOverlay {
@@ -259,18 +258,30 @@ export class RaceChatOverlay {
     if (this.notices) this.notices = notices;
     const lines = [...current.map(({ message }) => ({
       message, text: this.dependencies.parseChat(message.text, this.emotions).text,
-    })).filter(line => line.text).map(({ message, text }) => ({
-      color: message.playerId === this.connection.playerId ? "#a3ff2a" : "#fff",
-      line: messageText({ ...message, text }, this.connection.chatChannels?.find(channel => channel.id === message.channel)?.label),
-    })), ...notices.map(entry => ({ color: noticeColor, line: entry.text }))]
+    })).filter(line => line.text).map(({ message, text }) => {
+      const label = this.connection.chatChannels?.find(channel => channel.id === message.channel)?.label;
+      return { color: message.playerId === this.connection.playerId ? "#a3ff2a" : "#fff",
+        phone: onPhone(message), channel: label ? `[${label}] ` : "", line: `${message.name} : ${text}` };
+    }), ...notices.map(entry => ({ color: noticeColor, phone: false, channel: "", line: entry.text }))]
       .slice(-(this.loadingLine ? 4 : 5));
-    lines.forEach(({ color, line }, index) => {
+    lines.forEach(({ color, phone, channel, line }, index) => {
       context.fillStyle = color;
       const y = canvas.height - 56 - (lines.length - 1 - index) * 19;
-      context.strokeText(line, 12, y, canvas.width - 24);
-      context.fillText(line, 12, y, canvas.width - 24);
+      let x = 12;
+      const write = (text: string) => {
+        context.strokeText(text, x, y, canvas.width - 12 - x);
+        context.fillText(text, x, y, canvas.width - 12 - x);
+      };
+      if (phone) {
+        // The sign stands before the name, after the channel.
+        if (channel) { write(channel); x += context.measureText(channel).width; }
+        const mark = phoneMarkSize(16);
+        paintPhoneMark(context, x, y + 8 - mark.height / 2, mark.height);
+        x += mark.step;
+        write(line);
+      } else write(channel + line);
     });
-    this.log.textContent = [this.loadingLine, ...lines.map(({ line }) => line)]
+    this.log.textContent = [this.loadingLine, ...lines.map(({ channel, line }) => channel + line)]
       .filter(Boolean).join("\n");
     this.log.scrollTop = this.log.scrollHeight;
     const expiries = [...current, ...notices].map(entry => entry.until);

@@ -38,7 +38,7 @@
 | --- | --- |
 | `city-joined` | `{"type":"city-joined","instanceId":…,"member":<成员>,"vehicle":<车辆>}`，`vehicle` 是他带进城的车 |
 | `city-left` | `{"type":"city-left","instanceId":…,"id":…,"playerId":…}` |
-| `city-chat` | `{"type":"city-chat","instanceId":…,"sequence":n,"id":…,"playerId":…,"name":…,"channel":…,"text":…}` |
+| `city-chat` | `{"type":"city-chat","instanceId":…,"sequence":n,"id":…,"playerId":…,"name":…,"channel":…,"text":…}`；手机客户端的成员说的话另带 `"device":"mobile"` |
 | `city-emote` | `{"type":"city-emote","instanceId":…,"id":…,"emote":n}` |
 | `city-state` | `{"type":"city-state","instanceId":…,"id":…,"state":…}` |
 | `city-respawn` | `{"type":"city-respawn","instanceId":…,"id":…,"pose":{x,y,z,heading}}` |
@@ -64,7 +64,7 @@
 }
 ```
 
-成员：`{"id":7,"playerId":"…","name":"Alice","equipment":{…},"state":"driving","pose":{"x":0,"y":0,"z":95,"heading":0},"seat":"driver","vehicle":7}`。`seat` 是 `"driver"`、`"passenger"` 或 `"foot"`，`vehicle` 是他所在车辆的 id（步行时为 0）。`equipment` 是 `hello` 中核对过的装备，或之后 `city-equipment` 换上的装备（浏览器据此加载车与角色）；`pose` 是服务器从运动帧记录的最近位置（世界坐标：x 东、y 上、z 南，`heading` 为绕 y 轴的角度，0 = 北，顺时针，度）。出生点由服务器从 5 个出生点里轮流分配（主出生点优先）。
+成员：`{"id":7,"playerId":"…","name":"Alice","equipment":{…},"state":"driving","pose":{"x":0,"y":0,"z":95,"heading":0},"seat":"driver","vehicle":7}`。`seat` 是 `"driver"`、`"passenger"` 或 `"foot"`，`vehicle` 是他所在车辆的 id（步行时为 0）。手机客户端的成员另带 `"device":"mobile"`（见 `SERVER_PROTOCOL.md` 的 `device`），其他成员省略。`equipment` 是 `hello` 中核对过的装备，或之后 `city-equipment` 换上的装备（浏览器据此加载车与角色）；`pose` 是服务器从运动帧记录的最近位置（世界坐标：x 东、y 上、z 南，`heading` 为绕 y 轴的角度，0 = 北，顺时针，度）。出生点由服务器从 5 个出生点里轮流分配（主出生点优先）。
 
 ### 时钟与天气
 
