@@ -304,6 +304,7 @@ State        = { me: Me, settings: Settings, friends: Friend[], incoming: Incomi
 | `POST /api/messenger/friends/cancel` | `{accountId}` → `{ok: true}`（撤回我的待处理请求） | 404 `REQUEST_NOT_FOUND` |
 | `POST /api/messenger/friends/remove` | `{accountId}` → `{ok: true}`（双方都失去好友关系） | 404 `FRIEND_NOT_FOUND` |
 | `POST /api/messenger/friends/favorite` | `{accountId, favorite: bool}` → `{friend: Friend}` | 404 `FRIEND_NOT_FOUND` |
+| `POST /api/messenger/room-invite` | `{accountId, roomId}` → `{ok:true}`（邀请已排入目标好友的在线连接） | 400 `INVALID_ACCOUNT_ID`（含本人）/`ROOM_FULL`，403 `NOT_FRIENDS`/`GAME_INVITES_BLOCKED`/`TIER_MATCH_ONLY`，404 `ROOM_NOT_FOUND`（含发送者不在该房），409 `FRIEND_OFFLINE`（含隐身）/`ROOM_RACING`/`ALREADY_IN_ROOM`/`ROTATION_CLOSED`，429 `TOO_MANY_ATTEMPTS` |
 | `POST /api/messenger/outbox/clear` | `{}` → `{deleted: n}`（隐藏我已被同意/拒绝的请求卡片，待处理的保留） | |
 | `POST /api/messenger/blocks/add` | `{accountId}` → `{block: Block}`（同时删除双方的好友关系与两个方向的请求，只保留我被拒绝（含过期自动拒绝）的那条请求：它从我的发件箱隐藏，到过期才删除，所以先屏蔽再解除不能绕过拒绝冷却；重复屏蔽返回原来的记录） | 404 `PLAYER_NOT_FOUND`，400 `CANNOT_BLOCK_SELF`，409 `BLOCK_LIMIT` |
 | `POST /api/messenger/blocks/remove` | `{accountId}` → `{ok: true}` | 404 `BLOCK_NOT_FOUND` |
@@ -313,7 +314,7 @@ State        = { me: Me, settings: Settings, friends: Friend[], incoming: Incomi
 | `POST /api/messenger/read` | `{with, upTo: messageId}` → `{ok: true}`（设置 `lastReadId`，不后退、不超过最后一条，重新计算 `unread`） | |
 | `POST /api/messenger/conversations/hide` | `{with}` → `{ok: true}`（原版“退出”：隐藏会话并为我清除到最后一条消息为止的记录；新消息会让它重新出现） | |
 
-- 校验顺序：先会话（401），再 JSON（400 `INVALID_REQUEST`），再账号写限流。`accountId` 不是 UUID 时直接按“找不到”回答（`PLAYER_NOT_FOUND`/`REQUEST_NOT_FOUND`/`FRIEND_NOT_FOUND`/`BLOCK_NOT_FOUND`/`NOT_FRIENDS`），`read`/`hide` 则什么都不做。
+- 校验顺序：先会话（401），再 JSON（400 `INVALID_REQUEST`），再账号写限流。`accountId` 不是 UUID 时，`room-invite` 返回 `INVALID_ACCOUNT_ID`，其他接口按“找不到”回答（`PLAYER_NOT_FOUND`/`REQUEST_NOT_FOUND`/`FRIEND_NOT_FOUND`/`BLOCK_NOT_FOUND`/`NOT_FRIENDS`），`read`/`hide` 则什么都不做。
 - 好友请求的检查顺序：`PLAYER_NOT_FOUND`、`CANNOT_ADD_SELF`、`ALREADY_FRIENDS`、`BLOCKED_TARGET`、`FRIEND_REQUESTS_BLOCKED`（对方屏蔽了我，与对方的设置用同一个码，屏蔽因此不可见）；对方已有待处理请求时直接成为好友（只检查双方的好友上限，不看对方的“拒绝好友请求”设置）；否则依次 `REQUEST_PENDING`、`REQUEST_COOLDOWN`、`FRIEND_REQUESTS_BLOCKED`（对方设置）、`FRIEND_LIMIT`、`TARGET_FRIEND_LIMIT`、`REQUEST_LIMIT`（我未过期的待处理请求已有 30 个），然后保存（替换同一对账号旧的结果行）。自动拒绝（过期）与手动拒绝一样有冷却。
 - 发送消息的检查顺序（HTTP 与 WebSocket 相同）：`clientId`（UUID，按小写保存；400 `INVALID_REQUEST_ID`）、文本（`INVALID_MESSAGE`）、刷屏限制（`CHAT_FLOOD`）、好友关系（`NOT_FRIENDS`）。同一账号重复使用 `clientId` 返回原消息与 `duplicate: true`，不再推送。写消息的一方视为已读到这条消息。
 - 限流：好友请求每账号每小时 20 次（`rl:friend-request:{accountId}`，Redis 不可用时放行，找不到车手的尝试也计数）；所有写接口另计入账号写限流 `write:{accountId}`。刷屏：每账号 1 条/秒、突发 5 条，用完后禁言 10 秒（`CHAT_FLOOD` + `mutedUntil`，原版 chat_warn10secBlock“为防止刷屏，聊天禁止10秒”），HTTP 与 WebSocket 共用一个计数（在 hub 内存中）。
@@ -332,6 +333,8 @@ State        = { me: Me, settings: Settings, friends: Friend[], incoming: Incomi
 - 服务端推送：
   - `{"type":"presence","accountId","presence":Presence}`：发给该账号所有在线的好友，在值变化时：第一个连接 hello、最后一个连接断开 5 秒后、切换隐身、游戏节点占用或释放在线（内部接口 `PathPresenceClaim`/`PathPresenceRelease` 带 `AccountID` 时）、以及每 10 秒对游戏在线的核对（节点崩溃、`nodeLeave`、心跳冲突都不报告账号）。
   - `{"type":"message","message":Message}`。
+  - `{"type":"room-invite","from","nickname","roomId","roomName","gameplay","locked","expiresAt"}`。邀请人必须是全局大厅等待房间的成员，可邀请未屏蔽自己并允许接收游戏邀请的在线好友。服务端从当前账号和实际房间取得发件人、房间资料，只发送是否加密。隐身好友按离线处理。对同一好友发送成功后冷却 10 秒。每个连接都会收到邀请，离线无补发，不产生聊天记录。
+    接收方同意后向全局大厅发 `join`，附带 `invitedBy`，值为邀请的 `from` 账号 ID。加密房仍需输入密码。邀请的 `expiresAt` 为服务端 Unix 毫秒，60 秒后失效。邀请人离房或房间解散也会使邀请失效。失效、缺少对应邀请或已使用时，附带 `invitedBy` 的加入请求返回 `INVITE_EXPIRED`。邀请不占座，进房时仍检查房态、座位和装备。成功进房会消耗该玩家收到的此房所有邀请，普通 `join` 仍可使用。
   - `{"type":"sync"}`（见 9.1、9.3）。
   - `{"type":"notice","kind":"friend-request"|"friend-accepted"|"friend-refused","accountId","nickname"}`：发给受影响的账号（`accountId`/`nickname` 是另一方），另有 `sync`；用于托盘提醒与提示。
 

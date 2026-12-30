@@ -176,6 +176,24 @@ test("joining sends the gear chosen since connecting so the race roster matches"
     ["mutate", { type: "join", roomId: "open", password: "", equipment }]);
 });
 
+test("接受邀请仍需输入房间密码，进房命令携带邀请人和当前装备", async () => {
+  const { host } = fixture();
+  const sent: unknown[] = [];
+  host.mutate = async command => { sent.push(command); return true; };
+  const target = { ...host, options: { ...host.options, currentEquipment: () => ({ kart: 123 }) } };
+  let enter: ((password: string) => void) | undefined;
+  await joinLobbyRoom(target, summary("locked", { locked: true }), async (_, submit) => { enter = submit; }, "bob");
+  assert.deepEqual(sent, []);
+  enter!("123");
+  await joinLobbyRoom(target, summary("open"), async () => assert.fail("public room asked for password"), "cat");
+  assert.deepEqual(sent, [
+    { type: "join", roomId: "locked", invitedBy: "bob", password: "123", equipment: { kart: 123 } },
+    { type: "join", roomId: "open", invitedBy: "cat", password: "", equipment: { kart: 123 } },
+  ]);
+  assert.equal(formatMultiplayerError("INVITE_EXPIRED"), "邀请已过期或好友已离开房间。");
+  assert.equal(formatMultiplayerError("INVALID_PASSWORD"), formatMultiplayerError("WRONG_PASSWORD"));
+});
+
 test("快速开始只看列表当前显示的房间，没有可加入的就打开创建房间", async () => {
   const { host, events } = fixture();
   const joined: string[] = [];

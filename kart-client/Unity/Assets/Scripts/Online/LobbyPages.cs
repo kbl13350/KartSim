@@ -409,11 +409,16 @@ namespace KartClient
             Fresh();
         }
 
-        private protected void Join(RoomLine room)
+        private protected void Join(RoomLine room, RoomInvite invite = null)
         {
             if (!RoomModes.Playable(room.gameplay)) { NotYet(RoomModes.All.FirstOrDefault(one => one.gameplay == room.gameplay)?.title ?? room.gameplay); return; }
-            if (room.locked) AskPassword(password => Do(async () => await lobby.Join(room.roomId, password)));
-            else Do(async () => await lobby.Join(room.roomId, ""));
+            void Enter(string password)
+            {
+                if (invite != null && talks?.Current(invite) != true) { Tell(Lobby.Tell("INVITE_EXPIRED")); return; }
+                Do(async () => await lobby.Join(room.roomId, password, invite?.from));
+            }
+            if (room.locked) AskPassword(Enter);
+            else Enter("");
         }
 
         private protected void QuickStart()

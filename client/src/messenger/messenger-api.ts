@@ -60,6 +60,17 @@ export interface Conversation {
   lastReadId: number;
 }
 
+/** A short-lived invitation from a room member. Passwords stay in the lobby. */
+export interface RoomInvite {
+  from: string;
+  nickname: string;
+  roomId: string;
+  roomName: string;
+  gameplay: string;
+  locked: boolean;
+  expiresAt: number;
+}
+
 export interface ChatMessage {
   id: number;
   from: string;
@@ -235,6 +246,10 @@ export class MessengerApi {
 
   async cancelRequest(accountId: string): Promise<void> {
     await this.post("/friends/cancel", { accountId });
+  }
+
+  async inviteToRoom(accountId: string, roomId: string): Promise<void> {
+    await this.post("/room-invite", { accountId, roomId });
   }
 
   async removeFriend(accountId: string): Promise<void> {

@@ -471,13 +471,14 @@ smoke 类脚本会在所连集群的 MySQL 中留下测试账号、档案、赛�
 | `POST /api/messenger/friends/respond` | `{"accountId","accept"}` → `{"friend"}`（同意）或 `{"ok":true}`（拒绝）；404 `REQUEST_NOT_FOUND`、409 `FRIEND_LIMIT`/`TARGET_FRIEND_LIMIT` |
 | `POST /api/messenger/friends/cancel`、`/friends/remove` | `{"accountId"}` → `{"ok":true}`：撤回我的请求（404 `REQUEST_NOT_FOUND`）、删除好友（双方，404 `FRIEND_NOT_FOUND`） |
 | `POST /api/messenger/friends/favorite` | `{"accountId","favorite"}` → `{"friend"}`；404 `FRIEND_NOT_FOUND` |
+| `POST /api/messenger/room-invite` | `{"accountId","roomId"}` → `{"ok":true}`，向允许接收邀请的在线好友推送 `room-invite`。邀请有效 60 秒，向同一好友再次邀请需间隔 10 秒。好友同意后用全局大厅 `join` 加入，附带 `invitedBy` 指向邀请人账号，加密房须输入密码。详见 [DESIGN.md §9.3–9.4](DESIGN.md)。 |
 | `POST /api/messenger/outbox/clear` | → `{"deleted"}`：隐藏已被同意或拒绝的请求卡片 |
 | `POST /api/messenger/blocks/add`、`/blocks/remove` | `{"accountId"}` → `{"block"}` / `{"ok":true}`；屏蔽同时删除好友关系与双方的请求。404 `PLAYER_NOT_FOUND`、400 `CANNOT_BLOCK_SELF`、409 `BLOCK_LIMIT`（100）、404 `BLOCK_NOT_FOUND` |
 | `PUT /api/messenger/settings` | `{"blockFriendRequests","blockGameInvites","invisible"}`（都必填，否则 400 `INVALID_REQUEST`）→ 同样的对象 |
 | `GET /api/messenger/messages?with=&before=&limit=` | 与某人的消息（旧 → 新，默认 30 条、最多 100）→ `{"messages","hasMore"}`；`with` 非法 400 `INVALID_ACCOUNT_ID` |
 | `POST /api/messenger/messages` | `{"to","text","clientId"}` → `{"message","duplicate"}`（`clientId` 为 UUID，重复提交返回原消息）；文本去掉首尾空白后 1–30 字。403 `NOT_FRIENDS`、400 `INVALID_MESSAGE`/`INVALID_REQUEST_ID`、429 `{"error":"CHAT_FLOOD","mutedUntil"}` |
 | `POST /api/messenger/read`、`/conversations/hide` | `{"with","upTo"}` / `{"with"}` → `{"ok":true}`：已读到某条消息；隐藏会话并清除我这一侧的记录（新消息会让它重新出现） |
-| `GET /api/messenger/ws` | WebSocket。第一帧（10 秒内）`{"type":"hello","token"}` → `{"type":"welcome","accountId","serverTime","state"}`；之后 `ping`→`pong`、`send`→`sent`（另推 `message`）、`read`。推送 `presence`、`message`、`sync`、`notice`。关闭码 1001 服务关闭、1008 刷屏或发送缓冲溢出、4001 会话结束（token 无效、退出登录、每 5 分钟复查）、4002 同一账号超过 4 个连接时最早的一个被替换。反向代理必须转发升级头（见“分布式部署”的 Nginx 示例） |
+| `GET /api/messenger/ws` | WebSocket。第一帧（10 秒内）`{"type":"hello","token"}` → `{"type":"welcome","accountId","serverTime","state"}`；之后 `ping`→`pong`、`send`→`sent`（另推 `message`）、`read`。推送 `presence`、`message`、`sync`、`notice` 和 `room-invite`。关闭码 1001 服务关闭、1008 刷屏或发送缓冲溢出、4001 会话结束（token 无效、退出登录、每 5 分钟复查）、4002 同一账号超过 4 个连接时最早的一个被替换。反向代理必须转发升级头（见“分布式部署”的 Nginx 示例） |
 
 私聊消息保存 30 天；未处理的好友请求 7 天后自动拒绝，被同意或拒绝的请求卡片 7 天后删除（都由每小时的清理完成）。
 

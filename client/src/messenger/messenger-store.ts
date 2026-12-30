@@ -6,7 +6,7 @@
  * since and with what the player is typing or sending.
  */
 import type {
-  ChatMessage, Conversation, Friend, MessengerState, Presence,
+  ChatMessage, Conversation, Friend, MessengerState, Presence, RoomInvite,
 } from "./messenger-api";
 
 export type ConnectionState = "connecting" | "online" | "offline" | "stopped" | "replaced";
@@ -44,6 +44,8 @@ export class MessengerStore {
   connection: ConnectionState = "connecting";
   /** Rooms in slot order. */
   readonly rooms: ChatRoom[] = [];
+  /** At most one pending invitation per friend, scoped to this login. */
+  readonly roomInvites = new Map<string, RoomInvite>();
   activeRoomId?: string;
   /** Chat is muted until this client time (CHAT_FLOOD). */
   mutedUntil = 0;
@@ -82,6 +84,7 @@ export class MessengerStore {
 
   setConnection(connection: ConnectionState): void {
     if (this.connection === connection) return;
+    if (connection === "stopped" || connection === "replaced") this.roomInvites.clear();
     this.connection = connection;
     this.changed();
   }
@@ -94,9 +97,19 @@ export class MessengerStore {
 
   isFriend(accountId: string): boolean { return this.friend(accountId) !== undefined; }
 
+  receiveRoomInvite(invite: RoomInvite): void {
+    if (!this.isFriend(invite.from) || this.state?.settings.blockGameInvites || this.state?.settings.invisible) return;
+    this.roomInvites.set(invite.from, invite);
+    this.changed();
+  }
+
   /** A new snapshot: rooms follow its conversations, unread counts come from the service. */
   applyState(state: MessengerState): void {
     this.state = state;
+    for (const id of this.roomInvites.keys()) {
+      if (state.settings.blockGameInvites || state.settings.invisible || !this.isFriend(id))
+        this.roomInvites.delete(id);
+    }
     const conversations = [...state.conversations].sort((a, b) => b.lastMessageAt - a.lastMessageAt);
     for (const conversation of conversations) {
       const room = this.room(conversation.accountId);

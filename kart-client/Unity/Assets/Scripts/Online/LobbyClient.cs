@@ -204,11 +204,13 @@ namespace KartClient
             await AskWearing(message);
         }
 
-        public async Awaitable Join(string roomId, string password)
+        public async Awaitable Join(string roomId, string password, string invitedBy = null)
         {
             while (forsaking > 0) await Awaitable.NextFrameAsync();  // its late "left" would end the new stay
             departed.Remove(roomId);
-            await AskWearing(new JObject { ["type"] = "join", ["roomId"] = roomId, ["password"] = password ?? "" });
+            var request = new JObject { ["type"] = "join", ["roomId"] = roomId, ["password"] = password ?? "" };
+            if (!string.IsNullOrEmpty(invitedBy)) request["invitedBy"] = invitedBy;
+            await AskWearing(request);
         }
 
         JObject OfRoom(string type, JObject fields = null)

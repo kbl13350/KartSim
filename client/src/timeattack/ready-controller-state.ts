@@ -37,6 +37,7 @@ export interface ReadyControllerStateHost {
     show(): void;
   };
   activeTaskbar?: Disposable & { setVisible(visible: boolean): void };
+  releaseRoomInvites?: () => void;
   activeSettings?: Disposable;
   activeTrackSelect?: Disposable;
   activeGarage?: Disposable;
@@ -76,6 +77,8 @@ export function disposeReadyController(host: ReadyControllerStateHost): void {
   host.multiplayer?.dispose();
   host.multiplayer = undefined;
   host.activeTimeAttackReady?.dispose();
+  host.releaseRoomInvites?.();
+  host.releaseRoomInvites = undefined;
   host.activeTaskbar?.dispose();
   host.activeSettings?.dispose();
   host.activeTrackSelect?.dispose();

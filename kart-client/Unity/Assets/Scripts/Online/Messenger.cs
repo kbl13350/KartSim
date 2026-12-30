@@ -22,6 +22,12 @@ namespace KartClient
     public sealed class TalkState { public Contact me; public TalkSettings settings = new(); public Contact[] friends = Array.Empty<Contact>(), incoming = Array.Empty<Contact>(), outgoing = Array.Empty<Contact>(), blocks = Array.Empty<Contact>(); public TalkNews[] conversations = Array.Empty<TalkNews>(); public long serverTime; }
     public sealed class TalkMessage { public long id, sentAt; public string from, to, text, clientId; }
     public sealed class TalkPage { public TalkMessage[] messages = Array.Empty<TalkMessage>(); public bool hasMore; }
+    sealed class RoomInvite
+    {
+        public string from, nickname, roomId, roomName, gameplay;
+        public bool locked;
+        public long expiresAt;
+    }
     public sealed class ChannelLine { public long id, at; public string channel, from, text; }
 #pragma warning restore 0649
 
@@ -176,10 +182,29 @@ namespace KartClient
         public Contact[] Sent() => (State?.outgoing ?? Array.Empty<Contact>()).OrderByDescending(one => one.resolvedAt ?? one.createdAt).ToArray();
         public int DaysLeft(long until) => Math.Max(1, (int)Math.Ceiling((until - Now) / 86_400_000.0));
 
+        // Game invitations are transient. Keep at most the latest one per friend while the UI is occupied.
+        readonly List<RoomInvite> invites = new();
+        public bool HasInvite => invites.Count != 0;
+        public bool Current(RoomInvite invite) => invite.expiresAt > Now && State?.settings.blockGameInvites == false &&
+            !State.settings.invisible && Friend(invite.from) != null && !string.IsNullOrEmpty(invite.roomId) &&
+            !string.IsNullOrEmpty(invite.nickname) && !string.IsNullOrEmpty(invite.roomName) && !string.IsNullOrEmpty(invite.gameplay);
+
+        public RoomInvite NextInvite()
+        {
+            while (invites.Count > 0)
+            {
+                var next = invites[0];
+                invites.RemoveAt(0);
+                if (Current(next)) return next;
+            }
+            return null;
+        }
+
         // ---- what arrives
 
         void LinkLost(bool was, bool taken)
         {
+            invites.Clear();
             replaced = taken;
             // Without a connection the window still shows what can be asked for.
             if (!was && State == null) Sync();
@@ -199,6 +224,12 @@ namespace KartClient
                 case "sync": syncAt = Math.Min(syncAt, Time.realtimeSinceStartupAsDouble + 0.12); break;
                 case "presence": if (Friend((string)message["accountId"]) is { } friend) { friend.presence = (string)message["presence"] ?? "offline"; Changed(); } break;
                 case "message": if (message["message"] is JObject one && !Receive(one.ToObject<TalkMessage>())) syncAt = Math.Min(syncAt, Time.realtimeSinceStartupAsDouble + 0.12); break;
+                case "room-invite":
+                    var invite = message.ToObject<RoomInvite>();
+                    if (!Current(invite)) break;
+                    invites.RemoveAll(one => one.from == invite.from);
+                    invites.Add(invite);
+                    break;
                 case "chat": if (listening && message["line"] is JObject line) Heard(line.ToObject<ChannelLine>()); break;
             }
         }

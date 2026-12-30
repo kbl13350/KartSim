@@ -79,7 +79,7 @@
 | --- | --- | --- | --- |
 | `list-ordinary` / `list-gameplay` | `page`；后者另有 `gameplay` | `rooms` 返回 `page,total,rooms`。筛选后按未开赛有空位、未开赛已满员、游戏中分组，组内按建房顺序，每页最多 10 项 | `server-go/internal/game/lobby/lobby.go`、`client/src/multiplayer/lobby-actions.ts` |
 | `create` | `name,capacity,password,channelName,mode,speed,speedVersion`，普通模式含 `gameplay:"ordinary"` | `room`；建房表单本身不发送赛道，服务端须设定有效默认赛道 | `client/src/multiplayer/lobby-settings.ts:101-123`；`client/src/generated/multiplayer.js:3264-3278` |
-| `join` | `roomId,password` | `room`；已锁房间先让用户填密码 | `client/src/multiplayer/lobby-actions.ts:208-220` |
+| `join` | `roomId,password,invitedBy?` | `room`。接受[好友邀请](server-go/DESIGN.md)时附邀请人账号 ID，邀请过期或邀请人已离房返回 `INVITE_EXPIRED`。加密房仍需输入密码 | `client/src/multiplayer/lobby-actions.ts` |
 | `leave` | `roomId,revision` | `left` 或新房间状态 | `client/src/multiplayer/lobby-actions.ts:128-155` |
 | `ready` / `start` | `roomId,revision,ready?` | 更新后的 `room`；开始时进入 `loading` | `client/src/multiplayer/lobby-room-view.ts:77-89` |
 | `team` / `slot` / `kick` / `kick-vote` / `transfer-host` | `roomId,revision` 与各自目标字段 | 更新后的 `room` | `client/src/multiplayer/lobby-actions.ts:229-237`；`client/src/multiplayer/lobby-room-view.ts:99-116`；`client/src/multiplayer/lobby-dialogs.ts:149-154` |

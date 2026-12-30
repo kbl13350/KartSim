@@ -40,6 +40,7 @@ export interface LobbyRoom extends ActiveRoom {
 export interface LobbyControllerHost {
   options: {
     version?: string;
+    lobbyGameplay?: string;
     status(message: string, error?: boolean): void;
     beforeLeaveRoom?: (context: { reason: string; room: LobbyRoom }) => Promise<boolean> | boolean;
     /** Gear as it is now; it may have changed outside a room since connecting. */
@@ -293,19 +294,17 @@ export async function sendLobbyChat(host: LobbyControllerHost, text: string): Pr
   }
 }
 
-export async function joinLobbyRoom(host: LobbyControllerHost, room: RoomSummary,
+export async function joinLobbyRoom(host: LobbyControllerHost, room: Pick<RoomSummary, "roomId" | "locked">,
   passwordDialog: (host: LobbyControllerHost, submit: (password: string) => void) =>
-    Promise<void>): Promise<void> {
+    Promise<void>, invitedBy?: string): Promise<void> {
   if (host.busy || host.state.room || !host.connected) return;
   host.state.allowJoin(room.roomId);
+  const submit = (password: string) => host.mutate({ type: "join", roomId: room.roomId, password,
+    ...(invitedBy ? { invitedBy } : {}), ...currentEquipmentField(host.options) });
   if (room.locked) {
-    await passwordDialog(host, password => {
-      void host.mutate({ type: "join", roomId: room.roomId, password,
-        ...currentEquipmentField(host.options) });
-    });
+    await passwordDialog(host, password => { void submit(password); });
   } else {
-    await host.mutate({ type: "join", roomId: room.roomId, password: "",
-      ...currentEquipmentField(host.options) });
+    await submit("");
   }
 }
 

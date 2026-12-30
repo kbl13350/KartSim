@@ -38,6 +38,11 @@ namespace KartClient
             chatWindow?.Tick();
         }
 
+        private protected override bool CanInterrupt => !Writing && !desk.ToRace && !menu && !giftBox;
+
+        private protected override Awaitable<bool> AcceptInvite(string words, Func<bool> current) =>
+            Message("游戏邀请", words, "加入游戏", "拒绝", current);
+
         void ToggleFriends()
         {
             if (talks == null) { Tell("好友聊天系统：正在连接，请稍后再试。"); return; }
@@ -579,7 +584,7 @@ namespace KartClient
                     });
                 if (menuOf is { } friend)
                 {
-                    var rows = new (string text, Action act)[] { ("对话", () => Talk(friend)), friend.favorite ? ("取消特别关注", () => Star(friend, false)) : ("特别关注", () => Star(friend, true)), ("屏蔽", () => Block(friend)), ("删除好友", () => Remove(friend)) };
+                    var rows = new (string text, Action act)[] { ("对话", () => Talk(friend)), ("邀请游戏", () => of.InviteFriend(friend)), friend.favorite ? ("取消特别关注", () => Star(friend, false)) : ("特别关注", () => Star(friend, true)), ("屏蔽", () => Block(friend)), ("删除好友", () => Remove(friend)) };
                     float high = rows.Length * 28 + 2, x = Mathf.Clamp(menuAt.x, X, X + Wide - 136), y = Mathf.Clamp(menuAt.y, Y, Y + High - high);
                     b.Frame("DropBoxBg", 0, x, y, 136, high);
                     for (int i = 0; i < rows.Length; i++)

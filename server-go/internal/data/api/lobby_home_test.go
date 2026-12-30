@@ -42,6 +42,11 @@ func (h *harness) lobbyPlayer(prefix string) *lobbyPlayer {
 	h.t.Helper()
 	u := datatest.Unique()
 	_, token := h.register(prefix+u, prefix+u)
+	return h.lobbyPlayerFor(token)
+}
+
+func (h *harness) lobbyPlayerFor(token string) *lobbyPlayer {
+	h.t.Helper()
 	h.claimStarter(token, 2, 6, 4)
 	var issued contract.TicketResponse
 	h.post("/multiplayer/lobby/ticket", nil, bearerHeader(token)).expect(h.t, http.StatusOK, "").json(h.t, &issued)

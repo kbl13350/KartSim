@@ -86,7 +86,7 @@ namespace KartClient
         Awaitable Open(string address, string token, string nickname, RoomEquipment equipment);
         Awaitable<(RoomLine[] rooms, int total)> List(string gameplay, int page, JObject filters = null);
         Awaitable Create(JObject form);
-        Awaitable Join(string roomId, string password);
+        Awaitable Join(string roomId, string password, string invitedBy = null);
         Awaitable Leave();
         /// <summary>A room command (ready, start, team, slot, kick, track …); roomId and revision are filled in.</summary>
         Awaitable<JObject> Command(string type, JObject fields = null);

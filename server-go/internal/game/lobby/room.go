@@ -199,6 +199,8 @@ type member struct {
 	equipment json.RawMessage
 	initial   *string
 	changing  bool
+	// Pending friend invitations die with this membership. Never part of a snapshot.
+	invites map[string]int64
 }
 
 func (m *member) snapshot() obj {

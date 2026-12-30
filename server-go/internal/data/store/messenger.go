@@ -589,6 +589,21 @@ func (s *Store) SaveMessengerSettings(ctx context.Context, me string, settings M
 	return err
 }
 
+// RoomInviteSettings only exposes a friend's settings. Blocking in either
+// direction removes both friendship rows in the transaction that adds the block.
+func (s *Store) RoomInviteSettings(ctx context.Context, me, target string) (MessengerSettings, error) {
+	var settings MessengerSettings
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(m.block_friend_requests, 0),
+		COALESCE(m.block_game_invites, 0), COALESCE(m.invisible, 0)
+		FROM friendships f LEFT JOIN messenger_settings m ON m.account_id = f.friend_id
+		WHERE f.account_id = ? AND f.friend_id = ?`, me, target).
+		Scan(&settings.BlockFriendRequests, &settings.BlockGameInvites, &settings.Invisible)
+	if errors.Is(err, sql.ErrNoRows) {
+		return MessengerSettings{}, errNotFriends
+	}
+	return settings, err
+}
+
 // FriendRoster returns an account's own invisible setting and its friends
 // with theirs, for the presence hub.
 func (s *Store) FriendRoster(ctx context.Context, accountID string) (bool, []RosterFriend, error) {

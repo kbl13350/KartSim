@@ -73,13 +73,16 @@ namespace KartClient
             void Button(string text, Look look, float size, Action pressed, int px = 28)
             {
                 var button = Push(live, text, BottomRight, new Vector2(-x, 20), new Vector2(size, 82), look, px, pressed, px > 30);
+                if (px <= 30) button.GetComponentInChildren<Text>().Fitted();
                 if (text is "开始" or "准备") button.GetComponent<PressSound>().kind = PageSounds.Kind.start;
                 x += size + 12;
             }
             bool ready = Me?.ready == true && !Host;
             Button(Host ? "开始" : ready ? "取消准备" : "准备", (Host ? MayStart : Free && !(ready && CountLocked) && Me?.changing != true) ? ready ? Look.Second : Look.Main : Look.Off, 250, Primary, 40);
             bool rotates = RoomGames.Mode(room.gameplay) != null;
-            float small = Mathf.Min(170, (width - x - Left - (room.Team ? 184 : 0)) / ((room.Team ? Host ? 4 : 3 : Host ? 3 : 2) + (rotates ? 1 : 0)) - 12);
+            bool invite = !RoomGames.Tier(room.gameplay);
+            float small = Mathf.Min(170, (width - x - Left - (room.Team ? 184 : 0)) / ((room.Team ? Host ? 4 : 3 : Host ? 3 : 2) + (rotates ? 1 : 0) + (invite ? 1 : 0)) - 12);
+            if (invite) Button("邀请好友", Free && room.members.Length < room.capacity ? Look.Second : Look.Off, small, InviteFriends, 25);
             if (rotates) Button("模式信息", Look.Second, small, () => ShowMode(room.gameplay));
             if (Host) Button("选择赛道", MayChooseTrack ? Look.Second : Look.Off, small, ChangeTrack);
             Button("我的物品", MayDress ? Look.Second : Look.Off, small, () => Change(OpenInventory));

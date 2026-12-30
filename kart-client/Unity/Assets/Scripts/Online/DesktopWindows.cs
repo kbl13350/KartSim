@@ -73,7 +73,7 @@ namespace KartClient
         }
 
         /// <summary>The message box of the messenger: a title and words, 确定, and 取消 beside it when something is asked.</summary>
-        async Awaitable<bool> Message(string title, string words, string yes = "确定", string no = null)
+        async Awaitable<bool> Message(string title, string words, string yes = "确定", string no = null, Func<bool> current = null)
         {
             bool? answer = null;
             var window = Raise("Message", null);
@@ -84,12 +84,12 @@ namespace KartClient
                 int more = Mathf.Max(0, Mathf.CeilToInt((lines.Count - 1) * 13.5f - 15));  // the web's box keeps its size: a third line lies on its rule, a fourth under the button
                 b.Frame("CaptionDialog", 0, 568, 340 - more, 464, 219 + 2 * more);
                 b.Mid(title, 800, 363 - more, 20, 0xffffff);
-                for (int i = 0; i < lines.Count; i++) b.Mid(lines[i], 800, 453.2f + (i - (lines.Count - 1) / 2f) * 27, 16, Ink);
+                for (int i = 0; i < lines.Count; i++) b.Mid(lines[i], 800, 453.2f + (i - (lines.Count - 1) / 2f) * 27, 16, Ink, literal: current != null);
                 b.Fill(596, 482 + more, 408, 1, 0xb5bccb);
                 Push(b, yes, no == null ? 734 : 663, 498 + more, 132, 42, true, () => answer = true);
                 if (no != null) Push(b, no, 805, 498 + more, 132, 42, false, () => answer = false);
             }).Now();
-            while (window && answer == null) await Awaitable.NextFrameAsync();
+            while (window && answer == null && (current == null || current())) await Awaitable.NextFrameAsync();
             Lower(window);
             return answer == true;
         }

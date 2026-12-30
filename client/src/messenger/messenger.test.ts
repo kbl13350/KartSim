@@ -75,6 +75,10 @@ test("the API sends the contract's paths and bodies", async () => {
   assert.equal(await api.clearOutbox(), 3);
   await api.respond(BOB, false);
   assert.deepEqual(JSON.parse(String(calls.at(-1)!.init!.body)), { accountId: BOB, accept: false });
+  await api.inviteToRoom(BOB, "room-a");
+  assert.equal(calls.at(-1)!.path, "/api/messenger/room-invite");
+  assert.equal(calls.at(-1)!.init!.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls.at(-1)!.init!.body)), { accountId: BOB, roomId: "room-a" });
 });
 
 test("rooms follow the snapshot's conversations and keep unread counts", () => {
@@ -188,6 +192,40 @@ test("the socket says hello with the token and applies the welcome", () => {
   socket.push({ type: "message", message: message(8, BOB, ME) });
   assert.equal(h.store.room(BOB)!.unread, 3);
   h.connection.stop();
+});
+
+test("游戏邀请按好友去重，拒收、隐身、解除好友和退出登录后不再显示", () => {
+  const h = harness();
+  h.connection.start();
+  const socket = h.sockets[0]!;
+  socket.open();
+  const frame = { type: "room-invite", roomId: "r", roomName: "一起跑", from: BOB,
+    nickname: "Bob", locked: false, gameplay: "ordinary", expiresAt: 61000 };
+  socket.push({ type: "welcome", state: stateJson() });
+  socket.push(frame);
+  assert.equal(h.store.roomInvites.size, 0); // blockGameInvites
+  const apply = (overrides = {}) => h.store.applyState(parseMessengerState(stateJson({ settings: {}, ...overrides })));
+  apply();
+  socket.push({ ...frame, from: "stranger" });
+  socket.push({ ...frame, locked: "false" });
+  socket.push({ ...frame, expiresAt: null });
+  assert.equal(h.store.roomInvites.size, 0);
+  socket.push(frame);
+  socket.push({ ...frame, roomId: "updated", locked: true });
+  assert.equal(h.store.roomInvites.size, 1);
+  assert.equal(h.store.roomInvites.get(BOB)?.roomId, "updated");
+  assert.equal(h.store.roomInvites.get(BOB)?.locked, true);
+  apply({ settings: { invisible: true } });
+  socket.push(frame);
+  assert.equal(h.store.roomInvites.size, 0);
+  apply();
+  socket.push(frame);
+  apply({ friends: [] });
+  assert.equal(h.store.roomInvites.size, 0);
+  apply();
+  socket.push(frame);
+  h.connection.stop();
+  assert.equal(h.store.roomInvites.size, 0);
 });
 
 test("sends go over the socket and resolve with the stored message", async () => {

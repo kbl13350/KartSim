@@ -10,7 +10,7 @@ namespace KartClient
 {
     /// <summary>
     /// Development builds only: the network parts against a test server, with new accounts and no pictures, then quits (0: all well).
-    /// -dev-net "address part part …". Parts: lobby, team, race, item, lost, and bot, which races in a room named -dev-room with server-go/test/lobby-bot.mjs.
+    /// -dev-net "address part part …". Parts: invite, lobby, team, race, item, lost, and bot, which races in a room named -dev-room with server-go/test/lobby-bot.mjs.
     /// </summary>
     static class DevNet
     {
@@ -47,7 +47,7 @@ namespace KartClient
                     Log($"---- {part}");
                     await (part switch
                     {
-                        "lobby" => InLobby(parts[0]), "team" => Teams(parts[0]), "race" => Race(parts[0], false), "item" => Race(parts[0], true),
+                        "invite" => Invite(parts[0]), "lobby" => InLobby(parts[0]), "team" => Teams(parts[0]), "race" => Race(parts[0], false), "item" => Race(parts[0], true),
                         "lost" => LostRace(parts[0]), "close" => Closed(parts[0]), "bot" => WithBot(parts[0]), _ => throw new Exception("Dev net: no part " + part),
                     });
                 }
@@ -129,6 +129,34 @@ namespace KartClient
         static Awaitable Same(Driver a, Driver b) => Until(() => a.lobby.Room.revision == b.lobby.Room.revision, "both know the same room");
         static RoomMember Own(Driver driver) => driver.lobby.Room.members.First(member => member.playerId == driver.lobby.PlayerId);
         static object Hidden(object of, string field) => of.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(of);
+
+        static async Awaitable Invite(string address)
+        {
+            var a = await New(address);
+            var b = await New(address);
+            var talks = new Messenger(b.server);
+            try
+            {
+                await a.server.Talk("friends/request", ("nickname", b.name));
+                var sender = (await a.server.Talks()).me.accountId;
+                await b.server.Talk("friends/respond", ("accountId", sender), ("accept", true));
+                await Until(() => { talks.Pump(); return talks.Online && talks.Friend(sender) != null; }, "friends connected");
+
+                await a.lobby.Create(Form("speedIndiCombine", 2, "together"));
+                var room = a.lobby.Room;
+                await a.server.Talk("room-invite", ("accountId", talks.State.me.accountId), ("roomId", room.roomId));
+                await Until(() => { talks.Pump(); return talks.HasInvite; }, "invite pushed");
+                var invite = talks.NextInvite();
+                Check(invite.from == sender && invite.nickname == a.name && invite.roomId == room.roomId &&
+                    invite.roomName == room.name && invite.gameplay == room.gameplay && invite.locked && !talks.HasInvite, "one invitation to the locked room");
+                await Refused("INVALID_PASSWORD", b.lobby.Join(invite.roomId, "", invite.from));
+                await b.lobby.Join(invite.roomId, "together", invite.from);
+                await Until(() => a.lobby.Room.members.Length == 2, "both racers in the room");
+                await Same(a, b);
+                Check(b.lobby.Room.roomId == room.roomId, "joined the invited room");
+            }
+            finally { talks.Stop(); a.lobby.Close(); b.lobby.Close(); }
+        }
 
         static async Awaitable InLobby(string address)
         {

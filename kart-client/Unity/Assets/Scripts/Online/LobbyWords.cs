@@ -32,6 +32,7 @@ namespace KartClient
             "MEMBER_LEFT" => "有玩家在开赛前离开，本次开赛已取消。",
             "HOST_CANCELLED" => "房主已取消本次开赛。",
             "WRONG_PASSWORD" or "INVALID_PASSWORD" => "房间密码错误，请重新输入。",
+            "INVITE_EXPIRED" => "邀请已过期或好友已离开房间。",
             "ROOM_FULL" => "房间已满，请选择其他房间。",
             "ROOM_NOT_FOUND" => "房间已经关闭，请刷新列表。",
             "ROOM_IDLE_TIMEOUT" => "房间连续 10 分钟只有你一人，已自动解散。",

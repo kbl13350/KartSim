@@ -1020,6 +1020,33 @@ func (l *Lobby) create(c *Client, in Request, check *ownershipCheck) (obj, error
 	return roomReply(r), nil
 }
 
+// allowDirectJoin is shared by invitations and the ordinary join command.
+func (l *Lobby) allowDirectJoin(r *room) error {
+	if competition.IsTier(r.gameplay) {
+		return fail(http.StatusForbidden, "TIER_MATCH_ONLY")
+	}
+	if p := competition.Special(r.gameplay); p != nil && !p.Open(l.wall().UnixMilli()) {
+		return rotationClosed()
+	}
+	if r.away != nil {
+		// Its members race on a game node; it opens again when they are back.
+		return errRoomRacing()
+	}
+	return nil
+}
+
+// joinSeat returns a negative slot if no seat is available, including
+// when the host has closed the remaining slots.
+func (r *room) joinSeat() (team, slot int) {
+	if len(r.members) >= r.capacity {
+		return 0, -1
+	}
+	if r.mode == "team" {
+		team = preferredTeam(r)
+	}
+	return team, availableSlot(r, team)
+}
+
 func (l *Lobby) join(c *Client, in Request, check *ownershipCheck) (obj, error) {
 	if c.roomID != "" {
 		return nil, fail(http.StatusBadRequest, "ALREADY_IN_ROOM")
@@ -1031,19 +1058,21 @@ func (l *Lobby) join(c *Client, in Request, check *ownershipCheck) (obj, error) 
 	if err != nil {
 		return nil, err
 	}
+	if in.has("invitedBy") {
+		from, err := in.text("invitedBy", 1, 64)
+		if err != nil {
+			return nil, err
+		}
+		if !l.hasRoomInvite(id, from, c.accountID) {
+			return nil, fail(http.StatusConflict, "INVITE_EXPIRED")
+		}
+	}
 	r, err := l.requireRoom(id)
 	if err != nil {
 		return nil, err
 	}
-	if competition.IsTier(r.gameplay) {
-		return nil, fail(http.StatusForbidden, "TIER_MATCH_ONLY")
-	}
-	if p := competition.Special(r.gameplay); p != nil && !p.Open(l.wall().UnixMilli()) {
-		return nil, rotationClosed()
-	}
-	if r.away != nil {
-		// Its members race on a game node; it opens again when they are back.
-		return nil, errRoomRacing()
+	if err := l.allowDirectJoin(r); err != nil {
+		return nil, err
 	}
 	// A racing room with space can be joined; the newcomer is not in the
 	// frozen roster and waits in the room until the race closes.
@@ -1061,24 +1090,16 @@ func (l *Lobby) join(c *Client, in Request, check *ownershipCheck) (obj, error) 
 	if r.password != supplied {
 		return nil, fail(http.StatusForbidden, "INVALID_PASSWORD")
 	}
-	if len(r.members) >= r.capacity {
-		return nil, fail(http.StatusBadRequest, "ROOM_FULL")
-	}
-	preferred := 0
-	if r.mode == "team" {
-		preferred = preferredTeam(r)
-	}
-	slot := availableSlot(r, preferred)
+	team, slot := r.joinSeat()
 	if slot < 0 {
 		return nil, fail(http.StatusBadRequest, "ROOM_FULL")
-	}
-	team := 0
-	if r.mode == "team" {
-		team = preferred
 	}
 	equipment := appliedEquipment(c, in)
 	if err := l.owns(check, c, c.accountID, equipment); err != nil {
 		return nil, err
+	}
+	for _, m := range r.members {
+		delete(m.invites, c.accountID)
 	}
 	c.equipment = equipment
 	r.members = append(r.members, &member{playerID: c.playerID, name: c.name,

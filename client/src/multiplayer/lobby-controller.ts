@@ -114,6 +114,13 @@ export class MultiplayerLobbyController {
   get hasModal() { return lobbyHasModal(own<Parameters<typeof lobbyHasModal>[0]>(this)); }
   get isInRoom() { return lobbyIsInRoom(own<Parameters<typeof lobbyIsInRoom>[0]>(this)); }
 
+  get currentRoomId() { return own<LobbyControllerHost>(this).state.room?.roomId; }
+  get canAcceptInvite() {
+    const host = own<LobbyControllerHost>(this);
+    return host.connected && !host.disposed && !this.isInRoom && !this.hasModal &&
+      !host.raceVisible && !this.#tierPanel && !this.#openingTier && host.options.lobbyGameplay !== "city";
+  }
+
   networkDiagnostics() { return lobbyNetworkDiagnostics(
     own<Parameters<typeof lobbyNetworkDiagnostics>[0]>(this)); }
   quickJoinShortcut() { return quickJoinShortcut(own<LobbyLifecycleHost>(this)); }
@@ -245,8 +252,8 @@ export class MultiplayerLobbyController {
       own<LobbyControllerHost>(this), settings, generation); }
   async create() { return createLobbyRoom(own<LobbySettingsHost>(this),
     services(this).channels, services(this).createRoom); }
-  async join(room: Parameters<typeof joinLobbyRoom>[1]) { return joinLobbyRoom(
-    own<LobbyControllerHost>(this), room, services(this).passwordDialog); }
+  async join(room: Parameters<typeof joinLobbyRoom>[1], invitedBy?: string) { return joinLobbyRoom(
+    own<LobbyControllerHost>(this), room, services(this).passwordDialog, invitedBy); }
   async quickJoin() { return quickJoinLobbyRoom(
     own<LobbyControllerHost>(this)); }
   async rotationInfo() {

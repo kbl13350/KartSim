@@ -221,6 +221,45 @@ func validAccountID(id string) bool { return uuidPattern.MatchString(id) }
 
 func ok(w http.ResponseWriter) error { return writeJSON(w, http.StatusOK, map[string]bool{"ok": true}) }
 
+// roomInvite sends only the authoritative room summary. Entering still uses
+// the lobby's ordinary join command, including its password check.
+func (a *API) roomInvite(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		AccountID string `json:"accountId"`
+		RoomID    string `json:"roomId"`
+	}
+	account, err := a.messengerWrite(w, r, &body)
+	if err != nil {
+		return err
+	}
+	if !validAccountID(body.AccountID) || body.AccountID == account.ID {
+		return errInvalidAccountID
+	}
+	if !validText(body.RoomID, 64) {
+		return errInvalidRequest
+	}
+	settings, err := a.store.RoomInviteSettings(r.Context(), account.ID, body.AccountID)
+	if err != nil {
+		return err
+	}
+	if settings.Invisible {
+		return apierr.New(http.StatusConflict, "FRIEND_OFFLINE")
+	}
+	if settings.BlockGameInvites {
+		return apierr.New(http.StatusForbidden, "GAME_INVITES_BLOCKED")
+	}
+	err = a.lobby.lobby.InviteToRoom(body.RoomID, account.ID, body.AccountID, func(name, gameplay string, locked bool, expiresAt int64) error {
+		return a.hub.InviteToRoom(body.AccountID, messenger.RoomInvite{
+			From: account.ID, Nickname: account.Nickname, RoomID: body.RoomID, RoomName: name,
+			Gameplay: gameplay, Locked: locked, ExpiresAt: expiresAt,
+		})
+	})
+	if err != nil {
+		return err
+	}
+	return ok(w)
+}
+
 // friendRequest asks the account with a nickname to be friends; when it
 // had already asked, the two become friends at once.
 func (a *API) friendRequest(w http.ResponseWriter, r *http.Request) error {

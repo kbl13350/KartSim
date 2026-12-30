@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"kartsim/internal/shared/apierr"
 )
 
 // Presence values (contract §1).
@@ -204,10 +206,11 @@ const (
 // account is a connected account: from its first hello until its last
 // socket has been gone for OfflineGrace.
 type account struct {
-	id      string
-	conns   []*conn         // hello'd sockets, oldest first
-	friends map[string]bool // as of the last applied roster
-	grace   *time.Timer
+	id             string
+	conns          []*conn         // hello'd sockets, oldest first
+	friends        map[string]bool // as of the last applied roster
+	grace          *time.Timer
+	inviteCooldown map[string]time.Time // by sender, across all tabs and rooms
 	// Roster loads are numbered; only the latest requested load may apply,
 	// so a slow load never undoes a later one. Reconcile retries while
 	// rosterApplied < rosterGen (the latest load failed).
@@ -303,15 +306,17 @@ func (h *Hub) background(fn func()) {
 	h.wg.Go(fn)
 }
 
-// pushLocked queues payload on every socket of accountID except one.
-func (h *Hub) pushLocked(accountID string, payload []byte, except *conn) {
+// pushLocked queues payload on every socket of accountID except one and
+// reports whether at least one connection accepted the frame.
+func (h *Hub) pushLocked(accountID string, payload []byte, except *conn) (queued bool) {
 	if a := h.accounts[accountID]; a != nil {
 		for _, c := range a.conns {
-			if c != except {
-				c.send(payload)
+			if c != except && c.send(payload) {
+				queued = true
 			}
 		}
 	}
+	return queued
 }
 
 // Online reports which of ids have a messenger socket (or lost their last
@@ -348,6 +353,48 @@ func (h *Hub) Notice(accountID, kind, about, nickname string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.pushLocked(accountID, payload, nil)
+}
+
+// RoomInvite is a transient prompt on the recipient's live tabs only.
+type RoomInvite struct {
+	From      string `json:"from"`
+	Nickname  string `json:"nickname"`
+	RoomID    string `json:"roomId"`
+	RoomName  string `json:"roomName"`
+	Gameplay  string `json:"gameplay"`
+	Locked    bool   `json:"locked"`
+	ExpiresAt int64  `json:"expiresAt"`
+}
+
+// InviteToRoom does not count the offline grace period as delivery.
+func (h *Hub) InviteToRoom(to string, invite RoomInvite) error {
+	payload := encode(struct {
+		Type string `json:"type"`
+		RoomInvite
+	}{"room-invite", invite})
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	a := h.accounts[to]
+	if h.closing || a == nil || len(a.conns) == 0 {
+		return apierr.New(http.StatusConflict, "FRIEND_OFFLINE")
+	}
+	now := h.opts.Now()
+	if now.Before(a.inviteCooldown[invite.From]) {
+		return apierr.New(http.StatusTooManyRequests, "TOO_MANY_ATTEMPTS")
+	}
+	if !h.pushLocked(to, payload, nil) {
+		return apierr.New(http.StatusConflict, "FRIEND_OFFLINE")
+	}
+	if a.inviteCooldown == nil {
+		a.inviteCooldown = make(map[string]time.Time)
+	}
+	for id, until := range a.inviteCooldown {
+		if !now.Before(until) {
+			delete(a.inviteCooldown, id)
+		}
+	}
+	a.inviteCooldown[invite.From] = now.Add(10 * time.Second)
+	return nil
 }
 
 // Deliver pushes a new message to the recipient's sockets and the sender's.

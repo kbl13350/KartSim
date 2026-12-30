@@ -309,6 +309,16 @@ export class MessengerConnection {
         pending.resolve(frame);
         return;
       }
+      case "room-invite": {
+        const { from, nickname, roomId, roomName, gameplay, locked, expiresAt } = frame;
+        if (this.welcomed && typeof from === "string" && typeof nickname === "string" &&
+            typeof roomId === "string" && roomId && typeof roomName === "string" &&
+            typeof gameplay === "string" && typeof locked === "boolean" &&
+            typeof expiresAt === "number" && Number.isSafeInteger(expiresAt)) {
+          store.receiveRoomInvite({ from, nickname, roomId, roomName, gameplay, locked, expiresAt });
+        }
+        return;
+      }
       case "sync":
         this.scheduleSync();
         return;

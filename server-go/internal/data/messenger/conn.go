@@ -52,17 +52,17 @@ func newConn(socket *websocket.Conn, opts *Options, log *slog.Logger) *conn {
 	return &conn{socket: socket, opts: opts, log: log, wake: make(chan struct{}, 1), done: make(chan struct{})}
 }
 
-// send queues a text frame; it never blocks. A peer that falls more than
-// SendBufferLimit bytes behind is disconnected with 1008 and its queue is
-// dropped.
-func (c *conn) send(data []byte) {
+// send reports whether a text frame was queued. It never blocks.
+// A peer that falls more than SendBufferLimit bytes behind is
+// disconnected with 1008 and its queue is dropped.
+func (c *conn) send(data []byte) bool {
 	if data == nil {
-		return
+		return false
 	}
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		return
+		return false
 	}
 	if c.queued+len(data) > c.opts.SendBufferLimit {
 		c.closed = true
@@ -71,17 +71,18 @@ func (c *conn) send(data []byte) {
 		c.mu.Unlock()
 		c.log.Warn("messenger send buffer overflow; closing connection", "limitBytes", c.opts.SendBufferLimit)
 		go c.closeWith(websocket.ClosePolicyViolation, "send buffer overflow")
-		return
+		return false
 	}
 	c.queued += len(data)
 	if c.held {
 		c.heldQueue = append(c.heldQueue, frame{data: data})
 		c.mu.Unlock()
-		return
+		return true
 	}
 	c.queue = append(c.queue, frame{data: data})
 	c.mu.Unlock()
 	c.signal()
+	return true
 }
 
 // hold makes later pushes wait for release.

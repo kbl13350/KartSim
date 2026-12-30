@@ -115,6 +115,33 @@ namespace KartClient
             Label(number.ToString(), mark, Center, Vector2.zero, mark.sizeDelta, 25, TextAnchor.MiddleCenter, Color.white);
         }
 
+        // Stay on the room page so that starts, kicks and departures still reach the player.
+        void InviteFriends()
+        {
+            if (!Free) return;
+            if (Room.members.Length >= Room.capacity) { Tell(Lobby.Tell("ROOM_FULL")); return; }
+            if (talks?.State == null) { Tell("好友聊天系统：正在连接，请稍后再试。"); return; }
+            var friends = talks.Groups().SelectMany(group => group.friends)
+                .Where(one => one.Here && !Room.members.Any(member => member.name == one.nickname)).ToArray();
+            if (friends.Length == 0) { Tell("暂无可邀请的在线好友。"); return; }
+            var card = Window("邀请好友", Over(shade, shade), new Vector2(890, Mathf.Min(page.rect.height - 60, 612)));
+            Grid(friends.Length, "", 92, 112, (row, i) =>
+            {
+                var friend = friends[i];
+                Rider(row, friend, "邀请游戏", Here, () => { Close(); InviteFriend(friend); });
+            }, left: 26, least: 400, into: card);
+        }
+
+        private protected virtual async Awaitable<bool> AcceptInvite(string words, Func<bool> current)
+        {
+            bool agreed = false;
+            var card = Ask("游戏邀请", words.Replace('|', '\n'), "加入游戏", () => agreed = true, "拒绝");
+            var window = dialog;
+            while (card && current()) await Awaitable.NextFrameAsync();
+            if (window && window == dialog) Close();
+            return agreed;
+        }
+
         void ShowFriend(Contact one)
         {
             var card = Window(one.nickname, Over(shade, shade), new Vector2(760, 470));
