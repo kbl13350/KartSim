@@ -194,12 +194,17 @@ export class RaceHudController {
     this.slotReorderAnchorMs = undefined;
   }
 
+  resetRankBoard(): void {
+    this.rankPresentation.reset();
+    this.rankRows = undefined;
+  }
+
   reset(): void {
     if (this.disposed) return;
     this.classicBoost?.reset();
     this.classicTeamBoost?.reset();
     this.classicTeamVisible = false;
-    this.rankPresentation.reset();
+    this.resetRankBoard();
     this.minimap.reset();
     this.gaugePulse = this.dependencies.createGaugePulse();
     this.fullActive = false;
@@ -209,7 +214,6 @@ export class RaceHudController {
     this.slotReorderActive = false;
     this.slotReorderAnchorMs = undefined;
     this.hasCommands = false;
-    this.rankRows = undefined;
     this.renderer.update([], 0);
   }
 

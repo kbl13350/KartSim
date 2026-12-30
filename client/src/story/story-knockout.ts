@@ -4,6 +4,7 @@ import { storyRaceOf } from "./story-race";
 interface RacerProgress { lap: number; distance: number }
 interface Challenger { eliminated?: boolean; view: { root: { visible: boolean } } }
 interface KnockoutStage {
+  ui?: { gameplayUi?: { resetRankBoard(): void } };
   host: {
     paused: boolean;
     getTrack(): { getRouteState(owner: unknown): RacerProgress };
@@ -67,6 +68,7 @@ export function updateStoryKnockout(stage: KnockoutStage, rawNowMs: number): voi
   const { ghosts, lifecycle, selection } = host.session;
   const race = storyRaceOf(selection)?.knockout;
   if (!race || host.paused || lifecycle.finishAtMs) return;
+  const eliminatedBefore = race.eliminated.size;
   if (lifecycle.phase !== 2 || !lifecycle.startAtMs) {
     race.reset();
   } else {
@@ -77,6 +79,9 @@ export function updateStoryKnockout(stage: KnockoutStage, rawNowMs: number): voi
     ghost.eliminated = race.eliminated.has(index);
     ghost.view.root.visible = !ghost.eliminated;
   });
+  // The board freezes its seats on first draw. Only an elimination or retry
+  // changes that roster, without resetting the minimap, timers or gauges.
+  if (race.eliminated.size !== eliminatedBefore) stage.ui?.gameplayUi?.resetRankBoard();
   if (race.failed) {
     const actions = lifecycle.forceFinish(rawNowMs, { failed: true });
     if (actions.length) host.handleTimeAttackActions(actions, rawNowMs);

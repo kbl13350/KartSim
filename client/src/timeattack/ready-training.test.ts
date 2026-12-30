@@ -68,6 +68,19 @@ test("学院练习使用原生课程和指定车辆，不携带排位、技巧�
   assert.deepEqual(f.returned, [selectedLesson]);
 });
 
+test("练习中断后直接回大厅，仍能重新开课", async () => {
+  const f = fixture();
+  await openTrainingPractice(f.controller, lesson(), f.flow);
+  const story = storyRaceOf(f.selected)!;
+  story.restore();
+  story.onAbort?.();
+  f.shell.started = false;
+  f.shell.current = "Ready";
+  assert.equal(f.selected, f.original);
+  assert.deepEqual(f.returned, []);
+  assert.equal(await openTrainingPractice(f.controller, lesson(), f.flow), true);
+});
+
 test("课程车辆为0时保留原车，已有赛道目录按原路径进入", async () => {
   const f = fixture();
   f.tracks = [{ id: "village_training_test", path: "track_/aliased_training/track.1s" }];

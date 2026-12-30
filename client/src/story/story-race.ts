@@ -59,6 +59,8 @@ export interface StoryRaceRequest {
   onClear?(elapsedMs: number, completedLaps: number): void;
   /** Team item challenges count legal finishes, including a loss. */
   onFinish?(elapsedMs: number, completedLaps: number): void;
+  /** Release a mode's session when a runtime error bypasses normal onReturn. */
+  onAbort?(): void;
   /** Runs once Ready has been rebuilt after the race. */
   onReturn(outcome: StoryRaceOutcome): void;
 }

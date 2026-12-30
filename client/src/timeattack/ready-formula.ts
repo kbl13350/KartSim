@@ -149,6 +149,7 @@ async function startRound(controller: ReadyHomeController, session: FormulaSessi
     const story: StoryRaceRequest = {
       ghosts: formulaGhostSources(session.groupId), formula: request,
       restore: () => restore(controller, session),
+      onAbort: () => closeSession(controller, session),
       onReturn: () => {
         if (!current(controller, session) || session.request !== request) return;
         session.request = undefined;

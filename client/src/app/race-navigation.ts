@@ -2,6 +2,7 @@ import { storyRaceOf, storyRaceOutcome } from "../story/story-race";
 import { rankedRaceOf } from "../timeattack/ranked-race";
 import { aiRaceOf, captureAIResult, type AIRaceResultHost } from "../timeattack/ai-race";
 import type { ReadySelection } from "../timeattack/ready-flow";
+import type { ReadyHomeController } from "../timeattack/ready-home";
 
 interface Disposable {
   dispose(): void;
@@ -47,8 +48,11 @@ export interface RaceApplication {
   input: unknown;
   shell: {
     started: boolean;
+    halted: boolean;
   };
-  ready: unknown;
+  ready: Pick<ReadyHomeController, "homeRequested" | "homePage" | "multiplayer"> & {
+    closeMultiplayer(openReady: boolean, restoreReady: boolean): void;
+  };
   presenter: {
     afterNextFrame<T>(callback: () => T): Promise<T>;
   };
@@ -107,29 +111,38 @@ export async function returnToReady(
   application.racePageTransition = true;
   let closeCurtain: (() => void) | undefined;
   try {
-    if (application.shell.started) {
+    if (application.shell.started && !application.shell.halted) {
       closeCurtain = await application.presenter.afterNextFrame(
         () => createCurtain(application.root),
       );
     }
-    await application.audio.context?.resume();
+    if (!application.shell.halted) await application.audio.context?.resume();
     // A story race goes back to story mode with its outcome; Ready is rebuilt
     // underneath with the player's own kart and rider.
     const session = application.session as { selection?: unknown } | undefined;
     const story = storyRaceOf(session?.selection);
     const ai = aiRaceOf(session?.selection);
-    if (ai && !ai.result) {
+    const halted = application.shell.halted;
+    if (!halted && ai && !ai.result) {
       const app = application as RaceApplication & AIRaceResultHost & { records?: { currentEquipment(): Record<string, unknown> } };
       captureAIResult({ session: app.session, ghostRecorder: app.ghostRecorder,
         currentGhostEquipment: () => app.records?.currentEquipment() ?? {} }, true);
     }
     // A 排位计时赛 run likewise returns to the ranking window (TIMEATTACK.md).
     const ranked = story ? undefined : rankedRaceOf(session?.selection);
-    const outcome = story || ranked ? storyRaceOutcome(session) : undefined;
+    const outcome = !halted && (story || ranked) ? storyRaceOutcome(session) : undefined;
     story?.restore();
     ranked?.restore();
     ai?.restore();
+    if (halted) {
+      // Restore the rider, but never settle a broken run or reopen its menus.
+      story?.onAbort?.();
+      if (application.ready.multiplayer) application.ready.closeMultiplayer(false, false);
+      application.ready.homeRequested = true;
+      application.ready.homePage = "home";
+    }
     await application.enterTimeAttackReady();
+    if (halted) return;
     if (ai) ai.onReturn();
     else if (story && outcome) story.onReturn(outcome);
     else if (ranked && outcome) ranked.onReturn(outcome, await ranked.settlement);

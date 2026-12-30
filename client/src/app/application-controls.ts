@@ -75,6 +75,8 @@ export function canReloadForUpdate(host: ApplicationControlHost): boolean {
 /** Freeze every input source and show the actual runtime failure. */
 export function haltApplicationRuntime(host: ApplicationControlHost,
   error: unknown, nowMs: number): void {
+  // The rejected frame can also reach the retry transition's catch handler.
+  if (host.shell.halted) return;
   host.paused = true;
   host.shell.halt();
   host.audio.kartAudio?.setPaused(true);
@@ -118,7 +120,7 @@ export function toggleRacePause(host: ApplicationControlHost,
 export async function restartRaceFromPause(host: ApplicationControlHost,
   createCurtain: (root: ApplicationControlHost["root"]) => () => void,
   nowMs: () => number): Promise<void> {
-  if (host.racePageTransition) return;
+  if (host.racePageTransition || host.shell.halted) return;
   host.racePageTransition = true;
   let closeCurtain: (() => void) | undefined;
   try {
@@ -129,7 +131,7 @@ export async function restartRaceFromPause(host: ApplicationControlHost,
     await host.audio.context?.resume();
     host.releaseRaceForReady();
     await host.startRace(selection);
-    await host.presenter.afterNextFrame(() => {});
+    if (!host.shell.halted) await host.presenter.afterNextFrame(() => {});
   } catch (error) {
     host.haltRuntime(error, nowMs());
   } finally {

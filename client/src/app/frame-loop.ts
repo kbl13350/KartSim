@@ -125,6 +125,13 @@ export function renderPresentationFrame(
   const presents = presenter.presentationScheduler?.lastFramePresents ?? true;
   const advances = presenter.redrawOnly !== true;
   presenter.redrawOnly = false;
+  if (host.shell.halted) {
+    // The error dialog has its own DOM events. Keep RAF alive for Ready's
+    // clearHalt(), without touching the stage that just failed.
+    presenter.unpresentedSeconds = 0;
+    schedulePresentationFrame(presenter, dependencies);
+    return;
+  }
   host.workProfiler?.begin(startedAtMs);
   const nowMs = Math.trunc(dependencies.nowMs()) >>> 0;
   if (presents) host.renderer.info.reset();

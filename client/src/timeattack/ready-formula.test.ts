@@ -122,6 +122,21 @@ test("退出未结算的方程式比赛会取消赛事，后续入口开启新�
   assert.equal(f.results.length, 0, "old callbacks cannot affect the new championship");
 });
 
+test("运行错误中止方程式后能重新选择难度，不弹出上一场赛果", async () => {
+  const f = fixture();
+  await openReadyFormula(f.controller, f.dependencies);
+  f.setups[0]!.onStart("normal");
+  await setImmediate();
+  const story = storyRaceOf(f.selection)!;
+  story.restore();
+  story.onAbort?.();
+  f.controller.host.shell.started = false;
+  f.controller.host.shell.current = "Ready";
+  await openReadyFormula(f.controller, f.dependencies);
+  assert.equal(f.setups.length, 2);
+  assert.equal(f.results.length, 0);
+});
+
 test("载入失败恢复车辆与选项，下一回合失败仍保留累计分供重试", async () => {
   const f = fixture();
   f.fail = true;

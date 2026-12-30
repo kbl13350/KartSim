@@ -283,6 +283,44 @@ test("unlocked task frames only advance; display refreshes advance, draw and set
   assert.equal(env.frames.size, 1);
 });
 
+test("a halted stage is never retried, but Ready can take over the display loop", () => {
+  for (const failure of ["update", "render"] as const) {
+    const env = harness();
+    const { target, calls } = framePresenter(env.scheduler);
+    const dependencies = {
+      nowMs: () => env.now, isRaceFinished: () => false,
+      requestFrame: () => { throw new Error("legacy RAF"); },
+    };
+    const error = new Error("broken race");
+    const failures: unknown[] = [], rejected: unknown[] = [];
+    target.host.haltRuntime = reason => {
+      failures.push(reason);
+      target.host.shell.halted = true;
+      target.host.paused = true;
+    };
+    const ready = target.stages;
+    target.stages = { ...ready, [failure]() { throw error; } };
+    target.nextFrameCallbacks.push({ run: () => assert.fail("failed frame presented"), reject: e => rejected.push(e) });
+    target.frame = atMs => renderPresentationFrame(target, atMs, dependencies);
+    startPresentationLoop(target, dependencies);
+    if (failure === "update") env.runTask();
+    else env.runFrame();
+    const before = structuredClone(calls);
+    for (let i = 0; i < 5; i++) env.runFrame();
+    assert.deepEqual(calls, before);
+    assert.deepEqual(failures, [error]);
+    assert.deepEqual(rejected, [error]);
+    assert.equal(env.tasks.size, 0);
+    target.host.shell = { started: false, halted: false };
+    target.host.paused = false;
+    target.stages = { ...ready, currentName: "TimeAttackReadyStage" };
+    env.runFrame();
+    assert.equal(calls.render, 1);
+    assert.equal(calls.update, before.update + 1);
+    disposePresentationLoop(target);
+  }
+});
+
 test("disposal inside a presented frame prevents rescheduling", () => {
   for (const unlocked of [false, true]) {
     const env = harness();

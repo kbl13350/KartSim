@@ -104,6 +104,7 @@ export async function openTrainingPractice(controller: ReadyHomeController, less
     if (lesson.kartId > 0 && !kart) throw new Error(tr("缺少课程指定车辆：{id}", { id: lesson.kartId }));
     const story: StoryRaceRequest = {
       ghosts: [], laps: positiveInteger(lesson.parameters.lap, 1), restore,
+      onAbort: close,
       onReturn: () => {
         if (!current() || session.phase === "returning") return;
         session.phase = "returning";

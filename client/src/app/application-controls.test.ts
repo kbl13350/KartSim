@@ -225,3 +225,19 @@ test("race retry and missing selection cleanup match release", async () => {
     assert.deepEqual(await exerciseRestart(true, selected), await exerciseRestart(false, selected));
   }
 });
+
+test("a fault during retry releases the transition without waiting for a halted frame", async () => {
+  const { host, events } = makeHost(true);
+  host.shell.halt = () => { host.shell.halted = true; };
+  host.startRace = async () => { host.haltRuntime(new Error("broken race"), 12345); };
+  const retry = () => restartRaceFromPause(host, () => () => {}, () => 12345);
+  await retry();
+  assert.equal(host.shell.halted, true);
+  assert.equal(host.racePageTransition, false);
+  assert.equal(events.filter(([name]) => name === "next-frame").length, 1);
+  assert.equal(events.filter(([name]) => name === "debug").length, 1);
+  const count = events.length;
+  host.haltRuntime(new Error("same failure"), 12346);
+  await retry();
+  assert.equal(events.length, count);
+});
