@@ -101,7 +101,19 @@ func settleTier(ctx context.Context, tx *sql.Tx, in Settlement) (bool, error) {
 	}
 	field := make([]competition.TierResult, len(order))
 	scores := make([]TierScore, len(order))
+	removed := make([]bool, len(order))
 	for i, r := range order {
+		// Keep a delayed result in the field for the other racers' MP,
+		// but do not recreate the deleted rider's score or prizes.
+		ok, err := exists(ctx, tx, "SELECT 1 FROM accounts WHERE id=? AND password_hash<>? FOR SHARE", r.AccountID, deletedPassword)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			removed[i] = true
+			field[i] = competition.TierResult{MP: competition.InitialTierMP(0), Rank: r.Rank, Finished: r.ElapsedMs != nil}
+			continue
+		}
 		mp, err := initialMP(ctx, tx, r.AccountID, cfg)
 		if err != nil {
 			return false, err
@@ -118,6 +130,9 @@ func settleTier(ctx context.Context, tx *sql.Tx, in Settlement) (bool, error) {
 		field[i] = competition.TierResult{MP: score.MP, Games: score.Games, Rank: r.Rank, Streak: score.Streak, Finished: r.ElapsedMs != nil}
 	}
 	for i, r := range order {
+		if removed[i] {
+			continue
+		}
 		score := scores[i]
 		next := max(0, score.MP+competition.TierChange(field[i], field))
 		score.Delta = next - score.MP

@@ -409,11 +409,27 @@ func (a *API) nickname(w http.ResponseWriter, r *http.Request) error {
 	if !validName(nickname, 16) {
 		return errInvalidAccountField
 	}
-	account, err := a.requireAccount(r.Context(), bearer(r))
+	token := bearer(r)
+	account, err := a.requireAccount(r.Context(), token)
 	if err != nil {
 		return err
 	}
-	if err := a.store.Rename(r.Context(), account.ID, *nickname); err != nil {
+	if err := a.accountWrite(r.Context(), account.ID); err != nil {
+		return err
+	}
+	release, err := a.idleAccount(r.Context(), account.ID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	online, err := a.cluster.NameOnline(r.Context(), *nickname)
+	if err != nil {
+		return errServiceUnavailable
+	}
+	if online {
+		return errNicknameTaken
+	}
+	if err := a.store.RenameWithSession(r.Context(), account.ID, *nickname, digest(*token), a.nowMillis()); err != nil {
 		return err
 	}
 	a.aiBoards.reset()

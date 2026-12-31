@@ -155,7 +155,17 @@ func (s *Store) saveGarageProfile(ctx context.Context, id, raw string, now int64
 	if json.Unmarshal([]byte(raw), &doc) != nil ||
 		json.Unmarshal(doc["equipment"], &gear) != nil ||
 		json.Unmarshal(gear["itemIds"], &slots) != nil || slots["3"] <= 0 {
-		return saveProfile(ctx, s.db, id, raw, now)
+		// An in-flight preferences write must not recreate a deleted profile.
+		return inEconomyTx(ctx, s.db, nil, func(tx *sql.Tx) error {
+			ok, err := exists(ctx, tx, "SELECT 1 FROM accounts WHERE id=? AND password_hash<>? FOR SHARE", id, deletedPassword)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return errAccountNotFound
+			}
+			return saveProfile(ctx, tx, id, raw, now)
+		})
 	}
 	kart := slots["3"]
 	return inEconomyTx(ctx, s.db, nil, func(tx *sql.Tx) error {

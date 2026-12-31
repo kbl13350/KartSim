@@ -139,19 +139,25 @@ func (s *Store) lockLedger(ctx context.Context, tx *sql.Tx, accountID string, no
 	// once, also when the row exists (INSERT IGNORE would take a shared lock
 	// that two transactions could then both try to upgrade).
 	created, err := upsertRow(ctx, tx, `INSERT INTO wallets(account_id, coupon, lucci, koin, updated_at)
-		VALUES(?, 0, 0, 0, ?) ON DUPLICATE KEY UPDATE account_id = account_id`, accountID, now)
+		SELECT id, 0, 0, 0, ? FROM accounts WHERE id = ? AND password_hash <> ?
+		ON DUPLICATE KEY UPDATE account_id = account_id`, now, accountID, deletedPassword)
 	if err != nil {
 		if missingParent(err) {
 			return nil, errAccountNotFound
 		}
 		return nil, err
 	}
-	if _, err := upsertRow(ctx, tx, `INSERT INTO account_progress(account_id, exp, level, updated_at)
-		VALUES(?, 0, 1, ?) ON DUPLICATE KEY UPDATE account_id = account_id`, accountID, now); err != nil {
-		return nil, err
-	}
 	if err := tx.QueryRowContext(ctx, "SELECT coupon, lucci, koin FROM wallets WHERE account_id = ? FOR UPDATE",
 		accountID).Scan(&l.wallet.Coupon, &l.wallet.Lucci, &l.wallet.Koin); err != nil {
+		// A delayed settlement can skip a missing racer and commit the
+		// others. Never insert a wallet for an anonymized account.
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errAccountNotFound
+		}
+		return nil, err
+	}
+	if _, err := upsertRow(ctx, tx, `INSERT INTO account_progress(account_id, exp, level, updated_at)
+		VALUES(?, 0, 1, ?) ON DUPLICATE KEY UPDATE account_id = account_id`, accountID, now); err != nil {
 		return nil, err
 	}
 	if err := tx.QueryRowContext(ctx, "SELECT exp FROM account_progress WHERE account_id = ? FOR UPDATE",

@@ -334,7 +334,7 @@ func (s *Store) creditRaceRewards(ctx context.Context, tx *sql.Tx, in Settlement
 
 // addStats reports whether racer's account exists.
 func addStats(ctx context.Context, tx *sql.Tx, racer SettledResult, at int64) (bool, error) {
-	registered, err := exists(ctx, tx, "SELECT 1 FROM accounts WHERE id = ?", racer.AccountID)
+	registered, err := exists(ctx, tx, "SELECT 1 FROM accounts WHERE id = ? AND password_hash <> ? FOR SHARE", racer.AccountID, deletedPassword)
 	if err != nil || !registered {
 		return false, err
 	}

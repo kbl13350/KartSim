@@ -217,7 +217,7 @@ func (s *Store) LoginAccount(ctx context.Context, username string) (Account, str
 		hash    string
 	)
 	err := s.db.QueryRowContext(ctx,
-		"SELECT id, username, nickname, admin, gm, password_hash FROM accounts WHERE username = ?", username).
+		"SELECT id, username, nickname, admin, gm, password_hash FROM accounts WHERE username = ? AND password_hash <> ?", username, deletedPassword).
 		Scan(&account.ID, &account.Username, &account.Nickname, &account.Admin, &account.GM, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, "", false, nil
@@ -332,7 +332,7 @@ func (s *Store) SeenActivity(ctx context.Context, accountID string, record Login
 	err := inTx(ctx, s.db, nil, func(tx *sql.Tx) error {
 		resumed = false
 		var seen int64
-		err := tx.QueryRowContext(ctx, "SELECT last_seen_at FROM accounts WHERE id = ? FOR UPDATE", accountID).Scan(&seen)
+		err := tx.QueryRowContext(ctx, "SELECT last_seen_at FROM accounts WHERE id = ? AND password_hash <> ? FOR UPDATE", accountID, deletedPassword).Scan(&seen)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		} else if err != nil || record.At < seen {
@@ -426,7 +426,7 @@ func (s *Store) SessionAccount(ctx context.Context, tokenHash string, now int64)
 	)
 	err := s.db.QueryRowContext(ctx, `SELECT a.id, a.username, a.nickname, a.admin, a.gm, s.expires_at
 		FROM sessions s JOIN accounts a ON a.id = s.account_id
-		WHERE s.token_hash = ? AND s.expires_at > ?`, tokenHash, now).
+		WHERE s.token_hash = ? AND s.expires_at > ? AND a.password_hash <> ?`, tokenHash, now, deletedPassword).
 		Scan(&account.ID, &account.Username, &account.Nickname, &account.Admin, &account.GM, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, 0, false, nil
@@ -437,7 +437,7 @@ func (s *Store) SessionAccount(ctx context.Context, tokenHash string, now int64)
 // AccountByID loads one account.
 func (s *Store) AccountByID(ctx context.Context, id string) (Account, bool, error) {
 	var account Account
-	err := s.db.QueryRowContext(ctx, "SELECT id, username, nickname, admin, gm FROM accounts WHERE id = ?", id).
+	err := s.db.QueryRowContext(ctx, "SELECT id, username, nickname, admin, gm FROM accounts WHERE id = ? AND password_hash <> ?", id, deletedPassword).
 		Scan(&account.ID, &account.Username, &account.Nickname, &account.Admin, &account.GM)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, false, nil
@@ -447,19 +447,32 @@ func (s *Store) AccountByID(ctx context.Context, id string) (Account, bool, erro
 
 // Rename changes an account nickname unless another account uses it.
 func (s *Store) Rename(ctx context.Context, accountID, nickname string) error {
-	return inTx(ctx, s.db, nil, func(tx *sql.Tx) error {
-		taken, err := exists(ctx, tx, "SELECT 1 FROM accounts WHERE nickname = ? AND id <> ?", nickname, accountID)
-		if err != nil {
+	return inTx(ctx, s.db, nil, func(tx *sql.Tx) error { return rename(ctx, tx, accountID, nickname) })
+}
+
+// RenameWithSession also rejects a stale login that was replaced or revoked
+// between the initial HTTP authentication and taking the nickname lock.
+func (s *Store) RenameWithSession(ctx context.Context, accountID, nickname, token string, now int64) error {
+	return inEconomyTx(ctx, s.db, nil, func(tx *sql.Tx) error {
+		if _, _, err := lockActiveSession(ctx, tx, accountID, token, now); err != nil {
 			return err
 		}
-		if taken {
-			return errNicknameTaken
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE accounts SET nickname = ? WHERE id = ?", nickname, accountID); err != nil {
-			return accountConflict(err)
-		}
-		return nil
+		return rename(ctx, tx, accountID, nickname)
 	})
+}
+
+func rename(ctx context.Context, tx *sql.Tx, accountID, nickname string) error {
+	taken, err := exists(ctx, tx, "SELECT 1 FROM accounts WHERE nickname = ? AND id <> ?", nickname, accountID)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return errNicknameTaken
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE accounts SET nickname = ? WHERE id = ? AND password_hash <> ?", nickname, accountID, deletedPassword); err != nil {
+		return accountConflict(err)
+	}
+	return nil
 }
 
 // DeleteSession removes a session digest (logout).

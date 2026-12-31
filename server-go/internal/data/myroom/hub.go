@@ -224,20 +224,22 @@ type Hub struct {
 	members   map[string]*member // by account id: one room per account
 	kicks     map[string]time.Time
 	chat      map[string]*chatState
+	changing  map[string]bool // idle accounts reserved during a profile or identity change
 	wg        sync.WaitGroup
 }
 
 // client is the hub's state of one socket.
 type client struct {
-	conn       *conn
-	accountID  string
-	sessionKey string
-	token      string
-	helloed    bool
-	commands   limiter
-	moves      limiter
-	member     *member // nil when not in a room
-	entering   bool    // an enter is in progress
+	conn          *conn
+	accountID     string
+	sessionKey    string
+	token         string
+	helloed       bool
+	commands      limiter
+	moves         limiter
+	member        *member         // nil when not in a room
+	entering      bool            // an enter is in progress
+	changedOwners map[string]bool // invalidate stale owner lookups across a change
 }
 
 // New returns a hub serving backend.
@@ -253,11 +255,12 @@ func New(backend Backend, opts Options) *Hub {
 			CheckOrigin:       opts.CheckOrigin,
 			EnableCompression: !opts.DisableCompression,
 		},
-		conns:   map[*conn]*client{},
-		rooms:   map[string]*room{},
-		members: map[string]*member{},
-		kicks:   map[string]time.Time{},
-		chat:    map[string]*chatState{},
+		conns:    map[*conn]*client{},
+		rooms:    map[string]*room{},
+		members:  map[string]*member{},
+		kicks:    map[string]time.Time{},
+		chat:     map[string]*chatState{},
+		changing: map[string]bool{},
 	}
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	return h
@@ -396,6 +399,33 @@ func (h *Hub) kickedLocked(owner, visitor string) bool {
 	}
 	delete(h.kicks, kickKey(owner, visitor))
 	return false
+}
+
+// ReserveIdleAccount blocks entry both as this rider and into their room.
+// A visit can still be loading the owner's identity outside the mutex.
+// Mark such lookups stale even if the change ends before they return.
+func (h *Hub) ReserveIdleAccount(id string) (release func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.changing[id] || h.rooms[id] != nil || h.members[id] != nil {
+		return nil
+	}
+	for _, cl := range h.conns {
+		if cl.accountID == id && cl.entering {
+			return nil
+		}
+	}
+	h.changing[id] = true
+	for _, cl := range h.conns {
+		if cl.entering {
+			cl.changedOwners[id] = true
+		}
+	}
+	return func() {
+		h.mu.Lock()
+		delete(h.changing, id)
+		h.mu.Unlock()
+	}
 }
 
 // RefreshOwner reloads the room of ownerID (when it is live) and the

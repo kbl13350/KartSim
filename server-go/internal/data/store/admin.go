@@ -215,6 +215,7 @@ const adminAccountColumns = `SELECT a.id, a.username, a.nickname, a.admin, a.gm,
 func (s *Store) AdminAccounts(ctx context.Context, page AdminPage, filter AccountFilter,
 	now int64) ([]AdminAccountRow, int, error) {
 	var q adminQuery
+	q.add("a.password_hash <> ?", deletedPassword)
 	q.search(page.Query, []string{"a.username", "a.nickname", "a.register_ip", "a.last_login_ip", "a.last_seen_ip"}, nil)
 	q.during("a.created_at", page)
 	if filter.IDs != nil {
@@ -242,7 +243,7 @@ func (s *Store) AdminAccounts(ctx context.Context, page AdminPage, filter Accoun
 
 // AdminAccount returns the admin view of one account.
 func (s *Store) AdminAccount(ctx context.Context, accountID string, now int64) (AdminAccountRow, bool, error) {
-	rows, err := s.adminAccounts(ctx, now, " WHERE a.id = ?", accountID)
+	rows, err := s.adminAccounts(ctx, now, " WHERE a.id = ? AND a.password_hash <> ?", accountID, deletedPassword)
 	if err != nil || len(rows) == 0 {
 		return AdminAccountRow{}, false, err
 	}
@@ -323,8 +324,8 @@ func (s *Store) AdminUpdateAccount(ctx context.Context, accountID string, patch 
 	)
 	err := inTx(ctx, s.db, nil, func(tx *sql.Tx) error {
 		ended = nil
-		err := tx.QueryRowContext(ctx, "SELECT id, username, nickname, admin, gm FROM accounts WHERE id = ? FOR UPDATE",
-			accountID).Scan(&before.ID, &before.Username, &before.Nickname, &before.Admin, &before.GM)
+		err := tx.QueryRowContext(ctx, "SELECT id, username, nickname, admin, gm FROM accounts WHERE id = ? AND password_hash <> ? FOR UPDATE",
+			accountID, deletedPassword).Scan(&before.ID, &before.Username, &before.Nickname, &before.Admin, &before.GM)
 		if errors.Is(err, sql.ErrNoRows) {
 			return errAccountNotFound
 		} else if err != nil {

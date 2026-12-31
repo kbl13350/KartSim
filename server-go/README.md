@@ -418,6 +418,8 @@ smoke 类脚本会在所连集群的 MySQL 中留下测试账号、档案、赛�
 
 ### 数据服务公网 API（`:8787`）
 
+改名、注销和删除车辆都要求退出多人大厅、游戏和小屋。在线或小屋仍有访客时返回 409 `ACCOUNT_IN_USE`。仅连接好友聊天不会阻止操作。删除类请求只作用于当前会话，确认字段不符返回 400 `INVALID_CONFIRMATION`。
+
 所有路由使用同一 CORS 策略（可信 origin 的任意端口；方法 GET/PUT/POST/OPTIONS；头 Content-Type、Authorization、X-Profile-Key）。错误体为 `{"error":"CODE"}`；未知错误 500 `INTERNAL_ERROR`；JSON 解析失败 400 `INVALID_REQUEST`；请求体上限 8 MiB。
 
 | 路径 | 用途 |
@@ -428,7 +430,10 @@ smoke 类脚本会在所连集群的 MySQL 中留下测试账号、档案、赛�
 | `POST /multiplayer/auth/register` | `{"username","nickname","password","invite"?}` → `{"account","token"}`（注册即登录）。用户名 `[A-Za-z0-9_]{3,24}`、昵称 ≤ 16 字、密码 8–128 位，否则 400 `INVALID_ACCOUNT_FIELDS`；`invite` 模式缺少或无效邀请码、`KART_ADMIN_USERNAMES` 中的用户名（任何模式）没有有效邀请码、或开放模式填写了无效邀请码（填写的会被消耗）时 400 `INVALID_INVITE`；`closed` 403 `REGISTRATION_CLOSED`；重名 409 `USERNAME_TAKEN`/`NICKNAME_TAKEN`；限流 429 `TOO_MANY_ATTEMPTS`（见“限流与反向代理”） |
 | `POST /multiplayer/auth/login` | 登录，返回 43 字符会话 token（有效 30 天）；限流 429 `TOO_MANY_ATTEMPTS`（按客户端 IP，失败按用户名与客户端网段）。密码正确但账号被封禁时 403 `ACCOUNT_BANNED`，响应体 `{"error":"ACCOUNT_BANNED","until":毫秒,"reason":"…"}`。**单点登录**：登录成功会结束该账号的其他所有会话——旧 token 之后的请求得到 401 `SESSION_REPLACED`（7 天内，之后为 `LOGIN_REQUIRED`），旧会话的好友聊天与小屋 WebSocket 立即以 4001 关闭，在游戏服上的旧会话在下一次心跳（≤ 5 秒）时被断开（`conflicts`），新登录可以立刻进入游戏服。浏览器收到 `SESSION_REPLACED` 时提示“您的账号已在其他地方登录”并回到登录页。管理员在管理页面登录（请求体带 `"console": true`）不结束游戏中的会话；普通账号带它没有效果 |
 | `GET /multiplayer/auth/me` | Bearer token 查询账号 |
-| `POST /multiplayer/auth/nickname`、`/multiplayer/auth/logout` | 改名、退出 |
+| `POST /multiplayer/auth/nickname` | Bearer，`{"nickname":"新昵称"}` → `{"account":…}`。不更改登录用户名。昵称最多 16 字，已占用返回 `NICKNAME_TAKEN`。 |
+| `POST /multiplayer/auth/logout` | 退出当前登录。 |
+| `POST /api/account/delete` | Bearer，`{"username":"当前登录用户名","password":"当前密码","confirm":"DELETE"}` → `{"ok":true}`。永久注销，撤销所有会话，清除个人进度、背包、档案及个人榜单。原用户名和昵称可重新注册，获得全新账号。匿名占位保留双方聊天、共享赛果、已使用邀请码、已发布地图和审计记录的关联。管理员与 GM 受保护（`ACCOUNT_PROTECTED`），有车队、情侣或待处理的收件礼物时返回 `ACCOUNT_LINKED`。 |
+| `POST /api/inventory/delete-kart` | Bearer，`{"itemId":1,"quantity":2,"confirm":"DELETE"}` → `{"ok":true}`。每次只移除一辆，不返还货币。quantity 是确认时持有的总数量，不符返回 `GARAGE_CHANGED`。练习车、新手车、受保护车型、装备中、已上锁、小屋展示或远征中的车辆返回 `KART_PROTECTED`。最后一辆移除时清除对应收藏和改装，成功后重新读取背包及档案。 |
 | `POST /multiplayer/admin/invites` | 管理员创建邀请码 |
 | `GET /multiplayer/admin` | **新增**。管理后台单页应用（嵌入的 `adminui/index.html`，脚本与样式在 `/multiplayer/admin/assets/`，按内容哈希命名、长期缓存），登录后调用下面的 `/api/admin/*`（见 ADMIN.md） |
 | `GET /multiplayer/game-servers` | **新增**。`{"dataNode","servers":[{"nodeId","name","origin","players","rooms","capacity","full"}]}`，只含存活节点，按名称排序（全局大厅不在其中；浏览器用它测各节点的延迟） |

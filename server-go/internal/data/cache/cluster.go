@@ -382,7 +382,7 @@ func (c *Cluster) Leave(ctx context.Context, nodeID string) error {
 // account is checked first). Nothing is set unless both can be. The
 // claimer's name set, account map and epoch are kept alive at least as long
 // as the claimed keys (see heartbeatScript).
-// KEYS: presence, node-players, node-epoch, node-accounts[, account].
+// KEYS: presence, node-players, node-epoch, node-accounts[, account, account-change].
 // ARGV: value, presence TTL ms, node key prefix, folded name, node state TTL
 // ms[, player id, account id].
 // Returns 1 (claimed), 0 (name taken) or 2 (account online).
@@ -398,7 +398,7 @@ local function heldElsewhere(key)
   return false
 end
 local account = #KEYS >= 5
-if account and heldElsewhere(KEYS[5]) then
+if account and (heldElsewhere(KEYS[5]) or redis.call('EXISTS', KEYS[6]) == 1) then
   return 2
 end
 if heldElsewhere(KEYS[1]) then
@@ -434,6 +434,35 @@ const (
 	AccountOnline              // another live session holds the account
 )
 
+// An irreversible change and a new game admission cannot both win. Even
+// a replaced session waits for its old claim to expire; its node might
+// still be processing a race. The lease outlives the HTTP request timeout.
+func (c *Cluster) changeKey(id string) string { return c.prefix + "account-change:" + id }
+
+var beginChange = redis.NewScript(`
+if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
+if redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[2], 'NX') then return 1 end
+return 0`)
+
+var endChange = redis.NewScript(`
+if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
+return 0`)
+
+// BeginAccountChange returns a release function, or nil when already busy.
+func (c *Cluster) BeginAccountChange(ctx context.Context, id string) (func(), error) {
+	key, token := c.changeKey(id), rand.Text()
+	ok, err := beginChange.Run(ctx, c.rdb, []string{c.accountKey(id), key}, token, PresenceTTL.Milliseconds()).Int()
+	if err != nil || ok != 1 {
+		return nil, err
+	}
+	return func() {
+		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		// If Redis is briefly unavailable the lease still expires by itself.
+		_ = endChange.Run(done, c.rdb, []string{key}, token).Err()
+	}, nil
+}
+
 // ClaimPresence reserves the session's nickname and account (when set).
 func (c *Cluster) ClaimPresence(ctx context.Context, p Presence) (ClaimOutcome, error) {
 	folded := FoldName(p.Name)
@@ -442,7 +471,7 @@ func (c *Cluster) ClaimPresence(ctx context.Context, p Presence) (ClaimOutcome, 
 	args := []any{presenceValue(p.NodeID, p.PlayerID), PresenceTTL.Milliseconds(), c.nodeKey(""), folded,
 		nodeStateTTL.Milliseconds()}
 	if p.AccountID != "" {
-		keys = append(keys, c.accountKey(p.AccountID))
+		keys = append(keys, c.accountKey(p.AccountID), c.changeKey(p.AccountID))
 		args = append(args, p.PlayerID, p.AccountID)
 	}
 	outcome, err := claimScript.Run(ctx, c.rdb, keys, args...).Int()
