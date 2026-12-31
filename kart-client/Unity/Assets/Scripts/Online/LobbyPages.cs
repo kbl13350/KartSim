@@ -36,7 +36,7 @@ namespace KartClient
         private protected readonly Dictionary<string, (long sequence, string text, float until)> bubbles = new();
         RoomTranslations translations;
         private protected bool working;
-        bool showsRoom, changing, readied, opening;
+        bool showsRoom, changing, readied, opening, roomViewFailed;
         int asked, ticked, counted;
         string wornThere, trackThere, votedOn;
         float startAfter, nextList;
@@ -91,6 +91,7 @@ namespace KartClient
         private protected void ShowRooms()
         {
             (showsRoom, trackThere, dialog, live, looked) = (Room != null, null, null, null, null);
+            roomViewFailed = false;
             ForgetQueue();
             KnowRiders();
             if (showsRoom) { FrameRoom(); Music.Room(); } else { FrameList(); Music.Lobby(); }
@@ -149,6 +150,8 @@ namespace KartClient
             if (TierBlocked) { CancelTier(); return; }
             if (Room == null)
             {
+                // A late back/leave tap can arrive after the server has already returned us to the list.
+                if (then == null) return;
                 multi = false;
                 lobby?.Close();
                 then();
@@ -161,7 +164,7 @@ namespace KartClient
             {
                 // The room has gone on behind the question.
                 if (Room?.roomId != room || !MayLeave || Room.race is { } now && now.raceId != race) return;
-                Do(lobby.Leave, () => { if (then != null) { multi = false; lobby.Close(); then(); } });
+                Do(lobby.Leave, () => { if (then != null) { multi = false; lobby.Close(); then(); } }, "leave");
             });
         }
 
@@ -256,14 +259,35 @@ namespace KartClient
         private protected void Fresh()
         {
             if (!lobbyPage || page != lobbyPage) return;
+            if (showsRoom && Room == null) { RoomChanged(); return; }
             var old = live;
             live = UiKit.Stretch("Live", page);
             live.SetSiblingIndex(old ? old.GetSiblingIndex() : live.GetSiblingIndex());
             if (old) UnityEngine.Object.Destroy(old.gameObject);
             if (!showsRoom) { DrawList(); return; }
-            if (Room == null) return;
             if (looked != null && !Stays) CallOff();
-            DrawRoom();
+            try
+            {
+                DrawRoom();
+                roomViewFailed = false;
+            }
+            catch (Exception error)
+            {
+                // A bad seat or picture must not break the socket's message pump or strand a player in an empty room.
+                if (!roomViewFailed) Debug.LogWarning($"Room display failed ({Room.gameplay}, {Room.phase}): {error}");
+                roomViewFailed = true;
+                CallOff();
+                int index = live.GetSiblingIndex();
+                live.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(live.gameObject);
+                live = UiKit.Stretch("RoomRecovery", page);
+                live.SetSiblingIndex(index);
+                UiKit.Label("房间显示异常，请重试或退出房间。", live, UiKit.Center, new Vector2(0, 55), new Vector2(940, 76),
+                    34, TextAnchor.MiddleCenter, Color.white).Fitted();
+                UiKit.Push(live, "重试", UiKit.Center, new Vector2(-144, -55), new Vector2(260, 80), UiKit.Look.Main, 32, Fresh);
+                UiKit.Push(live, "退出房间", UiKit.Center, new Vector2(144, -55), new Vector2(260, 80), UiKit.Look.Second, 32, () => LeaveRooms(null));
+                return;
+            }
             if (Room.phase != "open")
             {
                 votedOn = null;
@@ -308,6 +332,7 @@ namespace KartClient
                 TickList();
                 return;
             }
+            if (roomViewFailed || Room == null) return;
             bool gone = false;
             foreach (string player in bubbles.Keys.Where(player => bubbles[player].until <= Time.unscaledTime).ToArray()) gone |= bubbles.Remove(player);
             // The buttons change when the count may no longer be stopped, and when the host may start again.
@@ -327,10 +352,14 @@ namespace KartClient
         private protected async void Do(Func<Awaitable> work, Action done = null, string command = null)
         {
             if (working || lobby is not { Connected: true }) return;
-            working = true;
-            Fresh();
             LobbyException refused = null;
-            try { await work(); }
+            working = true;
+            try
+            {
+                // Leaving must work even when the current snapshot cannot be displayed.
+                if (command != "leave") Fresh();
+                await work();
+            }
             catch (LobbyException error) { refused = error; }
             finally { working = false; }
             Fresh();

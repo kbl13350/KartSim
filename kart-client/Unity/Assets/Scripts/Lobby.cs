@@ -306,7 +306,7 @@ namespace KartClient
             Tool("plus", 1006, 30, ClaimFree);
             Tool("top", 1066, 34, () => NotYet("排行榜"));
             Tool("mail", 1124, 34, OpenPost);
-            Tool("gear", 1180, 38, ShowAccount);
+            Tool("gear", 1180, 38, ShowPhoneSettings);
             Tool("wifi", 1248, 22, null);
             foreach (float x in new[] { 1037f, 1213f }) Shape(Spot("Line", page, x, 27, 1, 34, true), new Color(1, 1, 1, 0.25f), new Color(1, 1, 1, 0.25f));
 
@@ -325,6 +325,24 @@ namespace KartClient
             Event("签到任务", "letter", 234, () => OpenEvents("attend"));
             Event("在线有礼", "bell", 316, () => OpenEvents("online"));
             Event("天降财神", "banquet", 397, () => OpenEvents("jackpot"));
+
+            Event("开放世界", "house", 478, () => OpenCity(true));
+
+            // An equipped ground pet has a portrait but no flying animation. Keep all three
+            // visible here even when a model or chassis has no mount for the equipped item.
+            int shown = 0;
+            void Badge(int slot, string name, string kind)
+            {
+                int id = Worn(slot);
+                if (id <= 0) return;
+                var badge = Spot(name, page, 118 + shown++ * 92, 313, 86, 94);
+                Clickable(Round(badge, new Color(0.12f, 0.3f, 0.6f, 0.66f), new Color(0.06f, 0.18f, 0.46f, 0.76f), 14), () => { this.kind = slot; OpenInventory(); });
+                ItemPicture.Show(badge, Center, new Vector2(0, 10) * Px, new Vector2(76, 60) * Px, slot, id, kind);
+                Words(name, badge, 16, Color.white, -33).Fitted();
+            }
+            Badge(KartPlate.Slot, "车牌", "plate");
+            Badge(21, "宠物", "pet");
+            Badge(RiderWear.PetSlot, "飞行宠物", "flyingPet");
 
             // The task under it.
             var task = Spot("Task", page, 193, 229, 374, 50);

@@ -46,6 +46,11 @@ try {
     .map(([page, path]) => [page, take(path)]));
   const [places, music] = [await loadMyRoomCatalog(library), await loadMyRoomBgmSources(library)];
   for (const place of places) { const path = myRoomBgmPath(0, place, { ...music, stageDefault: undefined }); if (path) take(path); }
+  // The local main-menu archive also has KartStory, outside the numbered choices in bgmList.xml.
+  // Allocate it last so ordinal IDs of older non-ASCII filenames are stable.
+  const story = main("KartStory");
+  if (library.exactCanonicalCandidates(story).length === 1 && !found.some(song => song.path === story))
+    about.choices.unshift({ label: "KARTSTORY", id: take(story, "KARTSTORY") });
   // myroom.json calls a song by its folder and name; those whose name cannot be a file's here have another id
   about.names = Object.fromEntries(Object.entries(songs).map(([id, song]) => [song.path.replace(/\.ogg$/i, "").split("/").slice(-2).join("-"), id]).filter(([name, id]) => name !== id));
   for (const [id, song] of Object.entries(songs)) await fetch(`/out/song/${id}`, { method: "POST", body: await file(song.path).bytes() });

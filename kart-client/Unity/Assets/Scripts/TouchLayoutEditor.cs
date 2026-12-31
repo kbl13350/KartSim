@@ -45,13 +45,17 @@ namespace KartClient
             Shape(area, Color.clear, Color.clear).raycastTarget = true;
             References();
             var controls = Stretch("Buttons", area);
-            foreach (var group in new[] { TouchLayout.Common, TouchLayout.Speed, TouchLayout.Items })
+            foreach (var group in new[] { draft.Shared, TouchLayout.Speed, TouchLayout.Items })
                 foreach (var key in group)
                 {
-                    var image = Icon("touch_" + key.picture, controls, BottomLeft, Vector2.zero, key.size);
+                    bool wheel = key == TouchLayout.Wheel;
+                    var image = wheel
+                        ? At(key.id, controls, BottomLeft, Vector2.zero, Vector2.one * key.size).gameObject.AddComponent<TouchWheel>()
+                        : Icon("touch_" + key.picture, controls, BottomLeft, Vector2.zero, key.size);
                     image.name = key.id;
+                    image.raycastTarget = false;
                     image.rectTransform.pivot = Center;
-                    buttons.Add(new Preview { key = key, image = image, normal = image.sprite, held = Picture("touch_" + key.picture + "_down") });
+                    buttons.Add(new Preview { key = key, image = image, normal = image.sprite, held = wheel ? null : Picture("touch_" + key.picture + "_down") });
                     if (key.picture == "slot")
                         Label(key == TouchLayout.Change ? "?" : key.title, image.transform, Center, Vector2.zero,
                             Vector2.one * (key.size * 0.72f), 32, TextAnchor.MiddleCenter, Gold, true).Outlined(Navy);
@@ -83,7 +87,7 @@ namespace KartClient
             Push(bar, "恢复默认", TopRight, new Vector2(-326, -16), new Vector2(192, 76), Look.Second, 28, () =>
             {
                 if (finger != null) return;
-                draft = new TouchLayout();
+                draft.ResetVisible();
                 Show(items);
                 Message("保存后恢复默认按键", Cyan);
             }).GetComponentInChildren<Text>().rectTransform.sizeDelta -= new Vector2(24, 0);
@@ -97,7 +101,7 @@ namespace KartClient
                     PlayerPrefs.Save();
                 }
                 catch (PlayerPrefsException) { Message("按键保存失败，请重试", Warning); return; }
-                RaceHud.Current.Touch.ApplyLayout(draft);
+                if (RaceHud.Current && RaceHud.Current.Touch) RaceHud.Current.Touch.ApplyLayout(draft);
                 back();
             });
             selected = buttons[0];
@@ -201,9 +205,11 @@ namespace KartClient
         void Select(Preview button)
         {
             selected.image.sprite = selected.normal;
+            if (selected.image is TouchWheel old) old.Paint(false);
             selected = button;
             selected.Rect.SetAsLastSibling();
             selected.image.sprite = selected.held;
+            if (selected.image is TouchWheel wheel) wheel.Paint(true);
             selection.text = selected.key.title;
             Gauge(draft.Scale(selected.key));
         }

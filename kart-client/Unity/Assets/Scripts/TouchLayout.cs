@@ -27,6 +27,7 @@ namespace KartClient
         internal static readonly Key
             Left = new("left", "左转", 165, 185, 330),
             Right = new("right", "右转", 465, 185, 330),
+            Wheel = new("wheel", "方向盘", 315, 208, 390),
             Drift = new("drift", "漂移", -165, 175, 330),
             Small = new("small", "小喷", -385, 350, 200),
             Brake = new("brake", "刹车", -440, 135, 180),
@@ -36,6 +37,7 @@ namespace KartClient
             Change = new("change", "变更道具", -480, 640, 118, "slot");
 
         internal static readonly Key[] Common = { Left, Right, Drift, Small, Brake, Burst, Reset };
+        static readonly Key[] WithWheel = { Wheel, Drift, Small, Brake, Burst, Reset };
         internal static readonly Key[] Speed = {
             new("boost", "氮气 1", -130, 450, 220),
             new("boost2", "氮气 2", -330, 530, 190, "boost"),
@@ -50,12 +52,16 @@ namespace KartClient
         };
 
         internal const float Toolbar = 108, Minimum = 0.6f, Maximum = 1.6f;
-        static readonly Key[][] Groups = { Common, Speed, Items };
+        static readonly Key[][] Groups = { Common, Speed, Items, new[] { Wheel } };
         readonly Dictionary<string, float[]> changes = new();
+        internal readonly bool wheelMode;
+        internal Key[] Shared => wheelMode ? WithWheel : Common;
 
-        internal static TouchLayout Parse(string source)
+        internal TouchLayout(bool wheelMode = false) => this.wheelMode = wheelMode;
+
+        internal static TouchLayout Parse(string source, bool wheelMode = false)
         {
-            var layout = new TouchLayout();
+            var layout = new TouchLayout(wheelMode);
             if (string.IsNullOrEmpty(source)) return layout;
             Dictionary<string, float[]> saved;
             try { saved = JsonConvert.DeserializeObject<Dictionary<string, float[]>>(source); }
@@ -70,6 +76,13 @@ namespace KartClient
         }
 
         internal string Encode() => JsonConvert.SerializeObject(changes);
+
+        // Keep the steering controls hidden in this mode when restoring the visible layout.
+        internal void ResetVisible()
+        {
+            foreach (var group in new[] { Shared, Speed, Items })
+                foreach (var key in group) changes.Remove(key.id);
+        }
 
         internal float Scale(Key key) => changes.TryGetValue(key.id, out var p) ? p[2] : 1;
 
@@ -116,8 +129,8 @@ namespace KartClient
                 }
                 return false;
             }
-            if (Near(Common, items) || Near(items ? Items : Speed, items)) return "按键太近，请移开";
-            if (Array.IndexOf(Common, key) >= 0 && (Near(Common, !items) || Near(items ? Speed : Items, !items)))
+            if (Near(Shared, items) || Near(items ? Items : Speed, items)) return "按键太近，请移开";
+            if (Array.IndexOf(Shared, key) >= 0 && (Near(Shared, !items) || Near(items ? Speed : Items, !items)))
                 return items ? "与竞速赛按键重叠" : "与道具赛按键重叠";
             return null;
         }
@@ -128,7 +141,7 @@ namespace KartClient
         {
             if (changes.Count == 0 || area.x <= 0 || area.y <= Toolbar) return this;
             var result = this;
-            foreach (var group in Groups)
+            foreach (var group in new[] { Shared, Speed, Items })
                 foreach (var key in group)
                 {
                     if (!changes.ContainsKey(key.id)) continue;
@@ -138,10 +151,14 @@ namespace KartClient
                     if (result.Conflict(key, area, point, scale, items) == null) continue;
                     if (result == this)
                     {
-                        result = new TouchLayout();
+                        result = new TouchLayout(wheelMode);
                         foreach (var pair in changes) result.changes.Add(pair.Key, pair.Value);
                     }
-                    if (!result.Relocate(key, area, point, scale, items)) return new TouchLayout();
+                    if (!result.Relocate(key, area, point, scale, items))
+                    {
+                        result.ResetVisible();
+                        return result;
+                    }
                 }
             return result;
         }

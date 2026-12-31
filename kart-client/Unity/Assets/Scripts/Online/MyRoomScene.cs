@@ -230,7 +230,7 @@ namespace KartClient
                 var items = await RiderWear.Fetch(outfit.worn, server);
                 await KartDriving.LoadCoat(int.Parse(entry.id), server, outfit.worn);
                 if (!this || kart.order != mine) return;
-                var made = KartView.Create(new GamePack(chassis, Content.Paint(outfit.paint)), driver == null ? null : new GamePack(driver, Content.Paint(outfit.paint)));
+                var made = KartView.Create(new GamePack(chassis, Content.Paint(outfit.paint)) { Plate = outfit.Plate }, driver == null ? null : new GamePack(driver, Content.Paint(outfit.paint)));
                 made.transform.SetParent(transform, false);
                 made.Dress(items);
                 made.ResetPose();

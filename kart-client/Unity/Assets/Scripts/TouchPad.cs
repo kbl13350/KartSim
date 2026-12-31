@@ -41,10 +41,23 @@ namespace KartClient
         TouchLayout saved, layout;
         int itemCount;
         internal static string LayoutKey => Server.Place + ".touch-layout";
-        internal static TouchLayout LoadLayout() => TouchLayout.Parse(PlayerPrefs.GetString(LayoutKey, ""));
+        static string WheelKey => Server.Place + ".touch-wheel";
+        internal static bool WheelEnabled
+        {
+            get => PlayerPrefs.GetInt(WheelKey, 0) != 0;
+            set
+            {
+                if (value == WheelEnabled) return;
+                PlayerPrefs.SetInt(WheelKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                if (RaceHud.Current && RaceHud.Current.Touch) RaceHud.Current.Touch.ApplyLayout(LoadLayout());
+            }
+        }
+        internal static TouchLayout LoadLayout() => TouchLayout.Parse(PlayerPrefs.GetString(LayoutKey, ""), WheelEnabled);
         readonly Pad[] boosts = new Pad[3];
         readonly RawImage[] teamIcons = new RawImage[3];
-        Pad exceed;
+        Pad exceed, left, right, steering;
+        TouchWheel wheel;
         Sprite boostPicture, boostHeld, empty, emptyHeld;
 
         /// <summary>Off while a menu is open.</summary>
@@ -66,8 +79,11 @@ namespace KartClient
             area = rect;
             saved = LoadLayout();
             layout = saved.Fit(area.rect.size);
-            Hold(TouchLayout.Left, 160, KartKeys.Left);
-            Hold(TouchLayout.Right, 160, KartKeys.Right);
+            left = Hold(TouchLayout.Left, 160, KartKeys.Left);
+            right = Hold(TouchLayout.Right, 160, KartKeys.Right);
+            steering = Add(TouchLayout.Wheel, 34);
+            wheel = (TouchWheel)steering.image;
+            ShowSteering();
             Hold(TouchLayout.Drift, 110, KartKeys.Drift);
             boosts[0] = Hold(TouchLayout.Speed[0], 60, KartKeys.Boost);
             boosts[1] = Hold(TouchLayout.Speed[1], 30, KartKeys.Boost);
@@ -86,7 +102,16 @@ namespace KartClient
         internal void ApplyLayout(TouchLayout next)
         {
             saved = next;
+            Release();
+            ShowSteering();
             Arrange();
+        }
+
+        void ShowSteering()
+        {
+            left.rect.gameObject.SetActive(!saved.wheelMode);
+            right.rect.gameObject.SetActive(!saved.wheelMode);
+            steering.rect.gameObject.SetActive(saved.wheelMode);
         }
 
         void OnRectTransformDimensionsChange() => Arrange();
@@ -284,8 +309,14 @@ namespace KartClient
             rect.anchorMin = rect.anchorMax = control.corner;
             rect.sizeDelta = new Vector2(size, size);
             // The pictures come from tools/touch_buttons.py and leave a margin for their glow.
-            var pad = new Pad { control = control, rect = rect, image = rect.gameObject.AddComponent<Image>(), extra = reach,
-                normal = UiKit.Picture($"touch_{name}"), held = UiKit.Picture($"touch_{name}_down") };
+            var pad = new Pad { control = control, rect = rect, extra = reach };
+            if (control == TouchLayout.Wheel) pad.image = rect.gameObject.AddComponent<TouchWheel>();
+            else
+            {
+                pad.image = rect.gameObject.AddComponent<Image>();
+                pad.normal = UiKit.Picture($"touch_{name}");
+                pad.held = UiKit.Picture($"touch_{name}_down");
+            }
             pad.image.raycastTarget = false;
             Paint(pad, false);
             pads.Add(pad);
@@ -295,6 +326,7 @@ namespace KartClient
 
         static void Paint(Pad pad, bool held)
         {
+            if (pad.image is TouchWheel wheel) { wheel.Paint(held); return; }
             pad.image.sprite = held ? pad.held : pad.normal;
             // Without the pictures plain squares still show where to press.
             pad.image.color = pad.normal ? Color.white : new Color(1, 1, 1, held ? 0.5f : 0.25f);
@@ -310,10 +342,16 @@ namespace KartClient
         void OnDisable()
         {
             InputState.onChange -= Changed;
+            Release();
+            DriveInput.TouchForward = false;
+        }
+
+        void Release()
+        {
             fingers.Clear();
             foreach (var pad in pads) pad.heldUntil = 0;
-            DriveInput.TouchForward = false;
-            DriveInput.Touch = KartKeys.None;
+            if (wheel) { wheel.Release(); wheel.Paint(false); }
+            DriveInput.SetTouch(KartKeys.None, Time.realtimeSinceStartupAsDouble);
         }
 
         /// <summary>The booster buttons show the boosters in store; the burst shows only while it has charge, which most karts never do.</summary>
@@ -358,9 +396,14 @@ namespace KartClient
                     int id = touch.touchId.ReadValue();
                     lifted.Remove(id);
                     fingers.TryGetValue(id, out var before);
-                    if (before is { slide: false }) { before.fingers++; continue; }  // reset: no sliding off or on
-                    var now = Find(touch.position.ReadValue(), began) ?? before;
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(area, touch.position.ReadValue(), null, out var point);
+                    var now = before is { slide: false } ? before : Find(point, began) ?? before;
                     if (now == null) continue;
+                    if (now == steering)
+                    {
+                        Vector2 center = area.InverseTransformPoint(steering.rect.position);
+                        if (!wheel.Turn(id, (point - center) / steering.radius)) continue;
+                    }
                     fingers[id] = now;
                     now.fingers++;
                     if (now == before) continue;
@@ -369,7 +412,8 @@ namespace KartClient
                 }
             foreach (int id in lifted) fingers.Remove(id);
 
-            var keys = KartKeys.None;
+            if (steering.fingers == 0) wheel.Release();
+            var keys = wheel.Direction;
             foreach (var pad in pads)
             {
                 bool held = pad.fingers > 0 || Listening && time < pad.heldUntil;
@@ -381,9 +425,8 @@ namespace KartClient
         }
 
         /// <summary>The button nearest to a finger, measured from its edge, if the finger is within that button's reach.</summary>
-        Pad Find(Vector2 position, bool began)
+        Pad Find(Vector2 point, bool began)
         {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(area, position, null, out var point);
             Pad best = null;
             float smallest = float.MaxValue;
             foreach (var pad in pads)

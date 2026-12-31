@@ -223,7 +223,9 @@ namespace KartClient
                 Label(lines[i].Item1, sheet, TopLeft, new Vector2(36, -66 - i * 62), new Vector2(150, 60), 26, TextAnchor.MiddleLeft, new Color(0.4f, 0.47f, 0.68f));
                 Label(lines[i].Item2, sheet, TopLeft, new Vector2(200, -66 - i * 62), new Vector2(490, 60), 29, TextAnchor.MiddleLeft, Ink).Literal(i == 0).Fitted();
             }
-            Volumes(sheet, -384);
+            Push(sheet, "修改昵称", TopLeft, new Vector2(36, -382), new Vector2(212, 70), Look.Main, 28, EditNickname);
+            Push(sheet, "设置", TopLeft, new Vector2(262, -382), new Vector2(188, 70), Look.Second, 28, ShowPhoneSettings);
+            Push(sheet, "删除账号", TopRight, new Vector2(-36, -382), new Vector2(220, 70), Look.Second, 26, RemoveAccount);
             Label("语言", sheet, TopLeft, new Vector2(36, -460), new Vector2(150, 72), 26, TextAnchor.MiddleLeft, Dim);
             PhoneLanguages(sheet, TopLeft, new Vector2(200, -460), ShowAccount);
             // All four actions fit beside one another on a 4:3 tablet as well as a wide phone.
@@ -233,8 +235,7 @@ namespace KartClient
                 Push(screen, "自定义按键", BottomLeft, new Vector2(Left + petWidth + 18, 36), new Vector2(width, 88), Look.Main, 31, () => menus.ShowTouchLayout(ShowAccount));
             Push(screen, $"局内显示自己的飞行宠物：{(RiderWear.PetInRace ? "开" : "关")}", BottomLeft, new Vector2(Left, 36), new Vector2(petWidth, 88), Look.Second, 28, () =>
             {
-                PlayerPrefs.SetInt(RiderWear.PetKey, (RiderWear.PetInRace ^= true) ? 1 : 0);
-                PlayerPrefs.Save();
+                TogglePet();
                 ShowAccount();
             });
             if (!me.onboarded) Push(screen, "领取礼包", BottomRight, new Vector2(-Left - width - 18, 36), new Vector2(width, 88), Look.Main, 32, ShowCreate);
@@ -491,6 +492,7 @@ namespace KartClient
 
         private protected void Close()
         {
+            if (submitting) return;
             if (dialog) UnityEngine.Object.Destroy(dialog.gameObject);
             (dialog, beneath) = (beneath, null);
             if (dialog) dialog.gameObject.SetActive(true);
@@ -538,6 +540,7 @@ namespace KartClient
 
         void ShowItem(ShopItem item, OwnedItem owned, Action refresh)
         {
+            bool inventoryKart = owned != null && owned.category == Server.KartSlot && owned.itemId > 0 && owned.source != "starter";
             owned ??= server.Own(item.category, item.itemId);
             var shade = new Color(0.04f, 0.07f, 0.18f, 0.78f);
             var card = Window(item.name, Over(shade, shade), new Vector2(1090, 680));
@@ -551,6 +554,12 @@ namespace KartClient
             var text = Label((item.desc ?? "").Replace("|", "\n"), card, TopLeft, new Vector2(30, -404), new Vector2(396, 250), 21, TextAnchor.UpperLeft, new Color(0.33f, 0.4f, 0.6f));
             text.supportRichText = false;
             text.Fitted();
+
+            if (inventoryKart)
+            {
+                text.rectTransform.sizeDelta = new Vector2(396, 155);
+                Push(card, "删除车辆", BottomLeft, new Vector2(30, 26), new Vector2(396, 88), Look.Second, 30, () => RemoveKart(item, owned));
+            }
 
             var offers = forever || item.offers == null ? Array.Empty<Offer>() : item.offers;
             var chosen = offers.FirstOrDefault(offer => offer.offerId == item.displayOfferId) ?? offers.FirstOrDefault();

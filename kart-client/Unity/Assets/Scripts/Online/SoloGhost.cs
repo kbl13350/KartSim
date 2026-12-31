@@ -14,7 +14,6 @@ namespace KartClient
     public sealed class SoloGhost
     {
         static readonly Ksv.Recorder recorder = new();
-        const int Plate = 4;
         static bool? wanted;
 
         KartView view;
@@ -83,7 +82,7 @@ namespace KartClient
         {
             track = track, speed = speed, bestMs = ms, recorder = name,
             players = { new Ksv.Player { name = name, kart = outfit.kart, character = outfit.character, paint = outfit.paint, dye = outfit.dye, startSlot = slot,
-                worn = outfit.worn?.Where(one => one.Key == Plate || RiderWear.OnGhosts.Contains(one.Key)).ToDictionary(one => one.Key, one => one.Value) ?? new() } },
+                worn = outfit.worn?.Where(one => one.Key == KartPlate.Slot || RiderWear.OnGhosts.Contains(one.Key)).ToDictionary(one => one.Key, one => one.Value) ?? new() } },
             records = { recorder.Stamps() },
         };
 
@@ -147,9 +146,9 @@ namespace KartClient
             var rider = player.character < 0 ? null : linked > 0 ? Content.Linked(linked) : Content.Rider(player.character, entry.pose, player.uniform) ?? Content.Rider(player.character, entry.pose) ?? Content.Rider(2, entry.pose);
             var driver = rider == null || chassis.Document.mount < 0 ? null : await Content.Get("riders", rider, server);
             await KartDriving.Load(int.Parse(entry.id), server, null, false);
-            var view = KartView.Create(new GamePack(chassis, Content.Paint(player.paint)) { Through = !solid }, driver == null ? null
-                : new GamePack(driver, linked > 0 ? Content.Paint(player.paint) : Content.Dye(player.dye, player.character)) { Through = !solid });
             var worn = await RiderWear.Fetch(new Dictionary<int, int>(player.worn) { [2] = player.paint }, server);
+            var view = KartView.Create(new GamePack(chassis, Content.Paint(player.paint)) { Through = !solid, Plate = player.worn.GetValueOrDefault(KartPlate.Slot) }, driver == null ? null
+                : new GamePack(driver, linked > 0 ? Content.Paint(player.paint) : Content.Dye(player.dye, player.character)) { Through = !solid });
             worn.through = !solid;
             view.Dress(worn);
             return view;

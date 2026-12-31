@@ -13,7 +13,7 @@ namespace KartClient
 
         public static bool Crowd(RoomSnapshot room) => RoomGames.MostSeats(room.gameplay) > 8;
         public static bool Runner(RoomSnapshot room, RoomMember member) => member != null && member.playerId == (room.phase == "open" ? room.hostId : room.race?.rules?.runnerId ?? room.hostId);
-        static string Alias(int team) => (string)RoomGames.Data["duoColors"][team - 1]["alias"];
+        public static string Alias(int team) => (string)RoomGames.DuoColor(team)?["alias"];
         /// <summary>red, yellow, green, blue; null where the seat looks as in all rooms.</summary>
         public static string Color(RoomSnapshot room, RoomMember member) => member == null ? null : room.gameplay == "roadblock" ? Runner(room, member) ? "red" : "blue"
             : RoomGames.Duo(room.gameplay) && member.team is { } team ? Alias(team) : null;
@@ -30,8 +30,9 @@ namespace KartClient
         };
 
         /// <summary>Which teams of a duo room have a seat for this player.</summary>
-        public static bool[] Open(RoomSnapshot room) => Enumerable.Range(0, room.capacity / 2).Select(team => Enumerable.Range(2 * team, 2).Any(slot => !room.closedSlots.Contains(slot) && room.members.All(member => member.slot != slot))).ToArray();
-        public static string Name(int team) => names[team - 1];
+        public static bool[] Open(RoomSnapshot room) => Enumerable.Range(0, Math.Clamp(room.capacity / 2, 0, names.Length))
+            .Select(team => Enumerable.Range(2 * team, 2).Any(slot => !room.closedSlots.Contains(slot) && room.members.All(member => member.slot != slot))).ToArray();
+        public static string Name(int team) => team > 0 && team <= names.Length ? names[team - 1] : "—";
 
         /// <summary>The track's picture; 勇者组队竞速赛 has its own.</summary>
         public static void Track(Transform parent, Vector2 corner, Vector2 position, Vector2 size, string gameplay, TrackEntry track)
@@ -155,7 +156,7 @@ namespace KartClient
             {
                 int team = i + 1;
                 bool may = open[i] && team != now;
-                string look = "room/pick-" + (string)RoomGames.Data["duoColors"][i]["alias"] + "-";
+                string look = "room/pick-" + RoomCards.Alias(team) + "-";
                 var button = WebUi.Press(stage, RoomCards.Name(team), left + i * 98, 393, 86, 92, () => { Done(); if (MayChangeTeam) Send("team", new JObject { ["team"] = team }); });
                 var picture = WebUi.Draw(button, RaceArt.Picture(look + (may ? "up" : "off")), 0, 0, 86, 92);
                 button.GetComponent<Button>().interactable = may;
@@ -214,7 +215,7 @@ namespace KartClient
                     Close();
                     if (MayChangeTeam) Send("team", new JObject { ["team"] = team });
                 });
-                if (RoomCards.Ink((string)RoomGames.Data["duoColors"][i]["alias"]) is { } ink) UiKit.Shape(UiKit.At("Colour", button.transform, UiKit.Bottom, new Vector2(0, 6), new Vector2(150, 10)), ink, ink, 4, 4);
+                if (RoomCards.Ink(RoomCards.Alias(team)) is { } ink) UiKit.Shape(UiKit.At("Colour", button.transform, UiKit.Bottom, new Vector2(0, 6), new Vector2(150, 10)), ink, ink, 4, 4);
             }
         }
     }

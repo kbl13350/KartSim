@@ -47,7 +47,7 @@ namespace KartClient
         public KartView Build(string instance, int slot)
         {
             var paint = Content.Paint(worn.itemIds.GetValueOrDefault(2));
-            var view = KartView.Create(new GamePack(Chassis, paint), rider == null ? null
+            var view = KartView.Create(new GamePack(Chassis, paint) { Plate = worn.itemIds.GetValueOrDefault(KartPlate.Slot) }, rider == null ? null
                 : new GamePack(rider, Chassis.Document.linked > 0 ? paint : Content.Dye(Dye(instance, slot), character)));
             if (items != null) view.Dress(items);
             view.Racing = true;

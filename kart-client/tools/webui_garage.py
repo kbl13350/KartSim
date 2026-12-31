@@ -50,12 +50,12 @@ def preparation(plates, out):
     put(layer["ops"], (1600, 900)).crop((x, y, x + w, y + h)).save(out / "prepare.png")
 
 # What the phone's garage shows, of its many pictures; films in their largest size.
-PHONE = re.compile(r"^(parts~3a|partsPiece_|legacy~|film\d+-(180|136)$|cube|best|icon_exceed[BS]|tooltip_icon_.*_b$|tuningBoard_icon_|tuning_mark_\d|tutorial-)")
+PHONE = re.compile(r"^(plates$|parts~3a|partsPiece_|legacy~|film\d+-(180|136)$|cube|best|icon_exceed[BS]|tooltip_icon_.*_b$|tuningBoard_icon_|tuning_mark_\d|tutorial-)")
 
 def phone(desktop, game):
     """garage.json without what only the computer's pages read, and garage.pak: an index and the pictures one after the other."""
     data, index, packed = json.loads((desktop / "garage.json").read_text("utf-8")), {}, bytearray()
-    for name in ("names", "frames", "styles", "bar", "buttons", "cards", "moves", "plates"): data.pop(name, None)
+    for name in ("names", "frames", "styles", "bar", "buttons", "cards", "moves"): data.pop(name, None)
     data["trees"] = {name: {"strings": data["trees"][name]["strings"]} for name in ("scrap", "exchange")}
     for kart in data["karts"].values():
         for name in ("scores", "unique", *(("radar",) if kart.get("grade", 9) > 6 else ())): kart.pop(name, None)  # the web of values is that of the older karts
