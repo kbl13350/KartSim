@@ -28,9 +28,10 @@ test("touch SIM menus translate all three languages without changing action IDs 
       onToggle: () => called.push("toggle"), onAutoForwardToggle: () => called.push("auto-forward"),
       onNitroSeamlessToggle: () => called.push("nitro-seamless"), onPauseClick: () => called.push("pause"),
       screenEntryVisible: () => false, layout: { start: () => called.push("layout") },
+      wheel: { enabled: false, toggle: () => called.push("steering") },
     });
     const entries = controls.menuEntries();
-    assert.deepEqual(entries.map(entry => entry.name), ["toggle", "auto-forward", "nitro-seamless", "pause", "layout"]);
+    assert.deepEqual(entries.map(entry => entry.name), ["toggle", "auto-forward", "nitro-seamless", "pause", "layout", "steering"]);
     entries.forEach(entry => entry.action());
     assert.deepEqual(called, entries.map(entry => entry.name));
     const definition = simMenuDefinition([{ title: "SIM", entries }]);

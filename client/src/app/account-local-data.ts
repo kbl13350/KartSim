@@ -78,3 +78,19 @@ export function browserLocalStorage(): BrowserStorage | undefined {
     return undefined;
   }
 }
+
+/** Remove only data belonging to the deleted account. A different tab may have switched users. */
+export function clearDeletedAccountData(storage: BrowserStorage, username: string, origin: string): void {
+  if (!username) return;
+  remove(storage, "kartsim.story.pending." + JSON.stringify([origin, username]));
+  try {
+    if (storage.getItem(LOCAL_PROFILE_OWNER_KEY) === username) clearAccountLocalData(storage);
+    if (storage.getItem(TIME_ATTACK_RECORDS_OWNER_KEY) !== username) return;
+  } catch { return; }
+  remove(storage, TIME_ATTACK_RECORDS_OWNER_KEY);
+  remove(storage, CURRENT_SUMMARY_KEY);
+  remove(storage, LEGACY_SUMMARY_KEY);
+  remove(storage, LOCAL_OWNER_KEY);
+  remove(storage, LOCAL_PROFILE_SECRET_KEY);
+  resetBrowserProfileSync();
+}

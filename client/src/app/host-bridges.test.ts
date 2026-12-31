@@ -122,7 +122,7 @@ function exerciseReady(rewritten: boolean) {
   // The 冰河圣诞版 HUD getter is ours (tested below); the release has none.
   const loaderKeys = Object.keys(loader).filter(key => key !== "xmasHud");
   const loaderValues = Object.entries(loader).filter(([, value]) => typeof value !== "function");
-  const hostKeys = Object.keys(host);
+  const hostKeys = Object.keys(host).filter(key => key !== "setLocalNickname");
   const hostGetters = readProperties(host);
   loader.assets(); loader.profile(); loader.audio(); loader.flyingPetVisible();
   loader.raceAnonymous(); loader.raceTimeGap(); loader.classicHud(); loader.bgm();
@@ -202,4 +202,10 @@ test("Ready and presenter instances are cached with release nullish semantics", 
     };
     assert.deepEqual(run(rewritten), run(original), name);
   }
+});
+
+test("the local rider editor updates the nickname used on the next race", () => {
+  const { app } = makeApplication(true);
+  app.createReadyHost().setLocalNickname("新车手");
+  assert.equal(app.localNickname, "新车手");
 });

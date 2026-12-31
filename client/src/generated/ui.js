@@ -10,7 +10,7 @@ import { drawAtlasSlice } from "../ui/atlas-slice.ts";
 import { createTrackPickerWindowClass } from "../ui/track-picker-window.ts";
 import { loadTrackPickerWindowAssets, loadTrackCard, loadSelectableTrackCard, trackPickerImageOwner } from "../ui/track-picker-window-assets.ts";
 import { createSettingsWindowClass } from "../ui/settings-window.ts";
-import { loadSettingsWindowAssets, parseOfficialBgmChoices } from "../ui/settings-window-assets.ts";
+import { KART_STORY_PATH, loadSettingsWindowAssets, parseOfficialBgmChoices } from "../ui/settings-window-assets.ts";
 import { ScrollbarController as b6, scrollbarGeometry as uT, dragScrollPosition as qa0, stepScrollPosition as nf, scrollPosition as qv, pointInRectangle as bc } from "../ui/scrollbar.ts";
 import { GarageLivePanels } from "../ui/garage-live-panels.ts";
 import { garageEquipmentCardKey, normalizedGarageKartPath } from "../ui/garage-live-panel-assets.ts";
@@ -2640,6 +2640,7 @@ function Fc0(n, e = "") {
         ? i("MainMenuEx")
         : (() => {
             if (
+              e !== KART_STORY_PATH &&
               !Array.from(t.querySelectorAll("bgmList > bgm")).some((o) => {
                 const a = o.getAttribute("theme"),
                   c = o.getAttribute("name");

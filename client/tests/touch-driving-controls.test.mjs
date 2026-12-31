@@ -214,7 +214,7 @@ function runTouch(Controls, readable) {
       storage: [...storage],
       // The release dialog's DOM buttons are now the menu window's TextButtons: same texts, same order.
       menuTexts: readable
-        ? controls.menuEntries().map(entry => entry.text)
+        ? controls.menuEntries().filter(entry => entry.name !== "steering").map(entry => entry.text)
         : [controls.toggle, controls.autoForwardToggle, controls.nitroSeamlessToggle,
           controls.pause, controls.screen].filter(button => !button.hidden)
           .map(button => text(button.innerHTML ?? "") || button.textContent)

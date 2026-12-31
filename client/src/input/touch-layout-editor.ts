@@ -303,6 +303,8 @@ export class TouchLayoutEditor {
     this.pad.hidden = false;
     for (const button of this.buttons.values()) button.style.cursor = "move";
     this.onEditingChange();
+    if (this.buttons.get(this.selected)?.hidden)
+      this.selected = [...this.buttons].find(([, key]) => !key.hidden)![0];
     this.selectButton(this.selected);
     this.buttons.get(this.selected)!.focus({ preventScroll: true });
     this.openPanel();
@@ -378,7 +380,8 @@ export class TouchLayoutEditor {
   private positionPanel(): void {
     if (!this.panelLayer) return;
     const stage = (this.options.stage ?? gameRoot)().getBoundingClientRect();
-    const controls = [...this.buttons.values(), this.resizeHandle].map(key => key.getBoundingClientRect());
+    const controls = [...this.buttons.values(), this.resizeHandle].filter(key => !key.hidden)
+      .map(key => key.getBoundingClientRect());
     const { x, y } = layoutPanelOffset(stage, controls);
     this.panelLayer.element.style.transform = `translate(${x}px, ${y}px)`;
   }
@@ -537,6 +540,10 @@ export class TouchLayoutEditor {
   private resizeFromGrip(id: TouchButtonId, rect: Pick<DOMRect, "left" | "top" | "width" | "height">,
     dx: number, dy: number): void {
     const size = resizeTouchButton(rect.width, rect.height, dx * this.gripX, dy * this.gripY);
+    if (id === "wheel") {
+      const diameter = Math.abs(dx) > Math.abs(dy) ? size.width : size.height;
+      size.width = size.height = diameter;
+    }
     const x = this.gripX < 0 ? rect.left + rect.width - size.width : rect.left;
     const y = this.gripY < 0 ? rect.top + rect.height - size.height : rect.top;
     this.place(id, x, y, size.width, size.height);
@@ -595,7 +602,7 @@ export class TouchLayoutEditor {
     const button = this.buttons.get(id)!;
     const rect = button.getBoundingClientRect();
     for (const other of this.buttons.values()) {
-      if (other === button || !touchKeysConflict(rect, other.getBoundingClientRect())) continue;
+      if (other === button || other.hidden || !touchKeysConflict(rect, other.getBoundingClientRect())) continue;
       if (before) this.draft[id] = before;
       else delete this.draft[id];
       applyTouchPlacement(button, before);

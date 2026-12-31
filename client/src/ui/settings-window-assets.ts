@@ -95,6 +95,19 @@ export interface SettingsWindowAssetDependencies {
 
 export interface OfficialBgmChoice { id: number; label: string; path: string }
 
+/** A local menu-only entry. Do not allocate an official track ID for My Room. */
+export const KART_STORY_PATH = "sound_/bgm/main/KartStory.ogg";
+
+export function mainMenuBgmChoices(choices: readonly OfficialBgmChoice[],
+  exists: (path: string) => boolean): OfficialBgmChoice[] {
+  const available = choices.filter(choice => choice.path !== KART_STORY_PATH && exists(choice.path));
+  if (exists(KART_STORY_PATH)) {
+    const id = choices.find(choice => choice.path === KART_STORY_PATH)?.id ?? -1;
+    available.unshift({ id, label: "KARTSTORY", path: KART_STORY_PATH });
+  }
+  return available;
+}
+
 const fontFamily = "P3528 Settings";
 const dialogDirectory = "dialog/optionDialog";
 const speedVersionName = "raceSpeedVersion";

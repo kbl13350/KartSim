@@ -2,8 +2,9 @@ import { tr } from "../i18n/locale";
 import { openRankingWindow, type ReadyRankingController } from "./ready-ranking";
 import { bindLoadingBadge, createResourceButton } from "../ui/resource-panel";
 import { activeBrowserSession } from "../account/account-runtime";
-import { logoutAccount } from "../app/account-startup";
-import { openAccountPanel, type AccountPanelDocument, type AccountPanelHandle } from "../ui/account-panel";
+import type { AccountPanelHandle } from "../ui/account-panel";
+import { openHomeAccountPanel } from "./ready-account";
+import { syncHomeMusic } from "./ready-settings";
 import { HomeScreen } from "../ui/home-screen";
 import { LobbyHomeView, type QuickEntry } from "../ui/lobby-home-view";
 import { loadLobbyPromos } from "../ui/lobby-promos";
@@ -76,21 +77,6 @@ function followAccount(controller: ReadyHomeController, view: HomeScreen,
   });
 }
 
-/** The account panel from the rider in the top bar. */
-function openHomeAccountPanel(controller: ReadyHomeController): void {
-  const session = activeBrowserSession();
-  if (!session || controller.accountPanel) return;
-  const host = controller.host;
-  controller.accountPanel = openAccountPanel({
-    document: host.root.ownerDocument as unknown as AccountPanelDocument,
-    session,
-    logoutBlocked: () => controller.multiplayer
-      ? tr("正在多人游戏中，请先离开房间和比赛再退出登录。") : undefined,
-    onLogout: () => logoutAccount(host.root),
-    onClose: () => { controller.accountPanel = undefined; },
-    onActivate: () => host.getInterfaceAudio()?.playClick(),
-  });
-}
 /** Longest wait for a destination page before home steps aside anyway. */
 const COVER_TIMEOUT_MS = 15_000;
 /** A click that started nothing within this time leaves home in place. */
@@ -304,10 +290,7 @@ export async function openReadyHome(controller: ReadyHomeController,
       lobby = new LobbyHomeView(host.root, {
         riderName: summary?.account.nickname ?? localRiderName(),
         ...(summary ? lobbyAccountInfo(summary) : {}),
-        ...(account ? {
-          // The rider opens the account panel.
-          onAccount: () => openHomeAccountPanel(controller),
-        } : {}),
+        onAccount: () => openHomeAccountPanel(controller),
         banners: assets.lobbyBanners ?? assets.banners,
         backdrop: assets.backdrop,
         boardArt: ["/ui/multiplayer/ordinary-race.png", "/ui/multiplayer/giant-mode.png"],
@@ -346,6 +329,7 @@ export async function openReadyHome(controller: ReadyHomeController,
     }
     const view = new HomeScreen(lobby, single, controller.homePage ?? "home");
     controller.activeHome = view;
+    syncHomeMusic(controller);
     // Usually read already, so the admin-set pictures replace the built-in ones before the first frame.
     void promos.then(settings => {
       if (settings && controller.activeHome === view) view.lobby.setPromos(settings);
@@ -526,6 +510,7 @@ export function syncReadyHome(controller: ReadyHomeController): void {
     controller.activeTimeAttackReady?.freeze();
     // Ready was rebuilt under home (onboarding, an expired rental): show the new rider.
     void refreshHomeScene(controller, controller.activeHome);
+    syncHomeMusic(controller);
     return;
   }
   if (controller.homeShownAtStartup && !controller.homeRequested) return;

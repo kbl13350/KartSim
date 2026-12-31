@@ -33,6 +33,8 @@ export interface AccountPanelOptions {
   /** A reason logout is not possible now (in a multiplayer room or race). */
   logoutBlocked?(): string | undefined;
   onLogout(): void | Promise<void>;
+  onManageKarts?(): void;
+  onDeleteAccount?(): void;
   onClose?(): void;
   onActivate?(): void;
 }
@@ -101,7 +103,9 @@ async function renameAccount(session: AccountPanelSession, value: string): Promi
 
 export function openAccountPanel(options: AccountPanelOptions): AccountPanelHandle {
   const library = gameWindowLibrary();
-  if (library) return openGameAccountPanel(library, options);
+  // Native controls stay finger-sized and scroll above a phone's software keyboard.
+  const touch = typeof window !== "undefined" && window.matchMedia?.("(any-pointer: coarse)").matches;
+  if (library && !touch) return openGameAccountPanel(library, options);
   const { document, session } = options;
   const create = <T extends HTMLElement>(tag: string, text?: string): T => {
     const node = document.createElement(tag) as T;
@@ -152,12 +156,14 @@ export function openAccountPanel(options: AccountPanelOptions): AccountPanelHand
   };
   render();
   const unsubscribe = session.subscribe(render);
+  let releaseKeys: (() => void) | undefined;
 
   let closed = false;
   const finish = () => {
     if (closed) return;
     closed = true;
     unsubscribe();
+    releaseKeys?.();
     overlay.remove();
     options.onClose?.();
   };
@@ -210,9 +216,38 @@ export function openAccountPanel(options: AccountPanelOptions): AccountPanelHand
   overlay.addEventListener("click", event => {
     if (event.target === overlay) finish();
   });
-  panel.append(heading, rows, nameRow, message, logout, close);
+  if (options.onManageKarts && options.onDeleteAccount) {
+    const manage = create<HTMLButtonElement>("button", tr("车辆管理"));
+    const remove = create<HTMLButtonElement>("button", tr("永久删除账号"));
+    manage.type = remove.type = "button";
+    styleAccountButtons(manage, remove);
+    remove.style.color = "#a1212b";
+    const open = (action: () => void) => {
+      if (rename.disabled) return;
+      const reason = options.logoutBlocked?.();
+      if (reason) { message.textContent = reason; return; }
+      options.onActivate?.();
+      action();
+    };
+    manage.onclick = () => open(options.onManageKarts!);
+    remove.onclick = () => open(options.onDeleteAccount!);
+    const actions = create<HTMLDivElement>("div");
+    actions.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px";
+    actions.append(manage, close, remove, logout);
+    const info = create<HTMLDetailsElement>("details");
+    const tab = create<HTMLElement>("summary", tr("账号信息"));
+    tab.style.cssText = "cursor:pointer;padding:8px 0";
+    info.append(tab, rows);
+    heading.textContent = tr("线上账号 · {name}", { name: session.summary()?.account.username ?? "" });
+    heading.style.cssText = "margin:0;font-size:19px;overflow-wrap:anywhere";
+    panel.style.cssText += ";border-radius:12px;touch-action:pan-y;max-height:92dvh;gap:8px";
+    for (const item of [manage, close, remove, logout, nickname, rename]) item.style.minHeight = "44px";
+    message.setAttribute("role", "status");
+    panel.append(heading, nameRow, message, actions, info);
+  } else panel.append(heading, rows, nameRow, message, logout, close);
   overlay.append(panel);
   document.body.append(overlay);
+  if (touch) releaseKeys = trapPopupKeys(panel, { cancel: finish });
   close.focus();
   return { element: overlay, close: finish };
 }
@@ -223,7 +258,7 @@ const LABEL = "rgb(72,106,163)";
 const WIDTH = 540;
 const ROW = { top: 14, step: 30, label: 104, value: 136 };
 
-function accountWindowDefinition(rows: number): Node {
+function accountWindowDefinition(rows: number, manage: boolean): Node {
   const children: Node[] = [];
   for (let index = 0; index < rows; index++) {
     const y = ROW.top + index * ROW.step;
@@ -240,6 +275,12 @@ function accountWindowDefinition(rows: number): Node {
     node("TextButton", { name: "renameButton", leftTopWH: `${ROW.value + 198} ${y + 9} 132 32`, textRender: "bold15" }),
   );
   y += 48;
+  if (manage) {
+    children.push(
+      node("TextButton", { name: "manageKarts", leftTopWH: `25 ${y + 27} 204 38`, textRender: "bold15" }),
+      node("TextButton", { name: "deleteAccount", leftTopWH: `249 ${y + 27} 204 38`, textRender: "bold15" }),
+    );
+  }
   children.push(
     node("Label", { name: "message", leftTopWH: `${ROW.value} ${y} ${WIDTH - ROW.value - 70} 22` }),
     node("Window", { leftTopWH: `0 0 ${WIDTH - 60} 1`, frame: "HSection", align: "hcenter;bottom", adjust: "0 63" }),
@@ -249,7 +290,7 @@ function accountWindowDefinition(rows: number): Node {
       textRender: "bold16" }),
   );
   return node("Panel", { windowRect: "fullscreen" }, [
-    node("CaptionWindow", { name: "accountDialog", windowRect: `0 0 ${WIDTH} ${y + 30 + 118}`, frame: "CaptionDialog",
+    node("CaptionWindow", { name: "accountDialog", windowRect: `0 0 ${WIDTH} ${y + 30 + 118 + (manage ? 48 : 0)}`, frame: "CaptionDialog",
       caption: tr("账号信息"), captionPos: "0 1", align: "center", textRender: "bold" }, children),
   ]);
 }
@@ -303,6 +344,13 @@ function openGameAccountPanel(library: BmlLibrary, options: AccountPanelOptions)
     finish();
     await options.onLogout();
   };
+  const open = (action?: () => void) => {
+    if (busy || closed || !action) return;
+    const reason = options.logoutBlocked?.();
+    if (reason) { message = { text: reason, error: true }; render(); return; }
+    options.onActivate?.();
+    action();
+  };
   const rowCount = accountPanelRows(session.summary() ?? summaryPlaceholder()).length;
   const state = (entry: Node): NodeState => {
     const name = nodeName(entry);
@@ -331,11 +379,15 @@ function openGameAccountPanel(library: BmlLibrary, options: AccountPanelOptions)
         options.onActivate?.();
         finish();
       } };
+      case "manageKarts": return { text: tr("车辆管理"), label: tr("车辆管理"), disabled: busy,
+        action: () => open(options.onManageKarts) };
+      case "deleteAccount": return { text: tr("永久删除账号"), label: tr("永久删除账号"), disabled: busy,
+        action: () => open(options.onDeleteAccount) };
       case "logoutButton": return { text: tr("退出登录"), label: tr("退出登录"), action: () => void logout() };
     }
     return {};
   };
-  void (te.load({ library, root: layer.element, definition: prepare(library, accountWindowDefinition(rowCount), ROOTS),
+  void (te.load({ library, root: layer.element, definition: prepare(library, accountWindowDefinition(rowCount, !!options.onManageKarts && !!options.onDeleteAccount), ROOTS),
     roots: ROOTS, smoothImages: true, modal: true, label: tr("账号信息"), onCancel: finish, state } as never) as
     Promise<WindowView>).then(loaded => {
     if (closed) {

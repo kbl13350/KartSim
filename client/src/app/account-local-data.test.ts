@@ -11,7 +11,7 @@ import { CURRENT_SUMMARY_KEY, LEGACY_SUMMARY_KEY } from "../game/ghost-records";
 import { LOCAL_PROFILE_KEY, defaultLocalProfile } from "../ui/local-profile";
 import { LOCAL_OWNER_KEY, LOCAL_PROFILE_SECRET_KEY } from "../ui/profile-sync";
 import {
-  claimTimeAttackRecords, clearAccountLocalData, TIME_ATTACK_RECORDS_OWNER_KEY,
+  claimTimeAttackRecords, clearAccountLocalData, clearDeletedAccountData, TIME_ATTACK_RECORDS_OWNER_KEY,
 } from "./account-local-data";
 import { attachAccountSession, logoutAccount, type AccountStartupHost } from "./account-startup";
 import { installAccountSession } from "../account/account-runtime";
@@ -114,4 +114,17 @@ test("logging out clears the account's browser data before the login dialog", as
   } finally {
     clearAccountSession();
   }
+});
+
+test("permanent account removal clears only matching cached data, leaving controls and other users intact", () => {
+  const pending = "kartsim.story.pending." + JSON.stringify([TEST_ORIGIN, "driver_1"]);
+  const storage = memoryStorage({ [LOCAL_PROFILE_OWNER_KEY]: "driver_1", [LOCAL_PROFILE_KEY]: "profile",
+    [TIME_ATTACK_RECORDS_OWNER_KEY]: "driver_1", [CURRENT_SUMMARY_KEY]: "best", [LEGACY_SUMMARY_KEY]: "best",
+    [LOCAL_OWNER_KEY]: "local", [LOCAL_PROFILE_SECRET_KEY]: "secret", [pending]: "run",
+    "kartsim.local-nickname": "rider", "kartsim.touch-layout": "custom", "kartsim.story.v1": "local" });
+  const before = [...storage.values];
+  clearDeletedAccountData(storage, "other", TEST_ORIGIN);
+  assert.deepEqual([...storage.values], before);
+  clearDeletedAccountData(storage, "driver_1", TEST_ORIGIN);
+  assert.deepEqual([...storage.values], [["kartsim.touch-layout", "custom"], ["kartsim.story.v1", "local"]]);
 });
