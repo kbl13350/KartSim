@@ -334,6 +334,10 @@ func (l *Lobby) releaseVerifies(n int) {
 func (l *Lobby) runVerified(ctx context.Context, c *Client, run func(*ownershipCheck) (obj, error)) (obj, error) {
 	check := &ownershipCheck{}
 	for round := 0; ; round++ {
+		// A newer login can evict this player while verify drops the lock.
+		if c.playerID != "" && l.clients[c.playerID] != c {
+			return nil, fail(http.StatusUnauthorized, "SESSION_REPLACED")
+		}
 		body, err := run(check)
 		var need *verifyNeeded
 		if !errors.As(err, &need) {

@@ -73,7 +73,7 @@ type Profile struct {
 func (l *Lobby) Profile(c *Client) (Profile, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if c.playerID == "" {
+	if c.playerID == "" || l.clients[c.playerID] != c {
 		return Profile{}, false
 	}
 	return Profile{PlayerID: c.playerID, Name: c.name, AccountID: c.accountID,

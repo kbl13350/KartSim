@@ -23,13 +23,21 @@ type globalLobby struct {
 }
 
 type handoffFakes struct {
-	mu        sync.Mutex
-	node      *harness
-	handoffs  map[string]contract.RoomHandoff
-	latency   map[string]map[string]int
-	returns   []contract.RoomReturnRequest
-	failNext  error
-	claimFail error
+	mu            sync.Mutex
+	node          *harness
+	handoffs      map[string]contract.RoomHandoff
+	latency       map[string]map[string]int
+	returns       []contract.RoomReturnRequest
+	failNext      error
+	claimFail     error
+	currentPlayer string
+}
+
+func (f *handoffFakes) CheckLobbyPlayer(_ context.Context, playerID, accountID string) error {
+	if playerID == f.currentPlayer && accountID != "" {
+		return nil
+	}
+	return apierr.New(http.StatusUnauthorized, "SESSION_REPLACED")
 }
 
 func (f *handoffFakes) Handoff(_ context.Context, handoff contract.RoomHandoff,
