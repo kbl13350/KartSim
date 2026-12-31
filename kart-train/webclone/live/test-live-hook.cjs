@@ -64,8 +64,14 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     if (mode !== 'plain') assert.equal(window.__aiLive.drivers.length, 1);
   const held = new Set(), transitions=[];
   const synchronized = [];
+  /*======
+   * 中文：给模拟物理加上 startRaceBooster 与计数，用于验证录制直出的满时长起步喷在 GO 当拍只触发一次。
+   * EN: Add startRaceBooster and a counter to the mock physics, verifying the full start boost fires exactly once on GO.
+   *======*/
+  let boostStarts = 0;
   const physics = { dualBoostAuto: true, setDualBoostAuto(enabled) { this.dualBoostAuto = enabled; },
-    synchronizeClock: now => synchronized.push(now), tuning: { chargerEnabled: true }, collisionShape: { ...shape }, body: { position: {x:0,y:0,z:0}, linearVelocity: {x:0,y:0,z:0} }, state: {boostGauge:0,nitro:0}, runtime: {physicsState:0,animationSlot:0} };
+    startRaceBooster() { boostStarts++; this.runtime.physicsState = 1; this.runtime.stateRemainingMs = 1400; },
+    synchronizeClock: now => synchronized.push(now), tuning: { chargerEnabled: true, startBoosterTimeSpeed: 1400 }, collisionShape: { ...shape }, body: { position: {x:0,y:0,z:0}, linearVelocity: {x:0,y:0,z:0} }, state: {boostGauge:0,nitro:0}, runtime: {physicsState:0,animationSlot:0,stateRemainingMs:0} };
   const lifecycle = { phase: 1, startAtMs: 100 };
   const host = { kartView: { animation: { clips: [] }, visualConfig: { ...visual } }, userProfile: { equipment: { itemIds: { 52: 789 } } }, session: { lifecycle, selection: {} }, input: { isEnabled: true, records: [], cancelGameplayInput() { held.clear(); },
       setTouchAction(action, down) { transitions.push({action,down}); if (down) held.add(action); else held.delete(action); } },
@@ -381,17 +387,48 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
       [{ action: 5, down: true }, { action: 2, down: true }], 'a touch button already down is not pressed twice');
     changeMode('record');
     assert.equal(window.__aiLive.mode, 'record');
+    /*======
+     * 中文：先模拟真实输入队列带时间戳（hasTimedInput=true），确认录制开始后被屏蔽为 false，杜绝 1 ms replayBefore 循环。
+     * EN: Simulate a timed input queue (hasTimedInput=true), then assert demo recording hides it to prevent the 1 ms replayBefore loop.
+     *======*/
+    Object.defineProperty(host.input, 'hasTimedInput', { configurable: true, get: () => true });
     hook.aiBeforePlacement(host);
     assert.equal(host.currentPlayerSlot, 0, 'the same start slot as the drivers');
     frame(0);                                        // the countdown: the race is taken for recording
     assert.ok(window.__aiLive.race); assert.equal(clock.held, true, 'the page runs in whole 16 ms steps, as in training');
+    assert.equal(host.input.hasTimedInput, false, 'demo recording disables the 1 ms timed-input replay loop');
     assert.equal(host.drivingInput.mode, 'ai-v1', 'recorded demonstrations use the same drift rules as playback');
     assert.equal(hook.aiKeepsRecord(host), true, 'the player drove: the race stays their own record');
     frame(84, { code: 'ArrowUp', down: true });      // forward goes down during the countdown and stays down
+    /*======
+     * 中文：模拟 GO 前 100 ms 窗口内提前点燃的起步喷（剩余 1368 ms），验证倒计时阶段被清零、GO 前不启动。
+     * EN: Simulate an early start boost (1368 ms left) inside the GO-100 ms window and assert countdown clears it without starting.
+     *======*/
+    physics.runtime.physicsState = 1; physics.runtime.stateRemainingMs = 1368;
+    frame(96);
+    assert.equal(physics.runtime.physicsState, 0, 'pre-GO start boost is cleared during the countdown');
+    assert.equal(boostStarts, 0, 'and not started before GO');
+    /*======
+     * 中文：再模拟 GO 帧排空输入时游戏自己点燃起步喷（phase 已切到 RACING），验证钩子在 GO 快照前清零，
+     *      随后录制示范补满 1400 ms，与第 1 拍 {前进:按下} 的重放一致。
+     * EN: Also simulate the game igniting the boost on the GO frame (phase already RACING); assert the hook clears it
+     *     before the GO snapshot and then grants the full 1400 ms for the demo, matching replay of tick 0's forward press.
+     *======*/
+    physics.runtime.physicsState = 1; physics.runtime.stateRemainingMs = 1400;
     lifecycle.phase = 2;
     frame(100, { code: 'ArrowLeft', down: true }, { code: 'KeyZ', down: true });   // tick 0
+    assert.equal(boostStarts, 1, 'full start boost fires on the first racing tick');
+    assert.equal(physics.runtime.stateRemainingMs, 1400, 'with the full recorded duration');
     assert.equal(transitions.length, 0, 'nothing is pressed for the player');
     assert.ok(host.input.keyboardActions.has(0), 'and no key is taken away from them');
+    /*======
+     * 中文：模拟 1 ms 浏览器抖动帧与重复的待处理按键记录：不产生幽灵拍、不写重复边沿，并剥离 DOM 时间戳。
+     * EN: Simulate a 1 ms browser stutter frame and a repeated pending key record: no ghost tick, no duplicate edge,
+     *     and DOM timestamps are stripped.
+     *======*/
+    host.input.records.push({ code: 'ArrowLeft', down: true, atMs: 101 });
+    hook.aiBeforeInput({ host }, 101);
+    assert.equal(host.input.records[0]?.atMs, undefined, 'demo recording strips DOM timestamps so the game stays on whole 16 ms ticks');
     physics.body.position.x = 1;
     frame(116, { code: 'ShiftLeft', down: true }, { code: 'ShiftLeft', down: false }, { code: 'ShiftLeft', down: true });   // tick 1
     hook.aiBeforeInput({ host }, 116);               // a display frame without a physics step
@@ -402,6 +439,11 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     frame(148);
     const saved = window.__aiLive.last;
     assert.equal(window.__aiLive.race, undefined); assert.equal(clock.held, false);
+    /*======
+     * 中文：退出录制后输入队列的 hasTimedInput 覆盖被撤销，恢复原有计时输入行为。
+     * EN: The hasTimedInput override is removed when leaving the demo, restoring the original input queue behavior.
+     *======*/
+    assert.equal(Object.getOwnPropertyDescriptor(host.input, 'hasTimedInput'), undefined, 'the input queue is restored after leaving');
     assert.equal(host.drivingInput.mode, 'player');
     assert.equal(transitions.length, 0, 'the end of the race lets go of nothing either');
     assert.equal(saved.race.drivenBy, 'player');
@@ -416,7 +458,11 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     assert.deepEqual(plain(saved.ticks.map(tick => [tick.keys.up, tick.keys.left, tick.keys.drift])), [[true, true, false], [true, true, true], [true, false, true]]);
     assert.deepEqual(plain(saved.ticks.map(tick => tick.state[0])), [1, 2, 3], 'the kart after each tick');
     assert.deepEqual(plain(saved.ticks.map(tick => tick.action)), [4, 13, 12], 'the trainer\'s action id of the held keys');
-    assert.match(saved.race.notes.join('；'), /发车前就按住了前进/);
+    /*======
+     * 中文：导出的 GO 快照 physicsState=0（不再有旧的“发车前按住前进”告警），与确定性重放一致。
+     * EN: The exported GO snapshot has physicsState=0 (no pre-GO-forward warning), matching a clean deterministic replay.
+     *======*/
+    assert.equal(saved.start[8], 0, 'the exported GO snapshot matches a clean replay');
     assert.match(saved.state, /示范录制完成/);
     assert.deepEqual(plain(trajectoryModule.exports.standardProblems(plain(saved))), [], 'the recording is a standard 指法 file');
     assert.equal(trajectoryModule.exports.parseTrajectory(plain(saved)).ticks.length, 3);
