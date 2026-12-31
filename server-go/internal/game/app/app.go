@@ -444,6 +444,24 @@ func (h raceHost) Claim(ctx context.Context, handoffID string) (contract.RoomHan
 	return handoff, err
 }
 
+// CheckLobbyPlayer requires an explicit confirmation before the node can
+// replace an existing race or city connection.
+func (h raceHost) CheckLobbyPlayer(ctx context.Context, playerID, accountID string) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var result contract.OK
+	err := h.data.Call(ctx, contract.PathLobbyPlayerCheck, contract.LobbyPlayerCheckRequest{
+		NodeID: h.nodeID, PlayerID: playerID, AccountID: accountID,
+	}, &result)
+	if refused, ok := apierr.As(err); ok && refused.Code == "SESSION_REPLACED" {
+		return refused
+	}
+	if err != nil || !result.OK {
+		return apierr.New(http.StatusServiceUnavailable, "DATA_SERVICE_UNAVAILABLE")
+	}
+	return nil
+}
+
 func (h raceHost) Return(req contract.RoomReturnRequest) {
 	if err := h.box.Enqueue("room-return", contract.PathRoomReturn, req); err != nil {
 		h.log.Error("room return not queued", "handoff", req.HandoffID, "error", err)

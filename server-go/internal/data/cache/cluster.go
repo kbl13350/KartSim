@@ -382,14 +382,23 @@ func (c *Cluster) Leave(ctx context.Context, nodeID string) error {
 // account is checked first). Nothing is set unless both can be. The
 // claimer's name set, account map and epoch are kept alive at least as long
 // as the claimed keys (see heartbeatScript).
-// KEYS: presence, node-players, node-epoch, node-accounts[, account].
+// KEYS: presence, node-players, node-epoch, node-accounts[, account, account-change].
 // ARGV: value, presence TTL ms, node key prefix, folded name, node state TTL
-// ms[, player id, account id].
+// ms[, player id, account id, permitted previous owner prefix].
 // Returns 1 (claimed), 0 (name taken) or 2 (account online).
 var claimScript = redis.NewScript(`
+-- Only a verified lobby login may replace its own previous lobby seat.
+-- The nickname must belong to that exact player, even on the same node.
+local previous = nil
+if ARGV[8] and ARGV[8] ~= '' then
+  local current = redis.call('GET', KEYS[5])
+  if current and string.sub(current, 1, #ARGV[8]) == ARGV[8] then
+    previous = current
+  end
+end
 local function heldElsewhere(key)
   local current = redis.call('GET', key)
-  if current and current ~= ARGV[1] then
+  if current and current ~= ARGV[1] and current ~= previous then
     local owner = string.match(current, '^([^|]+)|')
     if owner and redis.call('EXISTS', ARGV[3] .. owner) == 1 then
       return true
@@ -398,7 +407,7 @@ local function heldElsewhere(key)
   return false
 end
 local account = #KEYS >= 5
-if account and heldElsewhere(KEYS[5]) then
+if account and (heldElsewhere(KEYS[5]) or redis.call('EXISTS', KEYS[6]) == 1) then
   return 2
 end
 if heldElsewhere(KEYS[1]) then
@@ -419,10 +428,11 @@ return 1
 // Presence is one live session's claim: a nickname and, for an account
 // player, the account id.
 type Presence struct {
-	NodeID    string
-	PlayerID  string
-	Name      string
-	AccountID string // empty for guests
+	NodeID       string
+	PlayerID     string
+	Name         string
+	AccountID    string // empty for guests
+	ReplaceLobby bool   // verified re-entry, never set by a remote node
 }
 
 // ClaimOutcome is the result of ClaimPresence.
@@ -434,6 +444,35 @@ const (
 	AccountOnline              // another live session holds the account
 )
 
+// An irreversible change and a new game admission cannot both win. Even
+// a replaced session waits for its old claim to expire; its node might
+// still be processing a race. The lease outlives the HTTP request timeout.
+func (c *Cluster) changeKey(id string) string { return c.prefix + "account-change:" + id }
+
+var beginChange = redis.NewScript(`
+if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
+if redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[2], 'NX') then return 1 end
+return 0`)
+
+var endChange = redis.NewScript(`
+if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
+return 0`)
+
+// BeginAccountChange returns a release function, or nil when already busy.
+func (c *Cluster) BeginAccountChange(ctx context.Context, id string) (func(), error) {
+	key, token := c.changeKey(id), rand.Text()
+	ok, err := beginChange.Run(ctx, c.rdb, []string{c.accountKey(id), key}, token, PresenceTTL.Milliseconds()).Int()
+	if err != nil || ok != 1 {
+		return nil, err
+	}
+	return func() {
+		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		// If Redis is briefly unavailable the lease still expires by itself.
+		_ = endChange.Run(done, c.rdb, []string{key}, token).Err()
+	}, nil
+}
+
 // ClaimPresence reserves the session's nickname and account (when set).
 func (c *Cluster) ClaimPresence(ctx context.Context, p Presence) (ClaimOutcome, error) {
 	folded := FoldName(p.Name)
@@ -442,8 +481,12 @@ func (c *Cluster) ClaimPresence(ctx context.Context, p Presence) (ClaimOutcome, 
 	args := []any{presenceValue(p.NodeID, p.PlayerID), PresenceTTL.Milliseconds(), c.nodeKey(""), folded,
 		nodeStateTTL.Milliseconds()}
 	if p.AccountID != "" {
-		keys = append(keys, c.accountKey(p.AccountID))
-		args = append(args, p.PlayerID, p.AccountID)
+		keys = append(keys, c.accountKey(p.AccountID), c.changeKey(p.AccountID))
+		previous := ""
+		if p.ReplaceLobby && p.NodeID == contract.LobbyNodeID {
+			previous = contract.LobbyNodeID + "|"
+		}
+		args = append(args, p.PlayerID, p.AccountID, previous)
 	}
 	outcome, err := claimScript.Run(ctx, c.rdb, keys, args...).Int()
 	if err != nil {

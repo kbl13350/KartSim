@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { closeReadySettings, confirmReadySettings, handleReadyShortcut,
-  openReadySettings, previewReadySettings, publishReadyRaceSpeed,
+  openReadySettings, previewReadySettings, publishReadyRaceSpeed, syncHomeMusic,
   releaseReadyToonEnvironment, saveReadyGameOptions,
   showReadyTrackSelectError, type ReadySettingsController,
   type ReadySettingsDependencies } from "./ready-settings";
@@ -203,4 +203,32 @@ test("while the shop is open or loading, Ready and room shortcuts do nothing beh
       assert.ok(multiplayer ? roomShortcuts > 0 : events.includes("training"));
     }
   }
+});
+
+test("home music applies the saved choice, switches back to default and ignores a late load after leaving", async () => {
+  const calls: string[] = [];
+  let path = "sound_/bgm/main/KartStory.ogg";
+  const controller = {
+    activeHome: {} as unknown, disposed: false,
+    host: {
+      getGameOptions: () => ({ mainMenuBgmPath: path }),
+      getLibrary: () => ({}),
+      getBgm: () => ({
+        prepareMultiplayer: async (_library: unknown, chosen: string) => { calls.push(chosen); },
+        playMultiplayer: (page: string) => { calls.push(page); }, playReady: () => { calls.push("ready"); },
+      }),
+      hud: { showDebugText() {} },
+    },
+  };
+  syncHomeMusic(controller);
+  await Promise.resolve();
+  assert.deepEqual(calls, [path, "lobby"]);
+  syncHomeMusic(controller);
+  controller.activeHome = undefined;
+  await Promise.resolve();
+  assert.deepEqual(calls, [path, "lobby", path]);
+  controller.activeHome = {};
+  path = "";
+  syncHomeMusic(controller, true);
+  assert.equal(calls.at(-1), "ready");
 });

@@ -17,12 +17,31 @@ namespace KartClient
         /// <summary>The plates by the shop's numbers, the plain one as 0 (tools/webui_garage.py); null without the web client's pictures.</summary>
         static Dictionary<int, Color32[]> plates;
 
-        static void Open()
+        public static async Awaitable Prepare()
         {
+            if (WebUi.Wanted || plates != null) return;
+            try
+            {
+                await Garage.Open();
+                if (plates == null) Open(Garage.PlateSheet());
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException)
+            {
+                Debug.LogWarning($"plates: {error.Message}");
+            }
+        }
+
+        static void Open(byte[] png)
+        {
+            // Older mobile bundles lack both the sheet and its index. Keep the plain plate on those builds.
             plates = new();
-            if (!WebUi.Has("garage/plates")) return;
+            if (png == null || Garage.Book.plates == null) return;
             var sheet = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
-            sheet.LoadImage(File.ReadAllBytes(WebUi.PathOf("garage/plates.png")), false);
+            if (!sheet.LoadImage(png, false) || sheet.width < Width * Columns || sheet.height < (Garage.Book.plates.Length / Columns + 1) * Height)
+            {
+                UnityEngine.Object.Destroy(sheet);
+                return;
+            }
             var pixels = sheet.GetPixels32();
             for (int i = 0; i <= Garage.Book.plates.Length; i++)
             {
@@ -35,8 +54,8 @@ namespace KartClient
 
         public static void Lay(Texture2D picture, int plate)
         {
-            if (plates == null) Open();
-            if (plate == 0 || !plates.TryGetValue(plate, out var worn)) return;
+            if (plates == null && WebUi.Wanted) Open(WebUi.Has("garage/plates") ? File.ReadAllBytes(WebUi.PathOf("garage/plates.png")) : null);
+            if (plate == 0 || plates == null || !plates.TryGetValue(plate, out var worn)) return;
             var (pixels, plain, width) = (picture.GetPixels32(), plates[0], picture.width);
             bool Plain(int first)
             {

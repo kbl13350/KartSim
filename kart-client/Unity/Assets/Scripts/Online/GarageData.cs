@@ -212,6 +212,9 @@ namespace KartClient
         /// <summary>The phone's garage is left.</summary>
         public static void Close() => pictures.Forget();
 
+        // KartPlate reads the original RGBA pixels so it can match the plain plate on each chassis.
+        internal static byte[] PlateSheet() => pictures.Read("plates");
+
         public static GarageBook Book => book ??= JsonConvert.DeserializeObject<GarageBook>(File.ReadAllText(Path.Combine(WebUi.Folder, "garage/garage.json")));
         public static GarageKart Kart(int itemId, string systemKey = null) => Book.karts.TryGetValue(itemId != 0 ? itemId.ToString() : systemKey ?? "practiceKart", out var kart) ? kart : null;
         /// <summary>The picture of that name; other than plain letters are written as their numbers.</summary>

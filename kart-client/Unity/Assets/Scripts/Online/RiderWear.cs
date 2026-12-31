@@ -53,10 +53,10 @@ namespace KartClient
         internal static readonly int[] OnGhosts = { GoggleSlot, BalloonSlot, HeadBandSlot, HandSlot };
         static readonly List<RiderWear> all = new();
 
-        /// <summary>局内显示自己的飞行宠物 of the desktop's settings or the phone's account page, off unless chosen. Set by that page and by tests.</summary>
+        /// <summary>局内显示自己的飞行宠物 of the desktop's settings or the phone's account page, on by default on mobile. Set by that page and by tests.</summary>
         internal static bool PetInRace
         {
-            get => petInRace ?? (WebUi.Wanted ? GameOptions.Current.on.GetValueOrDefault("inGameFlyingPetVisible") : (petInRace = PlayerPrefs.GetInt(PetKey, 0) != 0).Value);
+            get => petInRace ?? (WebUi.Wanted ? GameOptions.Current.on.GetValueOrDefault("inGameFlyingPetVisible") : (petInRace = PlayerPrefs.GetInt(PetKey, 1) != 0).Value);
             set => petInRace = value;
         }
         static bool? petInRace;
@@ -89,6 +89,7 @@ namespace KartClient
         /// <summary>Fetches what there is a pack for. `own`: the pets of others are not shown in a race.</summary>
         public static async Awaitable<WornItems> Fetch(IReadOnlyDictionary<int, int> worn, string address, bool own = true)
         {
+            if (worn.GetValueOrDefault(KartPlate.Slot) > 0) await KartPlate.Prepare();
             var items = new WornItems { worn = worn, paint = worn.GetValueOrDefault(Paint) };
             async Awaitable<PackData> Get(string id)
             {

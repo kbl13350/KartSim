@@ -91,6 +91,7 @@ func (a *API) nodeAPI(clusterKey bool) http.Handler {
 	route(contract.PathNodeLeave, a.nodeLeave)
 	route(contract.PathPresenceClaim, a.presenceClaim)
 	route(contract.PathPresenceRelease, a.presenceRelease)
+	route(contract.PathLobbyPlayerCheck, a.checkLobbyPlayer)
 	route(contract.PathRoomRules, a.saveRoomRules)
 	route(contract.PathRaces, a.saveRace)
 	route(contract.PathEquipmentVerify, a.verifyEquipment)
@@ -275,6 +276,38 @@ func (a *API) nodeLeave(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, contract.OK{OK: true})
 }
 
+// checkLobbyPlayer uses the same ownership test as the node heartbeat.
+// A previously issued race or city ticket can outlive the login behind it.
+func (a *API) checkLobbyPlayer(w http.ResponseWriter, r *http.Request) error {
+	var request contract.LobbyPlayerCheckRequest
+	if err := decodeJSON(w, r, &request); err != nil {
+		return err
+	}
+	if err := a.callerNode(r, request.NodeID); err != nil {
+		return err
+	}
+	if !validASCIIID(request.PlayerID, 64) {
+		return errInvalidPlayerID
+	}
+	if !validASCIIID(request.AccountID, 36) {
+		return errInvalidAccountID
+	}
+	if a.cluster == nil {
+		return errServiceUnavailable
+	}
+	conflicts, err := a.cluster.LobbyConflicts(r.Context(), []contract.OnlinePlayer{{
+		PlayerID: request.PlayerID, AccountID: request.AccountID,
+	}})
+	if err != nil {
+		a.log.Warn("lobby player check unavailable", "node", request.NodeID, "error", err)
+		return errServiceUnavailable
+	}
+	if len(conflicts) != 0 {
+		return errSessionReplaced
+	}
+	return writeJSON(w, http.StatusOK, contract.OK{OK: true})
+}
+
 func (a *API) presenceClaim(w http.ResponseWriter, r *http.Request) error {
 	var request contract.PresenceClaimRequest
 	if err := decodeJSON(w, r, &request); err != nil {
@@ -283,7 +316,7 @@ func (a *API) presenceClaim(w http.ResponseWriter, r *http.Request) error {
 	if err := a.callerNode(r, request.NodeID); err != nil {
 		return err
 	}
-	if err := a.claimPresence(r.Context(), request); err != nil {
+	if err := a.claimPresence(r.Context(), request, false); err != nil {
 		return err
 	}
 	return writeJSON(w, http.StatusOK, contract.OK{OK: true})
@@ -291,7 +324,7 @@ func (a *API) presenceClaim(w http.ResponseWriter, r *http.Request) error {
 
 // claimPresence reserves a live nickname and account cluster-wide for a
 // game node's hello or the global lobby's.
-func (a *API) claimPresence(ctx context.Context, request contract.PresenceClaimRequest) error {
+func (a *API) claimPresence(ctx context.Context, request contract.PresenceClaimRequest, replaceLobby bool) error {
 	if !validASCIIID(request.PlayerID, 64) {
 		return errInvalidPlayerID
 	}
@@ -320,7 +353,7 @@ func (a *API) claimPresence(ctx context.Context, request contract.PresenceClaimR
 		}
 	}
 	presence := cache.Presence{NodeID: request.NodeID, PlayerID: request.PlayerID, Name: request.Name,
-		AccountID: request.AccountID}
+		AccountID: request.AccountID, ReplaceLobby: replaceLobby}
 	outcome, err := a.cluster.ClaimPresence(ctx, presence)
 	if ctx.Err() != nil && (outcome == cache.Claimed || err != nil) {
 		// The game node gave up waiting (and treats the claim as failed), but

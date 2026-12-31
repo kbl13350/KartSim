@@ -60,6 +60,9 @@ type CityPlayer struct {
 
 // RaceHost is the game node side of the global lobby.
 type RaceHost interface {
+	// CheckLobbyPlayer confirms a new lobby player before replacing the
+	// account's old connection on this node. Called without the lobby lock.
+	CheckLobbyPlayer(ctx context.Context, playerID, accountID string) error
 	// Claim fetches the room a race ticket names. Called without the lobby
 	// lock.
 	Claim(ctx context.Context, handoffID string) (contract.RoomHandoff, error)
@@ -333,6 +336,10 @@ func (l *Lobby) nodeLatency(c *Client, in Request) (obj, error) {
 // It runs without the lobby lock.
 func (l *Lobby) cityHost(ctx context.Context, c *Client) (Reply, error) {
 	l.mu.Lock()
+	if l.clients[c.playerID] != c {
+		l.mu.Unlock()
+		return Reply{}, fail(http.StatusUnauthorized, "SESSION_REPLACED")
+	}
 	if c.roomID != "" {
 		l.mu.Unlock()
 		return Reply{}, fail(http.StatusBadRequest, "IN_ROOM")
@@ -348,11 +355,40 @@ func (l *Lobby) cityHost(ctx context.Context, c *Client) (Reply, error) {
 		}
 		return Reply{}, err
 	}
+	if !l.Admitted(c) {
+		return Reply{}, fail(http.StatusUnauthorized, "SESSION_REPLACED")
+	}
 	return Reply{body: obj{{"type", "city-host"}, {"nodeId", entry.NodeID}, {"name", entry.Name},
 		{"origin", entry.Origin}, {"ticket", entry.Ticket}}}, nil
 }
 
 // ---- the game node (RaceHost) ----
+
+// checkNodeReplacement runs under the lobby lock. The previous player's
+// node socket may still be open before the next heartbeat. Only a new
+// player confirmed by the lobby can evict it, and only if it is still
+// the same socket when the check returns.
+func (l *Lobby) checkNodeReplacement(ctx context.Context, ad admitted) error {
+	old := l.accountClient(ad.accountID)
+	if old == nil {
+		return nil
+	}
+	err := func() error {
+		l.mu.Unlock()
+		defer l.mu.Lock()
+		return l.raceHost.CheckLobbyPlayer(ctx, ad.playerID, ad.accountID)
+	}()
+	if err != nil {
+		return err
+	}
+	if l.closed {
+		return fail(http.StatusServiceUnavailable, "SERVER_SHUTTING_DOWN")
+	}
+	if current := l.accountClient(ad.accountID); current != nil && current != old {
+		return fail(http.StatusUnauthorized, "SESSION_REPLACED")
+	}
+	return nil
+}
 
 // claimCall is a room claim in flight: the racers saying hello at the same
 // time wait for one call.

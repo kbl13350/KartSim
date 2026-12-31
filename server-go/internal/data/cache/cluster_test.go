@@ -785,3 +785,42 @@ func TestAccountClaimValues(t *testing.T) {
 		t.Fatalf("claims %v, %v", claims, err)
 	}
 }
+
+func TestVerifiedLobbyReentryKeepsAUniqueSeat(t *testing.T) {
+	cluster, server := newTestCluster(t)
+	node := Node{NodeID: contract.LobbyNodeID, Lobby: true, Capacity: 10}
+	register(t, cluster, node)
+	register(t, cluster, Node{NodeID: "node", Capacity: 10})
+	old := Presence{NodeID: node.NodeID, PlayerID: "one", AccountID: "a", Name: "Racer"}
+	next := Presence{NodeID: node.NodeID, PlayerID: "two", AccountID: "a", Name: "RACER", ReplaceLobby: true}
+	check := func(p Presence, want ClaimOutcome) {
+		t.Helper()
+		if got, err := cluster.ClaimPresence(t.Context(), p); got != want || err != nil {
+			t.Fatalf("claim %v: got %v, %v, want %v", p, got, err, want)
+		}
+	}
+	check(old, Claimed)
+	check(Presence{NodeID: "node", PlayerID: "other", AccountID: "a", Name: old.Name, ReplaceLobby: true}, AccountOnline)
+	check(Presence{NodeID: node.NodeID, PlayerID: "other", AccountID: "b", Name: old.Name, ReplaceLobby: true}, NameTaken)
+	check(Presence{NodeID: node.NodeID, PlayerID: "guest", Name: "Guest"}, Claimed)
+	collision := next
+	collision.Name = "guest"
+	check(collision, NameTaken)
+	if owner, _ := server.Get(cluster.accountKey("a")); owner != presenceValue(node.NodeID, old.PlayerID) {
+		t.Fatalf("rejected claim changed owner to %q", owner)
+	}
+	check(next, Claimed)
+	if err := cluster.ReleasePresence(t.Context(), old); err != nil {
+		t.Fatal(err)
+	}
+	// A heartbeat captured before the takeover may arrive after it.
+	result := register(t, cluster, node, contract.OnlinePlayer{PlayerID: old.PlayerID, AccountID: "a", Name: old.Name})
+	if len(result.Conflicts) != 1 || result.Conflicts[0] != old.PlayerID {
+		t.Fatalf("stale heartbeat: %+v", result)
+	}
+	for _, key := range []string{cluster.accountKey("a"), cluster.presenceKey(FoldName(old.Name))} {
+		if got, _ := server.Get(key); got != presenceValue(node.NodeID, next.PlayerID) {
+			t.Fatalf("%s: lost the new seat, now %q", key, got)
+		}
+	}
+}

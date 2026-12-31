@@ -22,13 +22,19 @@ namespace KartClient
             var view = root.AddComponent<CityLoading>();
             UiKit.Stretch("Ground", root.transform).gameObject.AddComponent<Image>().color = Color.black;
             view.picture = UiKit.Stretch("Picture", root.transform).gameObject.AddComponent<RawImage>();
-            view.picture.texture = view.art = CityData.Picture(UnityEngine.Random.value < 0.5f ? CityData.Parts.loading1 : CityData.Parts.loading2);
-            var shape = view.picture.gameObject.AddComponent<AspectRatioFitter>();
-            (shape.aspectMode, shape.aspectRatio) = (WebUi.Wanted ? AspectRatioFitter.AspectMode.FitInParent : AspectRatioFitter.AspectMode.EnvelopeParent, (float)view.art.width / view.art.height);
+            view.picture.enabled = false;
             var stage = WebUi.Wanted ? view.picture.transform : root.transform;
             view.words = UiKit.Label("", stage, Vector2.right, WebUi.Wanted ? new Vector2(-32, 18) : new Vector2(-60, 34), new Vector2(1300, 40), WebUi.Wanted ? 21 : 27, TextAnchor.LowerRight, WebUi.Hex(0xffe500)).Outlined(Color.black, 1);
             view.Say("正在连接卡丁城…");
             return view;
+        }
+
+        public void ShowMap()
+        {
+            picture.texture = art = CityData.Picture(UnityEngine.Random.value < 0.5f ? CityData.Parts.loading1 : CityData.Parts.loading2);
+            var shape = picture.gameObject.AddComponent<AspectRatioFitter>();
+            (shape.aspectMode, shape.aspectRatio) = (WebUi.Wanted ? AspectRatioFitter.AspectMode.FitInParent : AspectRatioFitter.AspectMode.EnvelopeParent, (float)art.width / art.height);
+            picture.enabled = true;
         }
 
         public void Say(string text) { if (this) words.text = text; }
@@ -48,9 +54,10 @@ namespace KartClient
             string trouble = null;
             try
             {
-                if (!MeetLobby()) return;
-                await CityData.Load(server.Address);
+                if (!MeetLobby()) { Tell("无法连接卡丁城"); return; }
                 loading = CityLoading.Show();
+                await CityData.Load(server.Address, part => loading.Say($"正在下载卡丁城资源… {part:P0}"));
+                loading.ShowMap();
                 loading.Say("正在准备联机资源…");
                 await RoomModes.Load();
                 await server.LoadOwned();

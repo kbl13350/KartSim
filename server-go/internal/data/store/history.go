@@ -164,7 +164,7 @@ func (s *Store) StatsByNickname(ctx context.Context, nickname string) (PlayerSta
 	err := s.db.QueryRowContext(ctx, `SELECT a.nickname, COALESCE(p.races, 0), COALESCE(p.wins, 0),
 			COALESCE(p.podiums, 0), COALESCE(p.points, 0), COALESCE(p.updated_at, 0)
 		FROM accounts a LEFT JOIN player_stats p ON p.account_id = a.id
-		WHERE a.nickname = ?`, nickname).
+		WHERE a.nickname = ? AND a.password_hash <> ?`, nickname, deletedPassword).
 		Scan(&stats.Nickname, &stats.Races, &stats.Wins, &stats.Podiums, &stats.Points, &stats.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PlayerStats{}, false, nil

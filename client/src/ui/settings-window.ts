@@ -6,7 +6,7 @@ import type {
   SettingsWindowImage, SettingsWindowNode, SettingsWindowResource,
   SettingsWindowResourceLibrary,
 } from "./settings-window-assets";
-import { resourceButtonName, resourceSettingName } from "./settings-window-assets";
+import { mainMenuBgmChoices, resourceButtonName, resourceSettingName } from "./settings-window-assets";
 import { withItemHudOptions } from "./item-hud-options";
 import { tr } from "../i18n/locale";
 import { keyboardEventCode } from "../input/action-bindings";
@@ -303,8 +303,8 @@ export class SettingsWindow {
           chineseList.bytes(), stringBag.bytes()]);
         const decode = (bytes: Uint8Array) => new TextDecoder(
           bytes[0] === 255 ? "utf-16le" : "utf-8").decode(bytes);
-        bgmChoices = dependencies.parseBgmChoices(decode(listBytes), decode(bagBytes))
-          .filter(choice => options.library.exactCanonicalCandidates(choice.path).length === 1);
+        bgmChoices = mainMenuBgmChoices(dependencies.parseBgmChoices(decode(listBytes), decode(bagBytes)),
+          path => options.library.exactCanonicalCandidates(path).length === 1);
       }
       const view = new this(options, assets, dependencies);
       view.bgmChoices = bgmChoices;

@@ -48,11 +48,21 @@ func (h *harness) lobbyPlayer(prefix string) *lobbyPlayer {
 func (h *harness) lobbyPlayerFor(token string) *lobbyPlayer {
 	h.t.Helper()
 	h.claimStarter(token, 2, 6, 4)
+	return h.reenterLobby(token)
+}
+
+func (h *harness) issueLobbyTicket(token string) string {
+	h.t.Helper()
 	var issued contract.TicketResponse
 	h.post("/multiplayer/lobby/ticket", nil, bearerHeader(token)).expect(h.t, http.StatusOK, "").json(h.t, &issued)
 	if issued.NodeID != contract.LobbyNodeID {
 		h.t.Fatalf("lobby ticket %+v", issued)
 	}
+	return issued.Ticket
+}
+
+func (h *harness) enterWithTicket(signed string) (*lobbyPlayer, map[string]any) {
+	h.t.Helper()
 	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(h.public.URL, "http")+"/multiplayer/lobby/ws", nil)
 	if err != nil {
 		h.t.Fatal(err)
@@ -60,8 +70,14 @@ func (h *harness) lobbyPlayerFor(token string) *lobbyPlayer {
 	h.t.Cleanup(func() { conn.Close() })
 	p := &lobbyPlayer{t: h.t, conn: conn}
 	welcome := p.request(map[string]any{"type": "hello", "protocolVersion": contract.ProtocolVersion,
-		"ruleset": contract.Ruleset, "resourceVersion": "p3553", "name": "x", "ticket": issued.Ticket,
+		"ruleset": contract.Ruleset, "resourceVersion": "p3553", "name": "x", "ticket": signed,
 		"equipment": starterGear()})
+	return p, welcome
+}
+
+func (h *harness) reenterLobby(token string) *lobbyPlayer {
+	h.t.Helper()
+	p, welcome := h.enterWithTicket(h.issueLobbyTicket(token))
 	if welcome["type"] != "welcome" {
 		h.t.Fatalf("lobby hello %v", welcome)
 	}

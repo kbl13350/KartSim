@@ -116,12 +116,28 @@ namespace KartClient
             foreach (string page in new[] { "ready", "garage", "win", "lose" }) One.Fetch(Content.SongOf(page));
         }
 
-        public static void Ready() => One.Ask(Content.SongOf("ready"));
+        const string PhoneMusicKey = "phoneLobbySong";
+        internal static string PhoneChoice
+        {
+            get
+            {
+                string title = PlayerPrefs.GetString(PhoneMusicKey, "");
+                return title != "" && Content.SongChoices.Contains(title) ? title : "";
+            }
+            set
+            {
+                if (value == "") PlayerPrefs.DeleteKey(PhoneMusicKey);
+                else PlayerPrefs.SetString(PhoneMusicKey, value);
+                PlayerPrefs.Save();
+            }
+        }
+        internal static void PreviewPhone(string choice) => One.Ask(Content.SongOf("ready", choice));
+        public static void Ready() => One.Ask(Content.SongOf("ready", WebUi.Wanted ? "" : PhoneChoice));
         public static void Garage() => One.Ask(Content.SongOf("garage"));
         public static void Lobby()
         {
             foreach (string page in new[] { "room", "finish", "podium" }) One.Fetch(Content.SongOf(page));
-            One.Ask(Content.SongOf("lobby", WebUi.Wanted ? GameOptions.Current.music : ""));
+            One.Ask(Content.SongOf("lobby", WebUi.Wanted ? GameOptions.Current.music : PhoneChoice));
         }
         public static void Room() => One.Ask(Content.SongOf("room"));
         /// <summary>A player's room sings; with null it is left, and what plays on the home page comes back (myroom/my-room-music.ts).</summary>

@@ -330,6 +330,8 @@ func (a *API) PublicHandler() http.Handler {
 	route("GET /api/player-stats", a.playerStats)
 
 	route("GET /api/account", a.accountSummary)
+	route("POST /api/account/delete", a.deleteAccount)
+	route("POST /api/inventory/delete-kart", a.deleteKart)
 	route("POST /api/account/starter", a.claimStarter)
 	route("GET /api/account/profile", a.getAccountProfile)
 	route("PUT /api/account/profile", a.putAccountProfile)

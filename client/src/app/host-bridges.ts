@@ -30,6 +30,7 @@ export interface ReadyBridgeApplication {
   autoForward: Value;
   rhoLibrary: Value;
   userProfile: Value;
+  localNickname?: string;
   audio: {
     context?: Value;
     bgm?: Value;
@@ -139,6 +140,7 @@ export function createReadyHost(
     get hud() { return application.hud; },
     getLibrary: () => application.rhoLibrary,
     getProfile: () => application.userProfile,
+    setLocalNickname: (name: string) => { application.localNickname = name; },
     setProfile: (profile: Value) => { application.userProfile = profile; },
     getGameOptions: () => application.gameOptions,
     setGameOptions: (options: ReadyBridgeApplication["gameOptions"]) => {

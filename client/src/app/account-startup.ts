@@ -18,7 +18,7 @@ import type { BrowserAccountSession } from "../account/browser-session";
 import { startMessenger, stopMessenger } from "../messenger/messenger-runtime";
 import { accountErrorMessages } from "../multiplayer/account-ui-support";
 import {
-  browserLocalStorage, claimTimeAttackRecords, clearAccountLocalData,
+  browserLocalStorage, claimTimeAttackRecords, clearAccountLocalData, clearDeletedAccountData,
 } from "./account-local-data";
 import { saveLocalRiderNickname, type BrowserStorage } from "../multiplayer/account-local-state";
 import type {
@@ -176,6 +176,16 @@ export async function logoutAccount(root: HTMLElement,
   if (session) await session.logout();
   if (storage) clearAccountLocalData(storage);
   await returnToLogin(root);
+}
+
+/** Only called after the service confirmed deletion of this exact account. */
+export async function leaveDeletedAccount(root: HTMLElement, session: BrowserAccountSession): Promise<void> {
+  const username = session.summary()?.account.username;
+  const active = activeBrowserSession() === session;
+  session.finishAccountDeletion();
+  const storage = browserLocalStorage();
+  if (storage && username) clearDeletedAccountData(storage, username, session.backendOrigin);
+  if (active) await returnToLogin(root, tr("账号已永久删除。"));
 }
 
 function catalogPresent(profile: RiderProfile, catalog: RiderCatalog): RiderProfile {

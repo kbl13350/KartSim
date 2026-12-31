@@ -282,8 +282,9 @@ namespace KartClient
                 float y = -82 - i * 75;
                 var plate = At("Key", card, TopLeft, new Vector2(28, y), new Vector2(170, 54));
                 Round(plate, new Color(0.3f, 0.4f, 0.66f), Navy, 10);
-                Label(keys[i].Item1, plate, Center, Vector2.zero, plate.sizeDelta, 25, TextAnchor.MiddleCenter, Color.white);
-                Label(keys[i].Item2, card, TopLeft, new Vector2(224, y), new Vector2(390, 54), 27, TextAnchor.MiddleLeft, Ink);
+                bool wheel = i == 0 && touch && TouchPad.WheelEnabled;
+                Label(wheel ? "方向盘" : keys[i].Item1, plate, Center, Vector2.zero, plate.sizeDelta, 25, TextAnchor.MiddleCenter, Color.white);
+                Label(wheel ? "拖动转向，松手回正" : keys[i].Item2, card, TopLeft, new Vector2(224, y), new Vector2(390, 54), 27, TextAnchor.MiddleLeft, Ink);
                 if (i + 1 < keys.Length) Shape(At("Line", card, TopLeft, new Vector2(28, y - 64), new Vector2(584, 1.5f)), new Color(0.3f, 0.4f, 0.7f, 0.18f), new Color(0.3f, 0.4f, 0.7f, 0.18f));
             }
         }

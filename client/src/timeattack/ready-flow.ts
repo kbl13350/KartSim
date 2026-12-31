@@ -117,6 +117,7 @@ export interface ReadyFlowController {
     getLibrary(): ReadyLibrary | undefined;
     getBgm(): { playReady(): void } | undefined;
     getProfile(): unknown;
+    setLocalNickname?(name: string): void;
     setProfile(profile: unknown): void;
     saveProfile(): void;
     getRecordFor(key: unknown): unknown;

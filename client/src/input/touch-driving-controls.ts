@@ -9,6 +9,7 @@ import type { KeyMap } from "./action-bindings";
 import { DrivingAction } from "./driving-input";
 import type { NitroSeamlessMode } from "./nitro-seamless";
 import { TouchLayoutEditor } from "./touch-layout-editor";
+import { TouchSteeringWheel } from "./touch-steering-wheel";
 
 const AUTO_FORWARD_KEY = "kartsim.auto-forward";
 const NITRO_SEAMLESS_KEY = "kartsim.nitro-seamless";
@@ -31,6 +32,7 @@ const icons = {
 };
 
 const markup = `
+      <style>.touch-controls .touch-wheel { position:fixed }</style>
       <button type="button" class="touch-sim" data-touch="menu" aria-label="打开模拟器菜单"
         aria-haspopup="dialog" aria-expanded="false">SIM</button>
       <div class="touch-menu-slot" data-touch="ghost-slot" hidden></div>
@@ -183,11 +185,13 @@ export class TouchDrivingControls {
   readonly buttons = new Map<ButtonAction, HTMLButtonElement>();
   readonly pointers = new Map<number, ButtonAction>();
   readonly touchPointers = new Set<number>();
+  private steeringPulse?: ReturnType<typeof setTimeout>;
   readonly listeners = new AbortController();
   readonly coarsePointer = window.matchMedia("(pointer: coarse)");
   readonly menuButton: HTMLButtonElement;
   readonly pad: HTMLElement;
   readonly layout: TouchLayoutEditor;
+  readonly wheel: TouchSteeringWheel;
   /** Hidden holder for the menu sections' elements (the Ghost tools and their file input). */
   readonly ghostMenuSlot: HTMLElement;
   touchCapable = navigator.maxTouchPoints > 0;
@@ -243,7 +247,15 @@ export class TouchDrivingControls {
       .forEach(button => this.bindButton(button));
     this.setKeyMap(this.keyMap);
     this.menuButton.dataset.actionName = tr("SIM 菜单");
-    const layoutButtons = new Map<ButtonAction | "menu", HTMLButtonElement>(this.buttons);
+    this.wheel = new TouchSteeringWheel(this.listeners.signal,
+      () => !this.layout.isEditing && !this.pad.hidden && !this.wheel.button.hidden,
+      (direction, timestamp) => {
+        if (direction !== undefined) this.useVirtualInput();
+        this.setPointerAction(-2, direction, timestamp);
+      });
+    this.pad.append(this.wheel.button);
+    const layoutButtons = new Map<ButtonAction | "menu" | "wheel", HTMLButtonElement>(this.buttons);
+    layoutButtons.set("wheel", this.wheel.button);
     layoutButtons.set("menu", this.menuButton);
     this.layout = new TouchLayoutEditor(this.element, this.pad, layoutButtons,
       () => this.refresh(), { library: () => this.windowLibrary(), stage: () => this.stage() });
@@ -311,6 +323,9 @@ export class TouchDrivingControls {
       entries.push({ name: "screen", text: document.fullscreenElement ? tr("退出全屏") : tr("全屏"),
         action: () => void this.onScreen() });
     entries.push({ name: "layout", text: tr("调整按键"), action: () => this.layout.start() });
+    entries.push({ name: "steering", text: tr("转向：{mode}", {
+      mode: tr(this.wheel.enabled ? "方向盘" : "左右键"),
+    }), action: () => this.wheel.toggle() });
     return entries;
   }
 
@@ -336,7 +351,7 @@ export class TouchDrivingControls {
     if (name === "simMenu") return { text: tr("模拟器菜单") };
     if (name === "menuClose") return { text: tr("返回"), label: tr("返回"), action: () => this.closeMenu() };
     if (name === "menuStatus") {
-      const status = [this.autoForwardMessage, this.nitroSeamlessMessage].filter(Boolean).join("　");
+      const status = [this.autoForwardMessage, this.nitroSeamlessMessage, this.wheel.error].filter(Boolean).join("　");
       return paintText(status, { size: 18, bold: true, color: MENU_ERROR, align: "center", middle: true });
     }
     const hint = /^menuGroupHint(\d+)$/.exec(name);
@@ -433,6 +448,7 @@ export class TouchDrivingControls {
     if (this.available === available && this.paused === paused &&
         this.lteDodge === lteDodge) return;
     if (this.lteDodge !== lteDodge) {
+      this.wheel.reset();
       for (const [pointer, action] of [...this.pointers]) {
         if (action === DrivingAction.SteerLeft || action === DrivingAction.SteerRight)
           this.releasePointer(pointer);
@@ -490,6 +506,8 @@ export class TouchDrivingControls {
   }
 
   releaseAll = (): void => {
+    clearTimeout(this.steeringPulse);
+    this.wheel.reset();
     this.suspendAutoForward();
     for (const pointer of [...this.pointers.keys()]) this.releasePointer(pointer);
   };
@@ -514,30 +532,60 @@ export class TouchDrivingControls {
       event.preventDefault();
       this.useVirtualInput();
       button.setPointerCapture(event.pointerId);
-      const alreadyPressed = [...this.pointers.values()].includes(action);
-      this.pointers.set(event.pointerId, action);
       if (event.pointerType === "touch") this.touchPointers.add(event.pointerId);
-      if (!alreadyPressed) {
-        button.setAttribute("aria-pressed", "true");
-        this.dispatchAction(action, true, event.timeStamp);
-      }
+      this.setPointerAction(event.pointerId, action, event.timeStamp);
     }, events);
+    if (action === DrivingAction.SteerLeft || action === DrivingAction.SteerRight) {
+      // Keep capture on the original button. Only crossing to the other steering
+      // button changes direction; the gap and pedals between them do not.
+      button.addEventListener("pointermove", event => {
+        if (!this.touchPointers.has(event.pointerId) || this.layout.isEditing || this.pad.hidden) return;
+        const hit = button.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+        for (const direction of [DrivingAction.SteerLeft, DrivingAction.SteerRight]) {
+          if (hit && this.buttons.get(direction)?.contains(hit))
+            this.setPointerAction(event.pointerId, direction, event.timeStamp);
+        }
+      }, events);
+      // Switch control / screen reader activation sends click without pointerdown.
+      // A short turn releases on its own; repeated activations extend the same turn.
+      button.addEventListener("click", event => {
+        if (event.detail !== 0 || ("pointerType" in event && event.pointerType) ||
+            this.pad.hidden || this.layout.isEditing) return;
+        this.useVirtualInput();
+        this.setPointerAction(-1, action, event.timeStamp);
+        clearTimeout(this.steeringPulse);
+        this.steeringPulse = setTimeout(() => this.releasePointer(-1), 250);
+      }, events);
+    }
     const release = (event: PointerEvent): void => this.releasePointer(event.pointerId, event.timeStamp);
     button.addEventListener("pointerup", release, events);
     button.addEventListener("pointercancel", release, events);
     button.addEventListener("lostpointercapture", release, events);
   }
 
-  releasePointer(pointer: number, timeStamp?: number): void {
-    const action = this.pointers.get(pointer);
-    if (action === undefined) return;
+  private setPointerAction(pointer: number, action: ButtonAction | undefined, timeStamp?: number): void {
+    const previous = this.pointers.get(pointer);
+    if (previous === action) return;
     this.pointers.delete(pointer);
+    if (previous !== undefined && ![...this.pointers.values()].includes(previous)) {
+      this.buttons.get(previous)!.setAttribute("aria-pressed", "false");
+      this.dispatchAction(previous, false, timeStamp);
+    }
+    if (action === undefined) return;
+    const held = [...this.pointers.values()].includes(action);
+    this.pointers.set(pointer, action);
+    if (!held) {
+      this.buttons.get(action)!.setAttribute("aria-pressed", "true");
+      this.dispatchAction(action, true, timeStamp);
+    }
+  }
+
+  releasePointer(pointer: number, timeStamp?: number): void {
+    if (!this.pointers.has(pointer)) return;
     this.touchPointers.delete(pointer);
-    const button = this.buttons.get(action)!;
-    if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
-    if (![...this.pointers.values()].includes(action)) {
-      button.setAttribute("aria-pressed", "false");
-      this.dispatchAction(action, false, timeStamp);
+    this.setPointerAction(pointer, undefined, timeStamp);
+    if (pointer >= 0) for (const button of this.buttons.values()) {
+      if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
     }
   }
 
@@ -555,8 +603,10 @@ export class TouchDrivingControls {
   }
 
   onTouchEnd = (event: TouchEvent): void => {
-    if (event.touches.length === 0)
+    if (event.touches.length === 0) {
+      this.wheel.reset(event.timeStamp);
       for (const pointer of this.touchPointers) this.releasePointer(pointer, event.timeStamp);
+    }
   };
 
   refresh(): void {
@@ -570,6 +620,13 @@ export class TouchDrivingControls {
 
   refreshPad(visible: boolean): void {
     this.pad.hidden = !(this.layout.isEditing || this.drivingPadVisible(visible));
+    // LTE races bind the two arrow buttons to discrete dodge actions.
+    const wheel = this.wheel.enabled && !this.lteDodge;
+    this.wheel.button.hidden = !wheel;
+    for (const action of [DrivingAction.SteerLeft, DrivingAction.SteerRight]) {
+      const button = this.buttons.get(action);
+      if (button) button.hidden = wheel;
+    }
     if (this.pad.hidden) this.releaseAll();
   }
 

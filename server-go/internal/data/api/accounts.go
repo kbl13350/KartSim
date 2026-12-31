@@ -297,10 +297,12 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 	if console := fields["console"]; console != nil && *console == "true" && a.withAdmin(account).Admin {
 		err = a.store.CreateSession(ctx, tokenHash, account.ID, expiresAt, origin)
 	} else {
+		unlock := a.lobby.logins.lock(account.ID)
 		var replaced []string
 		if replaced, err = a.store.CreateExclusiveSession(ctx, tokenHash, account.ID, expiresAt, origin); err == nil {
 			a.endReplacedSessions(ctx, account, replaced)
 		}
+		unlock()
 	}
 	if err != nil {
 		return err
@@ -314,14 +316,16 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 
 // endReplacedSessions signs the account's older logins out everywhere: their
 // tokens answer SESSION_REPLACED, their messenger and My Room sockets close
-// (4001), and the game node serving the account disconnects it at its next
-// heartbeat.
+// (4001), and the global lobby drops the old seat before login returns.
+// Other nodes also check for revoked seats at their next heartbeat.
 func (a *API) endReplacedSessions(ctx context.Context, account store.Account, replaced []string) {
 	for _, hash := range replaced {
 		a.cache.Put(ctx, "session-replaced:"+hash, account.ID, replacedTTL)
 	}
 	a.closeSessions(ctx, replaced)
-	if a.endGameSession(ctx, account) {
+	a.lobby.logins.pending.Delete(account.ID)
+	marked := a.endGameSession(ctx, account)
+	if a.lobby.lobby.ReplaceAccount(account.ID) || marked {
 		a.log.Info("a new login replaces the account's live game session", "account", account.ID)
 	}
 	if len(replaced) > 0 {
@@ -409,11 +413,27 @@ func (a *API) nickname(w http.ResponseWriter, r *http.Request) error {
 	if !validName(nickname, 16) {
 		return errInvalidAccountField
 	}
-	account, err := a.requireAccount(r.Context(), bearer(r))
+	token := bearer(r)
+	account, err := a.requireAccount(r.Context(), token)
 	if err != nil {
 		return err
 	}
-	if err := a.store.Rename(r.Context(), account.ID, *nickname); err != nil {
+	if err := a.accountWrite(r.Context(), account.ID); err != nil {
+		return err
+	}
+	release, err := a.idleAccount(r.Context(), account.ID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	online, err := a.cluster.NameOnline(r.Context(), *nickname)
+	if err != nil {
+		return errServiceUnavailable
+	}
+	if online {
+		return errNicknameTaken
+	}
+	if err := a.store.RenameWithSession(r.Context(), account.ID, *nickname, digest(*token), a.nowMillis()); err != nil {
 		return err
 	}
 	a.aiBoards.reset()

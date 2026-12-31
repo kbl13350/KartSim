@@ -62,6 +62,25 @@ static class TouchLayoutCheck
         Require(layout.Conflict(Right, phone, new Vector2(725, 450), 1.6f, false) != null, "oversize accepted");
         Require(layout.Conflict(Right, phone, new Vector2(725, 450), 0.6f, false) == null, "smaller key rejected");
 
+        var wheel = Parse(saved, true);
+        Require(wheel.Shared[0] == Wheel && Array.IndexOf(wheel.Shared, Left) < 0 && Array.IndexOf(wheel.Shared, Right) < 0,
+            "wrong steering controls");
+        Near(wheel.Position(Wheel, tablet, true), 315, 208, "default wheel anchor");
+        var hub = new Vector2(500, 450);
+        Require(wheel.Conflict(Wheel, phone, hub, 1.35f, false) == null, "hidden left button blocks wheel");
+        wheel.Set(Wheel, phone, hub, 1.35f);
+        Require(wheel.Conflict(Brake, phone, hub, 1, true) != null, "wheel cannot be covered");
+        wheel = Parse(wheel.Encode(), true).Fit(tablet);
+        Near(wheel.Position(Wheel, tablet, false), 400, 600, "wheel moved when changing screens");
+        Require(wheel.Scale(Wheel) == 1.35f, "wheel scale lost");
+        var arrows = Parse(wheel.Encode()).Fit(phone);
+        Require(arrows.Shared[0] == Left && arrows.Scale(Left) == 1.25f, "arrow size lost");
+        Near(arrows.Position(Left, phone, false), 500, 450, "hidden wheel moved arrows");
+        arrows.ResetVisible();
+        Require(arrows.Scale(Left) == 1 && arrows.Scale(Wheel) == 1.35f, "reset changed hidden wheel");
+        wheel.ResetVisible();
+        Require(wheel.Encode() == saved, "wheel reset changed hidden arrows");
+
         layout.Set(Items[0], phone, new Vector2(790, 460), 1.2f);
         Require(layout.Conflict(Reset, phone, new Vector2(790, 460), 1, false) != null, "hidden item slot");
         Require(layout.Conflict(Speed[0], phone, new Vector2(790, 460), 1, false) == null, "mutually exclusive slots");

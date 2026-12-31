@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -300,11 +301,18 @@ func (h *Hub) enter(cl *client, id, nickname string, random bool, password strin
 		cl.conn.send(errorFrame(CodeInvalidRequest, id, nil))
 		return
 	}
+	if h.changing[cl.accountID] {
+		h.mu.Unlock()
+		cl.conn.send(errorFrame(CodeCannotEnter, id, nil))
+		return
+	}
 	cl.entering = true
+	cl.changedOwners = maps.Clone(h.changing)
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
 		cl.entering = false
+		cl.changedOwners = nil
 		h.mu.Unlock()
 	}()
 	if utf8.RuneCountInString(nickname) > 64 || utf8.RuneCountInString(password) > 64 {
@@ -394,6 +402,10 @@ func (h *Hub) enter(cl *client, id, nickname string, random bool, password strin
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closing {
+		return
+	}
+	if cl.changedOwners[owner.AccountID] {
+		cl.conn.send(errorFrame(CodeCannotEnter, id, nil))
 		return
 	}
 	r := h.rooms[owner.AccountID]

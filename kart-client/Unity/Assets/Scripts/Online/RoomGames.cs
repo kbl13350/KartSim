@@ -174,7 +174,10 @@ namespace KartClient
 
         /// <summary>What the start card says of a game (track-info-card), and the colour of its strip.</summary>
         public static string Card(string gameplay, bool items, bool team) => ArenaArt.Data.cards.ContainsKey(gameplay) ? gameplay : (items ? "item" : "speed") + (team ? "Team" : "");
-        public static int CardTeam(string gameplay, int team) => Duo(gameplay) ? (int)data["duoColors"][team - 1]["teamColorId"] : team;
+        // A missing or unknown team must never index outside the local palette.
+        public static JObject DuoColor(int team) => data?["duoColors"] is JArray colors && team > 0 && team <= colors.Count
+            ? colors[team - 1] as JObject : null;
+        public static int CardTeam(string gameplay, int team) => Duo(gameplay) ? (int?)DuoColor(team)?["teamColorId"] ?? 0 : team;
 
         /// <summary>The kart is not the player's own one, so its parts and its level count for nothing.</summary>
         public static bool Lent(RaceSnapshot race, string playerId) => race?.rules is { } rules && (rules.draws != null || rules.runnerId == playerId);
@@ -184,7 +187,7 @@ namespace KartClient
         {
             string gameplay = room.race?.gameplay ?? room.gameplay;
             if (gameplay == "roadblock") return (room.race?.rules?.runnerId ?? room.hostId) == member.playerId ? 1 : 6;
-            if (Duo(gameplay) && member.team is { } team && data != null) return (int)data["duoColors"][team - 1]["dyeId"];
+            if (Duo(gameplay) && member.team is { } team) return (int?)DuoColor(team)?["dyeId"];
             return null;
         }
     }

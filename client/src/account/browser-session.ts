@@ -149,6 +149,7 @@ export class BrowserAccountSession implements AccountSession {
           const [summary, inventory] = await Promise.all([
             this.requestJson("/api/account"), this.requestJson("/api/inventory"),
           ]);
+          if (this.closed || this.expired) return;
           const parsedInventory = parseInventory(inventory);
           if (parsedInventory.serverTime !== undefined) {
             // The midpoint of the request is the best local estimate of serverTime.
@@ -218,6 +219,16 @@ export class BrowserAccountSession implements AccountSession {
       // The token is forgotten locally either way.
     }
     this.clearToken?.(this.backendOrigin, this.token);
+    this.notify();
+  }
+
+  /** Successful account removal already revoked every server session. */
+  finishAccountDeletion(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.clearToken?.(this.backendOrigin, this.token);
+    this.summaryValue = undefined;
+    this.items = [];
     this.notify();
   }
 

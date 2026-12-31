@@ -511,3 +511,22 @@ func TestParseProfileClientRoomSettings(t *testing.T) {
 		t.Fatalf("negative bgm %+v", s)
 	}
 }
+
+func TestReserveIdleAccount(t *testing.T) {
+	h := newTestHub(t)
+	owner, visitor := h.connect("owner"), h.connect("visitor")
+	release := h.hub.ReserveIdleAccount("owner")
+	if release == nil {
+		t.Fatal("could not reserve empty room")
+	}
+	owner.enter(nil)
+	owner.expectError(CodeCannotEnter)
+	visitor.enter(map[string]any{"nickname": "Nowner"})
+	visitor.expectError(CodeCannotEnter)
+	release()
+	visitor.enter(map[string]any{"nickname": "Nowner"})
+	visitor.expect("room")
+	if h.hub.ReserveIdleAccount("owner") != nil || h.hub.ReserveIdleAccount("visitor") != nil {
+		t.Fatal("change allowed while visiting")
+	}
+}

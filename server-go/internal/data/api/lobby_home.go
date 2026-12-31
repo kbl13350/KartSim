@@ -45,6 +45,7 @@ var (
 // lobbyHome is the data service's global lobby.
 type lobbyHome struct {
 	a              *API
+	logins         lobbyLogins
 	lobby          *lobby.Lobby
 	sockets        *ws.Server
 	startedAt      int64
@@ -70,18 +71,19 @@ func newLobbyHome(a *API, compression bool) *lobbyHome {
 	h := &lobbyHome{a: a, startedAt: a.nowMillis(), handoffs: map[string]*handoffRecord{}}
 	h.refreshTrackSettings(context.Background())
 	h.lobby = lobby.New(lobby.Options{
-		NodeID:      contract.LobbyNodeID,
-		Presence:    lobbyPresence{a},
-		Tickets:     admission.New([]byte(nodekey.TicketKey(a.secret, contract.LobbyNodeID)), contract.LobbyNodeID, a.dataNode).WithClock(a.now),
-		WallClock:   a.now,
-		Recorder:    lobbyRecorder{a},
-		Ownership:   lobbyOwnership{a},
-		TierRating:  a.store.TierRating,
-		AllowGuests: a.allowGuests,
-		MaxPlayers:  lobbyMaxPlayers,
-		MaxRooms:    lobbyMaxPlayers / 2,
-		Logger:      a.log.With("service", "lobby"),
-		Home:        h,
+		NodeID:       contract.LobbyNodeID,
+		Presence:     lobbyPresence{a},
+		ClaimAccount: h.claimAccount,
+		Tickets:      admission.New([]byte(nodekey.TicketKey(a.secret, contract.LobbyNodeID)), contract.LobbyNodeID, a.dataNode).WithClock(a.now),
+		WallClock:    a.now,
+		Recorder:     lobbyRecorder{a},
+		Ownership:    lobbyOwnership{a},
+		TierRating:   a.store.TierRating,
+		AllowGuests:  a.allowGuests,
+		MaxPlayers:   lobbyMaxPlayers,
+		MaxRooms:     lobbyMaxPlayers / 2,
+		Logger:       a.log.With("service", "lobby"),
+		Home:         h,
 		// 地图工坊 maps with item boxes may be raced in item rooms (MAPS.md).
 		CustomItemTrack: a.itemMaps.has,
 		TrackEnabled:    h.trackEnabled,
@@ -307,6 +309,7 @@ func (h *lobbyHome) watch(ctx context.Context) {
 // its sessions' nickname and account claims stay held, and evicts the
 // sessions whose claims went elsewhere (a new login, a kick, a ban).
 func (h *lobbyHome) heartbeat(ctx context.Context) {
+	h.logins.expire(h.a.nowMillis())
 	h.refreshTrackSettings(ctx)
 	if h.a.cluster == nil {
 		return
@@ -367,7 +370,7 @@ func (p lobbyPresence) Claim(ctx context.Context, request contract.PresenceClaim
 	if p.a.cluster == nil {
 		return errServiceUnavailable
 	}
-	return p.a.claimPresence(ctx, request)
+	return p.a.claimPresence(ctx, request, false)
 }
 
 func (p lobbyPresence) Release(request contract.PresenceReleaseRequest) {
@@ -454,6 +457,11 @@ func (a *API) lobbyTicket(w http.ResponseWriter, r *http.Request) error {
 	}
 	claims.NodeID, claims.DataNode = contract.LobbyNodeID, a.dataNode
 	signed, issued := ticket.Sign([]byte(nodekey.TicketKey(a.secret, contract.LobbyNodeID)), claims, a.now())
+	if !issued.Guest {
+		if err := a.lobby.rememberPass(r.Context(), issued, *bearer(r)); err != nil {
+			return err
+		}
+	}
 	return writeJSON(w, http.StatusOK, contract.TicketResponse{Ticket: signed, NodeID: contract.LobbyNodeID,
 		DataNode: a.dataNode, ExpiresAt: issued.ExpiresAt})
 }

@@ -45,7 +45,8 @@ namespace KartClient
             }
             foreach (var member in room.members)
             {
-                if (member.equipment == null) continue;
+                // Only render slots the room can display, even during a change of mode.
+                if (member.slot < 0 || member.slot >= RoomGames.MostSeats(room.gameplay) || member.equipment?.itemIds == null) continue;
                 int Worn(int slot) => member.equipment.itemIds.TryGetValue(slot, out int item) ? item : 0;
                 int team = room.Team ? member.team ?? 0 : 0;
                 var outfit = new Outfit(Worn(Server.KartSlot), Worn(1), Worn(2), MultiRaceRules.RiderDye(room, member), member.equipment.itemIds);

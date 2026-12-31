@@ -59,6 +59,7 @@ export interface ReadySettingsController {
   settingsOpening: boolean;
   multiplayer?: Lobby;
   activeSettings?: SettingsView;
+  activeHome?: unknown;
   activeGarage?: unknown;
   activeTimeAttackReady?: ReadyView;
   activeWindowNotice?: { dispose(): void };
@@ -141,6 +142,38 @@ export function previewReadySettings(controller: ReadySettingsController,
   });
 }
 
+/** The home screen covers Ready, whose default track is the single-player one. */
+export function syncHomeMusic(controller: {
+  activeHome?: unknown; activeHouse?: unknown; activeGarage?: unknown;
+  multiplayer?: unknown; disposed: boolean;
+  host: {
+    getGameOptions?(): { mainMenuBgmPath?: string };
+    getLibrary(): unknown;
+    getBgm(): {
+      playReady?(): void;
+      prepareMultiplayer?(library: unknown, path: string): Promise<unknown>;
+      playMultiplayer?(page: string): void;
+    } | undefined;
+    hud: { showDebugText(message: string, level: string): void };
+  };
+}, reset = false): void {
+  const { host, activeHome: home } = controller;
+  if (!home || controller.multiplayer || controller.activeHouse || controller.activeGarage) return;
+  const path = host.getGameOptions?.().mainMenuBgmPath;
+  if (!path) {
+    if (reset) host.getBgm()?.playReady?.();
+    return;
+  }
+  const library = host.getLibrary();
+  const bgm = host.getBgm();
+  if (!library || !bgm?.prepareMultiplayer) return;
+  void bgm.prepareMultiplayer(library, path).then(() => {
+    if (!controller.disposed && controller.activeHome === home && !controller.activeGarage &&
+        !controller.multiplayer && !controller.activeHouse && host.getGameOptions?.().mainMenuBgmPath === path)
+      bgm.playMultiplayer?.("lobby");
+  }).catch(error => host.hud.showDebugText(`主页面音乐：${String(error)}`, "error"));
+}
+
 /** Commit settings and refresh lobby music or the Ready speed channel. */
 export function confirmReadySettings(controller: ReadySettingsController,
   options: GameOptions, speed: number, version: string,
@@ -166,6 +199,7 @@ export function confirmReadySettings(controller: ReadySettingsController,
     }
     return;
   }
+  const musicChanged = controller.activeHome && host.getGameOptions().mainMenuBgmPath !== options.mainMenuBgmPath;
   const settingSpeed = deps.chooseSpeed(version, speed);
   host.setGameOptions({ ...options });
   host.applyInputKeyMap(options);
@@ -176,6 +210,7 @@ export function confirmReadySettings(controller: ReadySettingsController,
   host.setReadyOptions(next);
   host.closeSettings();
   if (speedChanged) controller.publishRaceSpeedChannel();
+  if (musicChanged) syncHomeMusic(controller, true);
 }
 
 export function publishReadyRaceSpeed(controller: ReadySettingsController,

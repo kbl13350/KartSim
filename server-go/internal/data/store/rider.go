@@ -35,7 +35,7 @@ func (s *Store) RiderCardByNickname(ctx context.Context, nickname string, now in
 		LEFT JOIN player_stats st ON st.account_id = a.id
 		LEFT JOIN license_state ls ON ls.account_id = a.id
 		LEFT JOIN messenger_settings m ON m.account_id = a.id
-		WHERE a.nickname = ?`, nickname).Scan(&card.AccountID, &card.Nickname, &card.CreatedAt, &card.Exp,
+		WHERE a.nickname = ? AND a.password_hash <> ?`, nickname, deletedPassword).Scan(&card.AccountID, &card.Nickname, &card.CreatedAt, &card.Exp,
 		&card.Stats.Races, &card.Stats.Wins, &card.Stats.Podiums, &card.Stats.Points, &card.License, &card.ProUntil,
 		&invisible)
 	if errors.Is(err, sql.ErrNoRows) {
