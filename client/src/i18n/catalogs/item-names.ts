@@ -263,7 +263,7 @@ const translations: Record<string, Names> = {
   ],
   "14周年庆典摩托 9": [
     "14th Anniversary Celebration Motorcycle 9",
-    "14주년 기념 오토바이 9"
+    "14주년 바이크 9"
   ],
   "14周年炫光": [
     "14th Anniversary Aura",
@@ -591,7 +591,7 @@ const translations: Record<string, Names> = {
   ],
   "2021 KCL新世代 V1 典藏版": [
     "2021 KCL New Generation V1 Collector’s Edition",
-    "2021 KCL New Generation V1 컬렉터즈 에디션"
+    "2021 KCL 뉴제너레이션 V1 컬렉터즈 에디션"
   ],
   "2021头饰": [
     "2021 Headband",
@@ -1563,7 +1563,7 @@ const translations: Record<string, Names> = {
   ],
   "New R8": [
     "New R8",
-    "New R8"
+    "뉴 스펙터"
   ],
   "New R8 B引擎": [
     "New R8 B Engine",
@@ -1631,23 +1631,23 @@ const translations: Record<string, Names> = {
   ],
   "New R8-B": [
     "New R8-B",
-    "New R8-B"
+    "뉴 스펙터 B"
   ],
   "New R8-C": [
     "New R8-C",
-    "New R8-C"
+    "뉴 스펙터 C"
   ],
   "New R8-H": [
     "New R8-H",
-    "New R8-H"
+    "뉴 스펙터 H"
   ],
   "New R8-S": [
     "New R8-S",
-    "New R8-S"
+    "뉴 스펙터 S"
   ],
   "New R8-中国龙": [
     "New R8-Chinese Dragon",
-    "신형 R8-차이니즈 드래곤"
+    "뉴 스펙터 드래곤"
   ],
   "New R8引擎": [
     "New R8 Engine",
@@ -1751,7 +1751,7 @@ const translations: Record<string, Names> = {
   ],
   "P-极冰等离子 V1": [
     "P-Polar Ice Plasma V1",
-    "P-극성 얼음 플라즈마 V1"
+    "P-아이스 플라즈마 V1"
   ],
   "PRO宝石": [
     "PRO Gem",
@@ -1791,15 +1791,15 @@ const translations: Record<string, Names> = {
   ],
   "R8 Z7": [
     "R8 Z7",
-    "R8 Z7"
+    "스펙터 Z7"
   ],
   "R8 迅": [
     "R8 XUN",
-    "R8 XUN"
+    "스펙터 XUN"
   ],
   "R8-9": [
     "R8-9",
-    "R8-9"
+    "스펙터 9"
   ],
   "R8-9制动": [
     "R8-9 Brake",
@@ -1827,11 +1827,11 @@ const translations: Record<string, Names> = {
   ],
   "R8-V1": [
     "R8-V1",
-    "R8-V1"
+    "스펙터 V1"
   ],
   "R8-X": [
     "R8-X",
-    "R8-X"
+    "스펙터 X"
   ],
   "R8-X卡片": [
     "R8-X Card",
@@ -1855,7 +1855,7 @@ const translations: Record<string, Names> = {
   ],
   "R8-中国龙 V1": [
     "R8-Chinese Dragon V1",
-    "R8-차이니즈 드래곤 V1"
+    "스펙터 드래곤 V1"
   ],
   "R8引擎": [
     "R8 Engine",
@@ -1963,23 +1963,23 @@ const translations: Record<string, Names> = {
   ],
   "Spyder HT": [
     "Spyder HT",
-    "Spyder HT"
+    "250 GT HT"
   ],
   "Spyder HT-B": [
     "Spyder HT-B",
-    "Spyder HT-B"
+    "250 GT HT-B"
   ],
   "Spyder HT-Blue": [
     "Spyder HT-Blue",
-    "Spyder HT-Blue"
+    "250 GT HT-Blue"
   ],
   "Spyder HT-S": [
     "Spyder HT-S",
-    "Spyder HT-S"
+    "250 GT HT-S"
   ],
   "Spyder HT经典": [
     "Spyder HT Classic",
-    "스파이더 HT 클래식"
+    "250 클래식 HT"
   ],
   "Spyder HT经典 气球": [
     "Spyder HT Classic Balloon",
@@ -2499,7 +2499,7 @@ const translations: Record<string, Names> = {
   ],
   "X代概念摩托": [
     "X generation concept motorcycle",
-    "X세대 컨셉 오토바이"
+    "프로토 바이크 X"
   ],
   "X代概念摩托碎片": [
     "X generation concept motorcycle fragments",
@@ -3179,7 +3179,7 @@ const translations: Record<string, Names> = {
   ],
   "三角龙 9": [
     "Triceratops 9",
-    "트리케라톱스 9"
+    "트라이혼 9"
   ],
   "上海888车牌": [
     "Shanghai 888 license plate",
@@ -3327,7 +3327,7 @@ const translations: Record<string, Names> = {
   ],
   "九代概念摩托": [
     "9th generation concept motorcycle",
-    "9세대 컨셉 오토바이"
+    "프로토 바이크 9"
   ],
   "九代概念摩托宝石": [
     "9th generation concept motorcycle gem",
@@ -3335,7 +3335,7 @@ const translations: Record<string, Names> = {
   ],
   "九代概念车": [
     "9th generation concept car",
-    "9세대 컨셉카"
+    "프로토 9"
   ],
   "九尾狐": [
     "Nine-tailed Fox",
@@ -3431,7 +3431,7 @@ const translations: Record<string, Names> = {
   ],
   "亥伯龙神 X": [
     "Hyperon X",
-    "하이페론 X"
+    "히페리온 X"
   ],
   "京剧关羽": [
     "Peking Opera Guan Yu",
@@ -3615,7 +3615,7 @@ const translations: Record<string, Names> = {
   ],
   "传说的舞狮车": [
     "The legendary lion dance carriage",
-    "전설의 사자춤 마차"
+    "전설의 사자탈"
   ],
   "传说黄金蛋": [
     "Legendary Golden Egg",
@@ -3635,7 +3635,7 @@ const translations: Record<string, Names> = {
   ],
   "低音炮 V1": [
     "Subwoofer V1",
-    "서브우퍼 V1"
+    "베이스 V1"
   ],
   "佐拉博士护目镜": [
     "Dr. Zola Goggles",
@@ -3699,7 +3699,7 @@ const translations: Record<string, Names> = {
   ],
   "侠客日影": [
     "Xia Ke Ilyeong",
-    "샤케일영"
+    "협객 일영"
   ],
   "保暖连指手套头饰": [
     "Thermal Mittens Headband",
@@ -3747,7 +3747,7 @@ const translations: Record<string, Names> = {
   ],
   "像素女巫扫帚 9": [
     "Pixel Witch Broom 9",
-    "픽셀 마녀 빗자루 9"
+    "블록 빗자루 9"
   ],
   "像素宝宝": [
     "Pixel Bazzi",
@@ -3787,7 +3787,7 @@ const translations: Record<string, Names> = {
   ],
   "像素疾影 9": [
     "Pixel Shadow 9",
-    "픽셀 섀도우 9"
+    "블록 제니스 9"
   ],
   "像素皮蛋": [
     "Pixel Dao",
@@ -3811,7 +3811,7 @@ const translations: Record<string, Names> = {
   ],
   "像素竞速车 9": [
     "Pixel Racing Car 9",
-    "픽셀 레이싱카 9"
+    "스피드 블록 9"
   ],
   "像素蓝蓝": [
     "Pixel Marid",
@@ -3823,7 +3823,7 @@ const translations: Record<string, Names> = {
   ],
   "像素道具车 9": [
     "Pixel Prop Car 9",
-    "픽셀 소품 자동차 9"
+    "아이템 블록 9"
   ],
   "像素酷币": [
     "Pixel K-Coin",
@@ -3919,11 +3919,11 @@ const translations: Record<string, Names> = {
   ],
   "先驱者 V1": [
     "Pioneer V1",
-    "파이오니어 V1"
+    "에스토크 V1"
   ],
   "先驱者 迅": [
     "Pioneer XUN",
-    "선구자 XUN"
+    "에스토크 XUN"
   ],
   "先驱者幸运宝石": [
     "Pioneer Lucky Gem",
@@ -3939,31 +3939,31 @@ const translations: Record<string, Names> = {
   ],
   "光明裁决者 V1": [
     "Judge of Light V1",
-    "빛의 판사 V1"
+    "리벤저 V1"
   ],
   "光明骑士 9": [
     "Bright Knight 9",
-    "광기사 9"
+    "백기사 9"
   ],
   "光明骑士 9（网吧）": [
     "Bright Knight 9 (Internet Cafe)",
-    "광밍기사 9 (인터넷카페)"
+    "백기사 9 (PC방)"
   ],
   "光明骑士 V1": [
     "Bright Knight V1",
-    "광기사 V1"
+    "백기사 V1"
   ],
   "光明骑士 X": [
     "Light Knight X",
-    "빛기사 X"
+    "백기사 X"
   ],
   "光明骑士 Z7": [
     "Bright Knight Z7",
-    "빛기사 Z7"
+    "백기사 Z7"
   ],
   "光明骑士 迅": [
     "Knight of Light XUN",
-    "광기사 XUN"
+    "백기사 XUN"
   ],
   "光明骑士Z7引擎": [
     "Bright Knight Z7 engine",
@@ -4039,7 +4039,7 @@ const translations: Record<string, Names> = {
   ],
   "兔先生 9": [
     "Mr. Rabbit 9",
-    "미스터. 토끼 9"
+    "남토끼 9"
   ],
   "兔兔月饼": [
     "Rabbit Mooncake",
@@ -4067,7 +4067,7 @@ const translations: Record<string, Names> = {
   ],
   "兔小姐 9": [
     "Miss Rabbit 9",
-    "미스래빗 9"
+    "여토끼 9"
   ],
   "兔脚印迹": [
     "Rabbit Foot Skid Mark",
@@ -4083,7 +4083,7 @@ const translations: Record<string, Names> = {
   ],
   "八代概念车": [
     "Eighth Generation Concept Car",
-    "8세대 컨셉카"
+    "프로토 HT"
   ],
   "八代概念车卡片": [
     "Eighth Generation Concept Car Card",
@@ -4107,11 +4107,11 @@ const translations: Record<string, Names> = {
   ],
   "八卦阵 迅": [
     "Bagua Array XUN",
-    "바구아 어레이 XUN"
+    "팔괘진 XUN"
   ],
   "六代概念车": [
     "Sixth generation concept car",
-    "6세대 컨셉카"
+    "프로토 SIX"
   ],
   "六代概念车无限券": [
     "Unlimited coupons for sixth-generation concept cars",
@@ -4367,11 +4367,11 @@ const translations: Record<string, Names> = {
   ],
   "冲锋战士SR": [
     "Stormtrooper SR",
-    "스톰트루퍼 SR"
+    "벤져 SR"
   ],
   "冲锋战士SR勇士版": [
     "Storm Warrior SR Warrior Edition",
-    "스톰 워리어 SR 워리어 에디션"
+    "벤져 SR 워리어 에디션"
   ],
   "冲锋战士SR无限券": [
     "Storm Warrior SR unlimited coupons",
@@ -4467,7 +4467,7 @@ const translations: Record<string, Names> = {
   ],
   "凯龙 HT": [
     "Chiron HT",
-    "치론 HT"
+    "케이론 HT"
   ],
   "凶残的鲨鱼": [
     "The ferocious shark",
@@ -4507,19 +4507,19 @@ const translations: Record<string, Names> = {
   ],
   "刀锋 9": [
     "Blade 9",
-    "블레이드 9"
+    "쉐퍼 9"
   ],
   "刀锋 HT": [
     "Blade HT",
-    "블레이드 HT"
+    "쉐퍼 HT"
   ],
   "刀锋 V1": [
     "Blade V1",
-    "블레이드 V1"
+    "쉐퍼 V1"
   ],
   "刀锋 X": [
     "Blade X",
-    "블레이드 X"
+    "쉐퍼 X"
   ],
   "刀锋 X卡片": [
     "Blade X Card",
@@ -4527,15 +4527,15 @@ const translations: Record<string, Names> = {
   ],
   "刀锋 Z7": [
     "Blade Z7",
-    "블레이드 Z7"
+    "쉐퍼 Z7"
   ],
   "刀锋SR": [
     "Blade SR",
-    "블레이드 SR"
+    "쉐퍼 SR"
   ],
   "刀锋SR LE": [
     "Blade SR LE",
-    "블레이드 SR LE"
+    "쉐퍼 SR LE"
   ],
   "切半西红柿头饰": [
     "Cut tomatoes in half Headband",
@@ -4559,15 +4559,15 @@ const translations: Record<string, Names> = {
   ],
   "创世 9": [
     "Creation 9",
-    "창작 9"
+    "솔라 9"
   ],
   "创世 9 自动版": [
     "Genesis 9 Automatic Edition",
-    "창세기 9 자동판"
+    "솔라오토 9"
   ],
   "创世 迅": [
     "Creation XUN",
-    "창작 XUN"
+    "솔라 XUN"
   ],
   "创可贴": [
     "Band-Aid",
@@ -4595,27 +4595,27 @@ const translations: Record<string, Names> = {
   ],
   "刺客 9（网吧）": [
     "Assassin 9 (Internet Cafe)",
-    "어새신 9(인터넷 카페)"
+    "어새신 9 (PC방)"
   ],
   "剑客月熙": [
     "Swordsman Wolhui",
-    "검객월희"
+    "검객 월희"
   ],
   "剑泣 9": [
     "Sword Cry 9",
-    "소드 크라이 9"
+    "흑련 9"
   ],
   "剑泣 V1": [
     "Sword Cry V1",
-    "소드 크라이 V1"
+    "흑련 V1"
   ],
   "剑泣 X": [
     "Sword Cry X",
-    "소드 크라이 X"
+    "흑련 X"
   ],
   "剑龙 9": [
     "Stegosaurus 9",
-    "스테고사우루스 9"
+    "스테고 9"
   ],
   "剑龙 9 더미": [
     "Stegosaurus 9 Dummy",
@@ -4715,7 +4715,7 @@ const translations: Record<string, Names> = {
   ],
   "勇往直前的皮蛋": [
     "Fearless Dao",
-    "용감하게 전진하는 다오"
+    "능력자다오"
   ],
   "勇往直前的皮蛋 Toons": [
     "Fearless Dao Toons",
@@ -4723,7 +4723,7 @@ const translations: Record<string, Names> = {
   ],
   "勇往直前的皮蛋 X": [
     "Fearless Dao X",
-    "용감하게 전진하는 다오 X"
+    "능력자다오 X"
   ],
   "勇往直前的皮蛋 X test": [
     "Fearless Dao X test",
@@ -5035,15 +5035,15 @@ const translations: Record<string, Names> = {
   ],
   "博特 9": [
     "Bot 9",
-    "봇 9"
+    "볼트 9"
   ],
   "博特 HT": [
     "Bot HT",
-    "봇 HT"
+    "볼트 HT"
   ],
   "博特 X": [
     "Bot X",
-    "봇 X"
+    "볼트 X"
   ],
   "博特 X卡片": [
     "Bot X Card",
@@ -5051,15 +5051,15 @@ const translations: Record<string, Names> = {
   ],
   "博特 Z7+": [
     "Bot Z7+",
-    "봇 Z7+"
+    "볼트 Z7+"
   ],
   "博特 Z7+ SE": [
     "Bot Z7+ SE",
-    "봇 Z7+ SE"
+    "볼트 Z7+ SE"
   ],
   "博特 Z7+豪华版": [
     "Bote Z7+ Deluxe Edition",
-    "Bote Z7+ 디럭스 에디션"
+    "볼트 Z7+ 디럭스"
   ],
   "博特Z7+无限券": [
     "Bot Z7+ Unlimited Coupon",
@@ -5367,11 +5367,11 @@ const translations: Record<string, Names> = {
   ],
   "受伤的森林之王 HT+": [
     "The Injured King of the Forest HT+",
-    "부상당한 숲의 왕 HT+"
+    "아프다곰 HT+"
   ],
   "受伤的森林之王-R": [
     "The Injured King of the Forest-R",
-    "부상당한 숲의 왕-R"
+    "아프다곰-R"
   ],
   "变形金刚宝石": [
     "Transformers Gem",
@@ -5435,7 +5435,7 @@ const translations: Record<string, Names> = {
   ],
   "古灵精怪的蓝蓝": [
     "The quirky Marid",
-    "기발한 마리드"
+    "꼬마리드"
   ],
   "古灵精怪的蓝蓝 Toons": [
     "Quirky Marid Toons",
@@ -5443,7 +5443,7 @@ const translations: Record<string, Names> = {
   ],
   "古灵精怪的蓝蓝 X": [
     "The quirky Marid X",
-    "기발한 마리드 X"
+    "꼬마리드 X"
   ],
   "古灵精怪的蓝蓝 X test": [
     "The quirky Marid X test",
@@ -5883,7 +5883,7 @@ const translations: Record<string, Names> = {
   ],
   "吵闹": [
     "Noisy",
-    "시끄러워요"
+    "브롤"
   ],
   "吵闹 더미": [
     "Noise Dummy",
@@ -5951,15 +5951,15 @@ const translations: Record<string, Names> = {
   ],
   "咕咕鸡 9": [
     "Cuckoo Chicken 9",
-    "뻐꾸기치킨 9"
+    "닭치GO 9"
   ],
   "咕咕鸡 V1": [
     "Cuckoo Chicken V1",
-    "뻐꾸기 치킨 V1"
+    "닭치GO V1"
   ],
   "咕咕鸡 迅": [
     "Cuckoo Chicken XUN",
-    "뻐꾸기 XUN"
+    "닭치GO XUN"
   ],
   "咕咕鸡气球": [
     "Cuckoo Chicken Balloon",
@@ -6011,11 +6011,11 @@ const translations: Record<string, Names> = {
   ],
   "品克缤出租 V1": [
     "Pink Bean Rental V1",
-    "핑크빈Rent V1"
+    "핑크빈 택시 V1"
   ],
   "品克缤出租 迅": [
     "Pink Bean Rental XUN",
-    "핑크빈Rent XUN"
+    "핑크빈 택시 XUN"
   ],
   "品克缤宝宝": [
     "Pink Bean Bazzi",
@@ -6327,7 +6327,7 @@ const translations: Record<string, Names> = {
   ],
   "国际飞机 X": [
     "International Aircraft X",
-    "국제항공기X"
+    "국제선 X"
   ],
   "图书管理员卡米拉": [
     "Camilla the Librarian",
@@ -6371,7 +6371,7 @@ const translations: Record<string, Names> = {
   ],
   "圣光天启尖锋 V1": [
     "Holy Light Apocalypse Saber V1",
-    "성스러운 빛의 묵시록 세이버 V1"
+    "나이트 세이버 V1"
   ],
   "圣光天启尖锋 V1卡片": [
     "Holy Light Apocalypse Saber V1 Card",
@@ -6379,7 +6379,7 @@ const translations: Record<string, Names> = {
   ],
   "圣光天启尖锋 迅": [
     "Holy Light Apocalypse Saber XUN",
-    "성스러운 빛의 묵시록 세이버 XUN"
+    "나이트 세이버 XUN"
   ],
   "圣剑宝石": [
     "Sacred Sword Gem",
@@ -6603,11 +6603,11 @@ const translations: Record<string, Names> = {
   ],
   "地狱蝮蛇 HT+": [
     "Hell Viper HT+",
-    "헬바이퍼 HT+"
+    "짐승 HT+"
   ],
   "地狱蝮蛇 HT+黑色版": [
     "Hell Viper HT+ Black Edition",
-    "헬바이퍼 HT+ 블랙 에디션"
+    "짐승 HT+ 블랙"
   ],
   "地球仪头饰": [
     "Globe Headband",
@@ -6683,7 +6683,7 @@ const translations: Record<string, Names> = {
   ],
   "塔尔斯 V1": [
     "Tails V1",
-    "꼬리 V1"
+    "테일즈 V1"
   ],
   "塔尔斯 더미": [
     "Tails Dummy",
@@ -6735,7 +6735,7 @@ const translations: Record<string, Names> = {
   ],
   "声波": [
     "Sound Wave",
-    "음파"
+    "사운드웨이브"
   ],
   "声波吉米": [
     "Sonic Mobi",
@@ -6867,27 +6867,27 @@ const translations: Record<string, Names> = {
   ],
   "夜精灵 Z7": [
     "Night Elf Z7",
-    "나이트 엘프 Z7"
+    "나이트 이글 Z7"
   ],
   "夜精灵SR": [
     "Night Elf SR",
-    "나이트 엘프 SR"
+    "나이트 이글 SR"
   ],
   "夜精灵SR魅影版": [
     "Night Elf SR Phantom Edition",
-    "나이트 엘프 SR 팬텀 에디션"
+    "나이트 이글 SR 팬텀 에디션"
   ],
   "夜鹰 9": [
     "Nighthawk 9",
-    "나이트호크 9"
+    "저스티스 바이크 9"
   ],
   "夜鹰 Z7+": [
     "Nighthawk Z7+",
-    "나이트호크 Z7+"
+    "저스티스 바이크 Z7+"
   ],
   "夜鹰SR": [
     "Nighthawk SR",
-    "나이트호크 SR"
+    "저스티스 바이크 SR"
   ],
   "夜鹰SR无限券": [
     "Nighthawk SR Unlimited Coupon",
@@ -6991,7 +6991,7 @@ const translations: Record<string, Names> = {
   ],
   "大马猴战车 迅": [
     "Da Ma Monkey Chariot XUN",
-    "다마 원숭이 전차 XUN"
+    "대마후 전차 XUN"
   ],
   "大魔王天敌头饰": [
     "Headband, the natural enemy of the devil",
@@ -7019,7 +7019,7 @@ const translations: Record<string, Names> = {
   ],
   "大黑暗天": [
     "The Great Dark Day",
-    "그레이트 다크 데이"
+    "네메시스 프라임"
   ],
   "大黑暗天头饰": [
     "Big Dark Day Headband",
@@ -7135,7 +7135,7 @@ const translations: Record<string, Names> = {
   ],
   "天使的庇护 9": [
     "Angel’s Asylum 9",
-    "천사의 정신병원 9"
+    "천사의 지팡이 9"
   ],
   "天使翅膀": [
     "Angel Wings",
@@ -7143,7 +7143,7 @@ const translations: Record<string, Names> = {
   ],
   "天启 HT": [
     "Apocalypse HT",
-    "아포칼립스 HT"
+    "타이탄 탱크 HT"
   ],
   "天启 HT 无限券": [
     "Apocalypse HT unlimited coupons",
@@ -7151,7 +7151,7 @@ const translations: Record<string, Names> = {
   ],
   "天启 R": [
     "Apocalypse R",
-    "아포칼립스 R"
+    "타이탄 탱크 R"
   ],
   "天天向上车牌": [
     "Tiantianxiang license plate",
@@ -7171,31 +7171,31 @@ const translations: Record<string, Names> = {
   ],
   "天浪 9": [
     "Tianlang 9",
-    "천랑 9"
+    "렉키 9"
   ],
   "天浪 HT": [
     "Tianlang HT",
-    "Tianlang HT"
+    "렉키 HT"
   ],
   "天浪 HT+": [
     "Tianlang HT+",
-    "Tianlang HT+"
+    "렉키 HT+"
   ],
   "天浪 SR": [
     "Tianlang SR",
-    "티안랑 SR"
+    "렉키 SR"
   ],
   "天浪 V1": [
     "Tianlang V1",
-    "Tianlang V1"
+    "렉키 V1"
   ],
   "天浪 X": [
     "Tianlang X",
-    "Tianlang X"
+    "렉키 X"
   ],
   "天浪 X SE": [
     "Tianlang X SE",
-    "Tianlang X SE"
+    "렉키 X SE"
   ],
   "天浪 X升级宝石": [
     "Tianlang X Upgrade Gem",
@@ -7203,7 +7203,7 @@ const translations: Record<string, Names> = {
   ],
   "天浪 Z7": [
     "Tianlang Z7",
-    "Tianlang Z7"
+    "렉키 Z7"
   ],
   "天浪HT气球": [
     "Tianlang HT Balloon",
@@ -7211,7 +7211,7 @@ const translations: Record<string, Names> = {
   ],
   "天浪SR-SE": [
     "Tianlang SR-SE",
-    "Tianlang SR-SE"
+    "렉키 SR-SE"
   ],
   "天浪Z7气球": [
     "Tianlang Z7 Balloon",
@@ -7231,23 +7231,23 @@ const translations: Record<string, Names> = {
   ],
   "天翊 V1": [
     "Tianyi V1",
-    "Tianyi V1"
+    "하이퍼 V1"
   ],
   "天蝎 9": [
     "Scorpio 9",
-    "전갈자리 9"
+    "스토커 9"
   ],
   "天蝎 HT+": [
     "Scorpio HT+",
-    "전갈자리 HT+"
+    "스토커 HT+"
   ],
   "天蝎 V1": [
     "Scorpio V1",
-    "전갈자리 V1"
+    "스토커 V1"
   ],
   "天蝎 迅": [
     "Scorpio XUN",
-    "전갈자리 XUN"
+    "스토커 XUN"
   ],
   "天蝎座气球": [
     "Scorpio Balloon",
@@ -7267,7 +7267,7 @@ const translations: Record<string, Names> = {
   ],
   "天行者 R4": [
     "Skywalker R4",
-    "스카이워커 R4"
+    "인펙터 R4"
   ],
   "天行者托尼": [
     "Tony Skywalker",
@@ -7287,11 +7287,11 @@ const translations: Record<string, Names> = {
   ],
   "天马流星 HT+": [
     "Pegasus Meteor HT+",
-    "페가수스 메테오 HT+"
+    "페가수스 HT+"
   ],
   "天马流星 HT-R": [
     "Pegasus Meteor HT-R",
-    "페가수스 메테오 HT-R"
+    "페가수스 HT-R"
   ],
   "太极印迹": [
     "Tai Chi Skid Mark",
@@ -7319,11 +7319,11 @@ const translations: Record<string, Names> = {
   ],
   "太阳神 Z7": [
     "Helios Z7",
-    "헬리오스 Z7"
+    "호루스 Z7"
   ],
   "太阳神 Z7+": [
     "Sun God Z7+",
-    "태양신 Z7+"
+    "호루스 Z7+"
   ],
   "太阳符文": [
     "Sun Rune",
@@ -7587,7 +7587,7 @@ const translations: Record<string, Names> = {
   ],
   "威猛 9": [
     "Wham 9",
-    "왐 9"
+    "퀀텀 파이어 9"
   ],
   "威猛 9头饰": [
     "Wham 9 Headband",
@@ -7599,43 +7599,43 @@ const translations: Record<string, Names> = {
   ],
   "威猛SR": [
     "WITTMANN SR",
-    "비트만 SR"
+    "퀀텀 파이어 SR"
   ],
   "威豪 SR": [
     "Weihao SR",
-    "웨이하오 SR"
+    "마스터 SR"
   ],
   "威龙 9": [
     "Vyron 9",
-    "바이론 9"
+    "스톰 9"
   ],
   "威龙 HT": [
     "Veyron HT",
-    "베이론 HT"
+    "스톰 HT"
   ],
   "威龙 HT 黄金版": [
     "Vyron HT Gold Edition",
-    "바이런 HT 골드 에디션"
+    "골든 스톰 HT"
   ],
   "威龙 HT+": [
     "Vyron HT+",
-    "바이론 HT+"
+    "스톰 HT+"
   ],
   "威龙 V1": [
     "Vyron V1",
-    "바이론 V1"
+    "스톰 V1"
   ],
   "威龙 Z7": [
     "Vyron Z7",
-    "바이론 Z7"
+    "스톰 Z7"
   ],
   "威龙 Z7 GT": [
     "Vyron Z7 GT",
-    "바이론 Z7 GT"
+    "스톰 Z7 GT"
   ],
   "威龙 Z7-N": [
     "Vyron Z7-N",
-    "바이론 Z7-N"
+    "스톰 Z7-N"
   ],
   "威龙 Z7升级部件": [
     "Vyron Z7 Upgrade Parts",
@@ -7643,15 +7643,15 @@ const translations: Record<string, Names> = {
   ],
   "威龙 迅": [
     "Vyron XUN",
-    "바이런 XUN"
+    "스톰 XUN"
   ],
   "威龙SR": [
     "Veyron SR",
-    "베이론 SR"
+    "스톰 SR"
   ],
   "威龙SR SE": [
     "Veyron SR SE",
-    "베이론 SR SE"
+    "스톰 SR SE"
   ],
   "威龙Z7无限券": [
     "Vyron Z7 Unlimited Coupon",
@@ -7911,7 +7911,7 @@ const translations: Record<string, Names> = {
   ],
   "孙权 迅": [
     "Sun Quan XUN",
-    "손권순 XUN"
+    "손권 XUN"
   ],
   "孙权气球": [
     "Sun Quan Balloon",
@@ -8095,7 +8095,7 @@ const translations: Record<string, Names> = {
   ],
   "宝宝战斗车 迅": [
     "Bazzi Combat Vehicle XUN",
-    "배찌 전투차량 XUN"
+    "배찌 배틀 카트 XUN"
   ],
   "宝宝新年装": [
     "Bazzi New Year Outfit",
@@ -8111,7 +8111,7 @@ const translations: Record<string, Names> = {
   ],
   "宝宝毁灭者SR": [
     "Bazzi Destroyer SR",
-    "배찌Destroyer SR"
+    "배찌 배틀 카트 SR"
   ],
   "宝宝毁灭者SR升级包": [
     "Bazzi Destroyer SR Upgrade Pack",
@@ -8227,11 +8227,11 @@ const translations: Record<string, Names> = {
   ],
   "宝宝计划 迅": [
     "Bazzi Project XUN",
-    "배찌Plan XUN"
+    "배찌 프로젝트 XUN"
   ],
   "宝宝追击者": [
     "Bazzi Chaser",
-    "배찌Chaser"
+    "배찌 철창 카트"
   ],
   "宝宝金牌头饰": [
     "Bazzi Gold Headband",
@@ -8323,11 +8323,11 @@ const translations: Record<string, Names> = {
   ],
   "富豪迪凯龙 9": [
     "Regal Di Kailong 9",
-    "리갈 디 카일롱 9"
+    "부티 9"
   ],
   "富豪迪凯龙 9 XE": [
     "VALUE DICAIRON 9 XE",
-    "가치 DICAIRON 9 XE"
+    "부티 9 XE"
   ],
   "对讲机手杖": [
     "Intercom Cane",
@@ -8439,7 +8439,7 @@ const translations: Record<string, Names> = {
   ],
   "小乖计划 迅": [
     "Uni Plan XUN",
-    "우니플랜 XUN"
+    "우니 프로젝트 XUN"
   ],
   "小乖飞燕装": [
     "Uni Feiyan outfit",
@@ -8587,15 +8587,15 @@ const translations: Record<string, Names> = {
   ],
   "小绵羊PRO": [
     "Little Sheep PRO",
-    "작은 양 PRO"
+    "엔젤 스쿠터 PRO"
   ],
   "小绵羊SR": [
     "Little Sheep SR",
-    "꼬마양 SR"
+    "엔젤 스쿠터 SR"
   ],
   "小绵羊SR-R": [
     "Little Sheep SR-R",
-    "꼬마양 SR-R"
+    "엔젤 스쿠터 SR-R"
   ],
   "小绵羊气球": [
     "Little Sheep Balloon",
@@ -8655,7 +8655,7 @@ const translations: Record<string, Names> = {
   ],
   "小飞侠PRO": [
     "Peter Pan PRO",
-    "피터팬 PRO"
+    "슈퍼바이크 PRO"
   ],
   "小骷髅": [
     "Little Skeleton",
@@ -8851,7 +8851,7 @@ const translations: Record<string, Names> = {
   ],
   "尖锋 X烈焰祥龙": [
     "Saber X Blazing Auspicious Dragon",
-    "세이버 X 화염 서룡"
+    "드래곤 세이버 X"
   ],
   "尖锋 X烈焰祥龙卡片": [
     "Saber X Blazing Auspicious Dragon Card",
@@ -8891,7 +8891,7 @@ const translations: Record<string, Names> = {
   ],
   "尖锋 烈焰祥龙 V1": [
     "Saber Flame Xianglong V1",
-    "세이버 Flame Xianglong V1"
+    "드래곤 세이버 V1"
   ],
   "尖锋 迅": [
     "Saber XUN",
@@ -9187,15 +9187,15 @@ const translations: Record<string, Names> = {
   ],
   "工程车 HT-R": [
     "Construction Vehicle HT-R",
-    "건설차량 HT-R"
+    "인더스트 HT-R"
   ],
   "工程车 PRO": [
     "Construction Vehicle PRO",
-    "건설 차량 PRO"
+    "인더스트 PRO"
   ],
   "工程车 PRO特别版": [
     "Construction Vehicle PRO Special Edition",
-    "건설 차량 PRO 스페셜 에디션"
+    "인더스트 PRO 스페셜 에디션"
   ],
   "左右箭头": [
     "Left and right arrows",
@@ -9247,7 +9247,7 @@ const translations: Record<string, Names> = {
   ],
   "巨兽 X": [
     "Behemoth X",
-    "베헤모스X"
+    "베히모스 X"
   ],
   "巨兽 X卡片": [
     "Behemoth X Card",
@@ -9255,7 +9255,7 @@ const translations: Record<string, Names> = {
   ],
   "巨兽 迅": [
     "Behemoth XUN",
-    "베헤모스 XUN"
+    "베히모스 XUN"
   ],
   "巨兽之爪手杖": [
     "Behemoth Claw Cane",
@@ -9307,7 +9307,7 @@ const translations: Record<string, Names> = {
   ],
   "巴拉德 Z7": [
     "Ballard Z7",
-    "발라드 Z7"
+    "트위저 Z7"
   ],
   "巴拉德 Z7折扣券": [
     "Ballard Z7 Discount Coupon",
@@ -9407,7 +9407,7 @@ const translations: Record<string, Names> = {
   ],
   "帝王敞篷跑车": [
     "Imperial Roadster",
-    "임페리얼 로드스터"
+    "로디 엠퍼러"
   ],
   "帝王气球": [
     "Emperor Balloon",
@@ -9711,23 +9711,23 @@ const translations: Record<string, Names> = {
   ],
   "幻影 HT+": [
     "Phantom HT+",
-    "팬텀 HT+"
+    "스프린트 HT+"
   ],
   "幻影 V1": [
     "Phantom V1",
-    "팬텀 V1"
+    "스프린트 V1"
   ],
   "幻影 Z7": [
     "Phantom Z7",
-    "팬텀 Z7"
+    "스프린트 Z7"
   ],
   "幻影 Z7情侣版": [
     "Phantom Z7 Couple Edition",
-    "팬텀 Z7 커플 에디션"
+    "스프린트 Z7 커플 에디션"
   ],
   "幻影SR": [
     "Phantom SR",
-    "팬텀 SR"
+    "스프린트 SR"
   ],
   "幻目镜": [
     "Phantom Eyepiece",
@@ -9739,7 +9739,7 @@ const translations: Record<string, Names> = {
   ],
   "幻翼SR": [
     "Phantom SR",
-    "팬텀 SR"
+    "다크윙 SR"
   ],
   "幻翼SR无限券": [
     "Phantom SR unlimited coupons",
@@ -9799,7 +9799,7 @@ const translations: Record<string, Names> = {
   ],
   "幽灵敞篷跑车": [
     "Wraith Roadster",
-    "레이스 로드스터"
+    "로디 스파이"
   ],
   "幽灵气球": [
     "Ghost Balloon",
@@ -9831,7 +9831,7 @@ const translations: Record<string, Names> = {
   ],
   "幽灵闪电侠PRO": [
     "Ghost Flash PRO",
-    "고스트 플래시 PRO"
+    "고스트 커비 PRO"
   ],
   "幽灵青色喷漆": [
     "Ghost Cyan Paint",
@@ -9935,7 +9935,7 @@ const translations: Record<string, Names> = {
   ],
   "弩车 X": [
     "Ballista X",
-    "발리스타X"
+    "채리엇 X"
   ],
   "彩心炫光": [
     "Rainbow Heart Aura",
@@ -9999,11 +9999,11 @@ const translations: Record<string, Names> = {
   ],
   "影刺 HT+": [
     "Shadow Thorn HT+",
-    "그림자 가시 HT+"
+    "멘티스 HT+"
   ],
   "影刺Z7": [
     "Shadowthorn Z7",
-    "섀도손 Z7"
+    "멘티스 Z7"
   ],
   "心动季节护目镜": [
     "Heart Season Goggles",
@@ -10219,19 +10219,19 @@ const translations: Record<string, Names> = {
   ],
   "怪物 9": [
     "Monster 9",
-    "몬스터 9"
+    "스팅레이 9"
   ],
   "怪物 HT+": [
     "Monster HT+",
-    "몬스터HT+"
+    "스팅레이 HT+"
   ],
   "怪物 V1": [
     "Monster V1",
-    "몬스터 V1"
+    "스팅레이 V1"
   ],
   "怪物 X": [
     "Monster X",
-    "몬스터 X"
+    "스팅레이 X"
   ],
   "怪盗考拉": [
     "Phantom Thief Koala",
@@ -10239,7 +10239,7 @@ const translations: Record<string, Names> = {
   ],
   "恐怖三角龙 9": [
     "Scary Triceratops 9",
-    "무서운 트리케라톱스 9"
+    "트라칸 9"
   ],
   "恐怖的魔鬼鱼": [
     "The scary devil fish",
@@ -10271,7 +10271,7 @@ const translations: Record<string, Names> = {
   ],
   "恶魔的诱惑 9": [
     "Devil’s Temptation 9",
-    "악마의 유혹 9"
+    "악마의 지팡이 9"
   ],
   "恶魔翅膀": [
     "Devil Wings",
@@ -10643,19 +10643,19 @@ const translations: Record<string, Names> = {
   ],
   "挖掘机 HT": [
     "Excavator HT",
-    "굴삭기 HT"
+    "포크레인 HT"
   ],
   "捍卫者PRO": [
     "Defender PRO",
-    "디펜더 PRO"
+    "가디언 PRO"
   ],
   "捍卫者PRO黄金版": [
     "Defender PRO Gold Edition",
-    "Defender PRO 골드 에디션"
+    "골든 가디언 PRO"
   ],
   "捍卫者SR": [
     "Defender SR",
-    "디펜더 SR"
+    "가디언 SR"
   ],
   "捍卫者升级箱": [
     "Defender Upgrade Box",
@@ -10671,7 +10671,7 @@ const translations: Record<string, Names> = {
   ],
   "掠夺者虎啸 V1": [
     "Predator Tiger Roar V1",
-    "프레데터 타이거 로어 V1"
+    "그믐 산군 V1"
   ],
   "掠夺者虎啸 V1卡片": [
     "Predator Tiger Roar V1 Card",
@@ -10735,7 +10735,7 @@ const translations: Record<string, Names> = {
   ],
   "推土机 HT": [
     "Dozer HT",
-    "도저 HT"
+    "불도저 HT"
   ],
   "推土机HT无限券": [
     "Bulldozer HT Unlimited Coupon",
@@ -10871,15 +10871,15 @@ const translations: Record<string, Names> = {
   ],
   "救世 9": [
     "Salvation 9",
-    "구원 9"
+    "루나 9"
   ],
   "救世 迅": [
     "Salvation XUN",
-    "구원 XUN"
+    "루나 XUN"
   ],
   "救护车": [
     "Ambulance",
-    "구급차"
+    "라쳇"
   ],
   "救护车头饰": [
     "Ambulance Headband",
@@ -10907,7 +10907,7 @@ const translations: Record<string, Names> = {
   ],
   "敞篷老爷车": [
     "Convertible Classic Car",
-    "컨버터블 클래식카"
+    "로디 알베르"
   ],
   "敞篷老爷车 9": [
     "Convertible Classic Car 9",
@@ -11047,7 +11047,7 @@ const translations: Record<string, Names> = {
   ],
   "方程式PRO特别款": [
     "Formula PRO Special Edition",
-    "Formula PRO 스페셜 에디션"
+    "포뮬러 PRO 스페셜 에디션"
   ],
   "方程式SR-Z": [
     "Formula SR-Z",
@@ -11111,11 +11111,11 @@ const translations: Record<string, Names> = {
   ],
   "无敌马桶车 R4": [
     "Invincible toilet cart R4",
-    "무적의 변기카트 R4"
+    "무적 루루 R4"
   ],
   "无敌马桶车PRO": [
     "Invincible Toilet Cart PRO",
-    "무적 화장실 카트 PRO"
+    "무적 루루 PRO"
   ],
   "无线电手杖": [
     "Radio Cane",
@@ -11315,11 +11315,11 @@ const translations: Record<string, Names> = {
   ],
   "星陨 HT": [
     "Starfall HT",
-    "스타폴 HT"
+    "페이라 HT"
   ],
   "星陨 X": [
     "Starfall X",
-    "스타폴X"
+    "페이라 X"
   ],
   "星陨之石托帕石": [
     "Falling Stone Topaz",
@@ -11415,7 +11415,7 @@ const translations: Record<string, Names> = {
   ],
   "普通部件 迅": [
     "Common Parts XUN",
-    "공용 부품 XUN"
+    "일반 파츠 XUN"
   ],
   "普通锅铲手杖": [
     "Normal Spatula Cane",
@@ -11479,7 +11479,7 @@ const translations: Record<string, Names> = {
   ],
   "暗黑威龙 迅": [
     "Dark Dragon XUN",
-    "암흑룡 XUN"
+    "블랙 스톰 XUN"
   ],
   "暗黑宝宝": [
     "Dark Bazzi",
@@ -11507,7 +11507,7 @@ const translations: Record<string, Names> = {
   ],
   "暴走敞篷跑车 迅": [
     "Rogue Roadster XUN",
-    "도적 로드스터 XUN"
+    "로디 블라스트 XUN"
   ],
   "暴走敞篷跑车气球": [
     "Balloon Roadster",
@@ -11527,7 +11527,7 @@ const translations: Record<string, Names> = {
   ],
   "暴走飓风Z7+": [
     "Rampage Hurricane Z7+",
-    "램페이지 허리케인 Z7+"
+    "폭주 제노 Z7+"
   ],
   "暴走飓风Z7+引擎": [
     "Rampage Hurricane Z7+ Engine",
@@ -11551,7 +11551,7 @@ const translations: Record<string, Names> = {
   ],
   "暴走黑骑士 HT+": [
     "Rampage Black Knight HT+",
-    "램페이지 블랙기사 HT+"
+    "폭주 흑기사 HT+"
   ],
   "暴躁 北海巨妖": [
     "Grumpy Kraken",
@@ -11567,7 +11567,7 @@ const translations: Record<string, Names> = {
   ],
   "暴龙 9": [
     "Tyrannosaurus 9",
-    "티라노사우루스 9"
+    "티라노 9"
   ],
   "暴龙 9 더미": [
     "Tyrannosaurus 9 Dummy",
@@ -11575,7 +11575,7 @@ const translations: Record<string, Names> = {
   ],
   "暴龙 9（网吧）": [
     "Tyrannosaurus 9 (Internet Cafe)",
-    "티라노사우루스 9 (인터넷 카페)"
+    "티라노 9 (PC방)"
   ],
   "暹罗猫": [
     "Siamese Cat",
@@ -11603,7 +11603,7 @@ const translations: Record<string, Names> = {
   ],
   "曹操 迅": [
     "Cao Cao XUN",
-    "조조순 XUN"
+    "조조 XUN"
   ],
   "曹操气球": [
     "Cao Cao Balloon",
@@ -11739,7 +11739,7 @@ const translations: Record<string, Names> = {
   ],
   "月影敞篷跑车": [
     "Moonshadow Roadster",
-    "문섀도우 로드스터"
+    "로디 인페르날"
   ],
   "月灵": [
     "Yue Ling",
@@ -11951,7 +11951,7 @@ const translations: Record<string, Names> = {
   ],
   "机械青龙 V1": [
     "Mechanical Qinglong V1",
-    "기계식 Qinglong V1"
+    "기계 청룡 V1"
   ],
   "机械青龙头饰": [
     "Mechanical Qinglong Headband",
@@ -11963,7 +11963,7 @@ const translations: Record<string, Names> = {
   ],
   "机械鲨鱼 X": [
     "Mechanical Shark X",
-    "기계샤크X"
+    "기계상어 X"
   ],
   "机甲幼龙": [
     "Mecha Dragon",
@@ -12031,7 +12031,7 @@ const translations: Record<string, Names> = {
   ],
   "极冰棉花糖 迅": [
     "Arctic Cotton XUN",
-    "극빙 코튼 XUN"
+    "아이스 코튼 XUN"
   ],
   "极冰棉花糖 迅气球": [
     "Jibing Cotton XUN Balloon",
@@ -12047,7 +12047,7 @@ const translations: Record<string, Names> = {
   ],
   "极影敞篷跑车 迅": [
     "Jiying Cabriolet XUN",
-    "지잉 카브리올레 XUN"
+    "로디 스위프트 XUN"
   ],
   "极影敞篷跑车气球": [
     "Jiying Cabriolet Balloon",
@@ -12247,11 +12247,11 @@ const translations: Record<string, Names> = {
   ],
   "梦幻SR": [
     "Fantasy SR",
-    "판타지SR"
+    "스위피 SR"
   ],
   "梦幻SR圣诞版": [
     "Fantasy SR Christmas Edition",
-    "판타지 SR 크리스마스 에디션"
+    "스위피 SR 크리스마스 에디션"
   ],
   "梳妆镜": [
     "Vanity Mirror",
@@ -12535,11 +12535,11 @@ const translations: Record<string, Names> = {
   ],
   "森林之王 HT+": [
     "King of the Forest HT+",
-    "숲의 왕 HT+"
+    "무섭다곰 HT+"
   ],
   "森林之王-R": [
     "King of the Forest-R",
-    "숲의 왕-R"
+    "무섭다곰-R"
   ],
   "森林之王手杖": [
     "King of the Forest Cane",
@@ -12571,19 +12571,19 @@ const translations: Record<string, Names> = {
   ],
   "概念摩托 V1": [
     "Concept Motorcycle V1",
-    "콘셉트 오토바이 V1"
+    "프로토 바이크 V1"
   ],
   "概念车 V1": [
     "Concept car V1",
-    "콘셉트카 V1"
+    "프로토 V1"
   ],
   "概念车 V1-L": [
     "Concept car V1-L",
-    "콘셉트카 V1-L"
+    "프로토 V1-L"
   ],
   "概念车 V1-S": [
     "Concept car V1-S",
-    "콘셉트카 V1-S"
+    "프로토 V1-S"
   ],
   "概念车 V1气球": [
     "Concept car V1 Balloon",
@@ -12595,39 +12595,39 @@ const translations: Record<string, Names> = {
   ],
   "概念车I 迅": [
     "Concept Car I XUN",
-    "콘셉트카 I XUN"
+    "프로토 I XUN"
   ],
   "概念车S 迅-B": [
     "Concept car S XUN-B",
-    "컨셉카 S XUN-B"
+    "프로토 S XUN-B"
   ],
   "概念车S 迅-L": [
     "Concept car S XUN-L",
-    "컨셉카 S XUN-L"
+    "프로토 S XUN-L"
   ],
   "概念车S 迅-S": [
     "Concept car S XUN-S",
-    "컨셉카 S XUN-S"
+    "프로토 S XUN-S"
   ],
   "概念车SR": [
     "Concept car SR",
-    "콘셉트카 SR"
+    "프로토 SR"
   ],
   "概念车SRX": [
     "Concept car SRX",
-    "컨셉카 SRX"
+    "프로토 SRX"
   ],
   "概念车X-A": [
     "Concept Car X-A",
-    "콘셉트카 X-A"
+    "프로토 X-A"
   ],
   "概念车X-A体验版": [
     "Concept car X-A trial version",
-    "컨셉카 X-A 체험판"
+    "프로토 X-A 체험판"
   ],
   "概念车X-M": [
     "Concept car X-M",
-    "컨셉카 X-M"
+    "프로토 X-M"
   ],
   "概念车X宝石": [
     "Concept Kart X Gem",
@@ -12819,7 +12819,7 @@ const translations: Record<string, Names> = {
   ],
   "死神 9": [
     "Death 9",
-    "죽음 9"
+    "사신 9"
   ],
   "残破玩偶宝宝 迅": [
     "Broken Doll Bazzi XUN",
@@ -12855,19 +12855,19 @@ const translations: Record<string, Names> = {
   ],
   "毒刺 9": [
     "Stinger 9",
-    "스팅어 9"
+    "멘티스 9"
   ],
   "毒刺 9 XE": [
     "Stinger 9 XE",
-    "스팅어 9 XE"
+    "멘티스 9 XE"
   ],
   "毒刺 V1": [
     "Stinger V1",
-    "스팅어 V1"
+    "멘티스 V1"
   ],
   "毒刺 X": [
     "Stinger X",
-    "스팅어X"
+    "멘티스 X"
   ],
   "毒刺 X卡片": [
     "Stinger X Card",
@@ -12875,7 +12875,7 @@ const translations: Record<string, Names> = {
   ],
   "毒刺 Z7": [
     "Stinger Z7",
-    "스팅어 Z7"
+    "스파이크 Z7"
   ],
   "毒刺Z7无限券": [
     "Stinger Z7 Unlimited Coupon",
@@ -12923,11 +12923,11 @@ const translations: Record<string, Names> = {
   ],
   "毛笔 X": [
     "Written Brush X",
-    "붓글씨 X"
+    "붓 X"
   ],
   "气喘呼呼的黑妞": [
     "Dizni panting",
-    "헐떡거리는 디지니"
+    "멍지니"
   ],
   "气喘呼呼的黑妞 Toons": [
     "Puffing Dizni Toons",
@@ -12935,7 +12935,7 @@ const translations: Record<string, Names> = {
   ],
   "气喘呼呼的黑妞 X": [
     "Dizni X panting",
-    "헐떡이는 디지니 X"
+    "멍지니 X"
   ],
   "气喘呼呼的黑妞 X test": [
     "Dizni X test out of breath",
@@ -13039,7 +13039,7 @@ const translations: Record<string, Names> = {
   ],
   "永恒之枪 X": [
     "Eternal Spear X",
-    "영원의 창 X"
+    "궁니르 X"
   ],
   "永恒之枪头饰": [
     "Eternal Spear Headband",
@@ -13179,11 +13179,11 @@ const translations: Record<string, Names> = {
   ],
   "油漆滚筒 V1": [
     "Paint Roller V1",
-    "페인트 롤러 V1"
+    "롤러 붓 V1"
   ],
   "油漆滚筒 X": [
     "Paint Roller X",
-    "페인트 롤러 X"
+    "롤러 붓 X"
   ],
   "泊利内鲤鱼": [
     "Poline Carp",
@@ -13235,7 +13235,7 @@ const translations: Record<string, Names> = {
   ],
   "泰坦马拉松 V1": [
     "Titan Marathon V1",
-    "타이탄마라톤 V1"
+    "크롬 마라톤 V1"
   ],
   "泰迪熊气球": [
     "Teddy Bear Balloon",
@@ -13303,7 +13303,7 @@ const translations: Record<string, Names> = {
   ],
   "洛迪敞篷跑车": [
     "Lodi Roadster",
-    "로디 로드스터"
+    "로디 노벰버"
   ],
   "洛迪染色剂": [
     "Lodi Dye",
@@ -13315,7 +13315,7 @@ const translations: Record<string, Names> = {
   ],
   "活力四射的小乖": [
     "The vibrant Uni",
-    "활기찬 우니"
+    "우니님"
   ],
   "活力四射的小乖 Toons": [
     "Vibrant Uni Toons",
@@ -13323,7 +13323,7 @@ const translations: Record<string, Names> = {
   ],
   "活力四射的小乖 X": [
     "Vibrant Uni X",
-    "활기찬 우니 X"
+    "우니님 X"
   ],
   "活力四射的小乖 X test": [
     "Vibrant Uni X test",
@@ -13515,7 +13515,7 @@ const translations: Record<string, Names> = {
   ],
   "海盗旗SR": [
     "Pirate Flag SR",
-    "해적 Flag SR"
+    "세드릭 SR"
   ],
   "海盗旗手杖": [
     "Pirate Flag Cane",
@@ -13531,11 +13531,11 @@ const translations: Record<string, Names> = {
   ],
   "海盗章鱼 V1": [
     "Pirate Octopus V1",
-    "해적Octopus V1"
+    "해적 문어 V1"
   ],
   "海盗船 Z7": [
     "Pirate Ship Z7",
-    "해적Ship Z7"
+    "스쿠너 Z7"
   ],
   "海盗船炫光": [
     "Pirate Ship Aura",
@@ -13831,35 +13831,35 @@ const translations: Record<string, Names> = {
   ],
   "游侠 9": [
     "Ranger 9",
-    "레인저 9"
+    "파라곤 9"
   ],
   "游侠 9（网吧）": [
     "Yangxia 9 (Internet Cafe)",
-    "양샤9(인터넷카페)"
+    "파라곤 9 (PC방)"
   ],
   "游侠 HT": [
     "Ranger HT",
-    "레인저 HT"
+    "파라곤 HT"
   ],
   "游侠 HT Black": [
     "Ranger HT Black",
-    "레인저 HT 블랙"
+    "파라곤 HT 블랙"
   ],
   "游侠 SR": [
     "Ranger SR",
-    "레인저 SR"
+    "파라곤 SR"
   ],
   "游侠 SR-R": [
     "Ranger SR-R",
-    "레인저 SR-R"
+    "파라곤 SR-R"
   ],
   "游侠 V1": [
     "Yangxia V1",
-    "양샤 V1"
+    "파라곤 V1"
   ],
   "游侠 X": [
     "Ranger X",
-    "레인저 X"
+    "파라곤 X"
   ],
   "游侠 X卡片": [
     "Ranger X Card",
@@ -13867,11 +13867,11 @@ const translations: Record<string, Names> = {
   ],
   "游侠 Z7+": [
     "Yangxia Z7+",
-    "양시아 Z7+"
+    "파라곤 Z7+"
   ],
   "游侠SR XE": [
     "Ranger SR XE",
-    "레인저 SR XE"
+    "파라곤 SR XE"
   ],
   "游侠Z7+引擎": [
     "Yangxia Z7+ Engine",
@@ -13935,7 +13935,7 @@ const translations: Record<string, Names> = {
   ],
   "源代码 X": [
     "Source code X",
-    "소스코드 X"
+    "이클립스 X"
   ],
   "源代码 X卡片": [
     "Source Code X Card",
@@ -13971,7 +13971,7 @@ const translations: Record<string, Names> = {
   ],
   "满头大汗的胖墩": [
     "Kephi sweating profusely",
-    "땀 흘리는 케피"
+    "강케피"
   ],
   "满头大汗的胖墩 Toons": [
     "Sweating Kephi Toons",
@@ -13979,7 +13979,7 @@ const translations: Record<string, Names> = {
   ],
   "满头大汗的胖墩 X": [
     "Sweating Kephi X",
-    "땀 흘리는 케피 X"
+    "강케피 X"
   ],
   "满头大汗的胖墩 X test": [
     "Sweating Kephi X test",
@@ -14015,11 +14015,11 @@ const translations: Record<string, Names> = {
   ],
   "滴哒出租车 9": [
     "Dida Taxi 9",
-    "디다택시 9"
+    "타다오 택시 9"
   ],
   "滴哒出租车 9（网吧）": [
     "Dida Taxi 9 (Internet Cafe)",
-    "디다택시9 (인터넷카페)"
+    "타다오 택시 9 (PC방)"
   ],
   "滴哒出租车仪表盘": [
     "Dida Taxi Dashboard",
@@ -14047,11 +14047,11 @@ const translations: Record<string, Names> = {
   ],
   "漆黑雷兽 V1": [
     "Pitch Black Thunder Beast V1",
-    "칠흑의 썬더 비스트 V1"
+    "검은 케라우노스 V1"
   ],
   "漆黑雷兽 迅": [
     "Pitch Black Thunder Beast XUN",
-    "칠흑의 천둥수 XUN"
+    "검은 케라우노스 XUN"
   ],
   "漆黑雷兽黑色喷漆": [
     "Pitch Black Thunder Beast Black Paint",
@@ -14063,7 +14063,7 @@ const translations: Record<string, Names> = {
   ],
   "漫不经心的宝宝": [
     "Careless Bazzi",
-    "부주의한 배찌"
+    "광속배찌"
   ],
   "漫不经心的宝宝 Toons": [
     "Careless Bazzi Toons",
@@ -14071,7 +14071,7 @@ const translations: Record<string, Names> = {
   ],
   "漫不经心的宝宝 X": [
     "Careless Bazzi X",
-    "무심한 배찌 X"
+    "광속배찌 X"
   ],
   "漫不经心的宝宝 X test": [
     "Careless Bazzi X test",
@@ -14079,7 +14079,7 @@ const translations: Record<string, Names> = {
   ],
   "漫不经心的宝宝（网吧）": [
     "Careless Bazzi (Internet Cafe)",
-    "경심 배찌 (인터넷 카페)"
+    "광속배찌 (PC방)"
   ],
   "潘多拉猴": [
     "Pandora Monkey",
@@ -14175,7 +14175,7 @@ const translations: Record<string, Names> = {
   ],
   "灭世 9": [
     "Destroy the World 9",
-    "세계9 파괴하기"
+    "베가 9"
   ],
   "灯泡头饰": [
     "Lamp Headband",
@@ -14191,11 +14191,11 @@ const translations: Record<string, Names> = {
   ],
   "灯笼鱼 HT+": [
     "Lantern Fish HT+",
-    "랜턴피쉬 HT+"
+    "초롱아귀 HT+"
   ],
   "灯笼鱼HT-R": [
     "Lanternfish HT-R",
-    "랜턴피시 HT-R"
+    "초롱아귀 HT-R"
   ],
   "灰太狼 Z7": [
     "Wolffy Z7",
@@ -14215,7 +14215,7 @@ const translations: Record<string, Names> = {
   ],
   "灵动敞篷跑车": [
     "Smart roadster",
-    "스마트 로드스터"
+    "로디 페르디"
   ],
   "灵动车牌": [
     "Smart license plate",
@@ -14511,23 +14511,23 @@ const translations: Record<string, Names> = {
   ],
   "熔岩 9": [
     "Lava 9",
-    "라바 9"
+    "마그마 9"
   ],
   "熔岩 9（网吧）": [
     "Lava 9 (Internet Cafe)",
-    "라바9(인터넷카페)"
+    "마그마 9 (PC방)"
   ],
   "熔岩 V1": [
     "Lava V1",
-    "라바 V1"
+    "마그마 V1"
   ],
   "熔岩 X": [
     "Lava X",
-    "라바 X"
+    "마그마 X"
   ],
   "熔岩 迅": [
     "Lava XUN",
-    "라바 XUN"
+    "마그마 XUN"
   ],
   "燃情赛道惊喜礼包": [
     "Surprise gift pack for the burning track",
@@ -14563,7 +14563,7 @@ const translations: Record<string, Names> = {
   ],
   "爆烈 9（网吧）": [
     "Burst 9 (Internet Cafe)",
-    "버스트 9 (인터넷 카페)"
+    "버스트 9 (PC방)"
   ],
   "爆烈 C1": [
     "Burst C1",
@@ -14699,7 +14699,7 @@ const translations: Record<string, Names> = {
   ],
   "爆破 X": [
     "Explosion X",
-    "폭발X"
+    "데몰리션 X"
   ],
   "爆破 X卡片": [
     "Explosion X Card",
@@ -15055,7 +15055,7 @@ const translations: Record<string, Names> = {
   ],
   "狂风 Z7+红焰版": [
     "Fengfeng Z7+Red Flame Edition",
-    "Fengfeng Z7+Red Flame 에디션"
+    "광풍 Z7+ 레드 플레임"
   ],
   "狂风Z7+无限券": [
     "Wind Z7+ Unlimited Coupon",
@@ -15163,11 +15163,11 @@ const translations: Record<string, Names> = {
   ],
   "猎影敞篷跑车": [
     "Hunter Roadster",
-    "헌터 로드스터"
+    "로디 크로스"
   ],
   "猎影敞篷跑车 GT": [
     "Shadow Convertible GT",
-    "섀도 컨버터블 GT"
+    "로디 크로스 GT"
   ],
   "猎影敞篷跑车 GT卡片": [
     "Hunter Roadster GT Card",
@@ -15195,7 +15195,7 @@ const translations: Record<string, Names> = {
   ],
   "猎豹敞篷跑车": [
     "Cheetah Roadster",
-    "치타 로드스터"
+    "로디 파이론"
   ],
   "猎豹贴花": [
     "Cheetah Decal",
@@ -15207,27 +15207,27 @@ const translations: Record<string, Names> = {
   ],
   "猎鹰 9": [
     "Falcon 9",
-    "팔콘 9"
+    "스플릿 윈드 9"
   ],
   "猎鹰 HT": [
     "Falcon HT",
-    "팔콘 HT"
+    "스플릿 윈드 HT"
   ],
   "猎鹰 V1": [
     "Falcon V1",
-    "팔콘 V1"
+    "스플릿 윈드 V1"
   ],
   "猎鹰PRO": [
     "Falcon PRO",
-    "팔콘 PRO"
+    "스플릿 윈드 PRO"
   ],
   "猎鹰SR": [
     "Falcon SR",
-    "팔콘 SR"
+    "스플릿 윈드 SR"
   ],
   "猎鹰SR SE": [
     "Falcon SR SE",
-    "팔콘 SR SE"
+    "스플릿 윈드 SR SE"
   ],
   "猕猴SR": [
     "Macaque SR",
@@ -15235,15 +15235,15 @@ const translations: Record<string, Names> = {
   ],
   "猛禽 9": [
     "Raptor 9",
-    "랩터 9"
+    "벌쳐 9"
   ],
   "猛禽 HT": [
     "Raptor HT",
-    "랩터 HT"
+    "벌쳐 HT"
   ],
   "猛禽 HT-S": [
     "Raptor HT-S",
-    "랩터 HT-S"
+    "벌쳐 HT-S"
   ],
   "猜拳礼盒": [
     "Janquan gift box",
@@ -15255,7 +15255,7 @@ const translations: Record<string, Names> = {
   ],
   "猩猩 V1": [
     "Orangutan V1",
-    "오랑우탄 V1"
+    "고릴라 V1"
   ],
   "猩猩 V1卡片": [
     "Orangutan V1 Card",
@@ -15263,7 +15263,7 @@ const translations: Record<string, Names> = {
   ],
   "猩猩 X": [
     "Orangutan X",
-    "오랑우탄 X"
+    "고릴라 X"
   ],
   "猩猩 Z7+": [
     "Gorilla Z7+",
@@ -15307,7 +15307,7 @@ const translations: Record<string, Names> = {
   ],
   "玉兔SR": [
     "Yade Rabbit SR",
-    "야드 래빗 SR"
+    "옥토끼 SR"
   ],
   "玉子寿司气球": [
     "Tamako Sushi Balloon",
@@ -15339,7 +15339,7 @@ const translations: Record<string, Names> = {
   ],
   "王者之剑 X": [
     "King’s Sword X",
-    "왕의 검 X"
+    "X 칼리버"
   ],
   "玛特天秤头饰": [
     "Mart Libra Headband",
@@ -15447,7 +15447,7 @@ const translations: Record<string, Names> = {
   ],
   "琉璃 Z7+": [
     "Liu Li Z7+",
-    "리우 리 Z7+"
+    "칼레이도 Z7+"
   ],
   "琉璃Z7+无限券": [
     "Liuli Z7+ unlimited coupons",
@@ -15491,7 +15491,7 @@ const translations: Record<string, Names> = {
   ],
   "甜甜圈快餐车 X": [
     "Donut Food Truck X",
-    "도넛 푸드트럭 X"
+    "핑크 도넛 트럭 X"
   ],
   "甜糯南瓜气球": [
     "Sweet Glutinous Pumpkin Balloon",
@@ -15619,7 +15619,7 @@ const translations: Record<string, Names> = {
   ],
   "电磁王SR": [
     "Electromagnetic King SR",
-    "전자기왕 SR"
+    "디멘터 SR"
   ],
   "电磁脉冲炫光": [
     "Electromagnetic Pulse Aura",
@@ -15635,7 +15635,7 @@ const translations: Record<string, Names> = {
   ],
   "电音 V1": [
     "Electronic Music V1",
-    "전자 음악 V1"
+    "비트 V1"
   ],
   "电音 V1卡片": [
     "Electronic Music V1 Card",
@@ -15643,11 +15643,11 @@ const translations: Record<string, Names> = {
   ],
   "电音 X": [
     "Electronic Music X",
-    "전자음악 X"
+    "비트 X"
   ],
   "电音 迅": [
     "Electronic Music XUN",
-    "전자음악 XUN"
+    "비트 XUN"
   ],
   "画笔手杖": [
     "Brush Cane",
@@ -15667,15 +15667,15 @@ const translations: Record<string, Names> = {
   ],
   "疾影 9": [
     "Shiying 9",
-    "시잉 9"
+    "제니스 9"
   ],
   "疾影 9（网吧）": [
     "Shiying 9 (Internet Cafe)",
-    "시잉 9 (인터넷 카페)"
+    "제니스 9 (PC방)"
   ],
   "疾影 Z7": [
     "Shiying Z7",
-    "시잉 Z7"
+    "제니스 Z7"
   ],
   "疾影 Z7引擎": [
     "Shiying Z7 engine",
@@ -15695,11 +15695,11 @@ const translations: Record<string, Names> = {
   ],
   "疾影 迅": [
     "Shiying XUN",
-    "쉬잉 XUN"
+    "제니스 XUN"
   ],
   "疾影SR": [
     "Shiying SR",
-    "시잉 SR"
+    "제니스 SR"
   ],
   "疾影幸运宝石": [
     "Quick Shadow Lucky Gem",
@@ -15711,7 +15711,7 @@ const translations: Record<string, Names> = {
   ],
   "疾苍 迅": [
     "Ji Cang XUN",
-    "지창 XUN"
+    "제네온 XUN"
   ],
   "疾走黑骑士 HT+": [
     "Racing Black Knight HT+",
@@ -15739,7 +15739,7 @@ const translations: Record<string, Names> = {
   ],
   "疾速敞篷跑车": [
     "Fast Roadster",
-    "빠른 로드스터"
+    "로디 퍼스트"
   ],
   "疾速敞篷跑车喷漆": [
     "Fast Roadster Paint",
@@ -15763,27 +15763,27 @@ const translations: Record<string, Names> = {
   ],
   "疾风 9": [
     "Blast 9",
-    "폭발 9"
+    "질풍 9"
   ],
   "疾风 PRO": [
     "Blast PRO",
-    "폭발 PRO"
+    "질풍 PRO"
   ],
   "疾风 R4": [
     "Half Wind R4",
-    "반풍 R4"
+    "질풍 R4"
   ],
   "疾风 Z7": [
     "Haifeng Z7",
-    "하이펑 Z7"
+    "질풍 Z7"
   ],
   "疾风 Z7+ W": [
     "Half Wind Z7+ W",
-    "반풍 Z7+ W"
+    "질풍 Z7+ W"
   ],
   "疾风SR": [
     "Hayfeng SR",
-    "하이펑 SR"
+    "질풍 SR"
   ],
   "疾风Z7无限券": [
     "Halfwind Z7 unlimited coupons",
@@ -15883,11 +15883,11 @@ const translations: Record<string, Names> = {
   ],
   "白色幻影 HT+ C": [
     "White Phantom HT+ C",
-    "화이트 팬텀 HT+ C"
+    "화이트 스프린트 HT+ C"
   ],
   "白色幻影 HT+ H": [
     "White Phantom HT+ H",
-    "화이트 팬텀 HT+ H"
+    "화이트 스프린트 HT+ H"
   ],
   "白色染色剂": [
     "White Dye",
@@ -15931,7 +15931,7 @@ const translations: Record<string, Names> = {
   ],
   "白银威龙 迅": [
     "Silver Dragon XUN",
-    "실버 드래곤 XUN"
+    "실버 스톰 XUN"
   ],
   "白银礼物盒": [
     "Silver gift box",
@@ -15971,7 +15971,7 @@ const translations: Record<string, Names> = {
   ],
   "白鲸 X": [
     "Beluga X",
-    "벨루가 X"
+    "모비딕 X"
   ],
   "白鼠宝石": [
     "White Rat Gem",
@@ -16011,7 +16011,7 @@ const translations: Record<string, Names> = {
   ],
   "皇冠敞篷跑车": [
     "Crown Roadster",
-    "크라운 로드스터"
+    "로디 카프카"
   ],
   "皇冠敞篷跑车气球": [
     "Crown Cabriolet Balloon",
@@ -16047,7 +16047,7 @@ const translations: Record<string, Names> = {
   ],
   "皮蛋战斗车 迅": [
     "Dao Combat Vehicle XUN",
-    "다오 전투차량 XUN"
+    "다오 배틀 카트 XUN"
   ],
   "皮蛋新年装": [
     "Dao New Year Outfit",
@@ -16055,7 +16055,7 @@ const translations: Record<string, Names> = {
   ],
   "皮蛋毁灭者SR": [
     "Dao Destroyer SR",
-    "다오디스트로이어 SR"
+    "다오 배틀 카트 SR"
   ],
   "皮蛋毁灭者SR升级包": [
     "Dao Destroyer SR Upgrade Pack",
@@ -16119,7 +16119,7 @@ const translations: Record<string, Names> = {
   ],
   "皮蛋追击者": [
     "Dao Chaser",
-    "다오체이서"
+    "다오 철창 카트"
   ],
   "皮蛋闰月箱": [
     "Dao leap month box",
@@ -16247,7 +16247,7 @@ const translations: Record<string, Names> = {
   ],
   "破坏的舞狮车": [
     "Destroyed Lion Dance Car",
-    "파괴된 사자춤 자동차"
+    "파괴의 사자탈"
   ],
   "破损葫芦瓶": [
     "Broken Gourd Bottle",
@@ -16255,7 +16255,7 @@ const translations: Record<string, Names> = {
   ],
   "破灭 X": [
     "Breaking X",
-    "브레이킹X"
+    "디스트럭션 X"
   ],
   "破碎的葱头眼镜": [
     "Broken Ethen Glasses",
@@ -16271,7 +16271,7 @@ const translations: Record<string, Names> = {
   ],
   "碳黑电音 V1": [
     "Carbon Black Electronic Music V1",
-    "카본 블랙 전자 음악 V1"
+    "카본 비트 V1"
   ],
   "磨杵作针宝石": [
     "Press and pestle to make needle gems",
@@ -16299,11 +16299,11 @@ const translations: Record<string, Names> = {
   ],
   "神兽-麒 V1": [
     "Mythical Beast-Qi V1",
-    "Mythical Beast-Qi V1"
+    "신수-기 V1"
   ],
   "神兽-麟 V1": [
     "Mythical Beast-Lin V1",
-    "신화수-린 V1"
+    "신수-린 V1"
   ],
   "神勇南瓜装": [
     "Brave Pumpkin Outfit",
@@ -16431,7 +16431,7 @@ const translations: Record<string, Names> = {
   ],
   "神话的舞狮车": [
     "Mythical Lion Dance Car",
-    "신화의 사자춤 자동차"
+    "신화의 사자탈"
   ],
   "神龙护目镜": [
     "Divine Dragon Goggles",
@@ -16479,7 +16479,7 @@ const translations: Record<string, Names> = {
   ],
   "禁闭": [
     "Confinement",
-    "감금"
+    "락다운"
   ],
   "禁闭尾翼": [
     "Confined rear wing",
@@ -16631,7 +16631,7 @@ const translations: Record<string, Names> = {
   ],
   "稀有部件 V1": [
     "Rare Parts V1",
-    "희귀 부품 V1"
+    "레전드 파츠 V1"
   ],
   "稀有部件 V1特殊箱": [
     "Rare Parts V1 Special Box",
@@ -16639,7 +16639,7 @@ const translations: Record<string, Names> = {
   ],
   "稀有部件 X": [
     "Rare Parts X",
-    "희귀 부품 X"
+    "레전드 파츠 X"
   ],
   "稀有部件 迅特殊箱": [
     "Rare Parts XUN Special Box",
@@ -16667,11 +16667,11 @@ const translations: Record<string, Names> = {
   ],
   "突袭 9": [
     "Raid 9",
-    "레이드 9"
+    "스트라이크 9"
   ],
   "突袭 X": [
     "Raid X",
-    "레이드 X"
+    "스트라이크 X"
   ],
   "竞争排位赛门票": [
     "Compete for qualifying tickets",
@@ -16695,7 +16695,7 @@ const translations: Record<string, Names> = {
   ],
   "竞速购物车 迅": [
     "Racing Cart XUN",
-    "레이싱 카트 XUN"
+    "스피드 마트카트 XUN"
   ],
   "竞速车幸运礼包": [
     "Racing Car Lucky Gift Pack",
@@ -17055,11 +17055,11 @@ const translations: Record<string, Names> = {
   ],
   "筋斗云 9": [
     "Somersault Cloud 9",
-    "서머솔트 클라우드 9"
+    "근두운 9"
   ],
   "筋斗云SR": [
     "Somersault Cloud SR",
-    "서머솔트 클라우드 SR"
+    "근두운 SR"
   ],
   "签到簿": [
     "Sign-in book",
@@ -17339,7 +17339,7 @@ const translations: Record<string, Names> = {
   ],
   "精英合金 迅": [
     "Elite Solid XUN",
-    "엘리트솔리드 XUN"
+    "에픽 솔리드 XUN"
   ],
   "精英合金 迅随机箱": [
     "Elite Solid XUN Random Case",
@@ -17347,7 +17347,7 @@ const translations: Record<string, Names> = {
   ],
   "精英尖锋 迅": [
     "Elite Saber XUN",
-    "엘리트세이버 XUN"
+    "에픽 세이버 XUN"
   ],
   "精英尖锋 迅随机箱": [
     "Elite Saber XUN Random Case",
@@ -17355,7 +17355,7 @@ const translations: Record<string, Names> = {
   ],
   "精英棉花糖 迅": [
     "Elite Cotton XUN",
-    "엘리트코튼 XUN"
+    "에픽 코튼 XUN"
   ],
   "精英棉花糖 迅随机箱": [
     "Elite Cotton XUN Random Case",
@@ -17363,7 +17363,7 @@ const translations: Record<string, Names> = {
   ],
   "精英爆烈 迅": [
     "Elite Burst XUN",
-    "엘리트버스트 XUN"
+    "에픽 버스트 XUN"
   ],
   "精英爆烈 迅随机箱": [
     "Elite Burst Random Box",
@@ -17375,11 +17375,11 @@ const translations: Record<string, Names> = {
   ],
   "精英等离子 迅": [
     "Elite Plasma XUN",
-    "엘리트 플라즈마 XUN"
+    "에픽 플라즈마 XUN"
   ],
   "精英马拉松 迅": [
     "Elite Marathon XUN",
-    "엘리트마라톤 XUN"
+    "에픽 마라톤 XUN"
   ],
   "精英马拉松 迅随机箱": [
     "Elite Marathon XUN Random Box",
@@ -17463,7 +17463,7 @@ const translations: Record<string, Names> = {
   ],
   "紫翎海盗船 Z7": [
     "Ziling Pirate Ship Z7",
-    "Zi Ling해적 SHIP Z7"
+    "퍼플 스쿠너 Z7"
   ],
   "紫色“车”宝石": [
     "Purple “Car” Gem",
@@ -17851,7 +17851,7 @@ const translations: Record<string, Names> = {
   ],
   "红色购物车 9": [
     "Red Shopping Cart 9",
-    "빨간 장바구니 9"
+    "아이템 마트카트 9"
   ],
   "红色超级喇叭": [
     "Red Super Speaker",
@@ -17899,19 +17899,19 @@ const translations: Record<string, Names> = {
   ],
   "红莲 9": [
     "Red Lotus 9",
-    "레드 로터스 9"
+    "블리츠 9"
   ],
   "红莲 HT": [
     "Guren HT",
-    "구렌 HT"
+    "블리츠 HT"
   ],
   "红莲 HT LE": [
     "Guren HT LE",
-    "구렌 HT LE"
+    "블리츠 HT LE"
   ],
   "红莲 V1": [
     "Guren V1",
-    "구렌 V1"
+    "블리츠 V1"
   ],
   "红莲HTLE无限券": [
     "Red Lotus HTLE Unlimited Coupon",
@@ -17919,7 +17919,7 @@ const translations: Record<string, Names> = {
   ],
   "红莲SR": [
     "Guren SR",
-    "구렌 SR"
+    "블리츠 SR"
   ],
   "红萝卜头饰": [
     "Carrot Headband",
@@ -17999,11 +17999,11 @@ const translations: Record<string, Names> = {
   ],
   "纯白雷兽 V1": [
     "Pure White Thunder Beast V1",
-    "순백의 썬더비스트 V1"
+    "케라우노스 V1"
   ],
   "纯白雷兽 迅": [
     "Pure White Thunder Beast XUN",
-    "순백의 천둥수 XUN"
+    "케라우노스 XUN"
   ],
   "纯金黑杰克气球": [
     "Pure Gold Black Jack Balloon",
@@ -18031,15 +18031,15 @@ const translations: Record<string, Names> = {
   ],
   "纵帆海盗船": [
     "Schooner Pirate Boat",
-    "스쿠너 해적"
+    "스쿠너"
   ],
   "纵帆海盗船 V1": [
     "Schooner Pirate Boat V1",
-    "스쿠너 해적선 V1"
+    "스쿠너 V1"
   ],
   "纵帆海盗船 X": [
     "Schooner Pirate Boat X",
-    "스쿠너 해적선 X"
+    "스쿠너 X"
   ],
   "纸鸢炫光": [
     "Paper Kite Aura",
@@ -18055,11 +18055,11 @@ const translations: Record<string, Names> = {
   ],
   "练习用竞速车 9": [
     "Practice racing car 9",
-    "레이싱카 연습 9"
+    "스피드 연카 9"
   ],
   "练习用道具车 9": [
     "Practice Car 9",
-    "연습차 9"
+    "아이템 연카 9"
   ],
   "绅士浣熊气球": [
     "Gentleman Raccoon Balloon",
@@ -18075,31 +18075,31 @@ const translations: Record<string, Names> = {
   ],
   "终极部件 X": [
     "Ultimate Parts X",
-    "얼티밋 파츠 X"
+    "유니크 파츠 X"
   ],
   "终结者 HT+": [
     "Terminator HT+",
-    "터미네이터 HT+"
+    "베이스 HT+"
   ],
   "终结者HT白色": [
     "Terminator HT White",
-    "터미네이터 HT 화이트"
+    "베이스 HT 미라지"
   ],
   "终结者HT黑色": [
     "Terminator HT Black",
-    "터미네이터 HT 블랙"
+    "베이스 HT 블랙"
   ],
   "终结者PRO": [
     "Terminator PRO",
-    "터미네이터 PRO"
+    "베이스 PRO"
   ],
   "终结者SR": [
     "Terminator SR",
-    "터미네이터 SR"
+    "베이스 SR"
   ],
   "终结者SR-LE": [
     "Terminator SR-LE",
-    "터미네이터 SR-LE"
+    "베이스 SR-LE"
   ],
   "终结者护目镜": [
     "Terminator Goggles",
@@ -18115,7 +18115,7 @@ const translations: Record<string, Names> = {
   ],
   "经典敞篷跑车": [
     "Classic Roadster",
-    "클래식 로드스터"
+    "로디 클래식"
   ],
   "结婚礼服": [
     "Wedding Dress",
@@ -18127,7 +18127,7 @@ const translations: Record<string, Names> = {
   ],
   "绯影 迅": [
     "Scarlet Shadow XUN",
-    "진홍 그림자 XUN"
+    "블라드 XUN"
   ],
   "绵羊角头饰": [
     "Sheep Horn Headband",
@@ -18459,7 +18459,7 @@ const translations: Record<string, Names> = {
   ],
   "美术笔 X": [
     "Art Pen X",
-    "아트펜 X"
+    "미술 붓 X"
   ],
   "美术笔印迹": [
     "Art Pen Skid Mark",
@@ -18667,7 +18667,7 @@ const translations: Record<string, Names> = {
   ],
   "胖墩计划 迅": [
     "Kephi Project XUN",
-    "케피Plan XUN"
+    "케피 프로젝트 XUN"
   ],
   "胜利的V气球": [
     "Victorious V Balloon",
@@ -18715,19 +18715,19 @@ const translations: Record<string, Names> = {
   ],
   "胶鞋车 9": [
     "Rubber Shoe Cart 9",
-    "고무신 카트 9"
+    "곰신 9"
   ],
   "胶鞋车 9（网吧）": [
     "Rubber Shoe Cart 9 (Internet Cafe)",
-    "고무신카트9 (인터넷카페)"
+    "곰신 9 (PC방)"
   ],
   "胶鞋车 HT": [
     "Rubber Shoe Cart HT",
-    "고무신 카트 HT"
+    "곰신 HT"
   ],
   "胶鞋车 V1": [
     "Rubber Shoe Car V1",
-    "고무신 자동차 V1"
+    "곰신 V1"
   ],
   "胶鞋车 V1卡片": [
     "Rubber Shoe Car V1 Card",
@@ -18735,19 +18735,19 @@ const translations: Record<string, Names> = {
   ],
   "胶鞋车 X": [
     "Rubber Shoe Cart X",
-    "고무신장차X"
+    "곰신 X"
   ],
   "胶鞋车 Z7": [
     "Rubber Shoe Car Z7",
-    "고무신 자동차 Z7"
+    "곰신 Z7"
   ],
   "胶鞋车PRO": [
     "Rubber Shoe Car PRO",
-    "고무신 자동차 PRO"
+    "곰신 PRO"
   ],
   "胶鞋车SR": [
     "Rubber Shoe Car SR",
-    "고무신 자동차 SR"
+    "곰신 SR"
   ],
   "能源启动器": [
     "Energy Starter",
@@ -18847,15 +18847,15 @@ const translations: Record<string, Names> = {
   ],
   "舞狮车 HT": [
     "Lion Dance Car HT",
-    "라이온 댄스카 HT"
+    "사자탈 HT"
   ],
   "舞狮车 V1": [
     "Lion Dance Car V1",
-    "라이온 댄스카 V1"
+    "사자탈 V1"
   ],
   "舞狮车PRO": [
     "Lion Dance Car PRO",
-    "라이온 댄스카 PRO"
+    "사자탈 PRO"
   ],
   "航母 9": [
     "Aircraft Carrier 9",
@@ -19003,7 +19003,7 @@ const translations: Record<string, Names> = {
   ],
   "花鞋车 迅": [
     "Flower Shoe Car XUN",
-    "꽃신발차 XUN"
+    "꽃신 XUN"
   ],
   "花香炫光": [
     "Floral Aura",
@@ -19095,7 +19095,7 @@ const translations: Record<string, Names> = {
   ],
   "荣尊 9": [
     "Rongzun 9",
-    "롱준 9"
+    "VS 9"
   ],
   "荣尊888车牌": [
     "Rongzun 888 license plate",
@@ -19111,7 +19111,7 @@ const translations: Record<string, Names> = {
   ],
   "荣耀 9": [
     "Glory 9",
-    "글로리 9"
+    "VI 9"
   ],
   "荧光黄喷漆": [
     "Fluorescent Yellow Paint",
@@ -19559,7 +19559,7 @@ const translations: Record<string, Names> = {
   ],
   "蓝色威龙 迅": [
     "Blue Veyron XUN",
-    "블루 베이론 XUN"
+    "블루 스톰 XUN"
   ],
   "蓝色安全轮胎": [
     "Blue safety tires",
@@ -19643,7 +19643,7 @@ const translations: Record<string, Names> = {
   ],
   "蓝色积木棉花糖 迅": [
     "Blue building blocks Cotton XUN",
-    "블루 빌딩 블록 Cotton XUN"
+    "블루 블록 코튼 XUN"
   ],
   "蓝色积木气球": [
     "Blue Building Block Balloon",
@@ -19675,7 +19675,7 @@ const translations: Record<string, Names> = {
   ],
   "蓝色购物车 9": [
     "Blue Shopping Cart 9",
-    "파란색 장바구니 9"
+    "스피드 마트카트 9"
   ],
   "蓝色越野轮胎": [
     "Blue Off-Road Tires",
@@ -19719,7 +19719,7 @@ const translations: Record<string, Names> = {
   ],
   "蓝色飞碟 9": [
     "Blue Flying Saucer 9",
-    "파란 비행접시 9"
+    "노르딕 9"
   ],
   "蓝色饼干 9": [
     "Blue Cookie 9",
@@ -19851,7 +19851,7 @@ const translations: Record<string, Names> = {
   ],
   "虎啸 V1": [
     "Tiger Roar V1",
-    "호랑이 포효 V1"
+    "산군 V1"
   ],
   "虎啸 V1卡片": [
     "Tiger Roar V1 Card",
@@ -20191,7 +20191,7 @@ const translations: Record<string, Names> = {
   ],
   "豪华马桶车 V1": [
     "Luxury toilet cart V1",
-    "고급 화장실 카트 V1"
+    "엘레강스 루루 V1"
   ],
   "豪华马桶车 V1卡片": [
     "Luxury toilet cart V1 card",
@@ -20219,7 +20219,7 @@ const translations: Record<string, Names> = {
   ],
   "贝斯特 X": [
     "Best X",
-    "베스트 X"
+    "바스테트 X"
   ],
   "贝洛": [
     "Bello",
@@ -20251,7 +20251,7 @@ const translations: Record<string, Names> = {
   ],
   "货拉拉 迅": [
     "Lalamove XUN",
-    "라라무브 XUN"
+    "화라라 XUN"
   ],
   "货拉拉气球": [
     "Lalamove Balloon",
@@ -20267,11 +20267,11 @@ const translations: Record<string, Names> = {
   ],
   "贵族丫丫 Z7": [
     "Noble Yaya Z7",
-    "노블 야야 Z7"
+    "귀족 오리 Z7"
   ],
   "贵族丫丫 Z7-R": [
     "Noble Yaya Z7-R",
-    "노블 야야 Z7-R"
+    "귀족 오리 Z7-R"
   ],
   "贵族福猪": [
     "Noble Lucky Pig",
@@ -20335,11 +20335,11 @@ const translations: Record<string, Names> = {
   ],
   "赤兔 Z7": [
     "Chitu Z7",
-    "치투 Z7"
+    "적토마 Z7"
   ],
   "赤兔 迅": [
     "Red Rabbit XUN",
-    "붉은 토끼 XUN"
+    "적토마 XUN"
   ],
   "赤兔Z7无限券": [
     "Chitu Z7 unlimited coupons",
@@ -20347,7 +20347,7 @@ const translations: Record<string, Names> = {
   ],
   "赤兔尖锋 迅": [
     "Red Rabbit Saber XUN",
-    "빨간 토끼세이버 XUN"
+    "적토마 세이버 XUN"
   ],
   "赤兔车手栏背景": [
     "Red Rabbit Rider Slot Background",
@@ -20359,15 +20359,15 @@ const translations: Record<string, Names> = {
   ],
   "赤炎威龙 V1": [
     "Red Flame Weilong V1",
-    "홍염 웨이롱 V1"
+    "레드 스톰 V1"
   ],
   "赤炎威龙 迅": [
     "Red Flame Weilong XUN",
-    "홍염 위룡 XUN"
+    "레드 스톰 XUN"
   ],
   "赤焰筋斗云 9": [
     "Red Flame Somersault Cloud 9",
-    "붉은 불꽃 공중제비 구름 9"
+    "불꽃 근두운 9"
   ],
   "赤红箱": [
     "Red Box",
@@ -20483,11 +20483,11 @@ const translations: Record<string, Names> = {
   ],
   "超负荷稀有部件 迅": [
     "Overload rare parts XUN",
-    "희귀 부품 과부하 XUN"
+    "익시드 레전드 파츠 XUN"
   ],
   "超负荷高级部件 迅": [
     "Overloaded Advanced Components XUN",
-    "오버로드된 고급 구성요소 XUN"
+    "익시드 레어 파츠 XUN"
   ],
   "超迷你踏板车": [
     "Super mini scooter",
@@ -20735,11 +20735,11 @@ const translations: Record<string, Names> = {
   ],
   "轰炸机 V1": [
     "Bomber V1",
-    "폭격기 V1"
+    "에이스 V1"
   ],
   "轰炸机 X": [
     "Bomber X",
-    "폭격기 X"
+    "에이스 X"
   ],
   "轰炸机 Z7+": [
     "Bomber Z7+",
@@ -21603,11 +21603,11 @@ const translations: Record<string, Names> = {
   ],
   "迅影 HT": [
     "Xunying HT",
-    "Xunying HT"
+    "스티어 HT"
   ],
   "迅影 Z7": [
     "Xunying Z7",
-    "쉬닝 Z7"
+    "스티어 Z7"
   ],
   "迎春花护目镜": [
     "Jasmine Goggles",
@@ -21647,7 +21647,7 @@ const translations: Record<string, Names> = {
   ],
   "进击的舞狮车": [
     "Attack of the Lion Dance Car",
-    "사자춤차의 습격"
+    "진격의 사자탈"
   ],
   "进化奶瓶": [
     "Evolution Baby Bottle",
@@ -21963,7 +21963,7 @@ const translations: Record<string, Names> = {
   ],
   "逆战的舞狮车": [
     "The lion dance car that defies the war",
-    "전쟁을 거스르는 사자춤차"
+    "역전의 사자탈"
   ],
   "透视护目镜": [
     "See-through Goggles",
@@ -22011,7 +22011,7 @@ const translations: Record<string, Names> = {
   ],
   "道具购物车 迅": [
     "Props Shopping Cart XUN",
-    "소품 장바구니 XUN"
+    "아이템 마트카트 XUN"
   ],
   "道具车幸运礼包": [
     "Prop Car Lucky Gift Pack",
@@ -22163,7 +22163,7 @@ const translations: Record<string, Names> = {
   ],
   "野马敞篷跑车 迅": [
     "Mustang Roadster XUN",
-    "머스탱 로드스터 XUN"
+    "로디 머큐리 XUN"
   ],
   "野马敞篷跑车气球": [
     "Mustang Roadster Balloon",
@@ -22171,7 +22171,7 @@ const translations: Record<string, Names> = {
   ],
   "野马敞蓬跑车": [
     "Mustang Roadster",
-    "머스탱 로드스터"
+    "로디 머큐리"
   ],
   "金光闪耀车手栏背景": [
     "Golden Shining Rider Slot Background",
@@ -22183,7 +22183,7 @@ const translations: Record<string, Names> = {
   ],
   "金刚龙 9": [
     "King Kong Dragon 9",
-    "킹콩 드래곤 9"
+    "울버린 9"
   ],
   "金刚龙 9 더미": [
     "Armored Dragon 9 Dummy",
@@ -22523,7 +22523,7 @@ const translations: Record<string, Names> = {
   ],
   "铁甲合金 V1": [
     "Iron Armor Solid V1",
-    "Iron Armor솔리드 V1"
+    "아이언 솔리드 V1"
   ],
   "铁甲合金 V1卡片": [
     "Iron Armor Solid V1 Card",
@@ -22731,7 +22731,7 @@ const translations: Record<string, Names> = {
   ],
   "镀铬爆烈 V1": [
     "Chrome Burst V1",
-    "크롬 도금 버스트 V1"
+    "크롬 버스트 V1"
   ],
   "镀铬爆烈 V1卡片": [
     "Chrome Burst V1 Card",
@@ -22759,19 +22759,19 @@ const translations: Record<string, Names> = {
   ],
   "闪电侠 Z7": [
     "Flash Z7",
-    "플래시 Z7"
+    "커비 Z7"
   ],
   "闪电侠PRO": [
     "The Flash PRO",
-    "플래시 PRO"
+    "커비 PRO"
   ],
   "闪电侠SR": [
     "The Flash SR",
-    "플래시 SR"
+    "커비 SR"
   ],
   "闪电侠SR SE": [
     "Flash SR SE",
-    "플래시 SR SE"
+    "커비 SR SE"
   ],
   "闪电护目镜": [
     "Lightning Goggles",
@@ -22831,7 +22831,7 @@ const translations: Record<string, Names> = {
   ],
   "阿努比斯 9": [
     "Anubis 9",
-    "아누비스 9"
+    "세티 9"
   ],
   "阿呆": [
     "Adai",
@@ -22923,27 +22923,27 @@ const translations: Record<string, Names> = {
   ],
   "陆战舰 9": [
     "Line Battleship 9",
-    "라인배틀쉽9"
+    "브루터스 9"
   ],
   "陆战舰 9（网吧）": [
     "Line Battleship 9 (Internet Cafe)",
-    "라인전함9(인터넷카페)"
+    "브루터스 9 (PC방)"
   ],
   "陆战舰 HT": [
     "Land Battleship HT",
-    "육상전함HT"
+    "브루터스 HT"
   ],
   "陆战舰 HT+": [
     "Line Battleship HT+",
-    "라인 전함 HT+"
+    "브루터스 HT+"
   ],
   "陆战舰 Z7": [
     "Land Battleship Z7",
-    "육상전함 Z7"
+    "브루터스 Z7"
   ],
   "陆战舰 Z7-R": [
     "Land Battleship Z7-R",
-    "육전함 Z7-R"
+    "브루터스 Z7-R"
   ],
   "陆战舰Z7无限券": [
     "Line Battleship Z7 Unlimited Coupon",
@@ -23087,7 +23087,7 @@ const translations: Record<string, Names> = {
   ],
   "雷神之锤 X": [
     "Quake X",
-    "퀘이크 X"
+    "묠니르 X"
   ],
   "雷神之锤头饰": [
     "Quake Headband",
@@ -23103,43 +23103,43 @@ const translations: Record<string, Names> = {
   ],
   "雷霆 9": [
     "Thunderbolt 9",
-    "썬더볼트 9"
+    "박스터 9"
   ],
   "雷霆 HT": [
     "Thunderbolt HT",
-    "썬더볼트 HT"
+    "박스터 HT"
   ],
   "雷霆 HT LE": [
     "Thunderbolt HT LE",
-    "썬더볼트 HT LE"
+    "박스터 HT LE"
   ],
   "雷霆 HT+": [
     "Thunderbolt HT+",
-    "썬더볼트 HT+"
+    "박스터 HT+"
   ],
   "雷霆 HT-B": [
     "Thunderbolt HT-B",
-    "썬더볼트 HT-B"
+    "박스터 HT-B"
   ],
   "雷霆 HT-S": [
     "Thunderbolt HT-S",
-    "썬더볼트 HT-S"
+    "박스터 HT-S"
   ],
   "雷霆 R4": [
     "Thunderbolt R4",
-    "썬더볼트 R4"
+    "박스터 R4"
   ],
   "雷霆 SR": [
     "Thunderbolt SR",
-    "썬더볼트 SR"
+    "박스터 SR"
   ],
   "雷霆 V1": [
     "Thunderbolt V1",
-    "썬더볼트 V1"
+    "박스터 V1"
   ],
   "雷霆 X": [
     "Thunderbolt X",
-    "썬더볼트 X"
+    "박스터 X"
   ],
   "雷霆 X气球": [
     "Thunderbolt X Balloon",
@@ -23147,11 +23147,11 @@ const translations: Record<string, Names> = {
   ],
   "雷霆 Z7": [
     "Thunderbolt Z7",
-    "썬더볼트 Z7"
+    "박스터 Z7"
   ],
   "雷霆 Z7-LE": [
     "Thunderbolt Z7-LE",
-    "썬더볼트 Z7-LE"
+    "박스터 Z7-LE"
   ],
   "雷霆HTLE无限券": [
     "Thunderbolt HTLE Unlimited Coupon",
@@ -23159,11 +23159,11 @@ const translations: Record<string, Names> = {
   ],
   "雷霆PRO": [
     "Thunderbolt PRO",
-    "썬더볼트PRO"
+    "박스터 PRO"
   ],
   "雷霆PRO-S型": [
     "Thunderbolt PRO-S Type",
-    "썬더볼트PRO-S 유형"
+    "박스터 PRO-S"
   ],
   "雷霆凤翼炫光": [
     "Thunderbolt Phoenix Wing Aura",
@@ -23175,7 +23175,7 @@ const translations: Record<string, Names> = {
   ],
   "雷霆爆烈 V1": [
     "Thunderbolt Burst V1",
-    "썬더볼트버스트 V1"
+    "썬더 버스트 V1"
   ],
   "雷霆爆烈 V1卡片": [
     "Thunderbolt Burst V1 Card",
@@ -23183,7 +23183,7 @@ const translations: Record<string, Names> = {
   ],
   "雷霆爆烈 迅": [
     "Thunderbolt Burst XUN",
-    "썬더볼트버스트 XUN"
+    "썬더 버스트 XUN"
   ],
   "雷霆碰碰宝石": [
     "Thunderbolt Bumper Gem",
@@ -23191,7 +23191,7 @@ const translations: Record<string, Names> = {
   ],
   "雷霆碰碰车 Z7+": [
     "Thunderbolt Bumper Car Z7+",
-    "썬더볼트BUMPER CAR Z7+"
+    "썬더 범퍼카 Z7+"
   ],
   "雷震子": [
     "Lei Zhenzi",
@@ -23399,11 +23399,11 @@ const translations: Record<string, Names> = {
   ],
   "音律 V1": [
     "Rhythm V1",
-    "리듬 V1"
+    "웨이브 V1"
   ],
   "音律 X": [
     "Tune X",
-    "튠 X"
+    "웨이브 X"
   ],
   "音律 X卡片": [
     "Rhythm X Card",
@@ -23411,7 +23411,7 @@ const translations: Record<string, Names> = {
   ],
   "音律 迅": [
     "Rhythm XUN",
-    "리듬 XUN"
+    "웨이브 XUN"
   ],
   "音符宝石": [
     "Music Note Gem",
@@ -23483,23 +23483,23 @@ const translations: Record<string, Names> = {
   ],
   "风刃": [
     "Wind Blade",
-    "윈드 블레이드"
+    "윈드 엣지"
   ],
   "风刃 9": [
     "Wind Blade 9",
-    "윈드 블레이드 9"
+    "윈드 엣지 9"
   ],
   "风刃 HT": [
     "Wind Blade HT",
-    "윈드 블레이드 HT"
+    "윈드 엣지 HT"
   ],
   "风刃 HT+": [
     "Wind Blade HT+",
-    "윈드 블레이드 HT+"
+    "윈드 엣지 HT+"
   ],
   "风刃 V1": [
     "Wind Blade V1",
-    "윈드 블레이드 V1"
+    "윈드 엣지 V1"
   ],
   "风刃 V1卡片": [
     "Wind Blade V1 Card",
@@ -23507,15 +23507,15 @@ const translations: Record<string, Names> = {
   ],
   "风刃 X": [
     "Wind Blade X",
-    "윈드 블레이드 X"
+    "윈드 엣지 X"
   ],
   "风刃 X SE": [
     "Wind Blade X SE",
-    "윈드 블레이드 X SE"
+    "윈드 엣지 X SE"
   ],
   "风刃 Z7": [
     "Wind Blade Z7",
-    "윈드 블레이드 Z7"
+    "윈드 엣지 Z7"
   ],
   "风刃HT+气球": [
     "Wind Blade HT+Balloon",
@@ -23531,7 +23531,7 @@ const translations: Record<string, Names> = {
   ],
   "风火轮 迅": [
     "Hot Wheels XUN",
-    "핫휠 XUN"
+    "풍화륜 XUN"
   ],
   "风精灵气球": [
     "Wind Elf Balloon",
@@ -23539,23 +23539,23 @@ const translations: Record<string, Names> = {
   ],
   "风翼 9": [
     "Wind Wing 9",
-    "윈드윙 9"
+    "스톰 블레이드 9"
   ],
   "风翼 HT 中国红": [
     "Wind Wing HT Chinese Red",
-    "윈드윙 HT 차이니즈 레드"
+    "레드 스톰 블레이드 HT"
   ],
   "风翼 HT黄金版": [
     "Wind Wing HT Gold Edition",
-    "윈드 윙 HT 골드 에디션"
+    "골든 스톰 블레이드 HT"
   ],
   "风翼 V1": [
     "Wind Wing V1",
-    "윈드 윙 V1"
+    "스톰 블레이드 V1"
   ],
   "风翼 X": [
     "Wind Wings X",
-    "바람 날개 X"
+    "스톰 블레이드 X"
   ],
   "风翼 X箱": [
     "Wind Wing X Box",
@@ -23563,7 +23563,7 @@ const translations: Record<string, Names> = {
   ],
   "风翼 Z7墨金版": [
     "Fengyi Z7 Black Gold Edition",
-    "Fengyi Z7 블랙 골드 에디션"
+    "블랙 골든 스톰 블레이드 Z7"
   ],
   "风翼 Z7引擎": [
     "Wind Wing Z7 Engine",
@@ -23579,7 +23579,7 @@ const translations: Record<string, Names> = {
   ],
   "风翼 Z7黄金版": [
     "Fengyi Z7 Gold Edition",
-    "Fengyi Z7 골드 에디션"
+    "골든 스톰 블레이드 Z7"
   ],
   "风翼中国红无限券": [
     "Fengyi China Red Unlimited Coupon",
@@ -23603,19 +23603,19 @@ const translations: Record<string, Names> = {
   ],
   "飓风 PLZ7": [
     "Hurricane PLZ7",
-    "허리케인 PLZ7"
+    "제노 PLZ7"
   ],
   "飓风 Z7": [
     "Hurricane Z7",
-    "허리케인 Z7"
+    "제노 Z7"
   ],
   "飓风 Z7+": [
     "Hurricane Z7+",
-    "허리케인 Z7+"
+    "제노 Z7+"
   ],
   "飓风SR": [
     "Hurricane SR",
-    "허리케인 SR"
+    "제노 SR"
   ],
   "飘移气球": [
     "Drift Balloon",
@@ -23635,15 +23635,15 @@ const translations: Record<string, Names> = {
   ],
   "飞碟车 9 LE": [
     "UFO CAR 9 LE",
-    "UFO 자동차 9 LE"
+    "노르딕 9 LE"
   ],
   "飞碟车 R4": [
     "UFO car R4",
-    "UFO 자동차 R4"
+    "노르딕 R4"
   ],
   "飞碟车 Z7": [
     "UFO Car Z7",
-    "UFO 자동차 Z7"
+    "노르딕 Z7"
   ],
   "飞行 20": [
     "Flight 20",
@@ -24095,7 +24095,7 @@ const translations: Record<string, Names> = {
   ],
   "马拉松 9（网吧）": [
     "Marathon 9 (Internet Cafe)",
-    "마라톤 9 (인터넷 카페)"
+    "마라톤 9 (PC방)"
   ],
   "马拉松 C1": [
     "Marathon C1",
@@ -24199,11 +24199,11 @@ const translations: Record<string, Names> = {
   ],
   "马格南 9（网吧）": [
     "Magnum 9 (Internet Cafe)",
-    "매그넘 9 (인터넷 카페)"
+    "매그넘 9 (PC방)"
   ],
   "马桶 9": [
     "Toilet 9",
-    "화장실 9"
+    "루루 9"
   ],
   "马桶刷": [
     "Toilet Brush",
@@ -24247,15 +24247,15 @@ const translations: Record<string, Names> = {
   ],
   "马桶车": [
     "Toilet Cart",
-    "화장실 카트"
+    "루루"
   ],
   "马桶车 HT": [
     "Toilet Cart HT",
-    "화장실 카트HT"
+    "루루 HT"
   ],
   "马桶车 V1": [
     "Toilet Cart V1",
-    "화장실 카트 V1"
+    "루루 V1"
   ],
   "马桶车 V1卡片": [
     "Toilet Cart V1 Card",
@@ -24263,7 +24263,7 @@ const translations: Record<string, Names> = {
   ],
   "马桶车 X": [
     "Toilet Cart X",
-    "화장실 카트X"
+    "루루 X"
   ],
   "马桶车 X头饰": [
     "Toilet Cart X Headband",
@@ -24275,7 +24275,7 @@ const translations: Record<string, Names> = {
   ],
   "马桶车 Z7": [
     "Toilet Cart Z7",
-    "화장실 카트 Z7"
+    "루루 Z7"
   ],
   "马桶车HT无限券": [
     "Toilet Car HT Unlimited Coupon",
@@ -24423,19 +24423,19 @@ const translations: Record<string, Names> = {
   ],
   "高级合金 迅": [
     "Advanced Solid XUN",
-    "고급 솔리드 XUN"
+    "레어 솔리드 XUN"
   ],
   "高级尖锋 迅": [
     "Advanced Saber XUN",
-    "고급세이버 XUN"
+    "레어 세이버 XUN"
   ],
   "高级棉花糖 迅": [
     "Advanced Cotton XUN",
-    "고급 산호 XUN"
+    "레어 코튼 XUN"
   ],
   "高级爆烈 迅": [
     "Advanced Burst XUN",
-    "고급버스트 XUN"
+    "레어 버스트 XUN"
   ],
   "高级端午礼盒": [
     "Premium Dragon Boat Festival Gift Box",
@@ -24443,7 +24443,7 @@ const translations: Record<string, Names> = {
   ],
   "高级等离子 迅": [
     "Advanced Plasma XUN",
-    "고급 플라즈마 XUN"
+    "레어 플라즈마 XUN"
   ],
   "高级车神宝箱": [
     "Advanced Car God Treasure Box",
@@ -24459,7 +24459,7 @@ const translations: Record<string, Names> = {
   ],
   "高级部件 V1": [
     "Advanced Parts V1",
-    "고급 부품 V1"
+    "레어 파츠 V1"
   ],
   "高级锅铲手杖": [
     "Premium Spatula Cane",
@@ -24467,7 +24467,7 @@ const translations: Record<string, Names> = {
   ],
   "高级马拉松 迅": [
     "Advanced Marathon XUN",
-    "고급마라톤 XUN"
+    "레어 마라톤 XUN"
   ],
   "高级鱼竿": [
     "Advanced Fishing Rod",
@@ -24555,7 +24555,7 @@ const translations: Record<string, Names> = {
   ],
   "魅影敞篷跑车": [
     "Phantom Roadster",
-    "팬텀 로드스터"
+    "로디 벤투스"
   ],
   "魔力花篮车 R4": [
     "Magic flower basket R4",
@@ -24563,11 +24563,11 @@ const translations: Record<string, Names> = {
   ],
   "魔力花篮车 V1": [
     "Magic flower basket V1",
-    "마법의 꽃바구니 V1"
+    "꽃마차 V1"
   ],
   "魔力花篮车 X": [
     "Magic flower basket X",
-    "마법의 꽃바구니 X"
+    "꽃마차 X"
   ],
   "魔女扫把 9": [
     "Witch Broom 9",
@@ -24591,11 +24591,11 @@ const translations: Record<string, Names> = {
   ],
   "魔怪 9 W": [
     "Monster 9 W",
-    "몬스터 9W"
+    "몬스터 9 W"
   ],
   "魔怪 HT+": [
     "Monster HT+",
-    "몬스터HT+"
+    "몬스터 HT+"
   ],
   "魔怪 HT+ LE": [
     "Monster HT+ LE",
@@ -24619,7 +24619,7 @@ const translations: Record<string, Names> = {
   ],
   "魔怪 HT+黄金版": [
     "Monster HT+Gold Edition",
-    "몬스터 HT+골드 에디션"
+    "골든 몬스터 HT+"
   ],
   "魔怪 PRO-W型": [
     "Monster PRO-W type",
@@ -24647,11 +24647,11 @@ const translations: Record<string, Names> = {
   ],
   "魔怪 Z7+黄金版": [
     "Mokai Z7+ Gold Edition",
-    "모카이 Z7+ 골드 에디션"
+    "골든 몬스터 Z7+"
   ],
   "魔怪 Z7-W": [
     "Mokai Z7-W",
-    "모카이 Z7-W"
+    "몬스터 Z7-W"
   ],
   "魔怪 Z7圣诞气球": [
     "Monster Z7 Christmas Balloon",
@@ -24659,7 +24659,7 @@ const translations: Record<string, Names> = {
   ],
   "魔怪 Z7圣诞版": [
     "Mokai Z7 Christmas Edition",
-    "모카이 Z7 크리스마스 에디션"
+    "몬스터 Z7 크리스마스 에디션"
   ],
   "魔怪 Z7尾翼部件": [
     "Mokai Z7 rear wing parts",
@@ -24775,7 +24775,7 @@ const translations: Record<string, Names> = {
   ],
   "魔鬼鲨鱼 9": [
     "Devil Shark 9",
-    "악마상어 9"
+    "마귀상어 9"
   ],
   "鱼漂气球": [
     "Fish Balloon",
@@ -24847,7 +24847,7 @@ const translations: Record<string, Names> = {
   ],
   "鲲鹏之势 迅": [
     "Kunpeng’s momentum XUN",
-    "곤붕 기세는 빠르다 XUN"
+    "곤붕지세 XUN"
   ],
   "鲲鹏之势头饰": [
     "Kunpeng's Might Headband",
@@ -24887,11 +24887,11 @@ const translations: Record<string, Names> = {
   ],
   "鹊桥飞光 迅": [
     "Magpie Bridge Flying Light XUN",
-    "까치다리 플라잉 라이트 XUN"
+    "작교비광 XUN"
   ],
   "鹊羽星梭 迅": [
     "Magpie Feather Star Shuttle XUN",
-    "까치깃털별셔틀 XUN"
+    "작우성사 XUN"
   ],
   "鹊脚印迹": [
     "Magnetic Skid Mark",
@@ -25191,7 +25191,7 @@ const translations: Record<string, Names> = {
   ],
   "黄金创世 9": [
     "Golden Creation 9",
-    "황금 창조 9"
+    "골든 솔라 9"
   ],
   "黄金剑": [
     "Golden Sword",
@@ -25227,7 +25227,7 @@ const translations: Record<string, Names> = {
   ],
   "黄金天马流星 V1": [
     "Golden Pegasus Meteor V1",
-    "골든 페가수스 메테오 V1"
+    "골든 페가수스 V1"
   ],
   "黄金天马羽翼": [
     "Golden Pegasus Wings",
@@ -25239,7 +25239,7 @@ const translations: Record<string, Names> = {
   ],
   "黄金威龙 迅": [
     "Golden Dragon XUN",
-    "황금룡 XUN"
+    "골드 스톰 XUN"
   ],
   "黄金安全轮胎": [
     "Gold Safety Tires",
@@ -25279,7 +25279,7 @@ const translations: Record<string, Names> = {
   ],
   "黄金捍卫者SR": [
     "Golden Defender SR",
-    "골든 디펜더 SR"
+    "골든 가디언 SR"
   ],
   "黄金文明主题气球": [
     "Golden Civilization Theme Balloon",
@@ -25331,15 +25331,15 @@ const translations: Record<string, Names> = {
   ],
   "黄金油漆滚筒 V1": [
     "Gold Paint Roller V1",
-    "골드 페인트 롤러 V1"
+    "황금 롤러 붓 V1"
   ],
   "黄金油漆滚筒 X": [
     "Gold Paint Roller X",
-    "골드 페인트 롤러 X"
+    "황금 롤러 붓 X"
   ],
   "黄金海盗船 Z7": [
     "Gold Pirate Ship Z7",
-    "황금선 Z7"
+    "골든 스쿠너 Z7"
   ],
   "黄金海盗船长": [
     "Gold Captain Lodumani",
@@ -25347,19 +25347,19 @@ const translations: Record<string, Names> = {
   ],
   "黄金游侠 9": [
     "Golden Ranger 9",
-    "골든 레인저 9"
+    "골든 파라곤 9"
   ],
   "黄金游侠 SR-R": [
     "Gold Ranger SR-R",
-    "골드 레인저 SR-R"
+    "골든 파라곤 SR-R"
   ],
   "黄金游侠 V1": [
     "Golden Ranger V1",
-    "골든 레인저 V1"
+    "골든 파라곤 V1"
   ],
   "黄金游侠 X": [
     "Golden Ranger X",
-    "골든 레인저 X"
+    "골든 파라곤 X"
   ],
   "黄金熊猫 9": [
     "Golden Panda 9",
@@ -25367,15 +25367,15 @@ const translations: Record<string, Names> = {
   ],
   "黄金版皇冠敞篷跑车": [
     "Gold Edition Crown Roadster",
-    "골드 에디션 크라운 로드스터"
+    "골든 로디 카프카"
   ],
   "黄金猎影敞篷跑车": [
     "Gold Shadowhunter Roadster",
-    "골드 섀도우헌터 로드스터"
+    "골든 로디 크로스"
   ],
   "黄金猎犬 HT+": [
     "Golden Retriever HT+",
-    "골든 리트리버 HT+"
+    "골든 하운드 HT+"
   ],
   "黄金猪 X": [
     "Golden Pig X",
@@ -25459,7 +25459,7 @@ const translations: Record<string, Names> = {
   ],
   "黄金美术笔 X": [
     "Gold Art Pen X",
-    "골드아트펜 X"
+    "황금 미술 붓 X"
   ],
   "黄金羽翼炫光": [
     "Golden Wings Aura",
@@ -25471,7 +25471,7 @@ const translations: Record<string, Names> = {
   ],
   "黄金舞狮车 V1": [
     "Golden Lion Dance Car V1",
-    "황금사자춤차 V1"
+    "황금 사자탈 V1"
   ],
   "黄金角头饰": [
     "Golden Corner Headband",
@@ -25491,7 +25491,7 @@ const translations: Record<string, Names> = {
   ],
   "黄金陆战舰 Z7": [
     "Golden Marine Battleship Z7",
-    "황금해병전함 Z7"
+    "골든 브루터스 Z7"
   ],
   "黄金陆战舰 Z7部件": [
     "Gold Marine Z7 Parts",
@@ -25507,15 +25507,15 @@ const translations: Record<string, Names> = {
   ],
   "黄金风翼 9": [
     "Golden Wings 9",
-    "황금 날개 9"
+    "골든 스톰 블레이드 9"
   ],
   "黄金风翼 V1": [
     "Golden Wind Wing V1",
-    "황금바람날개 V1"
+    "골든 스톰 블레이드 V1"
   ],
   "黄金风翼 X": [
     "Golden Wind Wings X",
-    "황금 바람 날개 X"
+    "골든 스톰 블레이드 X"
   ],
   "黄金风翼 X卡片": [
     "Golden Wings X Card",
@@ -25527,19 +25527,19 @@ const translations: Record<string, Names> = {
   ],
   "黄金骑士 9": [
     "Gold Knight 9",
-    "골드기사 9"
+    "황금기사 9"
   ],
   "黄金骑士 9 英雄": [
     "Gold Knight 9 Hero",
-    "골드기사 9명의 영웅"
+    "황금기사 영웅 9"
   ],
   "黄金骑士 V1": [
     "Gold Knight V1",
-    "골드기사 V1"
+    "황금기사 V1"
   ],
   "黄金骑士 X": [
     "Gold Knight X",
-    "골드기사 X"
+    "황금기사 X"
   ],
   "黄金骑士 X卡片": [
     "Gold Knight X Card",
@@ -25547,7 +25547,7 @@ const translations: Record<string, Names> = {
   ],
   "黄金骑士 Z7+ GT": [
     "Gold Knight Z7+ GT",
-    "골드기사 Z7+ GT"
+    "황금기사 Z7+ GT"
   ],
   "黄金骷髅 9": [
     "Golden Skeleton 9",
@@ -25763,11 +25763,11 @@ const translations: Record<string, Names> = {
   ],
   "黑星陨 HT": [
     "Black Starfall HT",
-    "검은 별똥별 HT"
+    "블랙 페이라 HT"
   ],
   "黑星陨 HT+": [
     "Black Starfall HT+",
-    "블랙 스타폴 HT+"
+    "블랙 페이라 HT+"
   ],
   "黑暗囚主": [
     "Dark Prisoner",
@@ -25787,11 +25787,11 @@ const translations: Record<string, Names> = {
   ],
   "黑暗裁决者 V1": [
     "Dark Judge V1",
-    "다크 저지 V1"
+    "어벤저 V1"
   ],
   "黑暗阿努比斯 9": [
     "Dark Anubis 9",
-    "다크 아누비스 9"
+    "블랙 세티 9"
   ],
   "黑曼巴 HT": [
     "Black Mamba HT",
@@ -25831,7 +25831,7 @@ const translations: Record<string, Names> = {
   ],
   "黑焰 Z7": [
     "Black Flame Z7",
-    "검은 불꽃 Z7"
+    "블랙 마크 Z7"
   ],
   "黑焰Z7无限券": [
     "Black Flame Z7 Unlimited Coupon",
@@ -25839,23 +25839,23 @@ const translations: Record<string, Names> = {
   ],
   "黑狐 9": [
     "Black Fox 9",
-    "블랙폭스 9"
+    "폭스 9"
   ],
   "黑狐 9 XE": [
     "Black Fox 9 XE",
-    "블랙폭스 9 XE"
+    "폭스 9 XE"
   ],
   "黑狐 V1": [
     "Black Fox V1",
-    "블랙폭스 V1"
+    "폭스 V1"
   ],
   "黑狐 X": [
     "Black Fox X",
-    "흑여우 X"
+    "폭스 X"
   ],
   "黑狐 迅": [
     "Black Fox XUN",
-    "검은여우 XUN"
+    "폭스 XUN"
   ],
   "黑猩猩 Z7+": [
     "Chimpanzee Z7+",
@@ -25875,7 +25875,7 @@ const translations: Record<string, Names> = {
   ],
   "黑禽 HT": [
     "Black Bird HT",
-    "블랙버드HT"
+    "블랙 벌쳐 HT"
   ],
   "黑红尾灯": [
     "Black red tail light",
@@ -25975,15 +25975,15 @@ const translations: Record<string, Names> = {
   ],
   "黑色甲虫 9": [
     "Black Beetle 9",
-    "검은 딱정벌레 9"
+    "블랙비틀 9"
   ],
   "黑色甲虫 V1": [
     "Black Beetle V1",
-    "검은 딱정벌레 V1"
+    "블랙비틀 V1"
   ],
   "黑色甲虫 X": [
     "Black Beetle X",
-    "검은 딱정벌레 X"
+    "블랙비틀 X"
   ],
   "黑色神钟": [
     "Black Divine Bell",
@@ -26095,19 +26095,19 @@ const translations: Record<string, Names> = {
   ],
   "黑骑士 9 GT": [
     "Black Knight 9 GT",
-    "블랙기사 9 GT"
+    "흑기사 9 GT"
   ],
   "黑骑士 HT+": [
     "Black Knight HT+",
-    "블랙기사 HT+"
+    "흑기사 HT+"
   ],
   "黑骑士 PRO-R": [
     "Black Knight PRO-R",
-    "블랙기사 PRO-R"
+    "흑기사 PRO-R"
   ],
   "黑骑士 V1": [
     "Black Knight V1",
-    "검은기사 V1"
+    "흑기사 V1"
   ],
   "黑骑士 X": [
     "Black Knight X",
@@ -26119,7 +26119,7 @@ const translations: Record<string, Names> = {
   ],
   "黑骑士 Z7": [
     "Black Knight Z7",
-    "검은기사 Z7"
+    "흑기사 Z7"
   ],
   "黑骑士 迅": [
     "Black Knight XUN",
@@ -26147,31 +26147,31 @@ const translations: Record<string, Names> = {
   ],
   "黑骑士PRO": [
     "Black Knight PRO",
-    "블랙기사PRO"
+    "흑기사 PRO"
   ],
   "黑骑士SR": [
     "Black Knight SR",
-    "블랙기사SR"
+    "흑기사 SR"
   ],
   "黑鲨 9": [
     "Black Shark 9",
-    "블랙샤크 9"
+    "블랙 샤크 9"
   ],
   "黑鲨 HT": [
     "Black Shark HT",
-    "블랙샤크 HT"
+    "블랙 샤크 HT"
   ],
   "黑鲨 V1": [
     "Black Shark V1",
-    "블랙샤크 V1"
+    "블랙 샤크 V1"
   ],
   "黑鲨 X": [
     "Black Shark X",
-    "블랙샤크X"
+    "블랙 샤크 X"
   ],
   "黑鲨 迅": [
     "Black Shark XUN",
-    "흑상어 XUN"
+    "블랙 샤크 XUN"
   ],
   "黑鸟医生": [
     "Dr. Blackbird",
@@ -26231,19 +26231,19 @@ const translations: Record<string, Names> = {
   ],
   "黯泣 9": [
     "Cry 9",
-    "울음 9"
+    "홍련 9"
   ],
   "黯泣 9体验版": [
     "An Cry 9 trial version",
-    "AnCry 9 평가판"
+    "홍련 9 체험판"
   ],
   "黯泣 V1": [
     "Cry V1",
-    "크라이 V1"
+    "홍련 V1"
   ],
   "黯泣 X": [
     "Cry X",
-    "울음 X"
+    "홍련 X"
   ],
   "鼠小弟": [
     "Rat Brother",
@@ -26517,28 +26517,28 @@ const regionalLabels: Readonly<Record<string, Names>> = {
   "TAIWAN Z7+(台北鷹)": ["TAIWAN Z7+ (Taipei Eagles)", "TAIWAN Z7+ (타이베이 이글스)"],
   "TAIWAN Z7+(橘子熊)": ["TAIWAN Z7+ (Gamania Bears)", "TAIWAN Z7+ (감마니아 베어스)"],
   "甜心敞篷車 HT": ["Sweetheart Convertible HT", "스위트하트 오픈카 HT"],
-  "史提爾HT": ["Steel HT", "스틸 HT"],
-  "勞迪雷諾": ["Lodi Renault", "로디 르노"],
-  "暗黑暴龍 9": ["Dark Tyrannosaurus 9", "다크 티라노사우루스 9"],
+  "史提爾HT": ["Steel HT", "스티어 HT"],
+  "勞迪雷諾": ["Lodi Renault", "로디 알베르"],
+  "暗黑暴龍 9": ["Dark Tyrannosaurus 9", "블랙 티라노 9"],
   "橘子 9": ["Orange 9", "오렌지 9"],
   "聖誕樹 9": ["Christmas Tree 9", "크리스마스 트리 9"],
   "積木舒適 9": ["Block Cotton 9", "블록 코튼 9"],
   "颶風 9": ["Hurricane 9", "허리케인 9"],
   "颱風 9": ["Typhoon 9", "타이푼 9"],
-  "雷獸 9": ["Thunder Beast 9", "뇌수 9"],
-  "脈衝 X": ["Pulse X", "펄스 X"],
+  "雷獸 9": ["Thunder Beast 9", "스프린트 9"],
+  "脈衝 X": ["Pulse X", "쇼 X"],
   "紙箱 X": ["Cardboard Box X", "종이상자 X"],
-  "雷獸 Z7-R": ["Thunder Beast Z7-R", "뇌수 Z7-R"],
-  "魔法飛車 HT-R": ["Magic Kart HT-R", "매직 카트 HT-R"],
+  "雷獸 Z7-R": ["Thunder Beast Z7-R", "스프린트 Z7-R"],
+  "魔法飛車 HT-R": ["Magic Kart HT-R", "디멘터 HT-R"],
   "等離子 PXT-R": ["Plasma PXT-R", "플라즈마 PXT-R"],
   "獵犬 HT-R": ["Hound HT-R", "하운드 HT-R"],
   "舒適 HT+ -R": ["Cotton HT+ -R", "코튼 HT+ -R"],
   "尖峰 HT-R": ["Saber HT-R", "세이버 HT-R"],
-  "迅雷 SR-R": ["Thunder SR-R", "썬더 SR-R"],
+  "迅雷 SR-R": ["Thunder SR-R", "렉키 SR-R"],
   "等離子 EXV-R": ["Plasma EXV-R", "플라즈마 EXV-R"],
   "樂蒂碰碰車 V1": ["Lotty Bumper Car V1", "로티 범퍼카 V1"],
   "樂莉碰碰車 V1": ["Lorry Bumper Car V1", "로리 범퍼카 V1"],
-  "凜風 V1": ["Frostwind V1", "서릿바람 V1"],
+  "凜風 V1": ["Frostwind V1", "에스토크 V1"],
   "牛車 V1": ["Ox Cart V1", "달구지 V1"],
   "NEAL Beast等離子 V1": ["NEAL Beast Plasma V1", "NEAL Beast 플라즈마 V1"],
   "黑色兔兔 V1": ["Black Rabbit V1", "검은 토끼 V1"],
@@ -26550,14 +26550,14 @@ const regionalLabels: Readonly<Record<string, Names>> = {
   "反轉紙箱 X": ["Reverse Cardboard Box X", "리버스 종이상자 X"],
   "等離子SR-T R": ["Plasma SR-T R", "플라즈마 SR-T R"],
   "等離子 EXT-R": ["Plasma EXT-R", "플라즈마 EXT-R"],
-  "暴刃-R": ["Rage Blade-R", "레이징 블레이드-R"],
+  "暴刃-R": ["Rage Blade-R", "스톰 블레이드-R"],
   "Hello Kitty 滑板車 S-R": ["Hello Kitty Scooter S-R", "헬로키티 스쿠터 S-R"],
-  "風刃 Z7-R": ["Wind Blade Z7-R", "윈드 블레이드 Z7-R"],
-  "黃金暴刃 Z7-R": ["Golden Rage Blade Z7-R", "골든 레이징 블레이드 Z7-R"],
+  "風刃 Z7-R": ["Wind Blade Z7-R", "윈드 엣지 Z7-R"],
+  "黃金暴刃 Z7-R": ["Golden Rage Blade Z7-R", "골든 스톰 블레이드 Z7-R"],
   "閃電戰 HT-R": ["Blitz HT-R", "블리츠 HT-R"],
   "舒適 HT-R": ["Cotton HT-R", "코튼 HT-R"],
-  "夜爵 HT-R": ["Night Baron HT-R", "나이트 바론 HT-R"],
-  "毒蠍 HT-R": ["Venom Scorpion HT-R", "독전갈 HT-R"],
+  "夜爵 HT-R": ["Night Baron HT-R", "멘티스 HT-R"],
+  "毒蠍 HT-R": ["Venom Scorpion HT-R", "스토커 HT-R"],
   "復古老爺車-R": ["Vintage Classic Car-R", "클래식카-R"],
   "風暴-R": ["Storm-R", "스톰-R"],
   "軍用吉普車-R": ["Army Jeep-R", "군용 지프-R"],
@@ -26569,20 +26569,20 @@ const regionalLabels: Readonly<Record<string, Names>> = {
   "尖峰 PLZ7-R": ["Saber PLZ7-R", "세이버 PLZ7-R"],
   "骷髏惡霸 HT-R": ["Skull Bully HT-R", "해골 악당 HT-R"],
   "量子火-R": ["Quantum Fire-R", "퀀텀 파이어-R"],
-  "哈雷 HT-R": ["Harley HT-R", "할리 HT-R"],
-  "哈雷 HT-R white": ["Harley HT-R White", "할리 HT-R 화이트"],
+  "哈雷 HT-R": ["Harley HT-R", "베이스 HT-R"],
+  "哈雷 HT-R white": ["Harley HT-R White", "베이스 HT-R 미라지"],
   "風暴 HT-R": ["Storm HT-R", "스톰 HT-R"],
   "龍刃 HT-R": ["Dragon Blade HT-R", "드래곤 블레이드 HT-R"],
   "尖峰 HT-R LE": ["Saber HT-R LE", "세이버 HT-R LE"],
-  "遊俠 RED-R": ["Ranger RED-R", "레인저 RED-R"],
+  "遊俠 RED-R": ["Ranger RED-R", "파라곤 RED-R"],
   "新。等離子 PXT-R": ["New Plasma PXT-R", "뉴 플라즈마 PXT-R"],
-  "終結者 V1": ["Terminator V1", "터미네이터 V1"],
+  "終結者 V1": ["Terminator V1", "저스티스 V1"],
   "六代原型車 特殊-R": ["Proto 6 Special-R", "프로토 6 스페셜-R"],
-  "國王的遊俠 9": ["King's Ranger 9", "왕의 레인저 9"],
+  "國王的遊俠 9": ["King's Ranger 9", "투명 파라곤 9"],
   "舒適 SRX-9-Brown": ["Cotton SRX-9-Brown", "코튼 SRX-9 브라운"],
   "馬拉松 SRX-9-R": ["Marathon SRX-9-R", "마라톤 SRX-9-R"],
   "爆烈SR-R Type-W": ["Burst SR-R Type-W", "버스트 SR-R Type-W"],
-  "迅雷SR SE-R": ["Thunder SR SE-R", "썬더 SR SE-R"],
+  "迅雷SR SE-R": ["Thunder SR SE-R", "렉키 SR SE-R"],
   "福爾摩沙SR-R": ["Formosa SR-R", "포르모사 SR-R"],
   "合金SR-R": ["Solid SR-R", "솔리드 SR-R"],
   "尖峰 Z7-GT R": ["Saber Z7-GT R", "세이버 Z7-GT R"],
@@ -26591,7 +26591,7 @@ const regionalLabels: Readonly<Record<string, Names>> = {
   "毛筆 V1": ["Calligraphy Brush V1", "붓 V1"],
   "等離子 PXT-R 資源版": ["Plasma PXT-R Resource Edition", "플라즈마 PXT-R 리소스판"],
   "黃金尖峰 SR-R": ["Golden Saber SR-R", "골든 세이버 SR-R"],
-  "陆战舰 Z7 资源版": ["Land Battleship Z7 Resource Edition", "육상전함 Z7 리소스판"],
+  "陆战舰 Z7 资源版": ["Land Battleship Z7 Resource Edition", "브루터스 Z7 리소스판"],
   "方程式 HT 资源版": ["Formula HT Resource Edition", "포뮬러 HT 리소스판"],
   "小浣熊 HT 资源版": ["Little Raccoon HT Resource Edition", "꼬마 너구리 HT 리소스판"],
   "合金 SR 资源版": ["Solid SR Resource Edition", "솔리드 SR 리소스판"],
