@@ -65,8 +65,8 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
   const held = new Set(), transitions=[];
   const synchronized = [];
   /*======
-   * 中文：给模拟物理加上 startRaceBooster 与计数，用于验证录制直出的满时长起步喷在 GO 当拍只触发一次。
-   * EN: Add startRaceBooster and a counter to the mock physics, verifying the full start boost fires exactly once on GO.
+   * 中文：给模拟物理加上 startRaceBooster 与计数，用于验证钩子不会替玩家补发满时长起步喷（保留原生 timing 技巧）。
+   * EN: Add startRaceBooster and a counter to the mock physics, verifying the hook never grants a start boost for the player.
    *======*/
   let boostStarts = 0;
   const physics = { dualBoostAuto: true, setDualBoostAuto(enabled) { this.dualBoostAuto = enabled; },
@@ -401,24 +401,27 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     assert.equal(hook.aiKeepsRecord(host), true, 'the player drove: the race stays their own record');
     frame(84, { code: 'ArrowUp', down: true });      // forward goes down during the countdown and stays down
     /*======
-     * 中文：模拟 GO 前 100 ms 窗口内提前点燃的起步喷（剩余 1368 ms），验证倒计时阶段被清零、GO 前不启动。
-     * EN: Simulate an early start boost (1368 ms left) inside the GO-100 ms window and assert countdown clears it without starting.
+     * 中文：模拟 GO 前 100 ms 窗口内提前点燃的起步喷（剩余 1368 ms），验证倒计时阶段钩子不清理、不补发，
+     *      保留游戏原生「提前点燃并烧时长」的行为与起步 timing 技巧。
+     * EN: Simulate an early start boost (1368 ms left) inside the GO-100 ms window and assert the countdown leaves
+     *     it untouched, preserving the native early ignition, burned duration and start-timing skill.
      *======*/
     physics.runtime.physicsState = 1; physics.runtime.stateRemainingMs = 1368;
     frame(96);
-    assert.equal(physics.runtime.physicsState, 0, 'pre-GO start boost is cleared during the countdown');
-    assert.equal(boostStarts, 0, 'and not started before GO');
+    assert.equal(physics.runtime.physicsState, 1, 'pre-GO start boost is not cleared during the countdown');
+    assert.equal(physics.runtime.stateRemainingMs, 1368, 'and its remaining duration is preserved');
+    assert.equal(boostStarts, 0, 'the hook does not start a boost for the player');
     /*======
-     * 中文：再模拟 GO 帧排空输入时游戏自己点燃起步喷（phase 已切到 RACING），验证钩子在 GO 快照前清零，
-     *      随后录制示范补满 1400 ms，与第 1 拍 {前进:按下} 的重放一致。
-     * EN: Also simulate the game igniting the boost on the GO frame (phase already RACING); assert the hook clears it
-     *     before the GO snapshot and then grants the full 1400 ms for the demo, matching replay of tick 0's forward press.
+     * 中文：再模拟 GO 帧排空输入时游戏自己点燃起步喷（phase 已切到 RACING），验证钩子在 GO 快照前既不清理
+     *      也不因按住前进直接补满 1400 ms，起步喷完全取决于玩家的原生 timing。
+     * EN: Also simulate the game igniting the boost on the GO frame (phase already RACING); assert the hook neither
+     *     clears it before the GO snapshot nor grants a free 1400 ms just because forward is held.
      *======*/
     physics.runtime.physicsState = 1; physics.runtime.stateRemainingMs = 1400;
     lifecycle.phase = 2;
     frame(100, { code: 'ArrowLeft', down: true }, { code: 'KeyZ', down: true });   // tick 0
-    assert.equal(boostStarts, 1, 'full start boost fires on the first racing tick');
-    assert.equal(physics.runtime.stateRemainingMs, 1400, 'with the full recorded duration');
+    assert.equal(boostStarts, 0, 'holding forward does not grant a full start boost on tick 0');
+    assert.equal(physics.runtime.stateRemainingMs, 1400, 'the game-native boost state is left as-is');
     assert.equal(transitions.length, 0, 'nothing is pressed for the player');
     assert.ok(host.input.keyboardActions.has(0), 'and no key is taken away from them');
     /*======
@@ -459,10 +462,10 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     assert.deepEqual(plain(saved.ticks.map(tick => tick.state[0])), [1, 2, 3], 'the kart after each tick');
     assert.deepEqual(plain(saved.ticks.map(tick => tick.action)), [4, 13, 12], 'the trainer\'s action id of the held keys');
     /*======
-     * 中文：导出的 GO 快照 physicsState=0（不再有旧的“发车前按住前进”告警），与确定性重放一致。
-     * EN: The exported GO snapshot has physicsState=0 (no pre-GO-forward warning), matching a clean deterministic replay.
+     * 中文：导出的 GO 快照如实记录游戏原生的起步喷状态（physicsState=1），钩子不改写入值。
+     * EN: The exported GO snapshot records the game-native start-boost state as-is (physicsState=1), untouched by the hook.
      *======*/
-    assert.equal(saved.start[8], 0, 'the exported GO snapshot matches a clean replay');
+    assert.equal(saved.start[8], 1, 'the exported GO snapshot reflects the native start boost without hook interference');
     assert.match(saved.state, /示范录制完成/);
     assert.deepEqual(plain(trajectoryModule.exports.standardProblems(plain(saved))), [], 'the recording is a standard 指法 file');
     assert.equal(trajectoryModule.exports.parseTrajectory(plain(saved)).ticks.length, 3);
@@ -491,6 +494,9 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     if(mode==='replay-track') recording.race.trackId='other';
     if(mode==='replay-pet') recording.race.flyingPet.itemId=123;
     if(mode==='replay-start') recording.start=[10,...initial.slice(1)];
+    if(mode==='replay-early-boost') {
+      recording.start[8]=1; recording.ticks[0].state[8]=1; recording.ticks[1].state[8]=1;
+    }
     if(mode==='replay-drift') recording.ticks[1].state[0]=10;
     if(mode==='replay-environment'||mode==='replay-tuning') {
       recording.environment={tuning:{...file.tuning},rules:JSON.parse(JSON.stringify(file.rules))};
@@ -532,6 +538,17 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
       assert.equal(host.drivingInput.mode, 'player');
       assert.equal(held.size,0); assert.match(window.__aiLive.last.state,/起步状态不匹配/);
       console.log('PASS mismatched initial state refuses playback'); return;
+    }
+    /*======
+     * 中文：回放 GO 前已点燃的起步喷时，按记录还原剩余时长（1400 - 85*16 = 40 ms）与 boostTime，
+     *      随后照常严格比对 GO 快照和逐拍轨迹，不豁免校验。
+     * EN: When replaying a pre-GO start boost, restore its remaining duration (1400 - 85*16 = 40 ms) and
+     *     boostTime from the recording, then still compare the GO snapshot and every tick strictly.
+     *======*/
+    if(mode==='replay-early-boost') {
+      assert.equal(physics.runtime.physicsState,1,'replay restores the GO-started boost state');
+      assert.equal(physics.runtime.stateRemainingMs,40,'with the remaining duration inferred from the last boosted tick');
+      assert.equal(physics.state.boostTime,0.04,'and the matching boost timer');
     }
     assert.ok(held.has(2)); assert.ok(!held.has(0));
     if(mode==='replay-edges') assert.equal(JSON.stringify(transitions),JSON.stringify(recording.ticks[0].edges));
