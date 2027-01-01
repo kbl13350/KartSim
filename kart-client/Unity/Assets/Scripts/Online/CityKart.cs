@@ -36,8 +36,7 @@ namespace KartClient
             var kart = new CityKart { Chassis = await Content.Get("karts", entry, server), items = items, character = character, worn = worn };
             await KartDriving.Load(int.Parse(entry.id), server, items?.worn, mine);
             int linked = kart.Chassis.Document.linked;
-            var driver = linked > 0 ? Content.Linked(linked) : Content.Rider(character, entry.pose) ?? Content.Rider(2, entry.pose);
-            if (driver != null && kart.Chassis.Document.mount >= 0) kart.rider = await Content.Get("riders", driver, server);
+            if (kart.Chassis.Document.mount >= 0) kart.rider = await Content.LoadRider(character, entry.pose, RiderWear.Uniform(items?.worn), server, linked);
             kart.Parameters = RacePhysics.Parameters(kart.Chassis.Bytes(kart.Chassis.Document.physicsKart).ToArray()) ?? throw new InvalidDataException("赛车的驾驶数据读不出来");
             return kart;
         }

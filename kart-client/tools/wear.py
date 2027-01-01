@@ -4,7 +4,7 @@
     python3 tools/wear.py goggle balloon-12     only these kinds or items, again
 
 Writes into kart-client/Content/wear/:
-    <kind>-<item id>.kpk    goggle, headBand, handGearL, aura, balloon and flyingPet, by the web client's names
+    <kind>-<item id>.kpk    goggle, headBand, handGearL, aura, balloon, pet and flyingPet, by the web client's names
     petFx.kpk               the puffs in which a flying pet goes and comes, and the glow over the heads of the grown ones
     petDriving.kpk          what each flying pet adds to the numbers its driver's kart drives with
     failed.json             what the web client's own loaders cannot open either, and why
@@ -17,21 +17,17 @@ import json
 import sys
 import time
 
-import physics_scene
 import web_export
+from content import listing
 from export import CONTENT, repack
 
 WEAR = CONTENT / "wear"
-KINDS = ("goggle", "headBand", "handGearL", "aura", "balloon", "flyingPet")
+KINDS = ("goggle", "headBand", "handGearL", "aura", "balloon", "pet", "flyingPet")
 CHUNK = 80
 
 
 def everything():
-    path = physics_scene.WORK / "list.json"
-    rows = json.loads(path.read_text("utf-8")) if path.exists() else {}
-    if "goggles" not in rows:
-        path.write_bytes(web_export.export("list.js", {}, "list"))
-        rows = json.loads(path.read_text("utf-8"))
+    rows = listing()
     return ["petFx", "petDriving", *(f"{row['kind']}-{row['itemId']}" for kind in KINDS for row in rows["equipment"] if row["kind"] == kind)]
 
 
@@ -76,7 +72,7 @@ def main():
     record = WEAR / "failed.json"
     failed = json.loads(record.read_text("utf-8")) if record.exists() else {}
     names = [name for name in everything() if (name in asked or name.split("-")[0] in asked if asked else not (WEAR / f"{name}.kpk").exists() and name not in failed)]
-    pets = [name for name in names if name.split("-")[0] in ("flyingPet", "petFx", "petDriving")]
+    pets = [name for name in names if name.split("-")[0] in ("pet", "flyingPet", "petFx", "petDriving")]
     for page, mine in (("wear.js", [name for name in names if name not in pets]), ("pet.js", pets)):
         if mine:
             make(page, mine, failed)

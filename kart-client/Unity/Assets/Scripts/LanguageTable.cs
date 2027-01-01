@@ -56,6 +56,7 @@ namespace KartClient
                     translations = entries[key],
                     // Only these slots are catalog titles. A player name in a different template is literal.
                     catalog = key is "{0} · 还需在线 {1} 分钟" or "{0} · 已领取" or "{0} · 可领取" or
+                        "当前角色不能穿这套服装，试穿角色为{0}" or
                         "已装备 {0}" or "已卸下 {0}" or "已领取 {0}" or "已获得 {0}（{1}）。" or
                         "已续期 {0}，到期 {1}。" or "{0} 已变为永久。" or "正在加载{0}" or "兑换成功！获得 {0}" or "{0}   {1} 圈" or "{0}   最好 {1}" or "{0}   还没有成绩" or
                         "赛道  {0}  {1}圈" or "{0}　{1}圈 ›" or "正在读取赛道  {0}" or "正在下载赛道  {0}" or

@@ -20,7 +20,9 @@ import {
 } from "three";
 
 import { s2, T, W1, we, y9 } from "../generated/formats.js";
-import { S4 } from "../generated/world.js";
+import { uniformRiders, type CostumeLibrary } from "../resources/character-costumes";
+import type { GarageCatalogEntry } from "../resources/garage-catalog";
+import { loadGroundPet } from "../world/ground-pet";
 import type { ShopPreviewRequest } from "../shop/shop-view";
 
 export interface ShopModelEntry {
@@ -355,38 +357,6 @@ export interface ShopModelCard {
   dispose(): void;
 }
 
-interface PetPreview {
-  readonly object: Object3D;
-  update(time: number, camera: PerspectiveCamera, width: number, height: number): void;
-  dispose(): void;
-}
-
-const FLYING_PET_ROOT = "flyingPet_/";
-const petLibraries = new WeakMap<object, object>();
-
-/**
- * The library as the flying pet loader sees pets: its flyingPet_/… lookups
- * (model, motions, textures, the common folder) read pet_/….
- */
-function petLibrary(library: object): object {
-  let view = petLibraries.get(library);
-  if (!view) {
-    const rewrite = (path: unknown) => typeof path === "string" && path.startsWith(FLYING_PET_ROOT)
-      ? `pet_/${path.slice(FLYING_PET_ROOT.length)}` : path;
-    view = new Proxy(library, {
-      get(target, key) {
-        const value: unknown = Reflect.get(target, key, target);
-        if (typeof value !== "function") return value;
-        if (key === "get" || key === "exactCanonicalCandidates" || key === "canonicalCandidates")
-          return (path: unknown, ...rest: unknown[]) => value.call(target, rewrite(path), ...rest);
-        return value.bind(target);
-      },
-    });
-    petLibraries.set(library, view);
-  }
-  return view;
-}
-
 /**
  * Loads a pet like the garage's flying pet card (ui.js La0): the flying pet
  * preview at the origin, turned from KartRider's z-up into the scene's y-up,
@@ -395,11 +365,12 @@ function petLibrary(library: object): object {
 export async function loadShopPetCard(library: ShopModelLibrary, model: ShopPetModel,
   environment: unknown, stageBinding: unknown): Promise<ShopModelCard> {
   const layout = await panelLayout(library);
-  const pet = await S4.preview({
-    library: petLibrary(library), item: { internalId: model.pet }, environment, binding: stageBinding,
-    colors: { primary: 0xff000000, high: 0xff000000 },
-  }, true) as PetPreview;
+  const pet = await loadGroundPet({
+    library, item: { internalId: model.pet }, environment, binding: stageBinding, mode: "icon",
+  });
+  if (!pet) throw new Error(model.key);
   const { camera, zoom } = panelCamera(layout, "Pet");
+  camera.zoom = 0.9;
   const turn = new Group();
   turn.rotation.x = -Math.PI / 2;
   turn.add(pet.object);
@@ -417,16 +388,55 @@ export async function loadShopPetCard(library: ShopModelLibrary, model: ShopPetM
   };
 }
 
+interface FittedUniform {
+  readonly key: string;
+  readonly uniform: string;
+}
+
+/** Older outfits without a shop mannequin use a compatible rider in the character card pose. */
+async function loadUniformCard(library: ShopModelLibrary, uniform: string,
+  environment: unknown, stageBinding: unknown): Promise<ShopModelCard> {
+  const source = library as ShopModelLibrary & CostumeLibrary & {
+    timeAttackGarageCatalog(): Promise<{ characters: GarageCatalogEntry[] }>;
+  };
+  const [{ loadCharacterCard, Qs }, catalog, fits] = await Promise.all([
+    import("../generated/ui.js"), source.timeAttackGarageCatalog(), uniformRiders(source),
+  ]);
+  const compatible = fits.get(uniform);
+  const model = catalog.characters.find(character => compatible?.has(character.internalId));
+  if (!model) throw new Error(`服装 ${uniform} 没有匹配的角色`);
+  const { scene, character } = await loadCharacterCard(source, { ...model, uniform },
+    environment, stageBinding, "card");
+  const camera = Qs("character", 180, 115) as PerspectiveCamera;
+  camera.position.y = 0.88;
+  camera.zoom = 0.72;
+  return {
+    scene, camera, frames: [0],
+    update(width, height) {
+      camera.aspect = width / height;
+      camera.fov = we(75 / 1.2, camera.aspect);
+      camera.updateProjectionMatrix();
+      character.update(performance.now(), camera, width, height);
+    },
+    dispose: () => character.dispose(),
+  };
+}
+
 /** The shop backend's item-panel models (shop-preview-garage.ts ShopModelSource) over the library. */
 export function shopModels(library: ShopModelLibrary, environment: unknown, stageBinding: unknown): {
-  resolve(request: ShopPreviewRequest): ShopItemModel | ShopPetModel | undefined;
+  resolve(request: ShopPreviewRequest): ShopItemModel | ShopPetModel | FittedUniform | undefined;
   load(model: { readonly key: string }): Promise<ShopModelCard>;
 } {
   return {
-    resolve: request => shopItemModel(library, request) ?? shopPetModel(library, request),
-    load: model => "pet" in model
-      ? loadShopPetCard(library, model as ShopPetModel, environment, stageBinding)
-      : loadShopModelCard(library, model as ShopItemModel, environment, stageBinding),
+    resolve: request => shopItemModel(library, request) ?? shopPetModel(library, request) ??
+      (request.category === 18 && safeName(request.internalId)
+        ? { key: "fitted/" + request.internalId, uniform: request.internalId } : undefined),
+    load: model => {
+      if ("uniform" in model)
+        return loadUniformCard(library, (model as FittedUniform).uniform, environment, stageBinding);
+      if ("pet" in model) return loadShopPetCard(library, model as ShopPetModel, environment, stageBinding);
+      return loadShopModelCard(library, model as ShopItemModel, environment, stageBinding);
+    },
   };
 }
 
@@ -451,6 +461,7 @@ export async function loadShopModelCard(library: ShopModelLibrary, model: ShopIt
   }) as BuiltScene;
   if (model.additive) blendAdditively(built.object);
   const { camera, zoom } = panelCamera(layout, model.panel);
+  if (model.panel === "Uniform") camera.zoom = 0.8;
   const scene = new Scene();
   scene.add(built.object);
   return {

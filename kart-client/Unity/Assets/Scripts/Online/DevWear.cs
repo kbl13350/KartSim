@@ -45,7 +45,7 @@ namespace KartClient
             camera.clearFlags = CameraClearFlags.SolidColor;
             (camera.nearClipPlane, camera.farClipPlane, camera.allowHDR) = (0.1f, 100, false);
             RenderSettings.fog = false;
-            (RiderWear.PetInRace, WornPet.random) = (true, new Least());
+            (RiderWear.PetInRace, PetBody.random) = (true, new Least());
             float begun = Time.realtimeSinceStartup;
             int done = 0;
             foreach (var order in orders)
@@ -58,7 +58,9 @@ namespace KartClient
                     int paint = (int)order["paint"], character = (int)order["character"], dye = (int)order["dye"];
                     var chassis = Pack("karts", (string)order["kart"]);
                     int linked = chassis.Document.linked, bike = Content.Kart((int)order["kart"]).pose == 1 ? 1 : 0;
-                    var rider = new GamePack(Pack("riders", linked > 0 ? $"linked-{linked}-0" : $"{character}-{Content.Kart((int)order["kart"]).pose}"), linked > 0 ? Content.Paint(paint) : Content.Dye(dye, character)) { Through = (bool?)order["ghost"] ?? false };
+                    int uniform = (int?)order["worn"]?["18"] ?? 0;
+                    var chosen = linked > 0 ? Content.Linked(linked) : Content.Rider(character, bike, uniform) ?? Content.Rider(character, bike);
+                    var rider = new GamePack(Pack("riders", chosen.id), linked > 0 ? Content.Paint(paint) : Content.Dye(dye, character)) { Through = (bool?)order["ghost"] ?? false };
                     kart = KartView.Create(new GamePack(chassis, Content.Paint(paint)) { Through = rider.Through }, rider);
                     bool Is(string key) => (bool?)order[key] ?? false;
                     float Of(string key) => (float?)order[key] ?? 0;
@@ -66,6 +68,7 @@ namespace KartClient
                     foreach (var one in ((JObject)order["worn"]).Properties())
                     {
                         int slot = int.Parse(one.Name);
+                        if (slot == RiderWear.UniformSlot) continue;
                         items.packs[slot] = Pack("wear", $"{RiderWear.Kind(slot)}-{one.Value}");
                         if (slot == 52) items.petFx = Pack("wear", "petFx");
                     }
@@ -115,6 +118,7 @@ namespace KartClient
                             foreach (var change in order["boost"] ?? new JArray()) if ((int)change[0] <= passed) begin = (int)change[1];
                             if (Of("launch") > 0 && passed >= Of("launch")) kart.Count(2);
                             if (Of("goes") > 0 && passed >= Of("goes")) kart.Count(1);
+                            if (Of("finishMotion") > 0 && passed >= 1000) kart.Celebrate(Of("finishMotion") == 12);
                             var state = new KartState { position = place, forward = facing * Vector3.forward, right = facing * Vector3.right, up = Vector3.up, visualScale = Vector3.one, motorcycleType = bike,
                                 wheelCompression = Vector4.one * 0.5f, forwardSpeed = speed, physicsState = begin };
                             kart.Show(state, 0, Step);
@@ -170,7 +174,7 @@ namespace KartClient
 
         static bool Under(Transform node)
         {
-            for (; node; node = node.parent) if (node.name is "Rider" or "Balloon") return true;
+            for (; node; node = node.parent) if (node.name is "Rider" or "Balloon" or "Pet") return true;
             return false;
         }
     }

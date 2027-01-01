@@ -47,3 +47,22 @@ test("没有指定附加目录的角色仅从自己的容器读取", async () =>
     assert.deepEqual([...(await characterArchive(files, model)).keys()], ["model.1s", "parameter.bml"]);
   }
 });
+
+test("赛季服装按角色路径合并，不混入同包的其他角色或基础模型", async () => {
+  const model = entry("dao", "model.1s");
+  const supplement = (path: string) => ({
+    ...entry("season", "model.1s"),
+    canonicalPath: path,
+    sourceName: "season_costumes.rho",
+  });
+  const costume = supplement("character_/DAO/costume/set/dao_mummy/model.1s");
+  const result = await characterArchive([
+    model, costume,
+    supplement("character_/dao_baby/costume/set/dao_mummy/model.1s"),
+    supplement("character_/dizni/costume/set/dizni_mummy/model.1s"),
+    supplement("character_/dao/model.1s"),
+  ], model);
+  assert.equal(result.size, 2);
+  assert.equal(result.get("model.1s"), model);
+  assert.equal(result.get("costume/set/dao_mummy/model.1s"), costume);
+});

@@ -8,6 +8,7 @@ Writes into kart-client/Content/:
     tracks/<id>.kpk             scenery, what moves on it, collision and route
     karts/<item id>.kpk         a kart without its rider and its driving parameters (0: the practice kart)
     riders/<item id>-<pose>.kpk a character in its seat (pose 1: on the bikes)
+    riders/uniform-<uniform>-<item id>-<pose>.kpk each supported outfit in both poses
     failed.json                 what could not be exported, and why
 A pack is what tools/export.py's repack() makes, gzipped. An interrupted run goes on where it stopped; delete a pack to
 have it made again. tools/export.py then makes the catalogue and chooses what goes into the app.
@@ -34,13 +35,17 @@ SERVER_TRACKS = physics_scene.ROOT / "server-go" / "internal" / "data" / "econom
 
 def listing():
     path = physics_scene.WORK / "list.json"
+    # Switching from the training mirror to the full client can add seasonal
+    # costumes and pets even though the base game version stays the same.
+    manifest = web_export.SITE / "__p3553" / "resources"
+    revision = json.loads(manifest.read_text("utf-8"))["revision"] if manifest.is_file() else None
     if path.exists():
         rows = json.loads(path.read_text("utf-8"))
-        if "doubles" in rows and "goggles" in rows:
+        if rows.get("revision") == revision and "doubles" in rows and "goggles" in rows and "uniforms" in rows:
             return rows
-    data = web_export.export("list.js", {}, "list")
-    rows = json.loads(data)
-    path.write_bytes(data)
+    rows = json.loads(web_export.export("list.js", {}, "list"))
+    rows["revision"] = revision
+    path.write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), "utf-8")
     return rows
 
 
@@ -49,7 +54,7 @@ def needs_export(kind, item):
     if not path.exists():
         return True
     # Packs exported before room chat animations only contain driving clips.
-    return kind == "riders" and item.endswith("-0") and item[:-2].isdigit() and not document(path)["rider"].get("roomClips")
+    return kind == "riders" and item.endswith("-0") and not item.startswith("linked-") and not document(path)["rider"].get("roomClips")
 
 
 def everything():
@@ -59,6 +64,7 @@ def everything():
     return {"tracks": [row["id"] for row in rows["tracks"] + rows["doubles"] if row["id"].lower() in known and (row.get("laps") or 0) > 0],
             "karts": [str(0 if row.get("systemKey") == "practiceKart" else row["itemId"]) for row in rows["karts"] if row["itemId"] or row.get("systemKey") == "practiceKart"],
             "riders": [f"{row['itemId']}-{pose}" for row in rows["characters"] for pose in (0, 1)]
+                      + [f"uniform-{pair['uniform']}-{pair['character']}-{pose}" for pair in rows["uniforms"] for pose in (0, 1)]
                       + [f"linked-{item}-0" for item in sorted({row.get("linkCharacterId") or 0 for row in rows["karts"]} - {0})]}
 
 

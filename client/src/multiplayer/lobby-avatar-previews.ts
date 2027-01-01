@@ -42,6 +42,7 @@ interface Preview {
   reverse: boolean;
   roomMotion?: { request(action: number): void };
   kart: { animation: { updateCurrentState(nowMs: number): void } };
+  hasGroundPet?: boolean;
   flyingPet?: { update(nowMs: number, camera: unknown,
     width: number, height: number): void };
   decorations: Array<{ scene: { update(nowMs: number, camera: unknown,
@@ -78,7 +79,7 @@ export interface LobbyAvatarPreviewDependencies {
     optional: undefined, lobbyPreview: true): Promise<Preview>;
   createParts(): unknown;
   createCamera(team: unknown, reverse: boolean, linkedCharacterId?: number,
-    alwaysLink?: boolean, kartId?: number): unknown;
+    alwaysLink?: boolean, kartId?: number, groundPet?: boolean): unknown;
   createRenderer(options: { alpha: true; preserveDrawingBuffer: true }): Renderer;
   outputColorSpace: unknown;
   updatePreview(preview: Preview, nowMs: number, camera: unknown,
@@ -161,7 +162,7 @@ export class LobbyAvatarPreviews {
       preview.scene.matrixWorldAutoUpdate = false;
       return { preview, characterPath: character.path,
         camera: this.dependencies.createCamera(team, preview.reverse,
-          kart.linkCharacterId, kart.alwaysLinkCharacter, kart.itemId) };
+          kart.linkCharacterId, kart.alwaysLinkCharacter, kart.itemId, preview.hasGroundPet) };
     } finally {
       this.pending--;
       this.releaseResources();

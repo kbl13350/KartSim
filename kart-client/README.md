@@ -56,9 +56,25 @@ python3 tools/boot_font.py
 
 `kart-train` 的资源比仓库旧时，用环境变量 `KART_RESOURCE_ROOT` 指定另一份资源。用 `KARTSIM_CONTENT` 指定其他 `Content/` 目录时，导出、运行和发布应使用相同的值。
 
-已有旧角色包时，运行 `python3 tools/content.py riders && python3 tools/export.py` 补齐房间表情并刷新索引。导出器会升级缺少 `roomClips` 的普通坐姿角色包。热更新时要一起发布游戏代码、`Game/catalog.json` 和更新后的 `Content/riders/`。摩托车和自带角色的特殊车辆沿用网页版的原有姿势。
-
 开发版可以加 `-dev-files <kart-client 的绝对路径>` 读取本机导出文件。先用 Unity 菜单 `Kart/Build/Update art for active target` 为对应平台生成 `Builds/art/<平台>`。运行 `python3 tests/test_hot_resources.py` 可检查资源迁移和加载入口，Unity 导入后还会解析本机所有 KPK 的元数据。
+
+## 增量导出人物服装和普通宠物
+
+网页和 Unity 共用角色的服装适配表。服装用槽位 18，普通宠物用 21，可与槽位 52 的飞行宠物同时装备。商店试穿时，专属服装可以借用适配角色展示。实际装备保留玩家选定的角色，不匹配时仍穿原装。自带角色的车辆沿用车辆模型。
+
+在 `kart-client/` 中执行。资源镜像需与服务端商品目录对应，包含赛季服装和宠物。若 `kart-train` 的镜像较旧，先把 `KART_RESOURCE_ROOT` 设为含有 `webclone/site/__p3553/resources` 和完整 `webclone/site/p3553/` 的目录。使用仓库的 `mirror/` 时需先取齐 LFS 实体文件，再将它链接到这个 `webclone/site` 路径。
+
+```bash
+export KART_GAME_CLIENT="$PWD/../client"
+python3 tools/content.py riders &&
+python3 tools/wear.py pet &&
+python3 tools/export.py &&
+python3 tests/wardrobe_packs.py
+```
+
+每个适配组合导出坐姿和摩托车／站姿两包。导出器也会为缺少 `roomClips` 的坐姿包补齐房间动作。每只普通宠物一包，包含待机和随车模型。最后一项检查服务端商品覆盖、资源索引、文件摘要及动作。跨端画面对照用 `tests/wear_look.py` 的 `wardrobe` 组。
+
+发布时网页需要重新构建。Unity 需同时更新四端游戏代码、`Game/catalog.json`、`Game/languages.json`、`Content/riders/` 的新增和更新包以及 `Content/wear/pet-*.kpk`。资源按需加载，导出文件不进 Git。
 
 ## 界面语言
 

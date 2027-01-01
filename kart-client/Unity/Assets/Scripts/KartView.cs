@@ -131,7 +131,8 @@ namespace KartClient
             wear?.Dispose();
             effects?.Dress(items.worn);
             var mount = pack.Document.mount < 0 ? null : nodes[pack.Document.mount];
-            wear = new RiderWear(items, rider, nodes[KartRoot], mount, System.Array.Find(nodes, node => node.name == "balloon"));
+            wear = new RiderWear(items, rider, nodes[KartRoot], mount, System.Array.Find(nodes, node => node.name == "balloon"),
+                transforming: pack.Document.linked > 0 && !pack.Document.alwaysLinked);
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -165,6 +166,14 @@ namespace KartClient
         /// <summary>The driver, and the seat: somebody may sit behind another one.</summary>
         internal Transform Driver => riderRoot;
         internal Transform Mount => pack.Document.mount < 0 ? null : nodes[pack.Document.mount];
+        internal void SeatPet(Transform seat) => wear?.SitBehind(seat);
+
+        /// <summary>The remote passenger's own kart is hidden and does not receive Show.</summary>
+        internal void ShowPassenger(float seconds)
+        {
+            rider?.Show(default, seconds);
+            wear?.Show(default, seconds);
+        }
 
         /// <summary>The race with others is over: its pet is not seen any more.</summary>
         internal void EndPet() => wear?.EndPet();

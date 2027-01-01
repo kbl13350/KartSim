@@ -135,13 +135,26 @@ export function syncGarageEquipment(host: GarageLivePanelAssetsHost,
   items.forEach(item => host.loadEquipmentCard(item));
 }
 
+/** Use the same uniform panel and pet model as the shop. */
+async function loadOutfitCard(library: unknown, item: GarageCardItem, environment: unknown, binding: unknown) {
+  const { shopModels } = await import("../timeattack/shop-item-models");
+  const source = shopModels(library as Parameters<typeof shopModels>[0], environment, binding);
+  const model = source.resolve({ category: Number(item.category), itemId: item.itemId,
+    kind: item.kind, internalId: String(item.internalId), name: String(item.title), size: "card" });
+  if (!model) throw new Error(`找不到道具模型 ${item.kind} ${item.itemId}`);
+  const card = await source.load(model);
+  return { ...card, update: (width: number, height: number) =>
+    card.update(width, height, card.frames[0] ?? 0) };
+}
+
 export function loadGarageEquipmentCard(host: GarageLivePanelAssetsHost,
   item: GarageCardItem, deps: GarageLivePanelAssetDependencies): void {
   const key = deps.equipmentKey(item);
   if (host.equipment.has(key) || host.equipmentLoading.has(key) ||
       host.equipmentFailed.has(key)) return;
   host.equipmentLoading.add(key);
-  deps.loadEquipment(host.library, item, host.environment, host.stageBinding)
+  const load = item.kind === "pet" || item.kind === "uniform" ? loadOutfitCard : deps.loadEquipment;
+  load(host.library, item, host.environment, host.stageBinding)
     .then(asset => {
       if (host.disposed || !host.desiredEquipment.has(key)) asset.dispose();
       else host.equipment.set(key, asset);
@@ -220,6 +233,7 @@ export function syncGaragePreview(host: GarageLivePanelAssetsHost,
     itemIds[2], itemIds[4], itemIds[70], itemIds[52], itemIds[8], itemIds[9],
     itemIds[11], itemIds[16], itemIds[26], itemIds[27], selection.initial,
     build.cosmetics, build.progression?.kind, build.progression?.level,
+    ...(itemIds[18] || itemIds[21] ? [itemIds[18], itemIds[21]] : []),
   ]);
   if (key === host.previewKey) return;
   host.previewKey = key;

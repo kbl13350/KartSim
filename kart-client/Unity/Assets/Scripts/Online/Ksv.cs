@@ -32,7 +32,7 @@ namespace KartClient
         {
             public string name = "", club = "", plateText = "";
             public int kart, character, paint, dye, startSlot;
-            /// <summary>Clothes that only drivers of the story and of 挑战赛 have on.</summary>
+            /// <summary>The apparel field of modern files, also used by story drivers.</summary>
             public int uniform;
             /// <summary>The other things worn, by the slot of the garage (RiderWear); what no slot of ours has is in `other`.</summary>
             public Dictionary<int, int> worn = new();
@@ -147,6 +147,7 @@ namespace KartClient
                         else if (name == "character") player.character = value;
                         else if (name == "paint") { player.paint = value; if (version <= 9) player.dye = value; }
                         else if (name == "dye") player.dye = value;
+                        else if (name == "apparel" && version > 9) player.uniform = value;
                         else if (int.TryParse(name, out int slot)) { if (value > 0) player.worn[slot] = value; }
                         else if (value != 0 && version > 9) player.other[name] = value;
                     }
@@ -200,7 +201,7 @@ namespace KartClient
             {
                 Words(player.name); Words(player.club);
                 foreach (string name in newNames)
-                    file.Write(unchecked((short)(name switch { "character" => player.character, "paint" => player.paint, "dye" => player.dye, "kart" => player.kart,
+                    file.Write(unchecked((short)(name switch { "character" => player.character, "paint" => player.paint, "dye" => player.dye, "kart" => player.kart, "apparel" => player.uniform,
                         _ => int.TryParse(name, out int slot) ? player.worn.GetValueOrDefault(slot) : player.other.GetValueOrDefault(name) })));
                 Words(player.plateText);
                 file.Write((byte)player.startSlot);

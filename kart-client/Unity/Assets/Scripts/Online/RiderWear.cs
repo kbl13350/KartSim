@@ -20,7 +20,7 @@ namespace KartClient
         /// <summary>A balloon's: where it rests, how far its wire stretches, how it flies. Empty or 0: as most do.</summary>
         public float[] place;
         public float wireLimit, lift, drag;
-        /// <summary>A flying pet's: the one that waits beside the driver and the one that flies behind the kart.</summary>
+        /// <summary>Pet models for waiting and racing, including the seated model for slot 21.</summary>
         public PackPet waiting, flying;
         public bool glows;
     }
@@ -39,15 +39,17 @@ namespace KartClient
     }
 
     /// <summary>
-    /// What a driver wears besides character and dye: goggles, headband, hand item, aura, balloon and flying pet, each in the
+    /// What a driver wears besides character and dye: goggles, headband, hand item, aura, balloon, pet and flying pet, each in the
     /// place and with the movements the web client gives it (hr, Jw and S4 in its vehicle.js and world.js).
     /// </summary>
     public sealed class RiderWear
     {
         internal const int GoggleSlot = 8, BalloonSlot = 9, HeadBandSlot = 11, HandSlot = 16;
         const int Paint = 2, AuraSlot = 26;
+        internal const int UniformSlot = 18, GroundPetSlot = 21;
+        internal static int Uniform(IReadOnlyDictionary<int, int> worn) => worn?.GetValueOrDefault(UniformSlot) ?? 0;
         internal const int PetSlot = 52, SkidSlot = 27;
-        static readonly (int slot, string kind)[] kinds = { (GoggleSlot, "goggle"), (BalloonSlot, "balloon"), (HeadBandSlot, "headBand"), (HandSlot, "handGearL"), (AuraSlot, "aura"), (PetSlot, "flyingPet") };
+        static readonly (int slot, string kind)[] kinds = { (GoggleSlot, "goggle"), (BalloonSlot, "balloon"), (HeadBandSlot, "headBand"), (HandSlot, "handGearL"), (AuraSlot, "aura"), (GroundPetSlot, "pet"), (PetSlot, "flyingPet") };
         internal static readonly int[] Slots = Array.ConvertAll(kinds, one => one.slot);
         /// <summary>A ghost has neither aura nor pet (loadGhostDecorations).</summary>
         internal static readonly int[] OnGhosts = { GoggleSlot, BalloonSlot, HeadBandSlot, HandSlot };
@@ -69,6 +71,8 @@ namespace KartClient
         readonly WornModel hand, single;
         readonly WornBalloon balloon;
         readonly WornPet pet;
+        readonly GroundPet groundPet;
+        internal BoneFigure PetFigure => groundPet?.Figure;
         readonly string type;
         double clock;
         int band, auraPhase, auraShown;
@@ -86,7 +90,7 @@ namespace KartClient
             return true;
         }
 
-        /// <summary>Fetches what there is a pack for. `own`: the pets of others are not shown in a race.</summary>
+        /// <summary>Fetches what there is a pack for. `own`: the flying pets of others are not shown in a race.</summary>
         public static async Awaitable<WornItems> Fetch(IReadOnlyDictionary<int, int> worn, string address, bool own = true)
         {
             if (worn.GetValueOrDefault(KartPlate.Slot) > 0) await KartPlate.Prepare();
@@ -105,9 +109,6 @@ namespace KartClient
             return items;
         }
 
-        /// <summary>For a driver without a kart, in the lobby's room.</summary>
-        public static async Awaitable<RiderWear> Dress(RiderView rider, IReadOnlyDictionary<int, int> worn, string address) => new(await Fetch(worn, address), rider);
-
         /// <summary>One thing by itself, as on its card; null if its pack cannot be had. `own`: that pack, if it is not one of the catalogue's.</summary>
         internal static async Awaitable<RiderWear> Alone(int slot, int item, Transform place, string address, PackData own = null)
         {
@@ -116,7 +117,8 @@ namespace KartClient
             return items.packs.ContainsKey(slot) && place ? new RiderWear(items, null, place, alone: true) : null;
         }
 
-        internal RiderWear(WornItems items, RiderView rider, Transform kartRoot = null, Transform mount = null, Transform marker = null, bool alone = false)
+        internal RiderWear(WornItems items, RiderView rider, Transform kartRoot = null, Transform mount = null, Transform marker = null,
+            bool alone = false, float lift = 0, bool transforming = false)
         {
             GamePack Open(int slot, ColorEntry paint = null)
             {
@@ -147,6 +149,7 @@ namespace KartClient
                     pet = new WornPet(pack, fx, rider, mount, order, alone ? bearer : null);
                 }
             }
+            if (Open(GroundPetSlot) is { } companion) groundPet = new GroundPet(companion, body, order, alone, !kartRoot, lift, transforming);
             if (marker && Open(BalloonSlot) is { } flying) balloon = new WornBalloon(flying, marker, items.paint, order);
             if (alone) foreach (int slot in new[] { GoggleSlot, BalloonSlot, HeadBandSlot, HandSlot, SkidSlot }) if (Open(slot) is { } worn) single = new WornModel(worn, worn.Document.wear.models[0], kartRoot, order);
             Reset();
@@ -164,7 +167,8 @@ namespace KartClient
         internal bool Upon { set { foreach (var pack in packs) pack.Upon = value; } }
 
         internal bool BalloonShown { set => balloon?.Hide(!value); }
-        internal bool PetShown { set => pet?.Hide(!value); }
+        internal bool PetShown { set { pet?.Hide(!value); groundPet?.Hide(!value); } }
+        internal void SitBehind(Transform seat) => groundPet?.SitBehind(seat);
         internal void EndPet() => pet?.End();
         internal bool PetCame => pet is { Came: true };
 
@@ -185,6 +189,7 @@ namespace KartClient
             ShowAura(0);
             balloon?.Reset(clock, racing);
             pet?.Reset(racing);
+            groundPet?.Reset(racing);
         }
 
         /// <summary>The countdown of a race: how many seconds are left.</summary>
@@ -210,6 +215,7 @@ namespace KartClient
             if (aura != null) PassAura(now);
             balloon?.Show(now);
             pet?.Show(now, frame.scaleMode);
+            groundPet?.Show(now);
         }
 
         // Standing 0, driving 1, during a nitro 2, after a short boost 3; the other boosters keep what is there (head-band-state.ts).
@@ -250,8 +256,8 @@ namespace KartClient
 
         internal void Leave(bool room) => order.Leave(room);
 
-        /// <summary>Whether `part` belongs to the balloon or the aura.</summary>
-        internal bool Floats(Transform part) => balloon?.Has(part) == true || aura != null && Array.Exists(aura, model => part.IsChildOf(model.Root));
+        /// <summary>Exclude accessories when aligning the wheels with the floor.</summary>
+        internal bool Floats(Transform part) => groundPet?.Has(part) == true || balloon?.Has(part) == true || aura != null && Array.Exists(aura, model => part.IsChildOf(model.Root));
 
         /// <summary>The solid parts of the kart, its driver and what he wears are seen through from now on.</summary>
         internal void SeeThrough(HashSet<Transform> without) => order.AddSolid(new[] { goggles, bands, hand == null ? null : new[] { hand }, balloon == null ? null : new[] { balloon.Model } }
@@ -289,6 +295,7 @@ namespace KartClient
             Drop(single);
             balloon?.Dispose();
             pet?.Dispose();
+            groundPet?.Dispose();
             foreach (var pack in packs) pack.Dispose();
         }
     }

@@ -1,5 +1,5 @@
 // Exports riders:  ?list=<item id>-<pose>,…   Pose 0 is the usual seat, 1 that of the bikes. linked-<item id>-0: the character a kart turns into.
-// uniform-<uniform>-<item id>-<pose>: a driver of the story or of 挑战赛 in other clothes.
+// uniform-<uniform>-<item id>-<pose>: a compatible outfit for a player or a story driver.
 // The model with its bones, the motion clips with the original's keys, and the pictures of the faces; RiderMotion.cs
 // plays them as the web client's motion-sequencer.ts and animation-selectors.ts do.
 import { exportEach, loadRider, loadStage } from "./load.js";
@@ -17,7 +17,7 @@ await exportEach(async (game, item) => {
   stage ??= await loadStage(game);
   const linked = item.startsWith("linked-"), [itemId, animationType] = item.split("-").slice(-2).map(Number);
   const uniform = item.startsWith("uniform-") ? Number(item.split("-")[1]) : 0;
-  const room = !linked && !uniform && animationType === 0;
+  const room = !linked && animationType === 0;
   const { row, ground: rider, paints, missing } = await loadRider(game, stage, itemId, animationType, linked, uniform, room ? ROOM_MOTIONS : []);
   const pack = new Pack(paints), nodes = [], objects = [], environment = stage.binding.request(stage.environment);
   missing.forEach(name => pack.warnings.add(`no ${name}`));

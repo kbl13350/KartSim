@@ -28,6 +28,7 @@ export interface FlyingPetPresentationDependencies {
 export class FlyingPetPresentation {
   readonly resources: { dispose(): void }[] = [];
   first: any;
+  modelSource: any;
   firstAnimation: any;
   second: any;
   secondAnimation: any;
@@ -49,20 +50,29 @@ export class FlyingPetPresentation {
   get object(): any { return this.first.object; }
 
   async loadPreview(options: any, atOrigin = false): Promise<this> {
+    return this.loadCompanion(options, false, atOrigin);
+  }
+
+  /** A single RePet2 figure. Race companions use the seated model and motion 40. */
+  async loadCompanion(options: any, equipped: boolean, atOrigin = false): Promise<this> {
     const ops = this.dependencies;
     try {
       const asset = await ops.loadPetAsset(options.library, options.item.internalId);
       const skin = ops.createSkinResources(asset, options.colors.primary, options.colors.high);
       this.resources.push(skin);
       const clips = new Map<number, any>();
-      for (const motion of options.animate ? RACE_MOTION_IDS : [8])
-        clips.set(motion, (await asset.clip(false, motion)).sequence);
-      this.initial = clips.get(8);
+      const animate = options.animate && !equipped;
+      const initial = equipped ? 40 : 8;
+      for (const motion of animate ? RACE_MOTION_IDS : [initial])
+        clips.set(motion, (await asset.clip(equipped, motion)).sequence);
+      this.initial = clips.get(initial);
+      if (equipped) this.equipped = this.initial;
       this.firstAnimation = ops.createAnimation(this.initial);
-      this.first = await ops.loadModel(await asset.model(), [...clips.values()], skin,
+      this.modelSource = await asset.model(equipped);
+      this.first = await ops.loadModel(this.modelSource, [...clips.values()], skin,
         options.environment, options.binding);
       this.resources.push(this.first);
-      if (options.animate) this.idle = ops.createIdleMotion(clips, this.firstAnimation,
+      if (animate) this.idle = ops.createIdleMotion(clips, this.firstAnimation,
         options.random ?? { next: () => Math.floor(Math.random() * 0x100000000) >>> 0 });
       setLocalPosition(this.first.object, atOrigin ? [0, 0, 0]
         : options.previewPosition ?? [0.75, -0.75, 0.5]);

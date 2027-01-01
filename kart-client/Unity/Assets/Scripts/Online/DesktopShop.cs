@@ -14,7 +14,7 @@ namespace KartClient
         const float CardsX = 748, CardsY = 242, CardStepX = 195, CardStepY = 165, BarHeight = 486.67f;
         const int Grey = 0x586981, Blue = 0x486aa3;
         static readonly string[] money = { "coupon", "lucci", "koin" };
-        static readonly int[] shownOnDriver = { 1, 2, Server.KartSlot, 4, 27, 70 };  // 4 and 27, plates and skid marks, only get their sign
+        static readonly int[] shownOnDriver = { 1, 2, Server.KartSlot, 4, RiderWear.UniformSlot, 27, 70 };  // 4 and 27, plates and skid marks, only get their sign
 
         readonly Dictionary<int, ShopItem> tried = new();
         readonly Dictionary<string, ShopItem[]> lists = new();
@@ -578,14 +578,19 @@ namespace KartClient
                 return;
             }
             else tried[item.category] = item;
-            Wear();
+            Wear(item.category == RiderWear.UniformSlot);
             Shelve();
         }
 
-        void Wear()
+        void Wear(bool tryingUniform = false)
         {
             var now = Dressed;
             var next = tried.Values.Aggregate(now, (outfit, item) => outfit.With(item.category, item.itemId));
+            if (tryingUniform && tried.ContainsKey(RiderWear.UniformSlot))
+            {
+                next = PreviewUniform(next, out string notice);
+                if (notice != null) News(notice);
+            }
             if (next.Equals(trial ?? now)) return;
             trial = tried.Count > 0 ? next : null;
             Redress();

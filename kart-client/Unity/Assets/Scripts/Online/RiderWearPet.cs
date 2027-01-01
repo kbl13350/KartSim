@@ -4,6 +4,138 @@ using UnityEngine;
 
 namespace KartClient
 {
+    /// <summary>One animated model of a regular or flying pet.</summary>
+    sealed class PetBody
+    {
+        readonly BoneFigure figure;
+        readonly PetMotion motion;
+        public readonly Dictionary<int, RiderMotion.Clip> clips = new();
+        public readonly Transform head;
+        readonly Transform root;
+        readonly RiderView headless;
+        const int Head = 5;
+
+        /// <summary>The movements it waits with: how many times each, whether the one before comes back, and whether it lasts as long as what was left.</summary>
+        static readonly (int motion, int min, int max, bool restore, bool carry)[] idles =
+            { (0, 2, 5, false, false), (1, 2, 5, true, false), (21, 2, 5, true, false), (20, 10, 60, true, true), (8, 1, 4, false, false), (6, 2, 5, true, false), (5, 2, 5, true, false), (7, 2, 5, true, false) };
+
+        internal static System.Random random = new();
+        int next;
+        uint idleLeft, idleBefore;
+
+        public PetBody(GamePack pack, PackPet source, Transform parent, RiderView rider)
+        {
+            figure = new BoneFigure(pack, source.figure, parent);
+            motion = new PetMotion(figure.Bones.Length);
+            foreach (var clip in source.figure.clips) clips[int.Parse(clip.name)] = RiderMotion.Load(pack, clip, figure.Bones.Length);
+            // One without a bone for its head has it where its driver's is: the original counts both in the same list.
+            if (rider != null && source.figure.bones.Length > Head && source.figure.bones[Head].still) headless = rider;
+            (root, head) = (figure.Nodes[0], source.head < 0 ? null : figure.Nodes[source.head]);
+        }
+        public void Reset(int clip)
+        {
+            (next, idleLeft, idleBefore) = (0, 0, 0);
+            motion.Reset(clips[clip]);
+        }
+
+        public void Wait(uint now)
+        {
+            Idle(idleBefore == 0 ? 0 : now - idleBefore);
+            idleBefore = now;
+        }
+
+        public void Idle(uint passed)
+        {
+            if (passed < idleLeft) { idleLeft -= passed; return; }
+            var (number, min, max, restore, carry) = idles[next];
+            next = random.Next(80) switch { 0 => 0, var at => (at + 9) / 10 - 1 };
+            if (!clips.TryGetValue(number, out var clip)) return;
+            motion.Begin(clip, 300, restore, 300, carry ? idleLeft : 0);
+            idleLeft = (uint)random.Next(min, max) * clip.span;
+        }
+
+        public Transform Root => root;
+        internal BoneFigure Figure => figure;
+        public bool Visible { set { if (root.gameObject.activeSelf != value) root.gameObject.SetActive(value); } }
+        public Vector3 At { set => root.localPosition = new Vector3(-value.x, value.y, value.z); }
+        public void Show(uint now)
+        {
+            motion.Update(now);
+            figure.Pose(motion.Places, motion.Turns, motion.Face);
+            if (headless == null) return;
+            var (body, bone) = (headless.Body, headless.Bone(Head));
+            figure.Bones[Head].SetLocalPositionAndRotation(body.InverseTransformPoint(bone.position), Quaternion.Inverse(body.rotation) * bone.rotation);
+            figure.Bend();
+        }
+    }
+
+    /// <summary>Slot 21. Waits on the floor beside the driver, then rides on the kart in its seat animation.
+    /// Its mounting point is independent of the driver's seat, which can rotate or be absent on transforming karts.</summary>
+    sealed class GroundPet
+    {
+        static readonly Vector3 driver = new(-0.8f, 0.4f, 0.72f);
+        static readonly Vector3 passenger = new(-0.72f, 0.4f, 0.4f);
+        readonly PetBody waiting, riding;
+        PetBody current;
+        internal BoneFigure Figure => current.Figure;
+        bool shown, visiting;
+
+        public GroundPet(GamePack pack, Transform owner, RiderWearOrder order, bool card, bool onFoot, float lift, bool transforming)
+        {
+            var wear = pack.Document.wear;
+            waiting = new PetBody(pack, wear.waiting, owner, null);
+            waiting.At = card ? Vector3.zero : onFoot ? new Vector3(-1.05f, -0.4f, -lift)
+                : transforming ? new Vector3(-1.5f, -0.86f, 0) : new Vector3(-1.05f, -0.65f, 0);
+            order.Add(waiting.Root, waiting.Root);
+            if (!card && !onFoot && wear.flying?.figure?.nodes?.Length > 0)
+            {
+                riding = new PetBody(pack, wear.flying, owner, null);
+                riding.At = driver;
+                order.Add(riding.Root, riding.Root);
+            }
+        }
+
+        public void Reset(bool racing)
+        {
+            shown = true;
+            current = racing && riding != null ? riding : waiting;
+            waiting.Visible = current == waiting;
+            if (riding != null) riding.Visible = current == riding;
+            current.Reset(current == waiting ? 8 : 40);
+        }
+
+        public void Hide(bool hidden)
+        {
+            shown = !hidden;
+            current.Visible = shown || visiting;
+        }
+
+        /// <summary>In the city the passenger and the pet move to another kart together.</summary>
+        public void SitBehind(Transform seat)
+        {
+            if (riding == null || current != riding) return;
+            visiting = seat;
+            riding.Root.SetParent(seat ? seat : waiting.Root.parent, false);
+            riding.At = seat ? passenger : driver;
+            riding.Visible = shown || visiting;
+        }
+
+        public void Show(double now)
+        {
+            if (!shown && !visiting) return;
+            if (current == waiting) current.Wait((uint)now);
+            current.Show((uint)now);
+        }
+
+        public bool Has(Transform child) => child.IsChildOf(waiting.Root) || riding != null && child.IsChildOf(riding.Root);
+
+        public void Dispose()
+        {
+            if (waiting.Root) UnityEngine.Object.Destroy(waiting.Root.gameObject);
+            if (riding != null && riding.Root) UnityEngine.Object.Destroy(riding.Root.gameObject);
+        }
+    }
+
     /// <summary>
     /// A flying pet (S4 in the web client's world.js, flying-pet-*.ts): it waits beside the driver, goes in a puff when the
     /// countdown shows 2, comes back in another behind the kart and follows it on a spring. Places are counted in the web's frame.
@@ -12,56 +144,17 @@ namespace KartClient
     {
         static readonly Vector3 BesideKart = new(0.75f, -0.75f, 0.5f), InRoom = new(1.05f, -0.75f, 2), OnPhone = new(1.78f, -0.75f, 0.85f), AtStart = new(0.59f, -0.75f, 0.5f), Following = new(0.75f, 0.75f, 0.5f);
         const int Waiting = 0, Still = 8, Flying = 40;
-        const int Head = 5;
         const uint GoneMs = 400, AgainMs = 700, ComeMs = 500, SeenMs = 166, ClearMs = 766;
-
-        /// <summary>The movements it waits with: how many times each, whether the one before comes back, and whether it lasts as long as what was left.</summary>
-        static readonly (int motion, int min, int max, bool restore, bool carry)[] idles =
-            { (0, 2, 5, false, false), (1, 2, 5, true, false), (21, 2, 5, true, false), (20, 10, 60, true, true), (8, 1, 4, false, false), (6, 2, 5, true, false), (5, 2, 5, true, false), (7, 2, 5, true, false) };
-
-        /// <summary>One of its two bodies.</summary>
-        sealed class Body
-        {
-            public readonly BoneFigure figure;
-            public readonly PetMotion motion;
-            public readonly Dictionary<int, RiderMotion.Clip> clips = new();
-            public readonly Transform head;
-            readonly Transform root;
-            readonly RiderView headless;
-
-            public Body(GamePack pack, PackPet source, Transform parent, RiderView rider)
-            {
-                figure = new BoneFigure(pack, source.figure, parent);
-                motion = new PetMotion(figure.Bones.Length);
-                foreach (var clip in source.figure.clips) clips[int.Parse(clip.name)] = RiderMotion.Load(pack, clip, figure.Bones.Length);
-                // One without a bone for its head has it where its driver's is: the original counts both in the same list.
-                if (source.figure.bones[Head].still) headless = rider;
-                (root, head) = (figure.Nodes[0], source.head < 0 ? null : figure.Nodes[source.head]);
-            }
-            public Transform Root => root;
-            public bool Visible { set { if (root.gameObject.activeSelf != value) root.gameObject.SetActive(value); } }
-            public Vector3 At { set => root.localPosition = new Vector3(-value.x, value.y, value.z); }
-            public void Show(uint now)
-            {
-                motion.Update(now);
-                figure.Pose(motion.Places, motion.Turns, motion.Face);
-                if (headless == null) return;
-                var (body, bone) = (headless.Body, headless.Bone(Head));
-                figure.Bones[Head].SetLocalPositionAndRotation(body.InverseTransformPoint(bone.position), Quaternion.Inverse(body.rotation) * bone.rotation);
-                figure.Bend();
-            }
-        }
 
         /// <summary>Puffs of going and coming, and the glow over a grown one's head.</summary>
         public readonly WornModel[] Effects;
-        readonly Body first, second;
+        readonly PetBody first, second;
         readonly Transform owner, aligned;
         readonly Vector3 seatScale;
         readonly bool room, still, glows;
-        internal static System.Random random = new();
         bool racing, gone, launched, following, secondSeen, firedSeen, aliveSeen, glowing;
-        int next, scaleMode;
-        uint left, before, idleLeft, idleBefore, aliveDue, showDue, clearDue, counter;
+        int scaleMode;
+        uint left, before, aliveDue, showDue, clearDue, counter;
         Vector3 local, secondLocal, place, speed;
 
         /// <summary>`mount`: the seat of the kart; without one it is in the lobby's room, or on the phone's first page, which has its kart and counters where the web's has nothing. `alone`: where it stands without a driver, and does not play.</summary>
@@ -84,8 +177,8 @@ namespace KartClient
                     GamePack.Place(aligned, (Matrix4x4.TRS(mount.localPosition, mount.localRotation, mount.localScale) * inSeat).inverse * (Matrix4x4.TRS(mount.localPosition, Quaternion.identity, mount.localScale) * inSeat));
                 }
             }
-            first = new Body(pack, wear.waiting, owner, rider);
-            if (wear.flying?.figure?.nodes?.Length > 0) second = new Body(pack, wear.flying, aligned, rider);
+            first = new PetBody(pack, wear.waiting, owner, rider);
+            if (wear.flying?.figure?.nodes?.Length > 0) second = new PetBody(pack, wear.flying, aligned, rider);
             foreach (var body in new[] { first, second }) if (body != null) order.Add(body.Root, body.Root);
             if (fx != null) Effects = Array.ConvertAll(fx.Document.wear.models, model => new WornModel(fx, model, model.key == "effect" ? owner : aligned, order));
             glows = wear.glows;
@@ -106,16 +199,16 @@ namespace KartClient
         {
             racing = race;
             (gone, launched, following, secondSeen, firedSeen, aliveSeen) = (false, false, false, false, false, false);
-            (next, scaleMode, left, before, idleLeft, idleBefore) = (0, 0, 0, 0, 0, 0);
+            (scaleMode, left, before) = (0, 0, 0);
             (aliveDue, showDue, clearDue, counter) = (0, 0, 0, 0);
             (local, secondLocal, place, speed) = (AtStart, Following, Vector3.zero, Vector3.zero);
             first.Root.SetParent(race ? aligned : owner, false);
             first.At = race ? AtStart : still ? Vector3.zero : !room ? BesideKart : WebUi.Wanted ? InRoom : OnPhone;
-            first.motion.Reset(first.clips.TryGetValue(race ? Waiting : Still, out var clip) ? clip : first.clips[Still]);
+            first.Reset(race && first.clips.ContainsKey(Waiting) ? Waiting : Still);
             first.Visible = !race;
             if (second != null)
             {
-                second.motion.Reset(second.clips[Flying]);
+                second.Reset(Flying);
                 second.At = secondLocal;
                 second.Visible = false;
             }
@@ -173,25 +266,11 @@ namespace KartClient
             Came = false;
             if (gone) return;
             if (racing) Fly(now, scale);
-            else if (room && !still)
-            {
-                Idle(idleBefore == 0 ? 0 : now - idleBefore);
-                idleBefore = now;
-            }
+            else if (room && !still) first.Wait(now);
             if (first.Root.gameObject.activeSelf) first.Show(now);
             if (Effects == null || !Glow.Root.gameObject.activeInHierarchy) return;
             if (glowing) Glow.Show(time);
             else { glowing = true; Glow.Reset(time); }  // begins when it is first seen
-        }
-
-        void Idle(uint passed)
-        {
-            if (passed < idleLeft) { idleLeft -= passed; return; }
-            var (motion, min, max, restore, carry) = idles[next];
-            next = random.Next(80) switch { 0 => 0, var at => (at + 9) / 10 - 1 };
-            if (!first.clips.TryGetValue(motion, out var clip)) return;
-            first.motion.Begin(clip, 300, restore, 300, carry ? idleLeft : 0);
-            idleLeft = (uint)random.Next(min, max) * clip.span;
         }
 
         void Fly(uint now, int scale)
@@ -218,7 +297,7 @@ namespace KartClient
                     following = true;
                 }
             }
-            else Idle(passed);
+            else first.Idle(passed);
             if (following && before < now && Spring(target, passed))
             {
                 var offset = place - target;

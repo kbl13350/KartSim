@@ -176,9 +176,10 @@ namespace KartClient
         public readonly int kart, character, paint, dye;
         /// <summary>All that is worn, by slot; may be missing. See RiderWear.</summary>
         public readonly IReadOnlyDictionary<int, int> worn;
+        internal int Uniform => RiderWear.Uniform(worn);
         internal int Plate => worn != null && worn.TryGetValue(KartPlate.Slot, out int plate) ? plate : 0;
         public Outfit(int kart, int character, int paint, int dye, IReadOnlyDictionary<int, int> worn = null) { this.kart = kart; this.character = character; this.paint = paint; this.dye = dye; this.worn = worn; }
-        public bool Equals(Outfit other) => (kart, character, paint, dye) == (other.kart, other.character, other.paint, other.dye) && RiderWear.Same(worn, other.worn) && KartDriving.SameWorn(worn, other.worn) && Plate == other.Plate;
+        public bool Equals(Outfit other) => (kart, character, paint, dye) == (other.kart, other.character, other.paint, other.dye) && RiderWear.Same(worn, other.worn) && KartDriving.SameWorn(worn, other.worn) && Plate == other.Plate && Uniform == other.Uniform;
         /// <summary>The same with one thing put on, or taken off (0). What the garage put on this kart does not go to another.</summary>
         public Outfit With(int category, int item)
         {

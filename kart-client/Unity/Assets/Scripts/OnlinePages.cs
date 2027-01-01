@@ -538,6 +538,21 @@ namespace KartClient
             return card;
         }
 
+        /// <summary>Some uniforms fit only a few characters. Keep the account's character when previewing on a compatible one.</summary>
+        private protected Outfit PreviewUniform(Outfit chosen, out string notice)
+        {
+            notice = null;
+            if (chosen.Uniform <= 0) return chosen;
+            int model = Content.UniformModel(chosen.Uniform, chosen.character);
+            if (model == chosen.character) return chosen;
+            if (model <= 0) { notice = "该道具暂时无法试穿预览"; return chosen; }
+            var name = server.Items.GetValueOrDefault($"1:{model}")?.name ?? ItemPicture.Name(1, model);
+            notice = string.IsNullOrWhiteSpace(name) || name.EndsWith($" ({model})", StringComparison.Ordinal)
+                ? "当前角色不能穿这套服装，已用其他角色试穿"
+                : $"当前角色不能穿这套服装，试穿角色为{name}";
+            return chosen.With(1, model);
+        }
+
         void ShowItem(ShopItem item, OwnedItem owned, Action refresh)
         {
             bool inventoryKart = owned != null && owned.category == Server.KartSlot && owned.itemId > 0 && owned.source != "starter";
@@ -549,12 +564,25 @@ namespace KartClient
             var inside = Framed(show, Pale, new Color(0.35f, 0.58f, 0.98f), new Color(0.18f, 0.26f, 0.6f), 8);
             Cover(inside, Pattern.Kind.Dots, 12, new Color(0.7f, 0.9f, 1, 0.25f), Pattern.Fade.Up, 0, 4);
             ItemPicture.Show(show, Center, Vector2.zero, new Vector2(360, 240), item.category, item.itemId, item.kind);
+            string notice = null;
+            if (item.category is RiderWear.UniformSlot or RiderWear.GroundPetSlot && show.Find("Picture") is RectTransform fallback)
+            {
+                var look = Dressed.With(item.category, item.itemId);
+                if (item.category == RiderWear.UniformSlot) look = PreviewUniform(look, out notice);
+                show.gameObject.AddComponent<LiveCards>().Inspect(fallback, item, look, server.Address);
+            }
             bool forever = owned != null && owned.expiresAt == 0 && !item.isAdditional;
             if (owned != null) Tag(show, owned.expiresAt > 0 ? Remaining(owned.expiresAt) : item.isAdditional ? $"{owned.quantity} 个" : "永久");
             var text = Label((item.desc ?? "").Replace("|", "\n"), card, TopLeft, new Vector2(30, -404), new Vector2(396, 250), 21, TextAnchor.UpperLeft, new Color(0.33f, 0.4f, 0.6f));
             text.supportRichText = false;
             text.Fitted();
 
+            if (notice != null)
+            {
+                Label(notice, card, TopLeft, new Vector2(30, -396), new Vector2(396, 64), 22, TextAnchor.MiddleLeft, Ink).Fitted();
+                text.rectTransform.anchoredPosition = new Vector2(30, -464);
+                text.rectTransform.sizeDelta = new Vector2(396, 190);
+            }
             if (inventoryKart)
             {
                 text.rectTransform.sizeDelta = new Vector2(396, 155);
@@ -688,7 +716,7 @@ namespace KartClient
             if (present.Any(category => InventoryTabs.Shelf(category) < 0)) side.Add(("-1", "其他"));
             if (side.All(s => s.id != kind.ToString())) kind = 0;
             menus.Sidebar(side, kind.ToString(), id => { kind = int.Parse(id); ShowInventory(); }, 80);
-            Label("装备会同步到网页版。比赛里看得到车、角色、颜色、气球、头饰、眼镜、手杖和炫光。", page, TopLeft, new Vector2(Inner, -92), new Vector2(900, 40), 22, TextAnchor.MiddleLeft, Soft);
+            Label("装备会同步到网页版。服装需搭配适用角色，宠物与飞行宠物可以同时装备。", page, TopLeft, new Vector2(Inner, -92), new Vector2(900, 40), 22, TextAnchor.MiddleLeft, Soft);
             if (!Abroad) Push(page, "车库", BottomLeft, new Vector2(18, 24), new Vector2(174, 62), Look.Main, 27, ShowGarage);
             var items = server.Owned.Where(o => kind == 0 || o.category == kind || kind == -1 && InventoryTabs.Shelf(o.category) < 0).OrderByDescending(Wearing).ToArray();
             Grid(items.Length, "这里还是空的", 136, 262, (card, i) =>

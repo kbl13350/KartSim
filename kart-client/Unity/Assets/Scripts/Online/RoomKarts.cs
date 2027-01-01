@@ -50,7 +50,7 @@ namespace KartClient
                 int Worn(int slot) => member.equipment.itemIds.TryGetValue(slot, out int item) ? item : 0;
                 int team = room.Team ? member.team ?? 0 : 0;
                 var outfit = new Outfit(Worn(Server.KartSlot), Worn(1), Worn(2), MultiRaceRules.RiderDye(room, member), member.equipment.itemIds);
-                string worn = $"{outfit.kart}/{outfit.character}/{outfit.paint}/{outfit.dye}/{outfit.Plate}/{team}/{string.Join("/", RiderWear.Slots.Concat(KartDriving.Slots).Select(Worn))}";
+                string worn = $"{outfit.kart}/{outfit.character}/{outfit.paint}/{outfit.dye}/{outfit.Plate}/{outfit.Uniform}/{team}/{string.Join("/", RiderWear.Slots.Concat(KartDriving.Slots).Select(Worn))}";
                 if (!stands.TryGetValue(member.playerId, out var stand))
                 {
                     int free = Enumerable.Range(0, 99).First(i => stands.Values.All(other => other.place.x != Far(i).x));
@@ -60,7 +60,8 @@ namespace KartClient
                 stand.worn = worn;
                 stand.character = outfit.character;
                 stand.loading = true;
-                Dress(stand, outfit, team);
+                Dress(stand, new Outfit(outfit.kart, outfit.character, outfit.paint, outfit.dye,
+                    new Dictionary<int, int>(outfit.worn)), team);
             }
         }
 
@@ -98,6 +99,7 @@ namespace KartClient
 
         async void Dress(Stand stand, Outfit outfit, int team)
         {
+            // Each change creates a new key. Compare its identity after awaits, even for A → B → A.
             string worn = stand.worn;
             KartView kart = null;
             WornItems items = null;
@@ -111,17 +113,16 @@ namespace KartClient
                     var entry = attempt == 0 ? Content.Kart(outfit.kart) ?? Content.Kart(0) : Content.Kart(0);
                     var chassis = await Content.Get("karts", entry, address);
                     int linked = chassis.Document.linked;
-                    var rider = linked > 0 ? Content.Linked(linked) : (attempt == 0 ? Content.Rider(outfit.character, entry.pose) : null) ?? Content.Rider(2, entry.pose);
-                    var driver = rider == null || chassis.Document.mount < 0 ? null : await Content.Get("riders", rider, address);
+                    var driver = chassis.Document.mount < 0 ? null : await Content.LoadRider(attempt == 0 ? outfit.character : 2, entry.pose, attempt == 0 ? outfit.Uniform : 0, address, linked);
                     items = await RiderWear.Fetch(outfit.worn, address);
                     await KartDriving.LoadCoat(int.Parse(entry.id), address, outfit.worn);
-                    if (!this || stand.worn != worn) return;
+                    if (!this || !ReferenceEquals(stand.worn, worn)) return;
                     kart = KartView.Create(new GamePack(chassis, Content.Paint(outfit.paint)) { Plate = outfit.Plate }, driver == null ? null
                         : new GamePack(driver, linked > 0 ? Content.Paint(outfit.paint) : Content.Dye(outfit.dye, outfit.character)), room: true);
                     (chosen, number) = (chassis.Document, attempt == 0 ? outfit.kart : 0);
                 }
                 catch (Exception error) { Debug.LogWarning($"kart {outfit.kart}, driver {outfit.character} on a seat: {error.Message}"); }
-                if (!this || stand.worn != worn) return;
+                if (!this || !ReferenceEquals(stand.worn, worn)) return;
             }
             stand.loading = false;
             if (!kart) return;
@@ -138,13 +139,25 @@ namespace KartClient
             var from = team == 1 ? new Vector3(-1, 0.9f, 2.4f) : team == 2 ? new Vector3(1, 0.9f, 2.4f) : behind ? new Vector3(0.7f, 0.9f, -2.4f) : new Vector3(0, 0.7f, 2.8f);
             var at = new Vector3(0, 0.84f, 0);
             float wide = 75 / (behind ? 1 : 1.1f);
+            bool pet = items?.packs.ContainsKey(RiderWear.GroundPetSlot) == true;
             // Karts with a character of their own: the web client looks higher at those that turn into it, and closer at the others.
             if (chosen.alwaysLinked)
             {
                 if (!behind) (from.z, wide) = (2.8f, wide / 0.85f);
                 if (number == 900 && team > 0) at.x = team == 1 ? 0.5f : -0.5f;
             }
-            else if (chosen.linked > 0) (from.y, at.y, wide) = (from.y + 1, at.y + 1, wide / 0.9f);
+            else if (chosen.linked > 0)
+            {
+                wide /= 0.9f;
+                if (pet) (from.x, from.z, at.x) = (from.x * 0.6f, from.z + 0.3f, 0.31f);
+                else (from.y, at.y) = (from.y + 1, at.y + 1);
+            }
+            // A ground pet stands outside the front wheel. Leave room for it in a narrow seat.
+            if (pet)
+            {
+                at.x += 0.12f;
+                wide *= 1.2f;
+            }
             stand.view.fieldOfView = 2 * Mathf.Atan(Mathf.Tan(wide * Mathf.Deg2Rad / 2) * Height / Width) * Mathf.Rad2Deg;
             stand.view.transform.position = stand.place + from;
             stand.view.transform.LookAt(stand.place + at);

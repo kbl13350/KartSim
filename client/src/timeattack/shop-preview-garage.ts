@@ -14,6 +14,8 @@
  * player's current kart, character and equipment with the tried-on items
  * swapped in, copied into the stage canvas each animation frame.
  */
+import { tr } from "../i18n/locale";
+import { uniformRiders, type CostumeLibrary, type UniformRiders } from "../resources/character-costumes";
 import { ha, rn } from "../generated/formats.js";
 import { E7, Qs } from "../generated/ui.js";
 import type { GarageCatalogEntry, EquipmentCatalogEntry } from "../resources/garage-catalog";
@@ -168,14 +170,25 @@ export function stageRider(catalog: GarageShopCatalog, rider: ShopRiderSelection
  * drops the equipped kart's serial and system key).
  */
 export function stagePreviewSelection(catalog: GarageShopCatalog, rider: ShopRiderSelection,
-  tried: readonly ShopPreviewRequest[]):
-  { kart: GarageCardItem; character: GarageCardItem; selection: GaragePreviewSelection } | undefined {
+  tried: readonly ShopPreviewRequest[], fits?: UniformRiders):
+  { kart: GarageCardItem; character: GarageCardItem; selection: GaragePreviewSelection;
+    fittingName?: string } | undefined {
   const base = stageRider(catalog, rider);
   if (!base) return undefined;
   const equipment = stageEquipment(rider.equipment);
   let kart = base.kart as unknown as GarageCardItem;
   let character = base.character as unknown as GarageCardItem;
+  let fittingName: string | undefined;
+  let uniform: EquipmentCatalogEntry | undefined;
   for (const item of tried) {
+    if (item.category === 18 || item.category === 21) {
+      const entry = catalog.equipment.find(candidate => candidate.category === item.category &&
+        candidate.itemId === item.itemId);
+      if (!entry) continue;
+      equipment.itemIds[item.category] = item.itemId;
+      if (item.category === 18) uniform = entry;
+      continue;
+    }
     const card = garageCardFor(catalog, item);
     if (!card) continue;
     if (item.category === 3) {
@@ -191,7 +204,19 @@ export function stagePreviewSelection(catalog: GarageShopCatalog, rider: ShopRid
       equipment.itemIds[item.category] = item.itemId;
     }
   }
-  return { kart, character, selection: { equipment: equipment as GaragePreviewSelection["equipment"],
+  // Only the shop may borrow a compatible model. The account and garage
+  // selection stay intact, and explicitly trying a character takes priority.
+  const compatible = uniform && fits?.get(uniform.internalId);
+  if (compatible && !compatible.has(String(character.internalId)) &&
+      !tried.some(item => item.category === 1)) {
+    const model = catalog.characters.find(entry => compatible.has(entry.internalId));
+    if (model) {
+      character = model as unknown as GarageCardItem;
+      equipment.itemIds[1] = model.itemId;
+      fittingName = model.title;
+    }
+  }
+  return { kart, character, fittingName, selection: { equipment: equipment as GaragePreviewSelection["equipment"],
     garage: rider.garage, initial: rider.initial } };
 }
 
@@ -338,7 +363,8 @@ export class GarageShopSnapshots implements ShopSnapshotBackend<ShopPreviewSnaps
   constructor(private readonly catalog: GarageShopCatalog,
     private readonly panels: GarageShopPanels, private readonly owned: Disposable[],
     private readonly newCanvas: () => HTMLCanvasElement = createCanvas,
-    private readonly models?: ShopModelSource) {}
+    private readonly models?: ShopModelSource,
+    private readonly costumes?: CostumeLibrary) {}
 
   /** Model keys the panels are asked to keep (for tests and diagnostics). */
   get loadedKeys(): string[] {
@@ -384,16 +410,26 @@ export class GarageShopSnapshots implements ShopSnapshotBackend<ShopPreviewSnaps
     let tried: readonly ShopPreviewRequest[] = [];
     let frame = 0;
     let stopped = false;
+    let fittingName: string | undefined;
+    let change = 0;
     const sync = () => {
-      const preview = stagePreviewSelection(this.catalog, rider, tried);
-      if (preview) panels.syncPreview!(preview.kart, preview.character, preview.selection);
+      const generation = ++change;
+      const apply = (fits?: UniformRiders) => {
+        if (stopped || generation !== change) return;
+        const preview = stagePreviewSelection(this.catalog, rider, tried, fits);
+        fittingName = preview?.fittingName;
+        if (preview) panels.syncPreview!(preview.kart, preview.character, preview.selection);
+      };
+      if (this.costumes && tried.some(item => item.category === 18))
+        void uniformRiders(this.costumes).then(apply, () => apply());
+      else apply();
     };
     const draw = (time: number) => {
       frame = 0;
       if (stopped || this.disposed) return;
       if (!(typeof document !== "undefined" && document.hidden)) {
         try {
-          if (this.drawStage(canvas, time) && onFirstFrame) {
+          if (this.drawStage(canvas, time, fittingName) && onFirstFrame) {
             const first = onFirstFrame;
             onFirstFrame = undefined;
             first();
@@ -427,7 +463,7 @@ export class GarageShopSnapshots implements ShopSnapshotBackend<ShopPreviewSnaps
   }
 
   /** One stage frame: the live preview at the canvas's on-screen size, copied into it; true when drawn. */
-  private drawStage(canvas: HTMLCanvasElement, time: number): boolean {
+  private drawStage(canvas: HTMLCanvasElement, time: number, fittingName?: string): boolean {
     const panels = this.panels;
     const context = canvas.getContext("2d");
     if (!context) return false;
@@ -461,6 +497,20 @@ export class GarageShopSnapshots implements ShopSnapshotBackend<ShopPreviewSnaps
     }
     context.clearRect(0, 0, width, height);
     context.drawImage(renderer.domElement, 0, 0, width, height, 0, 0, width, height);
+    const notice = (panels.preview as { uniformUnavailable?: boolean }).uniformUnavailable
+      ? tr("当前角色无法穿这件服装") : fittingName ? tr("试穿角色 {0}", { "0": fittingName }) : "";
+    if (notice) {
+      const size = Math.max(12, Math.round(height * 0.037));
+      context.save();
+      context.font = `bold ${size}px sans-serif`;
+      context.fillStyle = "rgba(5, 23, 49, 0.82)";
+      context.fillRect(0, 0, width, size * 2);
+      context.fillStyle = "white";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(notice, width / 2, size, width - 12);
+      context.restore();
+    }
     return true;
   }
 
@@ -748,7 +798,7 @@ export async function loadGarageShopPreview(library: unknown): Promise<ShopSnaps
     const panels = await E7.load(source, environment, binding, () => backend?.changed(),
       card, card, undefined, "preview") as unknown as GarageShopPanels;
     backend = new GarageShopSnapshots(catalog, panels, [binding, environment], undefined,
-      shopModels(source as unknown as ShopModelLibrary, environment, binding));
+      shopModels(source as unknown as ShopModelLibrary, environment, binding), source as unknown as CostumeLibrary);
     return backend;
   } catch (error) {
     binding.dispose();

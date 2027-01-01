@@ -1,3 +1,4 @@
+import { costumeTables } from "../resources/character-costumes.ts";
 import { FlagModels } from "../multiplayer/flag-models.ts";
 import { specialMode, isDuo, isFlag, duoColors, teamNumber, validDuoRace, validFlagState } from "../multiplayer/rotation-rules.ts";
 import { timeAttackTrackCatalogAll as allArenaChoices } from "../resources/track-catalog.ts";
@@ -793,21 +794,7 @@ function D10(n) {
   let e = ES.get(n);
   return (
     e ||
-      ((e = (async () => {
-        const t = n.files.filter(
-            (r) =>
-              r.sourceName === "character_.rho" && r.name === "costume.bml",
-          ),
-          i = n.files.filter(
-            (r) =>
-              ["character_.rho", "season_costumes.rho"].includes(r.sourceName) && r.name === "costumeSet.bml",
-          );
-        if (t.length !== 1 || i.length !== 1)
-          throw new Error(
-            `character_ descriptor source 数量无效：costume=${t.length}, costumeSet=${i.length}。`,
-          );
-        return gw.parse(s2(await t[0].bytes()), s2(await i[0].bytes()));
-      })()),
+      ((e = costumeTables(n).then(([direct, sets]) => gw.parse(direct, sets))),
       ES.set(n, e)),
     e
   );
@@ -5733,8 +5720,8 @@ function o40(n, e) {
     g9(n, "f00"),
     {
       f10: g9(n, "f10"),
-      f22: g9(n, "f22"),
-      f23: g9(n, "f23"),
+      f22: n.get("f22") ?? g9(n, "f10"),
+      f23: n.get("f23") ?? g9(n, "f10"),
       f54: n.get("f54"),
     },
     e,
@@ -5859,10 +5846,10 @@ function m40(n, e) {
   )
     throw new Error("该联动角色车型尚未完成多人比赛与领奖验证。");
   if (
-    [8, 9, 11, 12, 16, 17, 21, 26, 52].some((i) => e.equipment.itemIds[i] !== 0)
+    [8, 9, 11, 12, 16, 17, 26, 52].some((i) => e.equipment.itemIds[i] !== 0)
   )
     throw new Error(
-      "Transformer 多人基础装配需先卸下眼镜、气球、头饰、耳机、左右手饰、宠物、炫光和飞宠。",
+      "Transformer 多人基础装配需先卸下眼镜、气球、头饰、耳机、左右手饰、炫光和飞宠。",
     );
 }
 

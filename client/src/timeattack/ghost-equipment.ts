@@ -30,6 +30,8 @@ export interface GhostRecordEquipment {
   balloon?: number;
   headBand?: number;
   handGearL?: number;
+  uniform?: number;
+  pet?: number;
   plateText?: string;
   systemKey?: unknown;
   [key: string]: unknown;
@@ -88,6 +90,8 @@ export function ghostEquipmentProfile(equipment: GhostRecordEquipment,
         9: ghostItemId(equipment.balloon),
         11: ghostItemId(equipment.headBand),
         16: ghostItemId(equipment.handGearL),
+        ...(equipment.uniform && equipment.uniform > 0 ? { 18: ghostItemId(equipment.uniform) } : {}),
+        ...(equipment.pet && equipment.pet > 0 ? { 21: ghostItemId(equipment.pet) } : {}),
         70: ghostItemId(equipment.characterColor),
       },
     },

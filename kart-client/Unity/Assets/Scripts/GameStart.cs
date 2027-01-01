@@ -40,8 +40,12 @@ namespace KartClient
             DevTrackShow.Run();
             DevTracks.Run();
             DevWear.Run();
-            // Screenshot tests run without the regular title page.
-            if (!game.isActiveAndEnabled && KartBase.Files.DevFolder != null) game.FirstPageReady();
+            // Screenshot tests may have removed the game along with the title page.
+            if (KartBase.Files.DevFolder != null)
+            {
+                if (!game) KartBase.Updates.Running();
+                else if (!game.isActiveAndEnabled) game.FirstPageReady();
+            }
 #endif
         }
     }

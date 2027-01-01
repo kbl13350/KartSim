@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { localizeGeneratedModule } from "./i18n-generated.mjs";
 import { applySeasonModes } from "./season/modes.mjs";
 import { applyBraveCompatibility } from "./brave-compat.mjs";
+import { applyRiderAppearance } from "./rider-appearance.mjs";
 import { applyPhoneMark } from "./phone-mark.mjs";
 import { applyDeathmatchCompatibility } from "./deathmatch-compat.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -5946,10 +5947,8 @@ async function writeIfChanged(filename, contents) {
   contents = applyBraveCompatibility(filename, contents);
   contents = applyDeathmatchCompatibility(filename, contents);
   contents = applySeasonModes(filename, contents);
-  if (filename === "vehicle.js") {
-    contents = contents.replace('r.sourceName === "character_.rho" && r.name === "costumeSet.bml"',
-      '["character_.rho", "season_costumes.rho"].includes(r.sourceName) && r.name === "costumeSet.bml"');
-  }
+  if (["vehicle.js", "ui.js", "multiplayer.js"].includes(filename))
+    contents = applyRiderAppearance(filename, contents);
   if (filename === "world.js" && !contents.includes("xmasHud: !1,")) {
     contents = contents.replace(/^( +)classicHud: !1,$/gm, "$&\n$1xmasHud: !1,")
       .replace('    "classicHud",', '    "classicHud",\n    "xmasHud",');

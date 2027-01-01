@@ -8,9 +8,8 @@ namespace KartClient
     /// <summary>A driver without a kart, standing in a 3D view: in the desktop's lobby room and behind the phone's start screen.</summary>
     public sealed class DriverOnFoot : IDisposable
     {
-        /// <summary>The slots that are seen on such a driver: the paint (of the flying pet), goggles, headband, hand item, aura, flying pet.
-        /// The balloon hangs on the kart (KartView.Dress); pets on the ground are not in the web's room either.</summary>
-        internal static readonly int[] Slots = { 2, 8, 11, 16, 26, 52 };
+        /// <summary>Visible on foot. The balloon stays with the kart.</summary>
+        internal static readonly int[] Slots = { 2, 8, 11, 16, RiderWear.UniformSlot, RiderWear.GroundPetSlot, 26, 52 };
 
         readonly GamePack pack;
         readonly RiderView rider;
@@ -31,7 +30,7 @@ namespace KartClient
             this.pack = pack;
             Root = new GameObject("Driver").transform;
             Root.SetParent(parent, false);
-            rider = new RiderView(pack, Root, false, false);
+            rider = new RiderView(pack, Root, false, false, onFoot: true);
             foreach (var part in Root.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = layer;
             Root.rotation = Upright;
             rider.Show(new RiderFrame { motorcycle = true }, 0);
@@ -42,17 +41,18 @@ namespace KartClient
         /// <summary>Somebody of these looks; what else is worn is put on by Dress.</summary>
         public static async Awaitable<DriverOnFoot> Create(Transform parent, Outfit outfit, string server, int layer)
         {
-            var entry = Content.Rider(outfit.character, 1) ?? Content.Rider(2, 1);
-            var data = await Content.Get("riders", entry, server);
+            var data = await Content.LoadRider(outfit.character, 1, outfit.Uniform, server);
             return new DriverOnFoot(new GamePack(data, Content.Dye(outfit.dye, outfit.character)), parent, layer);
         }
 
         /// <summary>`room`: see RiderWearOrder.Leave.</summary>
         public async Awaitable Dress(IReadOnlyDictionary<int, int> worn, string server, bool room = false)
         {
-            var dressed = await RiderWear.Dress(rider, worn, server);
-            dressed.Leave(room);
-            if (gone) dressed.Dispose(); else wear = dressed;
+            var items = await RiderWear.Fetch(worn, server);
+            if (gone) return;
+            wear?.Dispose();
+            wear = new RiderWear(items, rider, lift: lift);
+            wear.Leave(room);
         }
 
         /// <summary>Stands it on a floor, turned about the upright axis.</summary>
@@ -174,6 +174,13 @@ namespace KartClient
             }
             catch (Exception error) { Debug.LogWarning($"no driver {outfit.character} behind the page: {error.Message}"); }
             finally { place.busy = false; }
+        }
+
+        void OnDestroy()
+        {
+            foreach (var place in places) place.driver?.Dispose();
+            if (shade) { Destroy(shade.GetTexture("_BaseMap")); Destroy(shade); }
+            if (sheet) Destroy(sheet);
         }
 
         GameObject Shadow()

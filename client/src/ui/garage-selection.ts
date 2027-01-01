@@ -170,6 +170,7 @@ const decorationTabs = [
   { key: "dye", value: "dye", kind: "dye" },
   { key: "skidMark", value: "skidMark", kind: "skidMark" },
   { key: "plate", value: "plate", kind: "plate" },
+  { key: "uniform", value: "uniform", kind: "uniform" },
 ];
 
 export function garageSubTabs(host: GarageSelectionHost): Array<{
@@ -188,7 +189,8 @@ export function garageSubTabs(host: GarageSelectionHost): Array<{
     { key: "flyingPet", value: "flyingPet" },
   ];
   if (host.category === "equip") return equipmentTabs;
-  if (host.category === "deco") return decorationTabs;
+  if (host.category === "deco") return decorationTabs.filter(tab =>
+    tab.kind !== "uniform" || host.options.catalog.equipment.some(item => item.kind === "uniform"));
   return [{ key: "whole", value: "whole" }];
 }
 
@@ -211,7 +213,7 @@ export function filteredGarageItems<Item extends GarageCatalogItem>(
 
 /** Equipment slot of each catalog kind (release table S7). */
 const EQUIPMENT_SLOT: Readonly<Record<string, number>> = {
-  character: 1, color: 2, kart: 3, plate: 4, dye: 70, flyingPet: 52, goggle: 8,
+  character: 1, color: 2, kart: 3, plate: 4, dye: 70, flyingPet: 52, pet: 21, uniform: 18, goggle: 8,
   balloon: 9, headBand: 11, handGearL: 16, aura: 26, skidMark: 27,
 };
 
@@ -234,11 +236,11 @@ export function garageCategoryItems<Item extends GarageCatalogItem>(
     .filter(item => garageItemInUse(item, host.draftProfile.equipment));
   if (host.category === "deco" || host.category === "equip") return host.decorationItems();
   if (host.category === "character") {
-    const flyingPets = host.options.catalog.equipment.filter(item => item.kind === "flyingPet");
-    if (host.subCategory === "flyingPet") return flyingPets;
-    if (host.subCategory === "pet") return [];
     if (host.subCategory === "character") return host.options.catalog.characters;
-    return [...host.options.catalog.characters, ...flyingPets];
+    const pets = host.options.catalog.equipment.filter(item => item.kind === "pet" || item.kind === "flyingPet");
+    if (host.subCategory === "pet" || host.subCategory === "flyingPet")
+      return pets.filter(item => item.kind === host.subCategory);
+    return [...host.options.catalog.characters, ...pets];
   }
   const karts = host.options.catalog.karts.filter(item => !deps.blockedKartItem(item.itemId) && vehicleCatalogDisplayEnabled(item));
   if (host.subCategory === "itemKart") return karts.filter(item => item.kartType === 1);

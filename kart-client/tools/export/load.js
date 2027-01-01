@@ -135,10 +135,9 @@ export function kartView(asset, scene) {
 
 /**
  * A character's model and motion clips, its scene standing still in the model's own pose, and its body and face textures.
- * What some characters lack is left out: twelve have no motion for losing on a bike, one a face; the web client cannot
- * race with those on the bikes. A `linked` one belongs to a kart that turns into it, and takes the kart's paint.
+ * Optional bike gestures can be absent. A `linked` one belongs to a kart that turns into it, and takes the kart's paint.
+ * `uniform` selects the equipped clothing from this character's archive.
  */
-/** `uniform`: the clothes of a driver of the story, by their item (timeattack/ghost-asset-loading.ts). */
 export async function loadRider({ library, builder }, stage, itemId, animationType, linked = false, uniform = 0, extraMotions = []) {
   const row = linked ? await library.timeAttackLinkedCharacterItem(itemId) : (await library.timeAttackGarageCatalog()).characters.find(item => item.itemId === itemId);
   if (!row) throw Error(`no character ${itemId}`);
@@ -151,14 +150,14 @@ export async function loadRider({ library, builder }, stage, itemId, animationTy
     const rider = { faces: new Map() };
     const ops = { ...characterAssetOps,
       standardMotionNames: [...characterAssetOps.standardMotionNames, ...extraMotions],
-      specialMotionNames: characterAssetOps.specialMotionNames.filter(name => !missing.has(name)),
-      linkedMotionNames: [...characterAssetOps.linkedMotionNames, "f40"].filter(name => !missing.has(name)),  // f40: in the shop's preview
+      linkedMotionNames: [...characterAssetOps.linkedMotionNames, "f40"],  // f40: in the shop's preview
       specialController: motions => motions, standardController: motions => motions, linkedController: motions => motions,
       faceTextureSources: (files, identity, faces) => new Map(faces.flatMap(face => {
         try { return [...characterAssetOps.faceTextureSources(files, identity, [face])]; }
         catch (error) { missing.add(`face ${face}`); return []; }
       })),
       createScene: async (model, body, faces, motions, ...rest) => {
+        if (animationType === 1) for (const name of ["f22", "f23"]) if (!motions.has(name)) missing.add(name);
         const first = motions.get(linked ? "f08" : animationType ? "f10" : "f40").root.value;
         rider.model = model; rider.motions = motions;
         rider.firstFace = first.map[0];
@@ -182,20 +181,13 @@ export async function loadRider({ library, builder }, stage, itemId, animationTy
       // One without a picture shows the body's.
       if (shown.face.length && shown.face[0].value !== shown.other[0].value) rider.faces.set(number, shown.face[0].value);
     }
-    // Where the web client cannot go on at all, the usual face stays.
+    // A room action can refer to an expression absent from this outfit.
     for (const name of missing) if (name.startsWith("face ") && rider.faces.has(rider.firstFace)) rider.faces.set(Number(name.slice(5)), rider.faces.get(rider.firstFace));
     rider.show(rider.firstFace);
     rider.textures.push(...rider.faces.values());
     return rider;
   }
-  for (;;) {
-    try { return { row, missing, ...await inPaints(load, rider => rider.textures) }; }
-    catch (error) {
-      const name = /character_common\.rho\/(f\d+)\.1s/.exec(error.message)?.[1];
-      if (!name || missing.has(name) || !["f22", "f23"].includes(name)) throw error;
-      missing.add(name);
-    }
-  }
+  return { row, missing, ...await inPaints(load, rider => rider.textures) };
 }
 
 /** The items' definitions, without those whose files are not among the resources; `missing` names them. */

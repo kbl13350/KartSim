@@ -1,3 +1,5 @@
+import { dressCharacter, fallbackFaceSources } from "../resources/character-costumes";
+import { equipGroundPet } from "../vehicle/rider-pet";
 import { characterArchive } from "../resources/character-archive";
 import { isRoomContainer } from "./my-room-catalog";
 import { tr } from "../i18n/locale";
@@ -263,6 +265,23 @@ export async function loadWalkingAvatar(library: MyRoomSceneLibrary,
   subject: MyRoomSceneSubject,
   colors: { primary: number; high: number } | null,
   motionNames: { idle: string; walk: string } = { idle: "f10", walk: "f11" }): Promise<WalkingAvatar> {
+  const { rider } = await dressCharacter(library, subject.character,
+    subject.profile.equipment.itemIds[18], character =>
+      loadWalkingModel(library, { ...subject, character }, colors, motionNames));
+  try {
+    await equipGroundPet(rider.scene, library, subject.profile.equipment.itemIds[21],
+      subject.environment, subject.stageBinding, motionNames.idle === "f00" ? "passenger" : "foot");
+    await dressWalkingAvatar(library, subject, rider);
+  } catch (error) {
+    disposeWalkingAvatar(rider);
+    throw error;
+  }
+  return rider;
+}
+
+async function loadWalkingModel(library: MyRoomSceneLibrary, subject: MyRoomSceneSubject,
+  colors: { primary: number; high: number } | null,
+  motionNames: { idle: string; walk: string }): Promise<WalkingAvatar> {
   const source = library.get(subject.character.path) as CharacterFile | undefined;
   if (!source?.containerId) throw new Error("当前人物缺少独立模型容器。");
   const byName = await characterArchive(library.files as readonly CharacterFile[], source);
@@ -295,7 +314,7 @@ export async function loadWalkingAvatar(library: MyRoomSceneLibrary,
     if (!file) throw new Error(`当前人物缺少 ${name}。`);
     return file;
   };
-  const faceFiles = SR([...byName.keys()], costume, xR([idle, walk]));
+  const faceFiles = fallbackFaceSources([...byName.keys()], costume, xR([idle, walk]), SR);
   const [modelBytes, bodyBytes, highBytes, faces] = await Promise.all([
     required(costume.model).bytes(),
     required(costume.body).bytes(),
@@ -316,14 +335,7 @@ export async function loadWalkingAvatar(library: MyRoomSceneLibrary,
   scene.object.traverse((object: Object3D) => {
     if ((object as Mesh).isMesh) body.push(object);
   });
-  const avatar: WalkingAvatar = { scene, motion, body, worn: [] };
-  try {
-    await dressWalkingAvatar(library, subject, avatar);
-  } catch (error) {
-    disposeWalkingAvatar(avatar);
-    throw error;
-  }
-  return avatar;
+  return { scene, motion, body, worn: [] };
 }
 
 export interface MyRoomSceneAnchors {

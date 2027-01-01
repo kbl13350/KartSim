@@ -37,7 +37,7 @@ namespace KartClient
         /// <summary>So long the still picture stands there first, longer while the web client reads the room.</summary>
         float wait = 1;
         double sceneMs;
-        bool asked, settled, dressing, figures;
+        bool asked, settled, figures;
 
         /// <summary>The number of the room to show: the player's own.</summary>
         internal static int Wanted;
@@ -115,20 +115,25 @@ namespace KartClient
         async void Dress(string server, Outfit outfit, Dictionary<int, int> equipped)
         {
             var wanted = DriverOnFoot.Slots.ToDictionary(slot => slot, slot => equipped.TryGetValue(slot, out int item) ? item : 0);
-            if (dressing || driver != null && dressed.character == outfit.character && dressed.dye == outfit.dye && DriverOnFoot.Slots.All(slot => worn[slot] == wanted[slot])) return;
-            dressing = true;
+            if (worn != null && dressed.character == outfit.character && dressed.dye == outfit.dye && DriverOnFoot.Slots.All(slot => worn[slot] == wanted[slot])) return;
+            // The lobby can reopen with another outfit while a previous model is downloading.
+            (dressed, worn) = (outfit, wanted);
             try
             {
-                while (this && !settled) await Awaitable.NextFrameAsync();  // where the driver stands is known then
-                if (!this) return;
-                var other = await DriverOnFoot.Create(transform, new Outfit(0, outfit.character, 0, outfit.dye > 0 ? outfit.dye : 1), server, Layer);
+                while (this && worn == wanted && !settled) await Awaitable.NextFrameAsync();  // where the driver stands is known then
+                if (!this || worn != wanted) return;
+                var other = await DriverOnFoot.Create(transform, new Outfit(0, outfit.character, 0, outfit.dye > 0 ? outfit.dye : 1, wanted), server, Layer);
+                if (!this || worn != wanted) { other.Dispose(); return; }
                 driver?.Dispose();
-                (driver, dressed, worn) = (other, outfit, wanted);
+                driver = other;
                 driver.Place(Point(place.rider), Turn(place.riderYaw));
                 await driver.Dress(wanted, server, true);
             }
-            catch (Exception error) { Debug.LogWarning($"no driver in the lobby: {error.Message}"); }
-            finally { dressing = false; }
+            catch (Exception error)
+            {
+                if (worn == wanted) worn = null;
+                Debug.LogWarning($"no driver in the lobby: {error.Message}");
+            }
         }
 
         /// <summary>Parks the kart beside the driver, its lowest point on the floor.</summary>
@@ -180,6 +185,7 @@ namespace KartClient
 
         void OnDestroy()
         {
+            driver?.Dispose();
             if (texture) { texture.Release(); Destroy(texture); }
         }
     }

@@ -43,6 +43,7 @@ namespace KartClient
             (seat.turn, seat.rest, seat.floats, seat.upon) = (1.146f, 15.71f, true, true);
             seat.Anew();
             living = page.gameObject.AddComponent<LiveCards>();
+            (living.character, living.dye) = (Outfit.character, Outfit.dye);
             (living.address, living.changed) = (server.Address, () => { if (board) board.Again(); });
             board = Easel.On(page, "Things", DrawThings).Now();
             board.wheel = (mouse, by) => { if (mouse.x >= 524 && mouse.x <= 1478 && mouse.y >= 168 && mouse.y <= 777) (sheet, hint) = (Mathf.Clamp(sheet + by, 0, Sheets() - 1), false); board.Again(); };
@@ -279,6 +280,11 @@ namespace KartClient
                 changes[one.category] = on ? null : one;
                 var next = Dressed;
                 foreach (var (category, thing) in changes) next = next.With(category, thing?.itemId ?? 0);
+                if (one.category == RiderWear.UniformSlot && !on)
+                {
+                    next = PreviewUniform(next, out string notice);
+                    if (notice != null) Tell(notice);
+                }
                 trial = next;
                 Redress();
             }

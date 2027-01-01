@@ -20,7 +20,7 @@ TRAIN = ROOT / "kart-train"
 CLIENT = Path(os.environ.get("KART_CLIENT") or TRAIN / "webclone" / "KartSim-src" / "client")
 # The web client that is the model for everything a player sees and drives on: its newest code. It needs no node_modules, CLIENT has them.
 GAME = Path(os.environ.get("KART_GAME_CLIENT") or next(folder for folder in (
-    WORK / "head" / "client", ROOT / "kart-client" / ".work" / "head" / "client", ROOT / "client") if (folder / "src").is_dir()))
+    ROOT / "client", WORK / "head" / "client", ROOT / "kart-client" / ".work" / "head" / "client") if (folder / "src").is_dir()))
 NATIVE = Path(os.environ.get("KART_NATIVE") or HERE.parent.parent / "kart-native")
 # The game packs are in <here>/webclone/site; the variable names another folder when kart-train's copy is behind the repository.
 RESOURCES = Path(os.environ.get("KART_RESOURCE_ROOT") or TRAIN)

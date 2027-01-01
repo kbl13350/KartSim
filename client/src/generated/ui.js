@@ -1,3 +1,5 @@
+import { dressCharacter, fallbackFaceSources } from "../resources/character-costumes.ts";
+import { equipGroundPet } from "../vehicle/rider-pet.ts";
 import { characterArchive } from "../resources/character-archive.ts";
 import { resourceText } from "../i18n/locale.ts";
 import { trackDisplayTitle } from "../resources/track-names.ts";
@@ -97,6 +99,8 @@ const S7 = {
     plate: 4,
     dye: 70,
     flyingPet: 52,
+    pet: 21,
+    uniform: 18,
     goggle: 8,
     balloon: 9,
     headBand: 11,
@@ -939,7 +943,7 @@ async function Jv(n, e, t, i, r, s, o, a, c, l = !1) {
     } = await i80(n, e, i, r, s, f.primary, f.high, a),
     x = new D1();
   x.add(w.object);
-  let M, E, _, C, S, G, I;
+  let M, E, _, C, S, G, I, uniformUnavailable = false, hasGroundPet = false;
   const L = [];
   let k = t.goggleType ?? "";
   try {
@@ -947,7 +951,8 @@ async function Jv(n, e, t, i, r, s, o, a, c, l = !1) {
       (h.showOrdinaryRider &&
         p !== null &&
         !d &&
-        ((M = await Ho(n, t, i, r, h.panelMode, g, e.characterAniType, p, l)),
+        (({ rider: M, unavailable: uniformUnavailable } = await dressCharacter(n, t, a.equipment.itemIds[18],
+          item => Ho(n, item, i, r, h.panelMode, g, e.characterAniType, p, l))),
         (M.character.object.visible = t.itemId !== 84 && u === 0)),
       h.showLinkedVehicleActor)
     ) {
@@ -1034,6 +1039,7 @@ async function Jv(n, e, t, i, r, s, o, a, c, l = !1) {
     const Q = M?.character;
     if (Q) {
       if (o !== "kart-only") {
+        hasGroundPet = await equipGroundPet(Q, n, a.equipment.itemIds[21], i, r, d ? "linked-preview" : "preview");
         const O = await Ma(n, a.equipment.itemIds[52]);
         if (O)
           try {
@@ -1088,6 +1094,7 @@ async function Jv(n, e, t, i, r, s, o, a, c, l = !1) {
       linkedPresentation: E,
       roomMotion: M?.roomMotion,
       flyingPet: _,
+      uniformUnavailable, hasGroundPet,
       decorations: L,
       hasF04: b,
       reverse: g,
@@ -1297,6 +1304,8 @@ function iF(n) {
   return e.length > 1 ? e[e.length - 2] : n.replace(/\.1s$/i, "");
 }
 
+export { Ho as loadCharacterCard };
+
 async function Ho(n, e, t, i, r, s = !1, o = 0, a, c = !1, l = !1) {
   const u = n.get(e.path);
   if (!u?.containerId) throw new Error(`${e.path} 缺少人物容器身份。`);
@@ -1327,7 +1336,7 @@ async function Ho(n, e, t, i, r, s = !1, o = 0, a, c = !1, l = !1) {
       c80(r, y, s, o, c, l),
       a ?? Lj(n, u.sourceName),
     ]),
-    C = SR([...f.keys()], v, xR(E)),
+    C = fallbackFaceSources([...f.keys()], v, xR(E), SR),
     S = new Map(
       await Promise.all(
         [...C].map(async ([L, k]) => {

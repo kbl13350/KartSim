@@ -139,7 +139,7 @@ test("other original equipment identities keep their warehouse group and honest 
     const item = items.find(entry => entry.kind === kind)!;
     assert.ok(filterItemInventory(items, profile(), group, "", subcategory)
       .includes(item));
-    assert.equal(itemInventoryProfileOnly(item), true);
+    assert.equal(itemInventoryProfileOnly(item), kind !== "pet" && kind !== "uniform");
     assert.equal(itemInventoryCanEquip(item), true);
   }
 });

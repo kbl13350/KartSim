@@ -32,6 +32,8 @@ export interface EquipmentSnapshot {
   balloon: unknown;
   headBand: unknown;
   handGearL: unknown;
+  uniform?: unknown;
+  pet?: unknown;
   plateText: unknown;
   playerName?: unknown;
   startSlot: unknown;
@@ -199,6 +201,8 @@ export function currentRaceEquipment(service: RecordService): EquipmentSnapshot 
     balloon: equipped.itemIds[9],
     headBand: equipped.itemIds[11],
     handGearL: equipped.itemIds[16],
+    ...(equipped.itemIds[18] ? { uniform: equipped.itemIds[18] } : {}),
+    ...(equipped.itemIds[21] ? { pet: equipped.itemIds[21] } : {}),
     plateText: service.host.getProfile().initial,
     ...(service.host.getLocalNickname()
       ? { playerName: service.host.getLocalNickname() } : {}),

@@ -1,4 +1,4 @@
-// Exports flying pets:  ?list=flyingPet-<item id>,…,petFx,petDriving
+// Exports ordinary and flying pets:  ?list=pet-<item id>,flyingPet-<item id>,…,petFx,petDriving
 // A pet has two models: the one that waits beside the driver with its eight movements, and the one that flies behind the
 // kart. petFx holds the puffs in which one goes and the other comes, and the glow over the heads of the grown ones.
 // petDriving holds what each of them adds to the numbers its driver's kart drives with.
@@ -7,6 +7,7 @@ import { x4 as PetAsset } from "@game/generated/library.js";
 import { JI as createVehicleParameters, kartResources } from "@game/generated/vehicle.js";
 import { S4 as PetPresentation } from "@game/generated/world.js";
 import { hasPcVehicleParameters } from "@game/physics/pc-vehicle-parameters.ts";
+import { loadGroundPet } from "@game/world/ground-pet.ts";
 import { loadFlyingPetEffect } from "@game/world/flying-pet-media.ts";
 import { exportEach, loadStage } from "./load.js";
 import { Pack } from "./pack.js";
@@ -62,14 +63,55 @@ async function driving({ library }) {
   return new Pack().body({ kind: "wear", id: "petDriving", wear: { slot: 52, models: [] }, petDriving: { pets, karts: karts.filter(row => !row.error) }, lost });
 }
 
+function figure(pack, environment, model, root, clips) {
+  const nodes = [{ name: "Pet", parent: -1, bone: -1, visible: true, matrix: model.object.matrix.toArray() }], objects = [], body = pack.texture(model.draws[0].mesh.material.uniforms.baseMap.value);
+  const sources = [0, 1, 2].map(at => at ? root.children[at]?.value.children?.[0]?.value : root.children[0].value).filter(Boolean);
+  model.draws.forEach(({ mesh, outline }, at) => {
+    const part = toonPart(pack, sources[at]), group = mesh.parent;
+    nodes.push({ name: sources[at].name, parent: 0, bone: at ? HEAD : -1, visible: group.visible, matrix: at ? model.attachments[at - 1].local.toArray() : UNIT });
+    if (!outline.object.visible) pack.meshes[part.mesh].edges = { at: 0, bytes: 0 };
+    objects.push({ node: nodes.length - 1, face: model.faceMaterials.includes(mesh.material), material: pack.material(mesh.material, environment), ...part });
+  });
+  let head = -1;
+  if (model.head) (function walk(object, parent) {
+    const index = nodes.push({ name: object.name || "head", parent, bone: parent ? -1 : HEAD, visible: object.visible, matrix: parent ? object.matrix.toArray() : UNIT }) - 1;
+    for (const child of object.children) { const own = walk(child, index); if (object === model.head && child === object.children[0]) head = own; }
+    return index;
+  })(model.head, 0);
+  return { head, figure: { pose: 0, body, nodes, objects, bones: skeleton(model.skinSource), clips: [...clips].map(([number, clip]) => motionClip(pack, String(number), clip)),
+    faces: [...model.faces].map(([face, texture]) => ({ face, texture: pack.texture(texture) })) } };
+}
+
+// Ordinary pets keep their own colours. Their equipped body is the seated
+// companion, with no launch effects, paint channels or driving modifiers.
+async function ordinary(options, name) {
+  const { item, binding, environment } = options;
+  const waiting = await loadGroundPet({ ...options, mode: "card" });
+  const riding = await loadGroundPet({ ...options, mode: "race" });
+  try {
+    if (!waiting || !riding) throw Error(`incomplete pet models: ${item.internalId}`);
+    const pack = new Pack(), light = binding.request(environment);
+    return pack.body({ kind: "wear", id: name, title: item.title ?? item.internalId, wear: {
+      slot: 21, models: [],
+      waiting: figure(pack, light, waiting.first, waiting.modelSource.root.value, waiting.idle.clips),
+      flying: figure(pack, light, riding.first, riding.modelSource.root.value, new Map([[40, riding.equipped]])),
+    } });
+  } finally {
+    waiting?.dispose();
+    riding?.dispose();
+  }
+}
+
 await exportEach(async (game, name) => {
   if (name === "petDriving") return driving(game);
   const { library } = game;
   stage ??= await loadStage(game);
   if (name === "petFx") return effects(game);
-  const row = (await library.timeAttackGarageCatalog()).equipment.find(item => item.kind === "flyingPet" && item.itemId === Number(name.split("-")[1]));
+  const [kind, id] = name.split("-");
+  const row = (await library.timeAttackGarageCatalog()).equipment.find(item => item.kind === kind && item.itemId === Number(id));
   if (!row) throw Error(`no ${name}`);
   const options = { library, item: { ...row, tuneGroupId: 0 }, environment: stage.environment, binding: stage.binding }, warnings = [];
+  if (kind === "pet") return ordinary(options, name);
   // What a race needs may be missing: such a pet is only seen at home and in the garage, as in the web client.
   let load = colors => PetPresentation.race({ ...options, colors, role: "local", grandparentScale: [1, 1, 1], random: { next: () => 0 } });
   const first = await load({ primary: BLACK, high: BLACK }).catch(error => {
@@ -84,26 +126,7 @@ await exportEach(async (game, name) => {
   warnings.forEach(text => pack.warnings.add(text));
   const asset = await PetAsset.load(library, row.internalId);
 
-  function figure(model, root, clips) {
-    const nodes = [{ name: "Pet", parent: -1, bone: -1, visible: true, matrix: model.object.matrix.toArray() }], objects = [], body = pack.texture(model.draws[0].mesh.material.uniforms.baseMap.value);
-    const sources = [0, 1, 2].map(at => at ? root.children[at]?.value.children?.[0]?.value : root.children[0].value).filter(Boolean);
-    model.draws.forEach(({ mesh, outline }, at) => {
-      const part = toonPart(pack, sources[at]), group = mesh.parent;
-      nodes.push({ name: sources[at].name, parent: 0, bone: at ? HEAD : -1, visible: group.visible, matrix: at ? model.attachments[at - 1].local.toArray() : UNIT });
-      if (!outline.object.visible) pack.meshes[part.mesh].edges = { at: 0, bytes: 0 };
-      objects.push({ node: nodes.length - 1, face: model.faceMaterials.includes(mesh.material), material: pack.material(mesh.material, environment), ...part });
-    });
-    let head = -1;
-    if (model.head) (function walk(object, parent) {
-      const index = nodes.push({ name: object.name || "head", parent, bone: parent ? -1 : HEAD, visible: object.visible, matrix: parent ? object.matrix.toArray() : UNIT }) - 1;
-      for (const child of object.children) { const own = walk(child, index); if (object === model.head && child === object.children[0]) head = own; }
-      return index;
-    })(model.head, 0);
-    return { head, figure: { pose: 0, body, nodes, objects, bones: skeleton(model.skinSource), clips: [...clips].map(([number, clip]) => motionClip(pack, String(number), clip)),
-      faces: [...model.faces].map(([face, texture]) => ({ face, texture: pack.texture(texture) })) } };
-  }
-
-  const waiting = figure(first.first, (await asset.model()).root.value, first.idle?.clips ?? new Map([[8, first.initial]]));
-  const flying = first.second && figure(first.second, (await asset.model(true)).root.value, new Map([[40, first.equipped]]));
+  const waiting = figure(pack, environment, first.first, (await asset.model()).root.value, first.idle?.clips ?? new Map([[8, first.initial]]));
+  const flying = first.second && figure(pack, environment, first.second, (await asset.model(true)).root.value, new Map([[40, first.equipped]]));
   return pack.body({ kind: "wear", id: name, title: row.title ?? row.internalId, wear: { slot: 52, models: [], glows: !!row.tuneGroupId, waiting, flying } });
 });

@@ -32,10 +32,12 @@ namespace KartClient
             public Action gone;
             /// <summary>What a kart's camera sees across, in the original's measure.</summary>
             public float zoom;
+            public (float bottom, float top) figure;
             public bool shadow, used;
         }
 
         internal string address;
+        internal int character, dye;
         /// <summary>One has come, or the window has another size.</summary>
         internal Action changed;
         readonly Dictionary<(int, int, int), Card> cards = new();
@@ -52,6 +54,7 @@ namespace KartClient
         {
             Server.KartSlot => Content.Kart(one.itemId) != null,
             Rider => Book.of.ContainsKey(one.itemId) && Content.Rider(one.itemId, 0) != null,
+            RiderWear.UniformSlot => Content.UniformModel(one.itemId) > 0,
             RiderWear.SkidSlot => Book.skidMarks.Contains(one.itemId),
             _ => RiderWear.Has(one.category, one.itemId),
         };
@@ -64,6 +67,42 @@ namespace KartClient
             foreach (var (key, card) in cards.Where(one => !one.Value.used).ToArray()) { Drop(card); cards.Remove(key); }
         }
 
+        static Card Create(OwnedItem one, float zoom = 0, bool shadow = false)
+        {
+            int free = 1;
+            while (!spots.Add(free)) free++;
+            var card = new Card { one = one, spot = free, zoom = zoom, shadow = shadow, stand = new GameObject("Card") { layer = KartStage.Layer }.transform };
+            card.stand.SetPositionAndRotation(new Vector3(0, -Apart * free, 0), Quaternion.Euler(-90, 0, 0));
+            return card;
+        }
+
+        /// <summary>The phone's detail window keeps the static icon until its animated preview arrives.</summary>
+        internal void Inspect(RectTransform fallback, ShopItem item, Outfit outfit, string server)
+        {
+            (address, character, dye) = (server, outfit.character, outfit.dye);
+            var one = new OwnedItem { category = item.category, itemId = item.itemId };
+            if (!Has(one)) return;
+            var card = Create(one);
+            cards.Add((item.category, item.itemId, 0), card);
+            changed = () =>
+            {
+                if (card.show == null || card.picture || !fallback) return;
+                var size = fallback.sizeDelta;
+                var rect = UiKit.At("Model", fallback.parent, UiKit.Center, Vector2.zero, size);
+                rect.SetSiblingIndex(fallback.GetSiblingIndex());
+                var image = rect.gameObject.AddComponent<UnityEngine.UI.RawImage>();
+                image.raycastTarget = false;
+                image.material = KartStage.Laid;
+                card.view.targetTexture = card.picture = KartStage.Unsmoothed(Vector2Int.RoundToInt(size * rect.lossyScale.x));
+                Aim(card, size.x, size.y);
+                card.view.enabled = true;
+                image.texture = card.picture;
+                fallback.gameObject.SetActive(false);
+            };
+            waiting.Enqueue(card);
+            Load();
+        }
+
         /// <summary>Lays the thing into its place on the board; false as long as it is not there. `zoom` and `shadow` are a kart's.</summary>
         public bool Lay(Easel b, OwnedItem one, float x, float y, float width, float height, float zoom = 3.7f, bool shadow = true)
         {
@@ -71,10 +110,7 @@ namespace KartClient
             if (!cards.TryGetValue(key, out var card))
             {
                 if (!Has(one)) return false;
-                int free = 1;
-                while (!spots.Add(free)) free++;
-                cards[key] = card = new Card { one = one, spot = free, zoom = zoom, shadow = shadow, stand = new GameObject("Card") { layer = KartStage.Layer }.transform };
-                card.stand.SetPositionAndRotation(new Vector3(0, -Apart * free, 0), Quaternion.Euler(-90, 0, 0));
+                cards[key] = card = Create(one, zoom, shadow);
                 waiting.Enqueue(card);
                 Load();
             }
@@ -116,6 +152,18 @@ namespace KartClient
             var one = card.one;
             if (one.category == Server.KartSlot) await BringKart(card);
             else if (one.category == Rider) await BringRider(card);
+            else if (one.category == RiderWear.UniformSlot)
+            {
+                int model = Content.UniformModel(one.itemId, character);
+                var body = await Content.Get("riders", Content.Rider(model, 1, one.itemId), address);
+                if (!card.stand) return;
+                var pack = new GamePack(body, Content.Dye(dye, model)) { Upon = true };
+                card.gone = pack.Dispose;
+                var driver = new RiderView(pack, card.stand, false, false, onFoot: true);
+                Film(card);
+                (card.show = time => driver.Show(new RiderFrame { motorcycle = true }, time))(0);
+                card.figure = driver.Figure.HeightRange(card.stand.position.y);
+            }
             else
             {
                 var own = one.category == RiderWear.SkidSlot ? await Bundled($"skidMark-{one.itemId}") : null;
@@ -125,6 +173,11 @@ namespace KartClient
                 Film(card);
                 model.seenBy = card.view;
                 (card.show, card.gone) = (time => model.Show(default, time), model.Dispose);
+                if (model.PetFigure is { } figure)
+                {
+                    card.show(0);
+                    card.figure = figure.HeightRange(card.stand.position.y);
+                }
             }
         }
 
@@ -191,6 +244,19 @@ namespace KartClient
             {
                 Put(new Vector3(-0.15f, 1, 2.9f), new Vector3(0.15f, 0, -2.9f));
                 See(75 / 1.2f);
+            }
+            else if (card.one.category is RiderWear.UniformSlot or RiderWear.GroundPetSlot)
+            {
+                // The same card can hold a kitten or a rider with a very tall hat.
+                // Leave space for the idle animation and fit both wide and narrow cards.
+                bool pet = card.one.category == RiderWear.GroundPetSlot;
+                var (bottom, top) = card.figure;
+                float middle = (top + bottom) * 0.5f;
+                var along = new Vector3(0.35f, pet ? -0.25f : -0.12f, pet ? -2.2f : -2.9f);
+                Put(Vector3.up * middle - along, along);
+                See(pet ? 46 : 60);
+                float fit = 2 * Mathf.Atan((top - bottom) * 0.70f / along.magnitude) * Mathf.Rad2Deg;
+                view.fieldOfView = Mathf.Max(view.fieldOfView, fit);
             }
             else if (card.one.category != Server.KartSlot)
             {

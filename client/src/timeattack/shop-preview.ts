@@ -32,10 +32,10 @@ export interface ShopRiderSelection {
  * Categories the stage can wear: character (1), kart (3) and the equipment
  * the garage preview draws (garage-live-panel-assets syncGaragePreview:
  * paint 2, plate 4, goggle 8, balloon 9, headband 11, gloves 16, aura 26,
- * skid mark 27, flying pet 52, dye 70).
+ * uniform 18, pet 21, skid mark 27, flying pet 52, dye 70).
  */
 export const SHOP_STAGE_CATEGORIES: ReadonlySet<number> =
-  new Set([1, 3, 2, 4, 8, 9, 11, 16, 26, 27, 52, 70]);
+  new Set([1, 3, 2, 4, 8, 9, 11, 16, 18, 21, 26, 27, 52, 70]);
 
 /** A running stage on the backend: draws the rider into its canvas until disposed. */
 export interface ShopStageSession {

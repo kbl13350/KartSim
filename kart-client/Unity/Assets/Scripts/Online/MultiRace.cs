@@ -275,8 +275,8 @@ namespace KartClient
             var chassis = await Content.Get("karts", entry, game.Address, stop: over);
             if (await KartDriving.Load(int.Parse(entry.id), game.Address, items?.worn, mine) is { } missing && mine) flaw = missing;
             int linked = chassis.Document.linked;
-            var rider = linked > 0 ? Content.Linked(linked) : Content.Rider(character, entry.pose) ?? Content.Rider(2, entry.pose);
-            return (chassis, rider == null || chassis.Document.mount < 0 ? null : await Content.Get("riders", rider, game.Address, stop: over), character, items);
+            var driver = chassis.Document.mount < 0 ? null : await Content.LoadRider(character, entry.pose, RiderWear.Uniform(items?.worn), game.Address, linked, over);
+            return (chassis, driver, character, items);
         }
 
         bool Dress(Driver driver, (PackData chassis, PackData rider, int character, WornItems items) parts)

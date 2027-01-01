@@ -81,7 +81,7 @@ namespace KartClient
         public static Ksv Driven(string track, int speed, int ms, Outfit outfit, string name, int slot) => new()
         {
             track = track, speed = speed, bestMs = ms, recorder = name,
-            players = { new Ksv.Player { name = name, kart = outfit.kart, character = outfit.character, paint = outfit.paint, dye = outfit.dye, startSlot = slot,
+            players = { new Ksv.Player { name = name, kart = outfit.kart, character = outfit.character, paint = outfit.paint, dye = outfit.dye, uniform = outfit.Uniform, startSlot = slot,
                 worn = outfit.worn?.Where(one => one.Key == KartPlate.Slot || RiderWear.OnGhosts.Contains(one.Key)).ToDictionary(one => one.Key, one => one.Value) ?? new() } },
             records = { recorder.Stamps() },
         };
@@ -143,8 +143,7 @@ namespace KartClient
             var chassis = await Content.Get("karts", entry, server);
             int linked = chassis.Document.linked;
             // Some karts of 极速方程 have their driver in their own model.
-            var rider = player.character < 0 ? null : linked > 0 ? Content.Linked(linked) : Content.Rider(player.character, entry.pose, player.uniform) ?? Content.Rider(player.character, entry.pose) ?? Content.Rider(2, entry.pose);
-            var driver = rider == null || chassis.Document.mount < 0 ? null : await Content.Get("riders", rider, server);
+            var driver = player.character < 0 || chassis.Document.mount < 0 ? null : await Content.LoadRider(player.character, entry.pose, player.uniform, server, linked);
             await KartDriving.Load(int.Parse(entry.id), server, null, false);
             var worn = await RiderWear.Fetch(new Dictionary<int, int>(player.worn) { [2] = player.paint }, server);
             var view = KartView.Create(new GamePack(chassis, Content.Paint(player.paint)) { Through = !solid, Plate = player.worn.GetValueOrDefault(KartPlate.Slot) }, driver == null ? null

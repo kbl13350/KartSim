@@ -7,7 +7,7 @@ export const EQUIPMENT_CATEGORIES = [
 ] as const;
 
 export const ITEM_CATEGORY = {
-  character: 1, color: 2, kart: 3, plate: 4, dye: 70, flyingPet: 52,
+  character: 1, color: 2, kart: 3, plate: 4, dye: 70, flyingPet: 52, pet: 21, uniform: 18,
   goggle: 8, balloon: 9, headBand: 11, handGearL: 16, aura: 26, skidMark: 27,
 } as const;
 

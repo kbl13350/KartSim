@@ -596,7 +596,27 @@ test("the stage wears tried-on items over the rider's own kart, character and eq
   assert.equal(tried.selection.equipment.itemIds[52], 9);
   assert.equal(tried.selection.equipment.itemIds[2], 6, "an item the garage has no card for is not worn");
   assert.equal(stagePreviewSelection(catalog, { ...RIDER, vehicleItemId: 99 }, []), undefined);
-  assert.equal(SHOP_STAGE_CATEGORIES.has(21), false, "pets are not worn");
+  assert.equal(SHOP_STAGE_CATEGORIES.has(21), true);
+  assert.equal(SHOP_STAGE_CATEGORIES.has(18), true);
+});
+
+test("shop preview can fit an outfit on a compatible model while keeping both pets and the saved rider", () => {
+  const wardrobe = { ...catalog,
+    characters: [...catalog.characters, { ...catalog.characters[0]!, itemId: 2, title: "Bazzi", internalId: "bazzi" }],
+    equipment: [...catalog.equipment, { kind: "uniform", category: 18, itemId: 8, internalId: "suit", title: "Suit" }],
+  };
+  const fits = new Map([["suit", new Set(["bazzi"])]]);
+  const items = [request(8, "card", 18), request(9, "card", 21), request(9, "card", 52)];
+  const saved = structuredClone(RIDER);
+  const preview = stagePreviewSelection(wardrobe, RIDER, items, fits)!;
+  assert.equal(preview.fittingName, "Bazzi");
+  const ids = preview.selection.equipment.itemIds;
+  assert.deepEqual([ids[1], ids[18], ids[21], ids[52]], [2, 8, 9, 9]);
+  assert.deepEqual(RIDER, saved);
+  assert.equal(stagePreviewSelection(wardrobe, RIDER, [...items, request(5, "card", 1)], fits)!.character.itemId, 5);
+  const reset = stagePreviewSelection(wardrobe, RIDER, [], fits)!;
+  assert.equal(reset.character.itemId, 5);
+  assert.equal(reset.selection.equipment.itemIds[21], 0);
 });
 
 class StagePanels extends FakePanels {
@@ -698,7 +718,8 @@ test("the shop's stage keeps try-ons until the backend is ready, then hands them
   const stage = preview.stage(stageHost)!;
   assert.deepEqual(appended, [canvas]);
   assert.equal(stage.tryOn(request(13)), true);
-  assert.equal(stage.tryOn({ ...request(9, "card", 21), kind: "pet" }), false, "pets are not worn");
+  assert.equal(stage.tryOn({ ...request(9, "card", 21), kind: "pet" }), true);
+  stage.takeOff(request(9, "card", 21));
   assert.equal(stage.tryOn(request(12)), true, "one kart at a time");
   stage.takeOff(request(13));
   await tick();

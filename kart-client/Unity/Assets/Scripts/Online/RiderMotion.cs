@@ -53,7 +53,7 @@ namespace KartClient
         double clock;
 
         /// <summary>`always`: a kart's own character that never turns into the kart.</summary>
-        public RiderMotion(GamePack pack, PackRider rider, bool reverse, bool always, bool room = false)
+        public RiderMotion(GamePack pack, PackRider rider, bool reverse, bool always, bool room = false, bool onFoot = false)
         {
             (this.reverse, this.always) = (reverse, always);
             (bike, linked) = (rider.pose == 1, rider.pose == 2);
@@ -70,7 +70,9 @@ namespace KartClient
             }
             var clips = new Dictionary<string, Clip>();
             foreach (var clip in rider.clips) clips[clip.name] = Load(pack, clip, bones);
-            source = clips["f00"];
+            // The bike pack carries both the seated starting pose and the driver's standing loop.
+            // On foot begin in the loop so the lobby and previews never flash the seated pose.
+            source = clips[onFoot && bike ? "f10" : "f00"];
             // Those with a way back are played once, then the one before goes on.
             void Add(int number, string name, uint blend, uint? back = null, uint span = 0)
             {
@@ -80,8 +82,9 @@ namespace KartClient
             if (bike)
             {
                 foreach (int number in new[] { 25, 26, 27, 30, 31, 32, 33, 36 }) Add(number, "f10", 250);
-                Add(34, "f22", 300, 300, 6000);
-                Add(35, "f23", 300, 300, 6000);
+                // Restart the bike loop on the same frame as the web client when a result gesture is absent.
+                Add(34, clips.ContainsKey("f22") ? "f22" : "f10", 300, 300, 6000);
+                Add(35, clips.ContainsKey("f23") ? "f23" : "f10", 300, 300, 6000);
             }
             else
             {

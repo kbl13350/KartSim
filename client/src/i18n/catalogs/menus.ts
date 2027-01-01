@@ -1,4 +1,6 @@
 export const menuTranslations: Record<string, readonly [string, string]> = {
+  "当前角色无法穿这件服装": ["This outfit does not fit your character.", "현재 캐릭터는 이 의상을 입을 수 없습니다."],
+  "试穿角色 {0}": ["Preview on {0}", "미리보기 캐릭터 {0}"],
   "部件": [
     "Parts",
     "파츠"

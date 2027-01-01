@@ -306,7 +306,7 @@ function EF(nickname) { return saveLocalRiderNickname(nickname, () => localStora
 
 function bl0() { return clearLocalRiderNickname(() => localStorage); }
 
-function Ml0(team, reverse, linkedCharacterId = 0, alwaysLink = false, kartId = 0) { return createLobbyAvatarCamera(lobbyAvatarCameraDependencies, team, reverse, linkedCharacterId, alwaysLink, kartId); }
+function Ml0(team, reverse, linkedCharacterId = 0, alwaysLink = false, kartId = 0, groundPet = false) { return createLobbyAvatarCamera(lobbyAvatarCameraDependencies, team, reverse, linkedCharacterId, alwaysLink, kartId, groundPet); }
 
 class xl0 extends LobbyEmotionAudio { constructor(library, context, failed) { super(library, context, failed, lobbyEmotionAudioDependencies); } }
 

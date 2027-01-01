@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace KartClient
 {
-    /// <summary>Bones and the parts they carry: a rider's, or a flying pet's.</summary>
+    /// <summary>Bones and the parts they carry: a rider's or a pet's.</summary>
     sealed class BoneFigure
     {
         readonly GamePack pack;
@@ -83,6 +83,35 @@ namespace KartClient
         {
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
             return part.AddComponent<MeshRenderer>();
+        }
+
+        /// <summary>Measure the posed figure once for a live card. Renderer bounds include the whole
+        /// animation range, and the bind pose can have the head much lower than its standing pose.</summary>
+        internal (float bottom, float top) HeightRange(float origin)
+        {
+            float bottom = float.MaxValue, top = float.MinValue;
+            void Include(float y) { bottom = Mathf.Min(bottom, y); top = Mathf.Max(top, y); }
+            foreach (var item in source.objects)
+            {
+                var node = Nodes[item.node];
+                if (!node.gameObject.activeInHierarchy) continue;
+                var points = pack.Vectors(pack.Document.meshes[item.mesh].positions);
+                if (item.weights.bytes == 0)
+                {
+                    var place = node.localToWorldMatrix;
+                    foreach (var point in points) Include(place.MultiplyPoint3x4(point).y - origin);
+                    continue;
+                }
+                var binds = pack.Array<float>(item.binds);
+                var posed = new Matrix4x4[Bones.Length];
+                for (int i = 0; i < posed.Length; i++)
+                    posed[i] = Bones[i].localToWorldMatrix * GamePack.Mirrored(new System.ReadOnlySpan<float>(binds, i * 16, 16));
+                var indices = pack.Array<int>(item.bones);
+                var weights = pack.Array<float>(item.weights);
+                float Height(int k) => (posed[indices[k]].MultiplyPoint3x4(points[k / 2]).y - origin) * weights[k];
+                for (int k = 0; k < weights.Length; k += 2) Include(Height(k) + Height(k + 1));
+            }
+            return (bottom, top);
         }
 
         /// <summary>After bones were moved: the lines follow.</summary>

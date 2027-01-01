@@ -346,6 +346,13 @@ export function createGarageSelectionViewClass(ops: GarageSelectionViewOps) {
       ops.drawImage(this.context, this.assets.previewBackground, preview);
       this.livePanels?.drawPreview(this.context, this.rect("charKartPreview"));
       ops.drawImage(this.context, this.assets.previewFrame, preview);
+      if (this.livePanels?.preview?.uniformUnavailable) {
+        const box = { x: preview.x + 12, y: preview.y + preview.height - 48,
+          width: preview.width - 24, height: 32 };
+        this.context.fillStyle = "rgba(5, 23, 49, 0.82)";
+        this.context.fillRect(box.x, box.y, box.width, box.height);
+        ops.drawText(this.context, tr("当前角色无法穿这件服装"), box, 15, "white", "center", "label");
+      }
     }
     drawItemBox(): void {
       const itemBox = this.rect("itemBox");
@@ -637,6 +644,7 @@ export function createGarageSelectionViewClass(ops: GarageSelectionViewOps) {
         if (key === "searchTooltip") return tr("搜索车辆名称或编号");
       }
       if (key === "legacyMuseum") return tr("经典测试");
+      if (key === "uniform") return tr("服装");
       if (key === "pet") return this.assets.strings.get(key) ?? tr("宠物");
       const value = this.assets.strings.get(key);
       if (value === undefined)

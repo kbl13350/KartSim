@@ -41,7 +41,7 @@ const DECORATION_KINDS = new Set([
   "aura", "color", "dye", "skidMark", "plate", "uniform", "ridColor", "slotBg",
 ]);
 const PROFILE_ONLY_KINDS = new Set([
-  "pet", "uniform", "decal", "ridColor", "slotBg", "headPhone",
+  "decal", "ridColor", "slotBg", "headPhone",
   "rpLucciBonus", "goItemSkinCard", "tachometer",
 ]);
 

@@ -41,7 +41,8 @@ export async function buildCharacterScene(model, bodyBytes, faceSources,
   const clientToModel = new Matrix4();
   const viewer = new Vector3();
   const skins = [];
-  let currentPose;
+  let currentPose, groundPet;
+  let petOnKart = false;
   const defaults = defaultProperties();
   const rootAlpha = inheritProperties(root, defaults).alpha;
   const rootMaterialBindings = [];
@@ -74,7 +75,12 @@ export async function buildCharacterScene(model, bodyBytes, faceSources,
     getDecorationSocket: (parentIndex, childIndex) =>
       characterObject.children[parentIndex]?.children[childIndex],
     update,
-    reset: () => animation.reset(),
+    setGroundPet(pet, seated) {
+      groundPet?.dispose();
+      groundPet = pet;
+      petOnKart = seated;
+    },
+    reset() { animation.reset(); groundPet?.reset(); },
     dispose,
   };
 
@@ -140,6 +146,13 @@ export async function buildCharacterScene(model, bodyBytes, faceSources,
    */
   function update(time, camera, width, height, context, lod) {
     const animate = lod?.animate !== false;
+    // The seat and its kart are assigned after this character finishes loading.
+    // Resolve the mount here so changing karts also moves the pet.
+    if (groundPet) {
+      const parent = petOnKart ? scene.parent?.parent : characterObject;
+      if (parent && groundPet.object.parent !== parent) groundPet.mount(parent);
+      if (parent && animate) groundPet.update(time, camera, width, height);
+    }
     if (animate) {
       const pose = animation.update(time, context);
       currentPose = pose;
@@ -190,6 +203,8 @@ export async function buildCharacterScene(model, bodyBytes, faceSources,
   }
 
   function dispose() {
+    groundPet?.dispose();
+    groundPet = undefined;
     scene.removeFromParent();
     outlines.forEach(({ outline }) => outline.dispose());
     geometries.forEach(geometry => geometry.dispose());

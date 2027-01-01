@@ -44,6 +44,7 @@ namespace KartClient
         static Dictionary<string, TrackEntry> tracks;
         static Dictionary<string, KartEntry> karts;
         static Dictionary<string, RiderEntry> riders;
+        static readonly Dictionary<int, int> uniformModels = new();
         static Dictionary<string, PackEntry> wear, sounds;
 
         public static TrackEntry[] Tracks => catalog.tracks;
@@ -56,8 +57,28 @@ namespace KartClient
         /// <summary>The character a kart turns into.</summary>
         public static PackEntry Linked(int itemId) => riders.TryGetValue($"linked-{itemId}-0", out var entry) ? entry : null;
         public static PackEntry Rider(int itemId, int pose) => riders.TryGetValue($"{itemId}-{pose}", out var entry) ? entry : null;
-        /// <summary>In clothes that only the drivers of the story and of 挑战赛 wear; null when there are none for him.</summary>
+        /// <summary>A uniform is made for a particular character and pose. Some do not have a matching model.</summary>
         public static PackEntry Rider(int itemId, int pose, int uniform) => uniform > 0 && riders.TryGetValue($"uniform-{uniform}-{itemId}-{pose}", out var entry) ? entry : null;
+        /// <summary>For a preview only. Prefer the selected driver, then a starter or the first matching driver.</summary>
+        internal static int UniformModel(int uniform, int character = 0) =>
+            character > 0 && Rider(character, 1, uniform) != null ? character : uniformModels.GetValueOrDefault(uniform);
+
+        /// <summary>Use the same clothes on foot, at the wheel and on other players. A missing optional pack must not change the kart or driver.</summary>
+        internal static async Awaitable<PackData> LoadRider(int character, int pose, int uniform, string server, int linked = 0, CancellationToken stop = default)
+        {
+            if (linked == 0 && Rider(character, pose, uniform) is { } dressed)
+            {
+                try { return await Get("riders", dressed, server, stop: stop); }
+                catch (Exception error) when (error is IOException or InvalidDataException)
+                {
+                    Debug.LogWarning($"{dressed.id}: {error.Message}");
+                    stop.ThrowIfCancellationRequested();
+                }
+            }
+            var standard = linked > 0 ? Linked(linked) : Rider(character, pose) ?? Rider(2, pose);
+            return standard == null ? null : await Get("riders", standard, server, stop: stop);
+        }
+
         /// <summary>fx, sounds, box-(theme): for item races (tools/item_content.py).</summary>
         public static PackEntry Item(string id) => catalog.items?.FirstOrDefault(entry => entry.id == id);
         /// <summary>The boxes and traps of a track, null when it has none.</summary>
@@ -95,6 +116,14 @@ namespace KartClient
             tracks = read.tracks.Concat(read.doubles ?? Array.Empty<TrackEntry>()).ToDictionary(entry => entry.id);
             karts = read.karts.ToDictionary(entry => entry.id);
             riders = read.riders.ToDictionary(entry => entry.id);
+            uniformModels.Clear();
+            foreach (string key in riders.Keys)
+            {
+                if (!key.StartsWith("uniform-", StringComparison.Ordinal)) continue;
+                var fields = key.Split('-');
+                if (fields.Length != 4 || fields[3] != "1" || !int.TryParse(fields[1], out int uniform) || !int.TryParse(fields[2], out int character)) continue;
+                if (!uniformModels.TryGetValue(uniform, out int current) || character < current) uniformModels[uniform] = character;
+            }
             wear = (read.wear ?? Array.Empty<PackEntry>()).ToDictionary(entry => entry.id);
             sounds = (read.sounds ?? Array.Empty<PackEntry>()).ToDictionary(entry => entry.id);
             await ItemCatalog.Load();

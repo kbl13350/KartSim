@@ -224,8 +224,7 @@ namespace KartClient
                 if (tell == null && !Content.Here(entry)) online.Notice($"正在下载 {entry.title}…");
                 chassis = await Content.Get("karts", entry, online.Address);
                 int linked = chassis.Document.linked;
-                var rider = linked > 0 ? Content.Linked(linked) : Content.Rider(outfit.character, entry.pose) ?? Content.Rider(2, entry.pose);
-                driver = rider == null || chassis.Document.mount < 0 ? null : await Content.Get("riders", rider, online.Address);
+                driver = chassis.Document.mount < 0 ? null : await Content.LoadRider(outfit.character, entry.pose, outfit.Uniform, online.Address, linked);
             }
             try { if (entry != null) await Fetch(entry); }
             catch (Exception error) when (error is System.IO.IOException or System.IO.InvalidDataException)

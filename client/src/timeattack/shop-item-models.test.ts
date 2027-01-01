@@ -8,7 +8,7 @@ import { Vector3 } from "three";
 import { s2, y9 } from "../generated/formats.js";
 import { canonicalFolder, openMirrorLibrary } from "../ui/item-hud-test-support";
 import {
-  inheritToonTextureNames, panelCamera, pictureFrames, shopItemModel, shopModelTextures, shopPetModel,
+  inheritToonTextureNames, panelCamera, pictureFrames, shopItemModel, shopModels, shopModelTextures, shopPetModel,
   unlitToonMaterials, type ShopModelEntry, type ShopModelLibrary,
 } from "./shop-item-models";
 import { brightness, unmatte } from "./shop-preview-garage";
@@ -60,10 +60,13 @@ test("every CN aura, slot background, card and named uniform has an item-panel m
     for (const [item, model] of resolved(kind)) assert.ok(model, `${kind} ${item.name}`);
   assert.equal(shopItemModel(library, { category: 61, internalId: "택시타코미터카드@cn" })?.key,
     "stuff/card/택시타코미터카드@cn.1s");
-  // Uniforms: every one the CN shop names; the unnamed ones ("uru (15)") have none and keep the icon.
+  // Older uniforms without a standalone model are displayed on a compatible rider.
   const uniforms = resolved("uniform");
+  const models = shopModels(library, undefined, undefined);
+  assert.equal(uniforms.length, 151);
   assert.equal(uniforms.filter(([, model]) => model).length, 104);
   for (const [item, model] of uniforms) {
+    assert.equal(models.resolve({ ...item, size: "card" })?.key, model?.key ?? "fitted/" + item.internalId);
     if (/[一-鿿]/.test(item.name)) assert.match(model?.key ?? "", /^stuff\/uniform\//, item.name);
     else if (!model) assert.doesNotMatch(item.name, /[一-鿿]/);
   }

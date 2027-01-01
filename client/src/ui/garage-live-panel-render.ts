@@ -294,6 +294,8 @@ export function renderGaragePreview(host: GarageLivePanelRenderHost,
   const kartOnly = host.previewMode === "kart-only";
   if (!animate) {
     deps.updatePreview(preview, time, host.previewCamera, rectangle.width, rectangle.height, false);
+    // A still image of the rider also needs the flying pet's first pose.
+    if (!kartOnly) preview.flyingPet?.update(time, host.previewCamera, rectangle.width, rectangle.height);
     host.submitScene(preview.scene, host.previewCamera);
     return;
   }

@@ -6,7 +6,7 @@ cameras at the same moments, and measures the differences.
     python3 tests/wear_look.py compare <set>        .work/wear-<set>.csv and what is over the limits
     python3 tests/wear_look.py sheet <set> <out.png> <ids>   web left, native right
 
-Sets: goggle, headBand, handGearL, aura, balloon, flyingPet (every one, on one driver), drive (balloons and pets behind a
+Sets: wardrobe (uniforms, ground pets and both kinds together), goggle, headBand, handGearL, aura, balloon, flyingPet (every one, on one driver), drive (balloons and pets behind a
 moving kart), room (the lobby's lone figure, in the order its page draws, also with every aura), home (the same with a kart in its aura), page (drivers with
 everything on in a picture laid over a page, every fourth kart alone), bare (the driver alone), mixed (30 drivers, each on another
 kart, with everything on), ghost (the same drivers as ghosts of the time attack, without aura and pet, and karts with a driver of their own).
@@ -52,7 +52,22 @@ def packs(kind):
 
 def orders(name):
     base = {"kart": 0, "character": 2, "dye": 1, "paint": 1, "race": True}
-    if name in ("goggle", "handGearL"):
+    if name == "wardrobe":
+        base.update(body=True, times=[496, 1696], views=wide(39))
+        rows = [
+            {"id": "wardrobe-default", "worn": {}},
+            {"id": "wardrobe-shirt", "worn": {18: 1}},
+            {"id": "wardrobe-incompatible", "worn": {18: 150}},
+            {"id": "wardrobe-pet", "worn": {21: 2}},
+            {"id": "wardrobe-preview", "worn": {18: 149, 21: 2, 52: 1}, "race": False},
+            {"id": "wardrobe-drive", "worn": {18: 149, 21: 2, 52: 1}, "speed": 15, "yaw": 0.8, "launch": 304},
+            {"id": "wardrobe-bike", "worn": {18: 1, 21: 47}, "kart": 1426},
+            # This rider has no f23. Finishing on a bike must retain the uniform and a valid pose.
+            {"id": "wardrobe-bike-finish", "worn": {18: 18, 21: 2}, "character": 24, "kart": 1426, "finishMotion": 13},
+            {"id": "wardrobe-season", "worn": {18: 152, 21: 202}, "character": 500, "kart": 1587},
+            {"id": "wardrobe-linked", "worn": {18: 149, 21: 1}, "kart": 837, "race": False, "views": wide(48)},
+        ]
+    elif name in ("goggle", "handGearL"):
         rows = [{"id": f"{name}-{item}", "worn": {SLOTS[name]: item}, "times": [496, 1296], "views": near(34)} for item in packs(name)]
         if name == "goggle":
             rows += [{**row, "id": row["id"] + "-shop", "race": False, "times": [496]} for row in rows]

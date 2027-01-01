@@ -7,6 +7,7 @@ import { ev as attachAura, hr as loadWorn, Jw as loadBalloon } from "@game/gener
 import { S4 as FlyingPet, _a as LinkedShow, f6 as copyToon, OL as prepareClone, zn as isToon } from "@game/generated/world.js";
 import { cloneGhostToonMaterials } from "@game/timeattack/ghost-visual-helpers.ts";
 import { kartAlignedPetOwner } from "@game/world/flying-pet-mount.ts";
+import { equipGroundPet } from "@game/vehicle/rider-pet.ts";
 import { kartView, loadGame, loadStage } from "../../tools/export/load.js";
 
 const query = new URLSearchParams(location.search), size = Number(query.get("size")), STEP = 16;
@@ -25,8 +26,9 @@ try {
   });
   let stood = {};
   async function driver(order) {
-    const key = [order.kart, order.character, order.dye, order.paint, order.ghost].join(), lines = order.ghost && new LineBatch();
+    const key = [order.kart, order.character, order.dye, order.paint, order.ghost, order.worn[18], order.worn[21], order.race].join(), lines = order.ghost && new LineBatch();
     if (stood.key === key) return stood;
+    stood.rider?.dispose();
     const row = garage.karts.find(item => order.kart === 0 ? item.systemKey === "practiceKart" : item.itemId === order.kart);
     const asset = await builder.loadVehicleRuntime(row.path, row.textureKey, row.fixedPlateId, library, stage.environment, stage.binding, profile({ 2: order.paint, 3: order.kart }), undefined, undefined, undefined, row.systemKey, lines ?? false, false);
     const scene = new Scene(), view = kartView(asset, scene), root = J5(asset.imported.model), mountSource = root.children[6].value;
@@ -34,7 +36,12 @@ try {
     const identity = linkId ? await library.timeAttackLinkedCharacterItem(linkId) : garage.characters.find(item => item.itemId === order.character);
     const character = linkId ? identity : await library.timeAttackCharacterItem(identity.itemId, identity.path);
     const rider = (await builder.loadCharacterAsset(identity.path, character, !!asset.visual.reverse, linkId ? 0 : row.characterAniType ?? 0, row.characterAniType === 1, stage.environment, stage.binding,
-      linkId ? row.alwaysLinkCharacter ? "always" : "conditional" : undefined, profile(linkId ? { 2: order.paint } : { 1: order.character, 70: order.dye }), lines)).scene;
+      linkId ? row.alwaysLinkCharacter ? "always" : "conditional" : undefined, profile({
+        ...linkId ? { 2: order.paint } : { 1: order.character, 70: order.dye, 18: order.worn[18] },
+        21: order.race ? order.worn[21] : 0,
+      }), lines)).scene;
+    if (!order.race) await equipGroundPet(rider, library, order.worn[21], stage.environment, stage.binding,
+      linkId && !row.alwaysLinkCharacter ? "linked-preview" : "preview");
     if (lines) scene.add(lines.object);  // race-asset-builder.ts: the lines of ghosts are one mesh
     mount.clear(); mount.add(rider.object); rider.object.scale.setScalar(asset.visual.onCharacterSize);
     return stood = { key, lines, row, asset, scene, view, root: asset.imported.renderScene.bySource.get(root), mount, mountSource, rider, identity, linked: !!linkId };
@@ -51,6 +58,7 @@ try {
       view.resetAnimation(); view.updatePose(pose); rider.reset(); scene.updateMatrixWorld(true);
       let aura, pet;
       for (const [slot, id] of Object.entries(order.worn).map(([slot, id]) => [Number(slot), id])) {
+        if (slot === 18 || slot === 21) continue; // worn by the character itself
         if (slot === 52) {
           const item = { ...(await library.timeAttackGarageCatalog()).equipment.find(one => one.kind === "flyingPet" && one.itemId === id) };
           const options = { library, item, environment: stage.environment, binding: stage.binding, colors, random: { next: () => 0 } };
@@ -101,7 +109,8 @@ try {
         const update = change => {
           const state = boosting(time - 1000);
           rider.update(time, camera, size, size, { linkedPresentationMotion: change, forwardSpeed: order.speed ?? 0, rawSteer: 0, tireTransient: 0, boosterState: state, instantAccelerationActive: false,
-            motorcycle: row.characterAniType === 1, visualScaleMode: 0, landingTrigger: false, collisionHit: false, collisionStrength: 0 });
+            motorcycle: row.characterAniType === 1, finishMotion: time >= 2000 ? order.finishMotion : undefined,
+            visualScaleMode: 0, landingTrigger: false, collisionHit: false, collisionStrength: 0 });
           for (const one of updates) one.update(time, camera, size, size);
           pet?.update(time, camera, size, size, true);
           scene.updateMatrixWorld(true);

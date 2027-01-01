@@ -9,8 +9,12 @@ interface Entry {
   bytes(): Promise<Uint8Array>;
 }
 
+function archivePath(file: Entry): string {
+  return (file.canonicalPath ?? file.virtualPath).replaceAll("\\", "/").toLowerCase();
+}
+
 function key(file: Entry): string {
-  const path = (file.canonicalPath ?? file.virtualPath).replaceAll("\\", "/").toLowerCase();
+  const path = archivePath(file);
   const costume = path.lastIndexOf("/costume/");
   return path.slice(1 + (costume >= 0 ? costume : path.lastIndexOf("/")));
 }
@@ -42,7 +46,11 @@ export async function characterArchive<T extends Entry>(
   source: T,
 ): Promise<Map<string, T>> {
   if (!source.containerId) throw new Error("人物资源缺少容器身份。");
-  const own = files.filter((file) => file.containerId === source.containerId);
+  // Several characters share the seasonal archive. Match its canonical folder
+  // before stripping the path to a costume key, never its container alone.
+  const folder = archivePath(source).replace(/[^/]+$/, "") + "costume/set/";
+  const own = files.filter((file) => file.containerId === source.containerId ||
+    (file.sourceName === "season_costumes.rho" && archivePath(file).startsWith(folder)));
   const result = new Map(own.map((file) => [key(file), file]));
   const parameter = result.get("parameter.bml") ?? result.get("parameter.xml");
   if (!parameter) return result;

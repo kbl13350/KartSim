@@ -72,7 +72,7 @@ namespace KartClient
         static readonly int[] kartSlots = { 2, 3, 4, 20, 27 };
 
         sealed class Parked { public CityVehicle vehicle; public KartView view; public RoomEquipment worn; }
-        sealed class Riding { public Transform driver, holder, home; public KartView of; }
+        sealed class Riding { public Transform driver, holder, home; public KartView of, source; }
 
         readonly Dictionary<int, CityVehicle> vehicles = new();
         readonly Dictionary<int, CityMember> members = new();
@@ -124,7 +124,11 @@ namespace KartClient
 
         void Worn(int id, RoomEquipment equipment)
         {
-            if (members.TryGetValue(id, out var member)) member.equipment = equipment;
+            if (members.TryGetValue(id, out var member))
+            {
+                member.equipment = equipment;
+                if (walkers.Remove(member.playerId, out var walks)) walks.Dispose();
+            }
             if (vehicles.TryGetValue(id, out var vehicle)) vehicle.equipment = equipment;
         }
 
@@ -350,7 +354,12 @@ namespace KartClient
             Notice($"坐上了{driver?.member.name ?? "别人"}的车后座，按 E 下车。");
         }
 
-        void Driverless(bool on) { if (view.Driver && !riding.ContainsKey(playerId)) view.Driver.gameObject.SetActive(!on); }
+        void Driverless(bool on)
+        {
+            if (riding.ContainsKey(playerId)) return;
+            view.ShowRider(!on);
+            if (view.Driver) view.Driver.gameObject.SetActive(!on);
+        }
 
         /// <summary>Another kart in the place of the own one, or the own one after a visit to the garage; whoever calls puts it somewhere.</summary>
         async Awaitable Mount(RoomEquipment equipment)
@@ -380,14 +389,16 @@ namespace KartClient
             var holder = new GameObject("Back seat").transform;
             holder.SetParent(of.Mount, false);
             holder.localPosition = backSeat;
-            riding[id] = new Riding { driver = his.Driver, holder = holder, home = his.Driver.parent, of = of };
+            riding[id] = new Riding { driver = his.Driver, holder = holder, home = his.Driver.parent, of = of, source = his };
             his.Driver.SetParent(holder, false);
             his.Driver.gameObject.SetActive(true);
+            his.SeatPet(holder);
         }
 
         void GetUp(string id)
         {
             if (!riding.Remove(id, out var one)) return;
+            if (one.source) one.source.SeatPet(null);
             if (one.driver) { if (one.home) one.driver.SetParent(one.home, false); else Destroy(one.driver.gameObject); }
             if (one.holder) Destroy(one.holder.gameObject);
         }
@@ -410,6 +421,7 @@ namespace KartClient
                 var (ahead, turn, run) = Steps();
                 var step = physics.Walk(ref foot, ahead, turn, run, seconds);
                 walking = step.moving;
+                walker ??= new CityWalker(worn, Address);
                 walker.Show(FootAt, (float)foot.yaw, seconds, step.moving, step.running);
                 if (now - walkedAt >= 64)
                 {
@@ -439,7 +451,11 @@ namespace KartClient
                 if (member.seat != CitySeat.Passenger) { GetUp(member.playerId); continue; }
                 var its = vehicles.GetValueOrDefault(member.vehicle);
                 var of = its == null ? null : its.driver == Me ? view : fleet.Of(its.driver)?.view;
-                if (riding.TryGetValue(member.playerId, out var sits) && sits.of == of && sits.holder) continue;
+                if (riding.TryGetValue(member.playerId, out var sits) && sits.of == of && sits.holder && sits.source)
+                {
+                    sits.source.ShowPassenger(seconds);
+                    continue;
+                }
                 if (of && fleet.Of(member.id)?.view is { } his) SitBehind(member.playerId, his, of);
             }
             if (seat == CitySeat.Passenger && !riding.ContainsKey(playerId) && Carrier?.view is { } carries) SitBehind(playerId, view, carries);
