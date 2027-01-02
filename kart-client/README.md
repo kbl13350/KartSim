@@ -58,6 +58,17 @@ python3 tools/boot_font.py
 
 开发版可以加 `-dev-files <kart-client 的绝对路径>` 读取本机导出文件。先用 Unity 菜单 `Kart/Build/Update art for active target` 为对应平台生成 `Builds/art/<平台>`。运行 `python3 tests/test_hot_resources.py` 可检查资源迁移和加载入口，Unity 导入后还会解析本机所有 KPK 的元数据。
 
+## 更新剧情速度档位
+
+网页和下载版共用 [剧情关卡解析器](../client/src/story/story-data.ts)。旧关卡优先读 `BaseParam.levelSpec`，0 和 1 对应 S1，2 对应 S2。缺少这个字段时才直接使用 `gameSpeed`。下载版从章节包读取已换算的 `mission.speed`，无需在 Unity 再换算一次。
+
+已有完整资源时，在 `kart-client/` 重新导出章节并刷新目录。发布时需要配套更新 `Content/solo/chapters.kpk` 和 `Game/catalog.json`，以便四端按新摘要加载章节包。
+
+```bash
+KART_GAME_CLIENT="$PWD/../client" python3 tools/school_content.py chapters
+python3 tools/export.py
+```
+
 ## 增量导出人物服装和普通宠物
 
 网页和 Unity 共用角色的服装适配表。服装用槽位 18，普通宠物用 21，可与槽位 52 的飞行宠物同时装备。商店试穿时，专属服装可以借用适配角色展示。实际装备保留玩家选定的角色，不匹配时仍穿原装。自带角色的车辆沿用车辆模型。

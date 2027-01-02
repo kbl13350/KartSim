@@ -566,7 +566,7 @@ async function startStoryRace(controller: ReadyStoryController, chapter: StoryCh
         },
       },
     };
-    // The step's own BaseParam gameSpeed (国服 0 S1, 1 S2, 2 S3, 7 标准).
+    // The mission's resolved speed (国服 0 S1, 1 S2, 2 S3, 7 标准).
     const options: ReadyOptions = { ...previousOptions, speed: mission.speed,
       settingSpeed: mission.speed, version: "国服", booster: 0, showGhost: true };
     closeStory(controller);

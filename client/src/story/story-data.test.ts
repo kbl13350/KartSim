@@ -55,6 +55,25 @@ test("关卡列表读取标题、前置关卡和奖励", () => {
   assert.equal(steps[0]!.visualScene, undefined);
 });
 
+test("剧情优先按旧版 levelSpec 选档，缺失时才读取 gameSpeed", () => {
+  const speed = (attrs?: Record<string, string>) => readStoryMission(node("Root", {}, [
+    ...(attrs ? [node("BaseParam", attrs)] : []),
+    node("TimeAttack", { track: "village_I03" }),
+  ])).speed;
+  assert.equal(speed(), 0);
+  assert.equal(speed({ levelSpec: "0" }), 0);
+  assert.equal(speed({ levelSpec: "1" }), 0); // extra1 第 6 关
+  assert.equal(speed({ levelSpec: "2" }), 1); // extra1 第 12 关
+  assert.equal(speed({ levelSpec: "3" }), 2);
+  assert.equal(speed({ levelSpec: "8" }), 7);
+  assert.equal(speed({ levelSpec: "10" }), 0);
+  assert.equal(speed({ levelSpec: "2", gameSpeed: "7" }), 1);
+  assert.equal(speed({ levelSpec: "0", gameSpeed: "1" }), 0);
+  assert.equal(speed({ gameSpeed: "" }), 0);
+  for (const id of [0, 1, 2, 7, 8]) assert.equal(speed({ gameSpeed: String(id) }), id);
+  assert.equal(speed({ gameSpeed: "9" }), 0);
+});
+
 test("比赛定义：计时与影子对决", () => {
   const timeAttack = readStoryMission(node("Root", {}, [
     node("BaseParam", { levelSpec: "1" }),

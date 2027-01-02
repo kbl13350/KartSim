@@ -87,7 +87,7 @@ export interface StoryMission {
   laps: number;
   /** Milliseconds; 0 or absent means no limit. */
   timeLimitMs: number;
-  /** BaseParam gameSpeed in 国服 terms: 0 普通S1, 1 快速S2, 2 高速S3, 7 标准. */
+  /** Resolved BaseParam speed in 国服 terms: 0 普通S1, 1 快速S2, 2 高速S3, 7 标准. */
   speed: number;
   rival?: StoryRival;
   ai?: StoryAi;
@@ -230,6 +230,16 @@ function storyCourse(race: string, kind: string | undefined,
   return undefined;
 }
 
+/** Legacy story levels are one-based. Both 0 and 1 select S1. */
+function storySpeed(base: StoryNode | undefined): number {
+  if (!base) return 0;
+  const level = attribute(base, "levelSpec");
+  const speed = level === undefined
+    ? integer(attribute(base, "gameSpeed")) ?? 0
+    : Math.max(0, (integer(level) ?? 0) - 1);
+  return speed >= 0 && speed < 9 ? speed : 0;
+}
+
 /**
  * The first race element and its level 0 content. checkPoint.bml and
  * knockout.bml keep the track and laps on the race element itself.
@@ -269,7 +279,7 @@ export function readStoryMission(drive: StoryNode, kind?: StoryMissionKind): Sto
     track,
     laps: integer(value("laps")) ?? 3,
     timeLimitMs: integer(value("timeLimit")) ?? 0,
-    speed: integer(base && attribute(base, "gameSpeed")) ?? 0,
+    speed: storySpeed(base),
     chase: race.name === "Tracing" || race.name === "Escape" ? {
       startOffsetMs: integer(value("startOffset")) ?? 0,
       distanceM: integer(value("distance")) ?? 20,
