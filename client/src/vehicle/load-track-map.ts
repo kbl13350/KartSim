@@ -1,7 +1,7 @@
 import { registerCityTrack, CITY_TRACK_ID } from "../city/city-track";
 import { preparePracticeScene, PRACTICE_SCENE_IDS } from "../resources/practice-scene";
 import { extraTrackCategory, resourceTracks } from "../resources/extra-tracks";
-import { alignLicenseFrames, alignLicenseSections, licenseEventScenes, markLicenseGoal } from "../license/license-course";
+import { alignLicenseFrames, alignLicenseSections, alignLicenseStart, licenseEventScenes, markLicenseGoal } from "../license/license-course";
 import { itemGameObjectKind } from "./track-object-admission";
 import { carriedHazards, loadHazardItemScenery } from "../item/hazard-scenery-items";
 import { invisibleTrackGeometry } from "../resources/moving-obstacle";
@@ -255,6 +255,7 @@ export async function loadTrackMap(
     markLicenseGoal(road);
     alignLicenseFrames(road);
     alignLicenseSections(road);
+    if (mode === "time-attack") alignLicenseStart(road, trackId);
   }
   const licenseEvents = licenseCourse && model.root.kind === "track"
     ? licenseEventScenes(model.root.trackObjects) : undefined;

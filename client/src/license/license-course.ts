@@ -6,7 +6,7 @@
  * names none, so its lap never ends. This gives such a course its goal, and
  * turns C005's start and sections the way the road runs.
  */
-import type { Vec3 } from "../world/route";
+import { add, copy, scale, type Vec3 } from "../world/route";
 
 /** The part of a course route (extractRoad / RouteSection) this reads. */
 interface LicenseRoad {
@@ -26,6 +26,19 @@ const OPEN_COURSE_GAP = 5;
 
 function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+/**
+ * 连续导弹 has a 29.3 m approach before the start gate. The second route
+ * frame sits on the line. Keep the usual 5 cm gap so the kart crosses the
+ * gate after GO and starts lap one, without moving any route checkpoints.
+ */
+export function alignLicenseStart(road: LicenseRoad, trackId: string): void {
+  if (trackId !== "village_L04_02" || !road.start) return;
+  const line = road.sections[road.firstSection]?.frames[1];
+  if (!line?.forward) return;
+  road.start.position = add(line.position, scale(line.forward, -0.05));
+  road.start.forward = copy(line.forward);
 }
 
 /**

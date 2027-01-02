@@ -10,10 +10,11 @@ import { y9, YW } from "../generated/formats.js";
 import { ITEM_RULES } from "../item/item-catalog";
 import { clientToThreePoint } from "../item/item-race-rules";
 import type { RhoArchiveIndex } from "../resources/archive-index";
-import { sampleRoute, type RouteSection, type Vec3 } from "../world/route";
+import { add, scale, sampleRoute, type RouteSection, type Vec3 } from "../world/route";
+import { routeGateCrossing } from "../world/gates";
 import { prepareCurrentSectionReset, resetRouteState, updateRoute } from "../world/route-state";
 import { routeSurfaceKind, routeTagFamily } from "../world/route-tag";
-import { alignLicenseFrames, alignLicenseSections, licenseEventScenes, markLicenseGoal } from "./license-course";
+import { alignLicenseFrames, alignLicenseSections, alignLicenseStart, licenseEventScenes, markLicenseGoal } from "./license-course";
 import { DRILL_HOLD_MS, DRILL_PROMPTS, KeyDrill, failLicenseCourseOut, licenseSceneNames,
   type DrillInput, type LicenseCourseOutStage } from "./license-mission";
 
@@ -118,6 +119,9 @@ test("every 驾照考试 course runs to its goal without stopping the race", asy
     assert.ok(route.start.forward.x * run.x + route.start.forward.z * run.z > 0, `${id}: the start faces down the road`);
     // And only C005's two sections trade frames to meet their own way out.
     assert.equal(alignLicenseSections(route), id === "village_C005", id);
+    const original = structuredClone(route.start);
+    alignLicenseStart(route, id);
+    if (id !== "village_L04_02") assert.deepEqual(route.start, original, id);
     const laps = steps.find(step => step.track === id)?.laps || 1;
     const { finish, unclosed, tags } = driveCourse(route, laps);
     assert.ok(finish, `${id}: the race never finishes`);
@@ -128,6 +132,25 @@ test("every 驾照考试 course runs to its goal without stopping the race", asy
       assert.ok(Math.abs(finish!.x - 103.5) < 2, `C005 finish x=${finish!.x}`);
     }
   }
+});
+
+test("L2 连续导弹 starts 5 cm before the timing gate and enters lap one on launch", async () => {
+  const route = YW(await trackModel("village_L04_02"), "time-attack", { forceReverse: false });
+  alignLicenseStart(route, "village_L04_02");
+  const { position, forward } = route.start;
+  const sections = route.sections as unknown as RouteSection[];
+  const gate = sections[route.lastSection]!.outgoing.find(edge => edge.section === route.firstSection)!.gate;
+  assert.equal(gate.name, "start");
+  const before = add(position, scale(forward, 0.04));
+  const after = add(position, scale(forward, 0.06));
+  assert.equal(routeGateCrossing(gate, position, before), 0);
+  assert.equal(routeGateCrossing(gate, before, after), 1);
+  const world = { sections, data: { firstSection: route.firstSection, lastSection: route.lastSection, lapTarget: 1 },
+    routeStates: new WeakMap() };
+  const kart = {};
+  resetRouteState(world, kart, position);
+  assert.equal(updateRoute(world, kart, position, before).lap, 0);
+  assert.equal(updateRoute(world, kart, before, after).lap, 1);
 });
 
 let c005Model: unknown;
