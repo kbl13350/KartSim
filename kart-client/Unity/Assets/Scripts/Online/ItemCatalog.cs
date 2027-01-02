@@ -12,7 +12,7 @@ namespace KartClient
     {
         public const int DarkCloud = 1, Devil = 2, Ufo = 3, WaterFly = 4, Magnet = 5, Booster = 6, Rocket = 7, Banana = 8, WaterBomb = 9, Shield = 10,
             Angel = 11, Emp = 12, TimeBomb = 13, TeamBooster = 14, Rocket5 = 15, Mine = 17, ForceZone = 25, AnimalBooster = 31, GuideRocket = 33,
-            WaterMine = 37, SuperMagnet = 103, Scanning = 109, SlotLock = 110, Thunderbolt = 111, Snowman = 112, Barricade = 113, RandomRocket = 127, Talisman = 137;
+            WaterMine = 37, SuperMagnet = 103, Scanning = 109, SlotLock = 110, Thunderbolt = 111, Snowman = 112, Barricade = 113, Cloud2 = 114, RandomRocket = 127, Talisman = 137;
     }
 
     /// <summary>A state of an item.bml: how long it lasts, its size, its models and sounds (stems in the item's folder).</summary>

@@ -72,6 +72,9 @@ test("熊猫 11、15 关用原车手、车辆和路线进行三圈道具对决",
           getPhysics: () => ({ runtime: { localForwardSpeed: 0 } }),
           getTrack: () => ({ data: {}, getRouteState: () => ({ distance: playerDistance }) }),
           handleTimeAttackActions: (actions: unknown[]) => results.push(...actions) };
+        // This chapter restricts the AI to fly, rocket, bomb, shield, booster.
+        // Against a leading player the first ticket is the water fly.
+        ai.chance = () => 0;
         ai.draw = () => ItemIdx.waterFly;
         const start = ai.sample(0);
         // A stationary test player ranked ahead receives the rival's attacks.
@@ -111,15 +114,16 @@ test("熊猫 11、15 关用原车手、车辆和路线进行三圈道具对决",
         assert.deepEqual(ai.target.pose.position, halted);
         items.update(host, 3600);
         assert.notDeepEqual(ai.target.pose.position, halted);
-        // A shield from the first box blocks one missile, a second one lands.
+        // Ahead of the player, only shield and boost retain weight here.
+        // A shield blocks one missile, a second one lands.
         items.restart();
-        ai.draw = () => ItemIdx.shield;
+        ai.chance = () => 0;
         for (let now = 1000; now <= 7100; now += 50) items.update(host, now);
         const missile = items.catalog.get(ItemIdx.rocket)!.behaviour;
         assert.deepEqual(ai.hit(ItemIdx.rocket, missile), { result: "blocked", by: "shield" });
         assert.deepEqual(ai.hit(ItemIdx.rocket, missile), { result: "hit" });
         items.restart();
-        ai.draw = () => ItemIdx.booster;
+        ai.chance = () => 0.35;
         for (let now = 1000; now <= 7100; now += 50) items.update(host, now);
         assert.equal(ai.sample(13100).status, 1);
       } finally { items.dispose(); }

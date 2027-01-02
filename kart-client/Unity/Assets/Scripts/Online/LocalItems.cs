@@ -328,15 +328,20 @@ namespace KartClient
         void Splash(string from, int item, int use, Vector3 point, ItemBehaviour behaviour) => areas.Add(new Area { from = from, at = now + behaviour.delayMs, until = now + behaviour.delayMs + (behaviour.lifetimeMs ?? 0),
             use = use, item = item, point = point, radius = behaviour.radius ?? 0 });
 
-        /// <summary>Somebody else uses an item that arrives after `eta`, by default at the player. In a race of teams it can hit others as well.</summary>
+        /// <summary>Somebody else uses an item that arrives after `eta`, by default at the player. Story and team attacks can also hit other AI drivers.</summary>
         public void Attack(int item, string from, double eta, string[] targets = null, Vector3? point = null)
         {
             lastUse++;
-            if (Teams && targets != null)
+            if ((Teams || Struck != null) && targets != null)
             {
-                var struck = targets.Where(id => Opponents(id, from)).ToArray();
-                if (struck.Length > 0) hits.Add(new Hit { from = from, at = now + eta, use = lastUse, item = item, targets = struck });
-                if (point is { } at) Splash(from, item, lastUse, at, ItemCatalog.Current.Get(item).behaviour);
+                var behaviour = ItemCatalog.Current.Get(item).behaviour;
+                var struck = targets.Where(id => id != Player && Opponents(id, from)).ToArray();
+                if (struck.Length > 0 && behaviour.effect != "pull")
+                {
+                    double delay = Teams ? eta : ItemTuning.EffectAfter(behaviour, eta);
+                    hits.Add(new Hit { from = from, at = now + delay, use = lastUse, item = item, targets = struck });
+                }
+                if (point is { } at && behaviour.family != "cloud" && behaviour.radius is > 0) Splash(from, item, lastUse, at, behaviour);
             }
             var used = Event("used", ("useId", lastUse), ("itemId", item), ("playerId", from), ("targets", new JArray(targets ?? new[] { Player })), ("startAt", now), ("etaMs", (int)eta));
             if (point is { } spot) used["point"] = KartClient.ItemEvent.ToWire(spot);
@@ -345,7 +350,7 @@ namespace KartClient
         public void AttackPlayer(int item, double eta, Vector3? point = null) => Attack(item, attacker.member.playerId, eta, null, point);
 
         int TeamOf(string id) => id == Player ? 1 : Of(id)?.team ?? 0;
-        bool Opponents(string id, string from) => !Teams || TeamOf(id) != TeamOf(from);
+        bool Opponents(string id, string from) => id != from && (!Teams || TeamOf(id) != TeamOf(from));
 
         /// <summary>Lands what is in flight.</summary>
         void Land()

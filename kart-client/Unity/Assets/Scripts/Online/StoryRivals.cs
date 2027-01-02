@@ -18,7 +18,7 @@ namespace KartClient
         public double speed, accel, startTick;
         public int[] items = Array.Empty<int>();
         public StoryAi[] opponents = Array.Empty<StoryAi>();
-        /// <summary>His items come by themselves, not from the boxes of the track.</summary>
+        /// <summary>Use the full story AI pool. False restricts the draw to the chapter list.</summary>
         public bool freeItems;
         /// <summary>In 挑战赛: his team and how often its drivers attack.</summary>
         public RivalBattle battle;
@@ -34,7 +34,7 @@ namespace KartClient
 
     /// <summary>
     /// The drivers of a story race or of 挑战赛 (StoryAiRace of the web client): each follows a line through the course, which the plugin
-    /// drives (native/rivals.h); what slows them down, what they pick up and whom they attack is decided here. Places are the web's.
+    /// drives (native/rivals.h); what slows them down, what they use and whom they attack is decided here. Places are the web's.
     /// </summary>
     sealed class StoryRivals
     {
@@ -61,7 +61,7 @@ namespace KartClient
                 Native.Call("kc_rival_ahead", race, which, metres, Cell.Out(pPoint, sizeof(RivalSpot)));
         }
 
-        const double Boosting = 1.35, Slowed = 0.4, MagnetRange = 180;
+        const double Boosting = 1.35, Slowed = 0.4;
         const int SpecialEtaMs = 900;
 
         /// <summary>One of them.</summary>
@@ -73,10 +73,9 @@ namespace KartClient
             public RivalPose was, now;
             /// <summary>Metres before the player.</summary>
             public double lead;
-            internal double elapsed, stoppedUntil, shieldUntil, boostUntil, immuneUntil, slowUntil, angelUntil, lastPickup, useAt, nextSpecial;
+            internal double elapsed, stoppedUntil, shieldUntil, boostUntil, immuneUntil, slowUntil, angelUntil, lastPickup, nextSpecial;
             internal int specials;
-            internal int? held;
-            internal double[] DevNow => new[] { now.position.x, now.position.y, now.position.z, lead, boostUntil, shieldUntil, angelUntil, held ?? -1, target.alive ? 1 : 0 };
+            internal double[] DevNow => new[] { now.position.x, now.position.y, now.position.z, lead, boostUntil, shieldUntil, angelUntil, -1, target.alive ? 1 : 0 };
             public bool Boosts => elapsed >= 0 && elapsed < boostUntil;
             public double FinishMs => now.finishMs < 0 ? double.PositiveInfinity : now.finishMs;
         }
@@ -87,13 +86,12 @@ namespace KartClient
         readonly float[][] lines;
         readonly int laps;
         IntPtr race;
+        double lastItemRoll;
 
         /// <summary>From 0 to below 1.</summary>
         public Func<double> Chance = () => UnityEngine.Random.value is var one && one < 1 ? one : 0;
         /// <summary>Uses an item: which, who, after how long it arrives, at whom (null: at the player) and where it lands.</summary>
         public Action<int, string, double, string[], Spot?> Attack;
-        /// <summary>Whether a way led through one of the track's boxes.</summary>
-        public Func<Spot, Spot, bool> Boxed;
 
         public static string Lines(string track) => "lines-" + track;
 
@@ -149,10 +147,11 @@ namespace KartClient
 
         public void Reset()
         {
+            lastItemRoll = 0;
             foreach (var one in All)
             {
                 kc_rival_reset(race, one.lane);
-                (one.slowUntil, one.angelUntil, one.shieldUntil, one.boostUntil, one.immuneUntil, one.lead, one.useAt, one.specials, one.held) = (0, 0, 0, 0, 0, 0, 0, 0, null);
+                (one.slowUntil, one.angelUntil, one.shieldUntil, one.boostUntil, one.immuneUntil, one.lead, one.specials) = (0, 0, 0, 0, 0, 0, 0);
                 // The head start of this driver.
                 one.elapsed = one.stoppedUntil = -one.config.startTick;
                 one.lastPickup = one.config.battle != null ? one.lane * 430 - 1200 : double.NegativeInfinity;
@@ -208,7 +207,7 @@ namespace KartClient
             if (verdict.by == "shield") one.shieldUntil = 0;
             if (verdict.blocked) return ("blocked", verdict.by);
             if (behaviour.effect == "slow") one.slowUntil = one.elapsed + behaviour.effectMs;
-            else
+            else if (config.battle != null || behaviour.effect is not ("reverse" or "cloud"))
             {
                 kc_rival_halt(race, one.lane);
                 one.stoppedUntil = one.elapsed + behaviour.effectMs;
@@ -248,62 +247,111 @@ namespace KartClient
 
         public void Drive(double elapsedMs, Spot player, double playerDistance)
         {
-            foreach (var one in All) Tick(one, elapsedMs, player, playerDistance);
-            if (config.battle != null) foreach (var one in All) Fight(one, elapsedMs, player);
-        }
-
-        void Tick(Rival one, double elapsedMs, Spot player, double playerDistance)
-        {
-            one.was = one.now;
-            if (!one.target.alive) return;
-            double passed = elapsedMs - Math.Max(one.elapsed, one.stoppedUntil);
-            one.elapsed = elapsedMs;
-            var before = one.now.position.Spot;
-            if (passed > 0) Advance(one, passed);
-            if (!one.target.alive) return;
-            one.lead = one.now.distance - playerDistance;
-            if (passed <= 0 || one.config.items.Length == 0 || one.config.battle != null) return;
-            var point = one.now.position.Spot;
-            // Each has boxes of his own; only one of a row is taken.
-            if (one.config.freeItems ? elapsedMs > 1600 && elapsedMs - one.lastPickup > 8500 - one.config.level * 600
-                : elapsedMs - one.lastPickup > 500 && Boxed(before, point))
+            foreach (var one in All)
             {
-                (one.lastPickup, one.held, one.useAt) = (elapsedMs, Draw(one), elapsedMs + 1200 - 200 * one.config.level);
+                one.was = one.now;
+                if (!one.target.alive) continue;
+                double passed = elapsedMs - Math.Max(one.elapsed, one.stoppedUntil);
+                one.elapsed = elapsedMs;
+                if (passed > 0) Advance(one, passed);
+                if (one.target.alive) one.lead = one.now.distance - playerDistance;
             }
-            if (one.held is not { } item || elapsedMs < one.useAt) return;
+            if (config.battle != null)
+            {
+                foreach (var one in All) Fight(one, elapsedMs, player);
+                return;
+            }
+            if (config.items.Length == 0 || config.level == 0 || elapsedMs - lastItemRoll <= 3000) return;
+            lastItemRoll = elapsedMs;
+            if (Beaten) return;
+            var leads = All.Select(one => one.lead).Prepend(0d).ToArray();
+            if (StoryTurn(config, leads, Chance) is not { } turn) return;
+            var (actor, rival, item) = turn;
+            var user = All[actor - 1];
+            string from = user.target.id;
             var behaviour = ItemCatalog.Current.Get(item).behaviour;
-            string from = one.target.id;
-            double gap = (player - point).Length;
             switch (item)
             {
-                case ItemIdx.Magnet:
-                    if (one.lead >= 0 || gap > MagnetRange) return;
-                    one.boostUntil = elapsedMs + behaviour.effectMs;
-                    Attack(item, from, 0, null, null);
-                    break;
-                case ItemIdx.Booster or ItemIdx.Shield or ItemIdx.Angel:
-                    double until = elapsedMs + behaviour.effectMs;
-                    if (item == ItemIdx.Booster) one.boostUntil = until; else if (item == ItemIdx.Angel) one.angelUntil = until; else one.shieldUntil = until;
+                case ItemIdx.Booster or ItemIdx.Shield:
+                    if (item == ItemIdx.Booster) user.boostUntil = elapsedMs + 3000;
+                    else user.shieldUntil = elapsedMs + behaviour.effectMs;
                     Attack(item, from, 0, new[] { from }, null);
                     break;
-                case ItemIdx.WaterBomb:
-                    if (one.lead >= 0 || one.lead < -ItemTuning.WaterBombAhead) return;
-                    Attack(item, from, 0, Array.Empty<string>(), Landing(one));
+                case ItemIdx.WaterBomb or ItemIdx.Banana or ItemIdx.Mine or ItemIdx.Cloud2:
+                    var point = item == ItemIdx.WaterBomb ? Landing(user) :
+                        user.now.position.Spot - user.now.forward.Spot * (behaviour.distance ?? 4);
+                    Attack(item, from, 0, Array.Empty<string>(), point);
+                    break;
+                case ItemIdx.Devil:
+                    Attack(item, from, 0, All.Where(one => one != user).Select(one => one.target.id).Prepend(LocalItems.Player).ToArray(), null);
                     break;
                 default:
-                    if (one.lead >= 0 || item == ItemIdx.Rocket && !Aims(one, player)) return;
-                    Attack(item, from, behaviour.speed is { } speed and > 0 ? Math.Min(behaviour.maxEtaMs ?? 0, Math.Max(300, Math.Floor(gap * 1000 / speed + 0.5))) : 0, null, null);
+                    var other = rival == 0 ? null : All[rival - 1];
+                    double gap = ((other?.now.position.Spot ?? player) - user.now.position.Spot).Length;
+                    double eta = behaviour.speed is { } speed and > 0
+                        ? Math.Min(behaviour.maxEtaMs ?? 0, Math.Max(300, Math.Floor(gap * 1000 / speed + 0.5))) : 0;
+                    Attack(item, from, eta, new[] { other?.target.id ?? LocalItems.Player }, null);
                     break;
             }
-            one.held = null;
         }
 
-        /// <summary>The player is before him, about where he looks (chooseAimTarget).</summary>
-        static bool Aims(Rival one, Spot player)
+        // SnAiKartStage and SnAiKartStageEx use the same stage-wide timer and
+        // weighted choices. Keep the draw order in sync with story-ai-items.ts.
+        static readonly (int item, int weight)[] StoryPool =
         {
-            Spot way = player - one.now.position.Spot, axis = one.now.forward.Spot;
-            double length = way.Length, along = Spot.Dot(way, axis) / (axis.Length is > 0 and var its ? its : 1);
-            return length > 0 && length <= ItemTuning.AimRange && along > 0 && along / length >= Math.Cos(ItemTuning.AimCone * Math.PI / 180);
+            (ItemIdx.Cloud2, 10), (ItemIdx.Ufo, 3), (ItemIdx.Devil, 4), (ItemIdx.WaterFly, 7),
+            (ItemIdx.Rocket, 13), (ItemIdx.Banana, 8), (ItemIdx.WaterBomb, 11), (ItemIdx.Shield, 7),
+            (ItemIdx.Mine, 5), (ItemIdx.Booster, 15),
+        };
+
+        // Slot zero is the player, all other slots are AI in grid order.
+        internal static (int actor, int rival, int item)? StoryTurn(StoryAi ai, double[] leads, Func<double> random)
+        {
+            int count = leads.Length - 1, level = ai.level;
+            if (count < 1 || level == 0 || (int)(random() * 100) > 20 * (level + 1)) return null;
+            int DrawIndex(int[] weights)
+            {
+                int total = weights.Sum();
+                if (total == 0) return -1;
+                int roll = (int)(random() * total);
+                return Array.FindIndex(weights, weight => (roll -= weight) < 0);
+            }
+            int[] order = Enumerable.Range(0, leads.Length).OrderByDescending(i => leads[i]).ToArray();
+            int playerRank = Array.IndexOf(order, 0);
+            int actor = 1 + DrawIndex(Enumerable.Range(1, count).Select(i =>
+            {
+                int gap = Math.Abs(Array.IndexOf(order, i) - playerRank);
+                return gap == 1 ? 7 * level : 8 - gap;
+            }).ToArray());
+            int rival = 0;
+            if ((int)(random() * 100) >= 40 + 10 * level && count > 1)
+            {
+                rival = 1 + (int)(random() * count);
+                if (rival == actor) rival = rival % count + 1;
+            }
+            int rank = Array.IndexOf(order, actor);
+            bool inFront = rank < Array.IndexOf(order, rival);
+            int slot = DrawIndex(StoryPool.Select(choice =>
+            {
+                var (id, weight) = choice;
+                if (!ai.freeItems && !ai.items.Contains(id)) return 0;
+                return id switch
+                {
+                    ItemIdx.Rocket or ItemIdx.WaterBomb or ItemIdx.WaterFly => inFront ? 0 : weight,
+                    ItemIdx.Banana or ItemIdx.Mine or ItemIdx.Cloud2 => inFront ? weight : 0,
+                    ItemIdx.Ufo when rival == 0 && playerRank == 0 => weight + 4 * (level + 1),
+                    _ => weight,
+                };
+            }).ToArray());
+            if (slot < 0) return null;
+            int item = StoryPool[slot].item;
+            if (item == ItemIdx.WaterFly) rival = order[rank - 1];
+            if (item == ItemIdx.Ufo)
+            {
+                if (rank == 0) return null;
+                rival = order[0];
+            }
+            return (actor, rival, item);
         }
 
         /// <summary>He throws along his own line, round bends and over hills.</summary>

@@ -139,7 +139,6 @@ namespace KartClient
                 items.Draw = Rivals.Draw;
                 if (battle) items.ProtectAllies = item => Rivals.Protect(1, item);
                 Rivals.Attack = (item, from, eta, at, point) => items.Attack(item, from, eta, at, point?.Unity);
-                Rivals.Boxed = (from, to) => items.Scene.LeadsThroughBox(from.Unity, to.Unity);
             }
             bool Ray(Spot from, Spot movement, out Spot point, out Spot normal) => road.Road(from, movement, out point, out normal);
             return ghosts = await Rivals.Karts(server, () => Mathf.Clamp01((float)((shownMs - RaceMs) / (physics.TickSeconds * 1000) + 1)), id => items?.Scene?.MotionOf(id, items.RaceMs) != null, Ray);

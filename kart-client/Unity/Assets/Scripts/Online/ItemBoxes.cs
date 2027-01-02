@@ -47,9 +47,6 @@ namespace KartClient
             }
         }
 
-        /// <summary>For a driver of the story, to whom every box stands.</summary>
-        public bool Lead(Vector3 from, Vector3 to) => Array.Exists(boxes, box => ItemTuning.WentThrough(from, to, box.place, radius));
-
         static float Away(Vector3 from, Vector3 to, Vector3 point)
         {
             var way = to - from;

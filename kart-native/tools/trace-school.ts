@@ -202,14 +202,13 @@ async function rivals(library: any, track: WebTrack, job: SchoolJob, catalog: an
     const hit = one.hit.bind(one);
     one.hit = (item: number, behaviour: any) => { const before = one.stoppedUntil, done = hit(item, behaviour); if (done.result === "hit" && behaviour.effect !== "slow") script.push(`h ${i}`); void before; return done; };
   });
-  // What the drivers decide, for the client's own check of it (StoryRivals.cs): boxes on their way, whom they attack, their lead and effects.
-  const frames = world.data.sections.flatMap((section: any) => section.frames), radius = catalog.cube.states.get("Stay")?.size ?? 2;
-  const cubes: any = ai.freeItems || ai.mode === "speed" ? undefined : { cubes: Array.from({ length: 8 }, (_, id) => ({ id, position: { ...frames[Math.floor(frames.length * (id + 0.5) / 8)].position } })), position: () => undefined };
-  const attacks: unknown[] = [], ticks: number[] = [], who = (id: string) => main.racers.find((one: any) => one.target.id === id);
+  // What the drivers decide, for StoryRivals.cs to compare with the same seed.
+  const attacks: unknown[] = [], ticks: number[] = [];
   let now = 0;
   const authority: any = { options: { playerId: "me" }, attack(item: number, from: string, etaMs: number, { targets, point }: any = {}) {
-    const landing = point && who(from).bombLanding();
-    attacks.push({ ms: now, item, from, etaMs, targets, point: landing && [landing.x, landing.y, landing.z] });
+    // Mono can round a shortest JSON decimal to the adjacent double. Keep every bit of the landing.
+    const pointBits = point && hex3({ x: point.x, y: point.z, z: point.y === 0 ? 0 : -point.y });
+    attacks.push({ ms: now, item, from, etaMs, targets, pointBits });
   } };
   let draws = job.seed; const chance = Math.random;
   Math.random = () => { draws = Math.imul(draws, 48271) >>> 0; return draws / 4294967296; };
@@ -223,12 +222,12 @@ async function rivals(library: any, track: WebTrack, job: SchoolJob, catalog: an
         // The player keeps near the first driver, before him and behind him in turn.
         Object.assign(player, main.racers[0].target.pose.position);
         distance = main.racers[0].distances[main.racers[0].segment] + Math.sin(now / 5000) * 60;
-        main.update(now, now, player, distance, catalog, cubes, authority, undefined);
+        main.update(now, now, player, distance, catalog, authority, undefined);
         if (tick % 700 === 0) for (const one of main.racers) one.hit(tick % 1400 ? ItemIdx.rocket : ItemIdx.waterBomb, catalog.get(tick % 1400 ? ItemIdx.rocket : ItemIdx.waterBomb).behaviour);
       }
       script.push(".");
       ticks.push(player.x, player.y, player.z, distance);
-      for (const one of main.racers) ticks.push(one.target.pose.position.x, one.target.pose.position.y, one.target.pose.position.z, one.lead, one.boostUntil, one.shieldUntil, one.angelUntil, one.held ?? -1, one.target.alive ? 1 : 0);
+      for (const one of main.racers) ticks.push(one.target.pose.position.x, one.target.pose.position.y, one.target.pose.position.z, one.lead, one.boostUntil, one.shieldUntil, one.angelUntil, -1 /* reserved */, one.target.alive ? 1 : 0);
       main.racers.forEach((one: any, i: number) => {
         const { pose } = one.target, name = `r${i}`;
         for (const what of ["position", "right", "up", "forward"]) for (const axis of ["x", "y", "z"]) trace.put(`${name}.${what}.${axis}`, pose[what][axis]);
@@ -241,7 +240,7 @@ async function rivals(library: any, track: WebTrack, job: SchoolJob, catalog: an
     }
   } finally { Math.random = chance; }
   return { trace, script, coverage: { reached: {}, wanted: {}, drivers: main.racers.length, attacks: attacks.length, finished: main.racers.filter((one: any) => !one.target.alive).length, lines: line.map((one: any[]) => one.length) },
-    play: { config: { name: job.name, track: job.track, laps, ai, campaign, run, seed: job.seed, radius, boxes: cubes?.cubes.map((one: any) => [one.position.x, one.position.y, one.position.z]) ?? [], attacks }, ticks } };
+    play: { config: { name: job.name, track: job.track, laps, ai, campaign, run, seed: job.seed, attacks }, ticks } };
 }
 
 // ---- the recorded rivals
