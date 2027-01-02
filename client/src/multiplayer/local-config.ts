@@ -27,8 +27,10 @@ export interface LocalConfigEnvironment {
 export function createLocalMultiplayerConfig(pageOrigin: string,
   environment: LocalConfigEnvironment = {}): LocalMultiplayerConfig {
   const sameOrigin = environment.VITE_MULTIPLAYER_SAME_ORIGIN?.trim() === "1";
-  const backendOrigin = environment.VITE_MULTIPLAYER_BACKEND_ORIGIN?.trim() ||
-    (sameOrigin ? pageOrigin : "http://127.0.0.1:8787");
+  // The official CDN hosts the page and assets. Account requests and sockets go to the data service.
+  const defaultBackend = pageOrigin === "https://kartweb.org" ? "https://kartweb.app"
+    : sameOrigin ? pageOrigin : "http://127.0.0.1:8787";
+  const backendOrigin = environment.VITE_MULTIPLAYER_BACKEND_ORIGIN?.trim() || defaultBackend;
   const backend = new URL(backendOrigin);
   if (!["http:", "https:"].includes(backend.protocol) || backend.origin !== backendOrigin ||
       backend.username || backend.password || backend.pathname !== "/" ||

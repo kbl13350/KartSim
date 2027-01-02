@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fetchAuthConfig } from "../account/account-api";
 import { createLocalMultiplayerConfig } from "./local-config";
 
 test("the local data service is configured without the downloaded remote config", () => {
@@ -24,4 +25,28 @@ test("LAN play reaches the backend through the page's own origin", () => {
     "https://192.168.1.8:8780");
   assert.equal(createLocalMultiplayerConfig("https://kart-mac.local:8780", lan).backendOrigin,
     "https://kart-mac.local:8780");
+});
+
+test("the official CDN page uses the data service and requires its explicit origin", async () => {
+  const page = "https://kartweb.org";
+  const config = createLocalMultiplayerConfig(page, { VITE_MULTIPLAYER_SAME_ORIGIN: "1" });
+  assert.equal(config.backendOrigin, "https://kartweb.app");
+  assert.deepEqual(config.frontendOrigins, [page]);
+  const auth = (backendOrigin: string | null) => fetchAuthConfig(async url => {
+    assert.equal(url, "https://kartweb.app/multiplayer/auth/config");
+    return Response.json({ loginRequired: true, backendOrigin });
+  }, config.backendOrigin, page);
+  assert.equal((await auth("https://kartweb.app")).loginRequired, true);
+  await assert.rejects(auth(null), { message: "BACKEND_ORIGIN_MISMATCH" });
+});
+
+test("the CDN default only applies to its exact HTTPS origin and respects explicit backends", () => {
+  const env = { VITE_MULTIPLAYER_SAME_ORIGIN: "1" };
+  for (const page of ["https://kartweb.app", "http://kartweb.org", "https://kartweb.org:8780",
+    "https://kartweb.org.example.com", "https://self-hosted.test"]) {
+    assert.equal(createLocalMultiplayerConfig(page, env).backendOrigin, page);
+  }
+  assert.equal(createLocalMultiplayerConfig("https://kartweb.org", {
+    ...env, VITE_MULTIPLAYER_BACKEND_ORIGIN: "https://data.test",
+  }).backendOrigin, "https://data.test");
 });
