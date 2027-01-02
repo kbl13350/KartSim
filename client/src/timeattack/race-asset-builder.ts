@@ -15,6 +15,7 @@ import { MissionTimerPanel } from "../license/mission-timer-panel";
 import { MissionResultAction, StoryAction2D } from "../story/mission-result-action";
 import { ChasePanel } from "../story/chase-panel";
 import { storyCourseItems } from "../story/story-course";
+import { restoreStoryKart } from "../story/story-kart-balance";
 import { WrongWayWarning } from "../ui/wrong-way-warning";
 import { kartAlignedPetOwner } from "../world/flying-pet-mount";
 import { AutopilotPrank, isAutopilotKart, loadAutopilotPrompts } from "../ui/autopilot-prank";
@@ -176,11 +177,12 @@ async function buildLoadedSoloRace(
   const licenseItemStep = selection.story?.license?.rule === "item"
     ? selection.story.license : courseItems;
   const itemMode = licenseItemStep ? vI(2) : undefined;
+  const raceSpec = selection.story ? restoreStoryKart(kart.itemId, timeAttackSpec) : timeAttackSpec;
   const physicsSpec = licenseItemStep
-    ? { ...itemRaceVehicleSpec(timeAttackSpec, itemMode, bodyParameter,
+    ? { ...itemRaceVehicleSpec(raceSpec, itemMode, bodyParameter,
       host.userProfile.equipment.itemIds[52]),
     itemSlotCapacity: licenseItemStep.setup.slotCount === 1 ? 1 : 2 }
-    : timeAttackSpec;
+    : raceSpec;
   const particleRequest = ops.particleModification(garageState,
     kart.engineGrade, teamBooster ? "team" : "personal", speed);
   let particleBanner: any;
