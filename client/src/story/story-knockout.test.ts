@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TimeAttackLifecycle } from "../timeattack/lifecycle";
-import { ChaseJudge, updateStoryChase } from "./story-chase";
+import { ChaseJudge, ROUTE_UNITS_PER_METRE, chaseHudMetres, chaseLeadMetres, updateStoryChase } from "./story-chase";
 import { KnockoutRace, updateStoryKnockout } from "./story-knockout";
 import { storyRaceOutcome } from "./story-race";
 
@@ -67,11 +67,34 @@ test("追击允许对手先发车，进入三十米后不能再次掉队，逃�
   const escape = new ChaseJudge({ ...chase, kind: "Escape", startOffsetMs: -3000 });
   assert.equal(escape.update(2999, 0), undefined);
   assert.equal(escape.update(3001, -1), "failed");
+  const escapeWin = new ChaseJudge({ ...chase, kind: "Escape", startOffsetMs: -3000 });
+  assert.equal(escapeWin.update(1000, 29.9), undefined, "not yet at the mission's 30 m target");
+  assert.equal(escapeWin.update(2000, 30), "cleared", "pulling the displayed 30 m ahead clears immediately");
+});
+
+test("丢失的黄金指南针：原始1000ms偏移按每7路线单位一米判定（3.5基础上再减半）", () => {
+  // Raw table values stay untouched: startOffset 1000 ms, distance 20 m,
+  // rival KSV best 115260 ms. Halved chase units: raw 17.92 at 0.1 s shows
+  // 2 m; ordinary-kart perfect-start peak raw ~53.8 shows ~7.69 m.
+  const rule = { kind: "Tracing", startOffsetMs: 1000, distanceM: 20, rivalTimeMs: 115260 } as const;
+  const judge = new ChaseJudge(rule);
+  assert.equal(chaseHudMetres(rule, -17.92 / ROUTE_UNITS_PER_METRE), 2);
+  assert.equal(judge.update(100, -17.92 / 7), undefined, "0.1 s into a perfect start shows 2 m, not a failure");
+  assert.equal(judge.update(1_000, -34.12 / 7), undefined, "~4.87 m behind after one second");
+  assert.equal(judge.update(20_900, -53.8 / 7), undefined, "full-race peak ~7.69 m is far inside the 20 m limit");
+  assert.equal(judge.update(21_000, -20), undefined, "exactly 20 m is allowed");
+  assert.equal(judge.update(21_100, -20.1), "failed", "only a converted gap over 20 m fails");
+  const stage = { host: { session: { ghosts: [{}], lifecycle: { phase: 2, startAtMs: 1000, finishAtMs: 0,
+      effectiveTime: (t: number) => t, forceFinish: () => [] }, selection: { story: { chase: rule } } },
+    getPhysics: () => ({}), getTrack: () => ({ getRouteState: () => ({ distance: 15.46 }) }) },
+    ghostRouteProgress: { distance: () => 49.58 } };
+  assert.ok(Math.abs(chaseLeadMetres(stage as never)! + 34.12 / 7) < 1e-4);
 });
 
 test("同一局重试追击会清掉上次掉队判定，提前追上可立刻通关", () => {
   const lifecycle = new TimeAttackLifecycle();
-  let gap = 27;
+  // Raw route units: 210 / 7 = 30 displayed metres (exactly the limit).
+  let gap = 210;
   const session = { selection: { story: { chase } }, lifecycle, ghosts: [{}] };
   const stage = { host: { session, paused: false, getPhysics: () => ({}),
     getTrack: () => ({ getRouteState: () => ({ distance: 0 }) }),
@@ -80,7 +103,7 @@ test("同一局重试追击会清掉上次掉队判定，提前追上可立刻�
   lifecycle.startAtMs = 1000;
   lifecycle.phase = 2;
   updateStoryChase(stage, 10_000);
-  gap = 40;
+  gap = 280; // 40 displayed metres: more than the 30 m allowance
   updateStoryChase(stage, 11_000);
   assert.equal(storyRaceOutcome(session).cleared, false);
   lifecycle.reset();
