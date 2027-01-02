@@ -144,3 +144,34 @@ func TestStoryForkAndSeparateChapter(t *testing.T) {
 	try(37, 11, "STORY_LOCKED")
 	clear(37, 12)
 }
+
+func TestStoryEscapeBeforeFirstLap(t *testing.T) {
+	s, id, now, clear := storyFixture(t)
+	ctx := context.Background()
+	step := season.Story.Chapter(15).Step(1)
+	if step.Kind != "Escape" || step.Minimum <= 12000 {
+		t.Fatal("expected pirate_R01 escape with a longer full-course minimum")
+	}
+	run := store.StoryRun{Key: seasonID(52), Chapter: 15, Step: 1, Track: step.Track, Start: *now}
+	if _, err := s.StartStory(ctx, id, run); err != nil {
+		t.Fatal(err)
+	}
+	finish := store.StoryFinish{Key: run.Key, Track: step.Track, Elapsed: 12000, Laps: 0}
+	_, err := s.FinishStory(ctx, id, *now, finish)
+	expectCode(t, err, "INVALID_STORY_RESULT")
+	*now += 16000
+	finish.Laps = step.Laps
+	_, err = s.FinishStory(ctx, id, *now, finish)
+	expectCode(t, err, "INVALID_STORY_RESULT")
+	finish.Laps = 0
+	result, err := s.FinishStory(ctx, id, *now, finish)
+	if err != nil || !result.First || result.Reward == "" {
+		t.Fatalf("early escape: %+v %v", result, err)
+	}
+	if again, err := s.FinishStory(ctx, id, *now, finish); err != nil || again != result {
+		t.Fatal(again, err)
+	}
+	if full := clear(15, 1); full.First || full.Reward != "" {
+		t.Fatal("a subsequent full race should not award the same prize twice", full)
+	}
+}

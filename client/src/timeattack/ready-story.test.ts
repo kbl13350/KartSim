@@ -30,12 +30,14 @@ test("名次赛按照先发时差检查过线，追击优先采用比赛中的�
     assert.equal(storyStepResult(chase, { finished: false, cleared, elapsedMs: 40_000 }, 97_325).cleared, cleared);
 });
 
+const rivalEquipment = { character: 1, kart: 1, kartPaint: 0, characterColor: 0,
+  plate: 0, goggle: 0, balloon: 0, headBand: 0, handGearL: 0, plateText: "", playerName: "x" };
+
 test("对手录像从录制时的起跑槽位出发，玩家让到空槽位", () => {
   const stamps = Array.from({ length: 10 }, (_unused, index) => ({ time: index,
     x: 0, y: -index * 10, z: 500, w: 10_000, qx: 0, qy: 0, qz: 0, status: 0 }));
-  const rivalKsv = (startSlot: number) => encodeRunReplay({ record: { stamps } }, { character: 1, kart: 1,
-    kartPaint: 0, characterColor: 0, plate: 0, goggle: 0, balloon: 0, headBand: 0, handGearL: 0,
-    plateText: "", playerName: "x", startSlot }, "forest_I01", 113_550, 0);
+  const rivalKsv = (startSlot: number) => encodeRunReplay({ record: { stamps } },
+    { ...rivalEquipment, startSlot }, "forest_I01", 113_550, 0);
   const catalog = { karts: [{ itemId: 849, path: "kart" }], characters: [{ itemId: 3, path: "rider" }] };
   const shadow = mission("Shadow", { rival: { ksv: "forest_I01_0", kartId: 849, characterId: 3,
     name: "黑妞" } }) as never;
@@ -48,6 +50,25 @@ test("对手录像从录制时的起跑槽位出发，玩家让到空槽位", ()
     assert.equal(sources[0]!.equipment.playerName, "黑妞");
     assert.equal(timeMs, 113_550);
   }
+});
+
+test("追逃录像只跳过与真实发车位同为零时刻的原点占位帧", () => {
+  const grid = { time: 0, x: 300, y: 200, z: 500, w: 10_000, qx: 0, qy: 0, qz: 0, status: 0 };
+  const start = { ...grid, x: 0, y: 0, z: -29500 };
+  const read = (kind: string, first = start, gridTime = 0) => {
+    const stamps = [first, { ...grid, time: gridTime }, { ...grid, time: 10, x: 320 }];
+    const bytes = encodeRunReplay({ record: { stamps } }, { ...rivalEquipment, startSlot: 0 },
+      "world_R04", 90_000, 0);
+    const chase = kind === "Shadow" ? undefined : { startOffsetMs: 1000, distanceM: 20 };
+    const { sources } = storyGhostSources(bytes, "world_R04", mission(kind, { chase }),
+      { karts: [], characters: [] });
+    return (sources[0]!.record as { stamps: typeof stamps }).stamps.map(stamp => stamp.x);
+  };
+  assert.deepEqual(read("Tracing"), [300, 320]);
+  assert.deepEqual(read("Escape"), [300, 320]);
+  assert.deepEqual(read("Shadow"), [0, 300, 320]);
+  assert.deepEqual(read("Tracing", { ...start, x: 1 }), [1, 300, 320]);
+  assert.deepEqual(read("Tracing", start, 1), [0, 300, 320]);
 });
 
 test("多人关卡沿用原始场次和公里数格式，通关显示完整目标", () => {

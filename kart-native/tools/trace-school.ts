@@ -16,7 +16,7 @@ import { bundledVehicleSpecCatalog } from "@head/physics/bundled.ts";
 import type { BattleRun, Campaign } from "@head/season/api.ts";
 import { campaignGrid } from "@head/season/campaign.ts";
 import { createStoryAiRace, type StoryAi } from "@head/story/story-ai.ts";
-import { ChaseJudge } from "@head/story/story-chase.ts";
+import { ChaseJudge, chaseMetres } from "@head/story/story-chase.ts";
 import { restoreStoryCheckpoint, type StoryCourseRule } from "@head/story/story-course.ts";
 import { KnockoutRace } from "@head/story/story-knockout.ts";
 import { StoryResources } from "@head/story/story-resources.ts";
@@ -265,14 +265,20 @@ async function ways(library: any, track: WebTrack, job: SchoolJob): Promise<{ tr
   let lead = 0, verdict = 0;
   for (let tick = 1; tick < job.ticks; tick++) {
     const raceMs = tick * FRAME;
-    playbacks.forEach((one: any, i: number) => { const at = Math.max(0, raceMs + GO + ((sources[i] as any).timeOffsetMs ?? 0)); route.update(owners[i], one, at, pose(one.sample(at))); });
+    const positions = playbacks.map((one: any, i: number) => {
+      const at = Math.max(0, raceMs + GO + ((sources[i] as any).timeOffsetMs ?? 0));
+      const position = pose(one.sample(at));
+      route.update(owners[i], one, at, position);
+      return position;
+    });
     lead += FRAME * (0.02 + 0.09 * Math.sin(raceMs / 9000 + job.seed));
     const mine = Math.max(100, raceMs + GO + lead);
-    route.update(owners.at(-1), playbacks[0]!, mine, pose(playbacks[0]!.sample(mine)));
+    const position = pose(playbacks[0]!.sample(mine));
+    route.update(owners.at(-1), playbacks[0]!, mine, position);
     const states = owners.map(owner => world.getRouteState(owner)), player = states.at(-1)!;
-    if (judge && !verdict) verdict = { cleared: 1, failed: 2 }[judge.update(raceMs, f32(player.distance - states[0]!.distance)) as string] ?? 0;
+    if (judge && !verdict) verdict = { cleared: 1, failed: 2 }[judge.update(raceMs, player.distance - states[0]!.distance, chaseMetres(position, positions[0])) as string] ?? 0;
     if (knockout && !verdict) { knockout.update(player, states.slice(0, -1)); if (knockout.failed) verdict = 2; }
-    ticks.push(raceMs, player.lap, f32(player.distance), verdict, knockout ? [...knockout.eliminated].reduce((all, i) => all | 1 << i, 0) : 0, ...states.slice(0, -1).flatMap(state => [f32(state.distance), state.lap]));
+    ticks.push(raceMs, player.lap, f32(player.distance), verdict, knockout ? [...knockout.eliminated].reduce((all, i) => all | 1 << i, 0) : 0, ...states.slice(0, -1).flatMap(state => [f32(state.distance), state.lap]), position.x, position.y, position.z);
     states.forEach((state, i) => { trace.put(`w${i}.distance`, f32(state.distance)); trace.put(`w${i}.lap`, state.lap); });
     script.push("."); trace.end();
     if (states.every(state => state.lap > task.laps)) break;

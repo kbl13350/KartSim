@@ -58,12 +58,14 @@ namespace KartClient
         static string Compare(StoryMission mission, Ksv run, byte[] file, KartPhysics physics)
         {
             var race = new StoryRace(mission, default, null);
-            int count = run.records.Count, width = 5 + 2 * count, ticks = file.Length / 8 / width, decided = 0;
+            int count = run.records.Count, width = 8 + 2 * count, ticks = file.Length / 8 / width, decided = 0;
             var mine = new double[2 * count];
             for (int tick = 0; tick < ticks; tick++)
             {
                 double At(int value) => BitConverter.ToDouble(file, (tick * width + value) * 8);
-                int now = race.DevRule(physics, tick == 0 ? run : null, At(0), new KartState { lap = (int)At(1), lapDistance = (float)At(2) }, mine);
+                var player = new KartState { lap = (int)At(1), lapDistance = (float)At(2),
+                    position = new Spot(At(width - 3), At(width - 2), At(width - 1)).Unity };
+                int now = race.DevRule(physics, tick == 0 ? run : null, At(0), player, mine);
                 if (decided == 0) decided = now;
                 if (decided != (int)At(3)) return $"DIFFERENT at tick {tick} of {ticks}: verdict {decided}, web {At(3)}";
                 if (race.DevOut != (int)At(4)) return $"DIFFERENT at tick {tick} of {ticks}: out {race.DevOut}, web {At(4)}";

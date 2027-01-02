@@ -78,3 +78,34 @@ func TestStoryCatalogReachability(t *testing.T) {
 		t.Fatal(len(complete), total, goals)
 	}
 }
+
+func TestStoryEarlyChaseFinish(t *testing.T) {
+	step := StoryStep{Kind: "Escape", Laps: 3, Minimum: 24000, Limit: 110000, Rival: 105000}
+	for _, tc := range []struct {
+		elapsed int64
+		laps    int
+		valid   bool
+	}{
+		{999, 0, false}, {1000, 0, true}, {7999, 1, false}, {8000, 1, true},
+		{15999, 2, false}, {16000, 2, true}, {23999, 3, false}, {24000, 3, true},
+		{36000, -1, false}, {36000, 4, false}, {105000, 0, false}, {105000, 3, false},
+	} {
+		if step.ValidFinish(tc.elapsed, tc.laps) != tc.valid {
+			t.Fatalf("escape %d ms with %d laps, want %t", tc.elapsed, tc.laps, tc.valid)
+		}
+	}
+	step.Limit = 90000
+	if step.ValidFinish(90001, 1) || !step.ValidFinish(90000, 1) {
+		t.Fatal("duration limit should still apply to an escape")
+	}
+	for _, kind := range []string{"Tracing", "Shadow", "TimeAttack", "KnockOut", "AiKart"} {
+		step.Kind = kind
+		if step.ValidFinish(4000, 0) != (kind == "Tracing") || !step.ValidFinish(30000, 3) {
+			t.Fatalf("unexpected early or normal finish for %s", kind)
+		}
+	}
+	step.Kind, step.Rival = "Escape", 0
+	if step.ValidFinish(4000, 0) {
+		t.Fatal("early escape needs a recorded rival")
+	}
+}

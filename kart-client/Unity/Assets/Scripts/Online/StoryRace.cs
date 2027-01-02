@@ -45,7 +45,7 @@ namespace KartClient
         static readonly Regex checkpoint = new(@"^checkpoint(\d+)$", RegexOptions.IgnoreCase);
 
         /// <summary>How far one of the recorded drivers has come, followed tick by tick.</summary>
-        sealed class Way { public Ksv.Stamp[] stamps; public int passed; public double distance; public int lap; public bool eliminated; }
+        sealed class Way { public Ksv.Stamp[] stamps; public Vector3 position; public int passed; public double distance; public int lap; public bool eliminated; }
 
         readonly StoryMission mission;
         readonly StoryCourse course;
@@ -62,9 +62,9 @@ namespace KartClient
         public int RivalMs { get; private set; }
         public StoryRivals Rivals { get; private set; }
 
-        // 追击 and 逃脱: metres that the player is before his rival, and whether he has been close to him
-        double lead;
-        bool near;
+        // 追击 and 逃脱: three-dimensional separation for tracingLeft, independent of race order.
+        float gapM;
+        public int CompletedLaps => Forced == true && mission.chase != null ? physics.State.lapsDone : laps;
         // 淘汰赛
         int nextLine;
         bool lost;
@@ -161,7 +161,7 @@ namespace KartClient
             view = camera;
             Rivals?.Reset();
             targets?.Reset();
-            (lead, near, nextLine, lost, passed, crashes, bonusMs, missed, blocked, flash) = (0, false, 2, false, 0, 0, 0, false, false, null);
+            (gapM, nextLine, lost, passed, crashes, bonusMs, missed, blocked, flash) = (0, 2, false, 0, 0, 0, false, false, null);
             for (int i = 0; i < ways.Length; i++)
             {
                 var way = ways[i];
@@ -178,9 +178,17 @@ namespace KartClient
         {
             var way = ways[which];
             var at = SoloGhost.At(way.stamps, Math.Max(0, raceMs + Ksv.GoMs + Offset), out int next);
-            // From its place on the grid the web client goes by the first stamp, too, which lies at the world's origin: on some courses that moves it by metres.
-            if (next < way.passed) { physics.Follow(FirstWay + which, way.stamps[Math.Min(1, way.stamps.Length - 1)].Point, true); way.passed = 0; }
+            if (next < way.passed)
+            {
+                // Skip the dummy origin when the chase has a real grid stamp at the same time.
+                // Crossing the start gate on the way to that dummy would change the rank.
+                var grid = Math.Min(1, way.stamps.Length - 1);
+                physics.Follow(FirstWay + which, way.stamps[grid].Point, true);
+                way.passed = mission.chase != null && way.stamps[0] is { time: 0, x: 0, y: 0, z: -29500 }
+                    && way.stamps[grid].time == 0 ? grid : 0;
+            }
             for (; way.passed < next; way.passed++) physics.Follow(FirstWay + which, way.stamps[way.passed].Point);
+            way.position = at.position;
             way.distance = physics.Follow(FirstWay + which, at.position);
             way.lap = physics.FollowedLap(FirstWay + which);
         }
@@ -242,8 +250,7 @@ namespace KartClient
             for (int i = 0; i < ways.Length; i++) Follow(i, RaceMs);
             if (mission.chase != null)
             {
-                lead = (float)(state.lapDistance - ways[0].distance);
-                if (Chase() is { } won) End(!won);
+                if (Chase(state) is { } won) End(!won);
             }
             else if (mission.knockout != null)
             {
@@ -259,14 +266,21 @@ namespace KartClient
         /// <summary>When the rival is at the finish.</summary>
         double RivalFinish => RivalMs > 0 ? RivalMs - Offset : double.PositiveInfinity;
 
-        /// <summary>追击: pass him before the finish and, once near, stay near; 逃脱: do not be caught. null: not decided yet.</summary>
-        bool? Chase()
+        /// <summary>Use the same X, Z, Y float order and eight world units per metre as story-chase.ts.</summary>
+        bool? Chase(in KartState state)
         {
-            if (mission.kind == "Escape") return RaceMs >= Math.Max(0, -Offset) && lead <= 0 ? false : null;
+            var delta = state.position - ways[0].position;
+            gapM = Mathf.Sqrt(delta.x * delta.x + delta.z * delta.z + delta.y * delta.y) * 0.125f;
+            if (RaceMs <= 0 || !float.IsFinite(gapM) || !float.IsFinite(state.lapDistance) || !double.IsFinite(ways[0].distance)) return null;
             if (RaceMs >= RivalFinish) return false;
-            if (lead >= 0) return true;
-            near |= -lead <= mission.chase.distanceM;
-            return near && -lead > mission.chase.distanceM ? false : null;
+            double routeLead = state.lapDistance - ways[0].distance;
+            if (mission.kind == "Escape")
+            {
+                if (gapM > mission.chase.distanceM) return true;
+                return RaceMs > -Offset && routeLead < 0 ? false : null;
+            }
+            if (routeLead > 0) return true;
+            return gapM > mission.chase.distanceM ? false : null;
         }
 
         /// <summary>淘汰赛: at each line the last one is out, once all the others have passed it. With "rank" nobody is, and the first wins.</summary>
@@ -298,10 +312,10 @@ namespace KartClient
             {
                 RivalMs = run.bestMs;
                 ways = run.records.Select(record => new Way { stamps = record, passed = int.MaxValue }).ToArray();
-                (near, nextLine, lost) = (false, 2, false);
+                (nextLine, lost) = (2, false);
             }
             for (int i = 0; i < ways.Length; i++) { Follow(i, raceMs); (rivals[2 * i], rivals[2 * i + 1]) = (ways[i].distance, ways[i].lap); }
-            if (mission.chase != null) { lead = (float)(state.lapDistance - ways[0].distance); return Chase() switch { true => 1, false => 2, _ => 0 }; }
+            if (mission.chase != null) return Chase(state) switch { true => 1, false => 2, _ => 0 };
             if (!lost) Eliminate(state);
             return lost ? 2 : 0;
         }
@@ -334,7 +348,7 @@ namespace KartClient
         {
             shownMs = raceMs;
             targets?.Show(raceMs, shown.position, id => items.Scene.MotionOf(id, raceMs), view, track);
-            if (running && raceMs >= 0 && mission.chase != null && !physics.Track.Warping) display.Count("chase", Math.Clamp(Math.Truncate(mission.kind == "Escape" ? lead : -lead), 0, 999));
+            if (running && raceMs >= 0 && mission.chase != null && !physics.Track.Warping) display.Count("chase", Math.Clamp(Math.Truncate(gapM), 0, 999));
             if (course != null)
             {
                 if (course.kind == "Delivery") { if (course.maxCollisions > 0) display.Count("count", Math.Max(0, course.maxCollisions - crashes), $"hits{course.maxCollisions}"); }

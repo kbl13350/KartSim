@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TimeAttackLifecycle } from "../timeattack/lifecycle";
-import { ChaseJudge, updateStoryChase } from "./story-chase";
+import { ChaseJudge, chaseMetres, updateStoryChase } from "./story-chase";
 import { KnockoutRace, updateStoryKnockout } from "./story-knockout";
 import { storyRaceOutcome } from "./story-race";
 
@@ -58,38 +58,80 @@ test("名次对决不逐圈淘汰，由首位冲线者决定胜负", () => {
 
 const chase = { kind: "Tracing", startOffsetMs: 3000, distanceM: 30, rivalTimeMs: 97_325 } as const;
 
-test("追击允许对手先发车，进入三十米后不能再次掉队，逃脱不能停在起点等对手过去", () => {
-  const pursuit = new ChaseJudge(chase);
-  assert.equal(pursuit.update(100, -152), undefined);
-  assert.equal(pursuit.update(3000, -30), undefined);
-  assert.equal(pursuit.update(3100, -31), "failed");
-  assert.equal(new ChaseJudge(chase).update(94_325, 0), "failed");
-  const escape = new ChaseJudge({ ...chase, kind: "Escape", startOffsetMs: -3000 });
-  assert.equal(escape.update(2999, 0), undefined);
-  assert.equal(escape.update(3001, -1), "failed");
+test("追逃距离取两车三维直线间距，每八个世界单位显示一米", () => {
+  assert.equal(chaseMetres({ x: 17, y: 4, z: 3 }, { x: 65, y: 28, z: 19 }), 7);
+  assert.equal(chaseMetres({ x: 17, y: 4, z: 3 }, { x: 17, y: 4, z: 3 }), 0);
+  assert.equal(chaseMetres({ x: 0, y: 0, z: 0 }, { x: 0, y: 160, z: 0 }), 20);
 });
 
-test("同一局重试追击会清掉上次掉队判定，提前追上可立刻通关", () => {
+test("追击从第一拍就检查距离，恰好达上限仍可追，超过即失败", () => {
+  const pursuit = new ChaseJudge(chase);
+  assert.equal(pursuit.update(0, -1, 31), undefined);
+  assert.equal(pursuit.update(16, -1, 30), undefined);
+  assert.equal(pursuit.update(32, -1, 30.01), "failed");
+  assert.equal(pursuit.update(48, 1, 0), "failed");
+  assert.equal(new ChaseJudge(chase).update(16, -1, 31), "failed");
+  assert.equal(new ChaseJudge(chase).update(94_325, 1, 0), "failed");
+  assert.equal(new ChaseJudge(chase).update(17_000, 1, 0.4), "cleared");
+});
+
+test("逃脱只有严格超过目标才提前过关，对手出发后落后才算被追上", () => {
+  const rule = { ...chase, kind: "Escape", startOffsetMs: -3000 } as const;
+  const escape = new ChaseJudge(rule);
+  assert.equal(escape.update(2999, -1, 0.2), undefined);
+  assert.equal(escape.update(3000, -1, 0.2), undefined);
+  assert.equal(escape.update(3001, -1, 0.2), "failed");
+  const win = new ChaseJudge(rule);
+  assert.equal(win.update(5000, 1, 30), undefined);
+  assert.equal(win.update(5001, 1, 30.01), "cleared");
+  assert.equal(new ChaseJudge(rule).finish(100_324), true);
+  assert.equal(new ChaseJudge(rule).finish(100_325), false);
+});
+
+test("丢失的黄金指南针：路线进度只定名次，面板取整数，判定保留小数", () => {
   const lifecycle = new TimeAttackLifecycle();
-  let gap = 27;
-  const session = { selection: { story: { chase } }, lifecycle, ghosts: [{}] };
-  const stage = { host: { session, paused: false, getPhysics: () => ({}),
+  const rule = { ...chase, distanceM: 20, startOffsetMs: 1000, rivalTimeMs: 115260 };
+  const session = { selection: { story: { chase: rule } }, lifecycle, ghosts: [{}] };
+  const player = { body: { position: { x: 0, y: 0, z: 0 } } };
+  const rival = { position: { x: 32, y: 0, z: 0 } };
+  let progress = 250;
+  let hud: number | undefined;
+  const stage = { host: { session, paused: false, getPhysics: () => player,
     getTrack: () => ({ getRouteState: () => ({ distance: 0 }) }),
     handleTimeAttackActions: () => lifecycle.acceptLocalCompletion() },
-    ghostRouteProgress: { distance: () => gap } };
+    ghostPoseBuffer: [rival],
+    ghostRouteProgress: { distance: () => progress },
+    ui: { action2D: { setChaseDistance: (m?: number) => { hud = m; } } } };
   lifecycle.startAtMs = 1000;
   lifecycle.phase = 2;
+  updateStoryChase(stage, 1100);
+  assert.equal(hud, 4);
+  assert.equal(lifecycle.finishAtMs, 0, "在弯道上大幅落后也按直线距离判断");
+  rival.position.x = 160;
   updateStoryChase(stage, 10_000);
-  gap = 40;
+  assert.equal(hud, 20);
+  assert.equal(lifecycle.finishAtMs, 0);
+  rival.position.x = 160.1;
+  stage.host.paused = true;
+  updateStoryChase(stage, 10_500);
+  assert.equal(lifecycle.finishAtMs, 0);
+  stage.host.paused = false;
   updateStoryChase(stage, 11_000);
+  assert.equal(hud, 20);
   assert.equal(storyRaceOutcome(session).cleared, false);
   lifecycle.reset();
   updateStoryChase(stage, 12_000);
+  assert.equal(hud, undefined);
   lifecycle.phase = 2;
   lifecycle.startAtMs = 20_000;
+  rival.position.x = 1;
   updateStoryChase(stage, 21_000);
+  assert.equal(hud, 0, "面板显示零米并不代表已超车");
   assert.equal(lifecycle.finishAtMs, 0);
-  gap = -1;
+  progress = 0;
+  updateStoryChase(stage, 22_000);
+  assert.equal(lifecycle.finishAtMs, 0, "投影被截在同一路段边界时尚未超车");
+  progress = -1;
   updateStoryChase(stage, 26_000);
   assert.equal(storyRaceOutcome(session).cleared, true);
 });
