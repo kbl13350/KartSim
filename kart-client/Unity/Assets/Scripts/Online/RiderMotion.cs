@@ -118,8 +118,11 @@ namespace KartClient
         {
             var keys = pack.Array<float>(from.keys);
             int at = 0;
-            Track<T> Read<T>(int count, int size, Func<int, T> value)
+            Track<T> Read<T>(int channel, int size, Func<int, T> value)
             {
+                // Some seated pets omit the trailing static bones. Sample gives empty tracks their rest pose.
+                int count = channel < from.counts.Length ? from.counts[channel] : 0;
+                if (count == 0) return new Track<T> { times = Array.Empty<float>(), values = Array.Empty<T>() };
                 var track = new Track<T> { times = new float[count], values = new T[count] };
                 for (int i = 0; i < count; i++, at += size) (track.times[i], track.values[i]) = (keys[at], value(at + 1));
                 return track;
@@ -128,8 +131,8 @@ namespace KartClient
                 faces = new Track<int> { times = from.faceTimes, values = from.faces } };
             for (int bone = 0; bone < bones; bone++)
             {
-                clip.moves[bone] = Read(from.counts[bone * 2], 4, i => new Vector3(-keys[i], keys[i + 1], keys[i + 2]));
-                clip.turns[bone] = Read(from.counts[bone * 2 + 1], 5, i => new Quaternion(keys[i], -keys[i + 1], -keys[i + 2], keys[i + 3]));
+                clip.moves[bone] = Read(bone * 2, 4, i => new Vector3(-keys[i], keys[i + 1], keys[i + 2]));
+                clip.turns[bone] = Read(bone * 2 + 1, 5, i => new Quaternion(keys[i], -keys[i + 1], -keys[i + 2], keys[i + 3]));
             }
             return clip;
         }

@@ -50,7 +50,8 @@ class AppearanceTest(unittest.TestCase):
             refs.extend([shutil.copyfile(json, root / json.name), engine / "UnityEngine.CoreModule.dll"])
             subprocess.run([sdk / ("dotnet" + ext), "exec", compiler, "-nologo", "-noconfig",
                             "-nostdlib+", "-target:exe", f"-out:{exe}", *(f"-r:{dll}" for dll in refs),
-                            scripts / "Online/Ksv.cs", scripts / "LanguageTable.cs", fixture],
+                            scripts / "Online/Ksv.cs", scripts / "Online/RiderMotion.cs",
+                            scripts / "LanguageTable.cs", fixture],
                            cwd=root, check=True)
             env = dict(os.environ, MONO_PATH=str(engine))
             # The bundled DeflateStream uses Unity's shared native compression helper on macOS.

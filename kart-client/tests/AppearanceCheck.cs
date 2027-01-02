@@ -29,6 +29,23 @@ namespace KartClient
         // Runtime comparison
     }
 
+    // Supply unpacked keyframes to the real animation loader without rendering a model.
+    public class PackRiderClip
+    {
+        public string name;
+        public bool loop;
+        public int span;
+        public int[] counts, faces;
+        public float[] keys, faceTimes;
+    }
+    public class PackRider { public int pose; public object[] bones; public PackRiderClip[] clips, roomClips; }
+    public class GamePack
+    {
+        public PackRider rider;
+        public GamePack Document => this;
+        public T[] Array<T>(T[] keys) => keys;
+    }
+
     // Outfit
 
     static class Content
@@ -81,8 +98,23 @@ namespace KartClient
             if (!ok) throw new Exception(what);
         }
 
+        static void CheckPetMotion()
+        {
+            // The seated models of pets 116, 121 and 163 have 30 bones but only 20 pairs of tracks.
+            var clip = new PackRiderClip { name = "40", counts = new int[40], keys = new float[] { 0, 1, 2, 3, 0, 0, 1, 0, 0 } };
+            clip.counts[38] = clip.counts[39] = 1;
+            var motion = RiderMotion.Load(new GamePack(), clip, 30);
+            var places = Enumerable.Repeat(Vector3.one, 30).ToArray();
+            var turns = new Quaternion[30];
+            RiderMotion.Sample(motion, 16, places, turns);
+            Check(places[19].Equals(new Vector3(-1, 2, 3)) && turns[19].Equals(new Quaternion(0, -1, 0, 0)), "last animated bone");
+            for (int i = 20; i < 30; i++)
+                Check(places[i].Equals(Vector3.zero) && turns[i].Equals(Quaternion.identity), $"static bone {i}");
+        }
+
         static void Main(string[] args)
         {
+            CheckPetMotion();
             var baseLook = new Outfit(1587, 2, 1, 3);
             var shirt = baseLook.With(18, 150);
             var pet = shirt.With(21, 2);
