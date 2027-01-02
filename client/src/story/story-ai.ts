@@ -43,6 +43,17 @@ export interface StoryAi {
   mode?: "speed" | "item";
 }
 
+/**
+ * Lateral start-grid offset for a racer, matching the renderer's ghost grid:
+ * slots alternate right/left of the road in 2 m steps (0, -2, +2, -4, +4 …).
+ * Story AI paths are racing lines recorded through the same centre point, so
+ * without their grid slot every rival would overlap at lights-out.
+ */
+export function storyAiGridOffset(lane: number): number {
+  const cell = (lane & 1) !== 0 ? -((lane >> 1) + 1) : lane >> 1;
+  return Math.fround(Math.fround(cell) * Math.fround(2));
+}
+
 const allowedItems = new Map<string, number>([
   ["Rocket", ItemIdx.rocket], ["WaterBomb", ItemIdx.waterBomb], ["Booster", ItemIdx.booster],
   ["WaterFly", ItemIdx.waterFly], ["Shield", ItemIdx.shield], ["Shild", ItemIdx.shield],
@@ -258,16 +269,29 @@ export class StoryAiRace {
     return this.racers.every(r => elapsedMs < r.finishMs);
   }
 
+  /** Move a point on the centre path sideways into this racer's grid lane. */
+  private lanePoint(point: Vector3, tangent: Vector3): Vector3 {
+    const offset = storyAiGridOffset(this.lane);
+    const length = Math.hypot(tangent.x, tangent.z);
+    if (!offset || length < 1e-6) return point;
+    return point.add(new Vector3(tangent.z / length, 0, -tangent.x / length).multiplyScalar(offset));
+  }
+
   /** The story opponent follows its recorded racing line, including bends and hills. */
   private bombLanding(): Vec3 {
     let remaining = this.offset + ITEM_RULES.waterBombForwardDistance;
     for (let i = this.segment; i < this.finishIndex; i++) {
       const from = this.path[i]!, to = this.path[i + 1]!;
       const length = from.distanceTo(to);
-      if (length > 0 && remaining <= length) return from.clone().lerp(to, remaining / length);
+      if (length > 0 && remaining <= length) {
+        const landing = from.clone().lerp(to, remaining / length);
+        return this.lanePoint(landing, to.clone().sub(from));
+      }
       remaining -= length;
     }
-    return this.path[this.finishIndex]!;
+    const end = this.path[this.finishIndex]!;
+    const before = this.path[Math.max(0, this.finishIndex - 1)]!;
+    return this.lanePoint(end.clone(), end.clone().sub(before));
   }
 
   private pose() {
@@ -281,6 +305,12 @@ export class StoryAiRace {
     const forward = incoming.lerp(outgoing, t).normalize();
     const right = new Vector3(forward.z, 0, -forward.x).normalize();
     const up = forward.clone().cross(right);
+    // Keep the racer in its own start-grid lane for the whole race. The KAP
+    // starts overlap through the first corners, and different lines converge
+    // again later; the persistent lateral slot keeps every kart distinct and
+    // makes rendering, item targets and hit positions agree on one pose.
+    const lane = storyAiGridOffset(this.lane);
+    if (lane) position.addScaledVector(right, lane);
     return { position, forward, right, up };
   }
 
@@ -367,12 +397,13 @@ export class StoryAiRace {
   update(elapsedMs: number, now: number, player: Vec3, playerDistance: number, catalog: ItemCatalog,
     cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
     for (const racer of this.racers)
-      racer.tick(elapsedMs, now, player, playerDistance, catalog, cubes, authority, presenter);
+      racer.tick(elapsedMs, now, player, playerDistance, catalog, cubes, authority, presenter, this);
     if (this.config.battle) for (const r of this.racers)
       r.teamItems(this, elapsedMs, player, catalog, authority);
   }
   private tick(elapsedMs: number, now: number, player: Vec3, playerDistance: number, catalog: ItemCatalog,
-    cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
+    cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter,
+    group: StoryAiRace = this): void {
     if (!this.target.alive || this.finishIndex === 0) return;
     this.motion = presenter?.kartMotion?.(this.target.id, now);
     const dt = elapsedMs - Math.max(this.elapsed, this.stoppedUntil);
@@ -386,10 +417,24 @@ export class StoryAiRace {
     this.lead = fromDistance + (toDistance - fromDistance) * t - playerDistance;
     if (dt <= 0 || !this.config.items.length || this.config.battle) return;
     const radius = catalog.cube.states.get("Stay")?.size ?? 2;
-    // Each racer has its own boxes, as in multiplayer. Only take one per row.
-    const free = this.config.freeItems && elapsedMs > 1600 && elapsedMs-this.lastPickup>8500-this.config.level*600;
-    if (free || cubes && !this.config.freeItems && elapsedMs - this.lastPickup > 500 && cubes.cubes.some(c =>
-      sweptThrough(previous, this.target.ground, cubes.position(c.id) ?? c.position, radius))) {
+    // A single rival keeps the release's free-item pacing. A multi-rival item
+    // race is a free-for-all: every AI must collect its item from the track
+    // boxes, like the player, instead of receiving free items from the start.
+    // Boxes are shared world objects: a successful pickup consumes one (hides
+    // it, plays the eaten effect/sound) and it returns on the normal timer.
+    const melee = group.racers.length > 1;
+    const free = !melee && this.config.freeItems && elapsedMs > 1600 && elapsedMs-this.lastPickup>8500-this.config.level*600;
+    let picked = false;
+    if (!free && cubes && (melee || !this.config.freeItems) && elapsedMs - this.lastPickup > 500) {
+      for (const cube of cubes.cubes) {
+        if (!cubes.available(cube.id)) continue;
+        if (!sweptThrough(previous, this.target.ground, cubes.position(cube.id) ?? cube.position, radius)) continue;
+        if (!cubes.consume(cube.id, now, () => this.target.pose.position)) continue;
+        picked = true;
+        break;
+      }
+    }
+    if (free || picked) {
       this.lastPickup = elapsedMs;
       this.held = this.draw();
       this.useAt = elapsedMs + 1200 - 200 * this.config.level;
@@ -399,26 +444,42 @@ export class StoryAiRace {
     const behaviour = catalog.get(item)!.behaviour;
     const from = this.target.id;
     const point = this.target.pose.position;
-    const gap = distance(player, point);
-    const speed = behaviour.speed;
-    const etaMs = speed ? Math.min(behaviour.maxEtaMs!, Math.max(300, Math.round(gap * 1000 / speed))) : 0;
+    // In a multi-rival item race the field is a free-for-all. Rank every other
+    // living racer (the player is the zero point of `lead`) and only consider
+    // those ahead of this AI. A single rival sees exactly the same list as
+    // before: just the player, and only while the rival is behind.
+    const rivals = group.racers.filter(r => r !== this && r.target.alive)
+      .map(r => ({ id: r.target.id, lead: r.lead, point: r.target.pose.position as Vec3 }));
+    rivals.push({ id: authority.options.playerId, lead: 0, point: player });
+    const ahead = rivals.filter(r => r.lead > this.lead).sort((a, b) => a.lead - b.lead);
     if (item === ItemIdx.magnet) {
-      if (this.lead >= 0 || gap > 180) return;
+      const target = ahead[0];
+      if (!target || distance(point, target.point) > 180) return;
       this.boostUntil = elapsedMs + behaviour.effectMs;
-      authority.attack(item, from, 0);
+      authority.attack(item, from, 0, { targets: [target.id] });
     } else if (item === ItemIdx.booster || item === ItemIdx.shield || item === ItemIdx.angel) {
       if (item === ItemIdx.booster) this.boostUntil = elapsedMs + behaviour.effectMs;
       else if (item === ItemIdx.angel) this.angelUntil = elapsedMs + behaviour.effectMs;
       else this.shieldUntil = elapsedMs + behaviour.effectMs;
       authority.attack(item, from, 0, { targets: [from] });
     } else if (item === ItemIdx.waterBomb) {
-      if (this.lead >= 0 || this.lead < -ITEM_RULES.waterBombForwardDistance) return;
+      const target = ahead[0];
+      if (!target || target.lead - this.lead > ITEM_RULES.waterBombForwardDistance) return;
       const landing = this.bombLanding();
       authority.attack(item, from, 0, { targets: [], point: threeToClient(landing) });
     } else {
-      if (this.lead >= 0 || (item === ItemIdx.rocket &&
-        !chooseAimTarget(this.target.pose, [{ playerId: authority.options.playerId, position: player }]))) return;
-      authority.attack(item, from, etaMs);
+      let target = ahead.at(item === ItemIdx.ufo ? -1 : 0);
+      if (item === ItemIdx.rocket) {
+        // Missiles still require an opponent inside the AI's forward aim cone;
+        // any rival ahead can be that opponent, not only the human player.
+        const aimed = chooseAimTarget(this.target.pose, ahead.map(r => ({ playerId: r.id, position: r.point })));
+        target = aimed ? ahead.find(r => r.id === aimed.playerId) : undefined;
+      }
+      if (!target) return;
+      const gap = distance(point, target.point);
+      const speed = behaviour.speed;
+      const etaMs = speed ? Math.min(behaviour.maxEtaMs!, Math.max(300, Math.round(gap * 1000 / speed))) : 0;
+      authority.attack(item, from, etaMs, { targets: [target.id] });
     }
     this.held = undefined;
   }

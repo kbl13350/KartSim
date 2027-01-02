@@ -124,8 +124,14 @@ export interface ItemCubeField {
   update(nowMs: number, camera?: unknown, width?: number, height?: number): void;
   /** Current three.js position of a cube, following moving cubes. */
   position(cubeId: number): ItemVec3 | undefined;
-  /** Whether this player's copy of the cube can be eaten now. */
+  /** Whether this cube is still on the road and can be eaten now. */
   available(cubeId: number): boolean;
+  /**
+   * Eat an available cube for a story AI racer: hide it and play the same
+   * eaten effect/sound following that racer. It returns with the normal
+   * respawn timer. Player pickups keep using `attach`/`onPickup` instead.
+   */
+  consume(cubeId: number, nowMs: number, follow: () => ItemVec3): boolean;
   /**
    * The same field for a new race (a 驾照考试 retry rebuilds only the race
    * coordinator): every cube is back, the effects stop and the next `attach`
@@ -158,6 +164,8 @@ interface EffectSlot {
   scene: CubeRenderedScene;
   startedAt: number;
   active: boolean;
+  /** Kart whose position the effect follows; never another racer's kart. */
+  follow?: () => ItemVec3 | undefined;
 }
 
 /** Number of eaten effects that can play at once (two cubes of one row, then the next row). */
@@ -319,7 +327,7 @@ class CubeField<Archive> implements ItemCubeField {
         }
         if (eaten.length === 0) return;
         // Cubes eaten in one frame share one effect and one sound on the kart.
-        this.startEffect(now);
+        this.startEffect(now, this.kartPosition);
         this.play();
         for (const id of eaten) onPickup(id);
       },
@@ -349,7 +357,7 @@ class CubeField<Archive> implements ItemCubeField {
     world.queueKartPairObject(contact);
   }
 
-  startEffect(now: number): void {
+  startEffect(now: number, follow?: () => ItemVec3 | undefined): void {
     if (this.effects.length === 0) return;
     // Reuse a free slot, else restart the oldest one.
     const age = (effect: EffectSlot) => (now - effect.startedAt) >>> 0;
@@ -358,7 +366,9 @@ class CubeField<Archive> implements ItemCubeField {
     slot.active = true;
     slot.startedAt = now;
     slot.root.visible = true;
-    if (this.kartPosition) slot.root.position.copy(this.kartPosition());
+    slot.follow = follow;
+    const position = follow?.();
+    if (position) slot.root.position.copy(position);
     slot.scene.reset(now);
     slot.scene.playControllers?.(now, 0);
   }
@@ -415,7 +425,8 @@ class CubeField<Archive> implements ItemCubeField {
         effect.root.visible = false;
         continue;
       }
-      if (this.kartPosition) effect.root.position.copy(this.kartPosition());
+      const position = effect.follow?.();
+      if (position) effect.root.position.copy(position);
       effect.scene.update(now, camera, width, height);
     }
   }
@@ -427,6 +438,19 @@ class CubeField<Archive> implements ItemCubeField {
 
   available(cubeId: number): boolean {
     return this.byId.get(cubeId)?.state === "stay";
+  }
+
+  consume(cubeId: number, nowMs: number, follow: () => ItemVec3): boolean {
+    if (this.disposed) return false;
+    const entry = this.byId.get(cubeId);
+    if (!entry || entry.state !== "stay") return false;
+    const now = nowMs >>> 0;
+    entry.state = "eaten";
+    entry.eatenAt = now;
+    if (entry.view) entry.view.visible = false;
+    // Visual burst belongs to the AI; the local pickup sound is for the player only.
+    this.startEffect(now, follow);
+    return true;
   }
 
   reset(): void {
