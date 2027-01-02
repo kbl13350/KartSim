@@ -16,6 +16,7 @@
  * event:devil* (大魔王). Their timing, and the magnet of 连续导弹, are
  * [还原].
  */
+import { storyItemAssets } from "../story/story-ai-items";
 import { Group, PerspectiveCamera } from "three";
 import { c5, d5, dn, dt, j2, l5, lt, p2, s2, T, y9 } from "../generated/formats.js";
 import { he, Iw, Q9, Rw, S9, U1, fn } from "../generated/library.js";
@@ -263,7 +264,7 @@ export class LicenseItemRace {
         } as never) : undefined;
       if (cubes) disposables.push(cubes);
       // The effects and icons of what this step can show: its own items and the scripted attacks.
-      const shown = new Set<number>(spec.ai?.config.items ?? [...plan.startSlots,
+      const shown = new Set<number>(spec.ai ? storyItemAssets(spec.ai.config) : [...plan.startSlots,
         ItemIdx.waterFly, ItemIdx.waterBomb, ItemIdx.devil,
         ItemIdx.shield, ItemIdx.magnet, ...(plan.changeTo !== undefined ? [plan.changeTo] : []),
         ...(plan.cubeItem !== undefined ? [plan.cubeItem] : [])]);
@@ -471,7 +472,7 @@ export class LicenseItemRace {
     host.drivingInput?.setSteeringInverted?.(effects?.steeringInverted === true);
     host.drivingInput?.setForwardReverseSwap?.(effects?.forwardBackSwapped === true);
     if (this.racing) this.spec.ai?.update(now - lifecycle.startAtMs, now, this.physics.body.position,
-      track?.getRouteState?.(this.physics)?.distance ?? 0, this.catalog, this.cubes, this.authority, this.presenter);
+      track?.getRouteState?.(this.physics)?.distance ?? 0, this.catalog, this.authority, this.presenter);
     this.controller.update(now);
     this.authority.update(now);
     // 逃脱水炸弹: the 좌우연타 (mash left/right) hint when the bubble closes on the kart.

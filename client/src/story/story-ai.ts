@@ -3,10 +3,9 @@ import { ksvCompression } from "../codecs/ksv-compression";
 import { bodyBasisMatrix, quaternionFromMatrix } from "../driving/orientation-math";
 import { decodeKrData } from "../game/ghost/ksv-codec";
 import { ItemIdx, ITEM_RULES, type ItemBehaviour, type ItemCatalog } from "../item/item-catalog";
-import type { ItemCubeField } from "../item/item-cubes";
 import { drivenPose } from "../item/item-kart-motion";
 import type { ItemRacePresenter } from "../item/item-race-presenter-contract";
-import { chooseAimTarget, decideHit, distance, sweptThrough, threeToClient,
+import { bananaPoint, decideHit, distance, threeToClient,
   type HitDecision, type Vec3 } from "../item/item-race-rules";
 import type { LicenseItemAuthority } from "../license/license-item-authority";
 import type { LicenseTarget } from "../license/license-item-targets";
@@ -14,6 +13,7 @@ import type { LicenseMissionSpec } from "../license/license-mission";
 import { constrainRemotePose, type RemoteGroundTrack } from "../multiplayer/remote-pose-grounding";
 import { circuitIndices } from "../world/route";
 import { requireRouteState, resetRouteState, updateRoute, type RouteWorldHost } from "../world/route-state";
+import { storyItemTurn } from "./story-ai-items";
 import type { StoryNode } from "./story-data";
 import { storySpeakerText } from "./story-dialogue-text";
 import type { StoryGhostSource } from "./story-race";
@@ -31,6 +31,7 @@ export interface StoryAi {
   level: number;
   items: number[];
   opponents?: StoryAi[];
+  /** The AI uses the full weighted pool instead of just the chapter list. */
   freeItems?: boolean;
   uniform?: number;
   headBand?: number;
@@ -56,7 +57,7 @@ export function readStoryAi(race: StoryNode, content?: StoryNode): StoryAi | und
   if (!content || mode !== "item" && mode !== "speed") return;
   const level = Number(attr(content, "aiItemLevel") ?? 0);
   const items: number[] = [];
-  for (const name of (attr(content, "item") ?? "").split(";").filter(Boolean)) {
+  for (const name of (attr(content, "item") ?? (mode === "item" ? "Booster" : "")).split(";").filter(Boolean)) {
     const idx = allowedItems.get(name);
     if (!idx) return;
     items.push(idx);
@@ -135,7 +136,7 @@ export function storyCircuit(data: Route, laps: number, lane: number): Vector3[]
 /**
  * AiKart uses a live solid opponent in the same rank board and renderer as a
  * story ghost. The chapter supplies the line, speed, acceleration, equipment
- * and allowed items. The AI's reaction times and item choices are local rules.
+ * and allowed items. Story item decisions run once for the whole field.
  */
 export class StoryAiRace {
   racers: StoryAiRace[] = [this];
@@ -155,10 +156,10 @@ export class StoryAiRace {
   private boostUntil = 0;
   private immuneUntil = 0;
   private lastPickup = -Infinity;
-  private useAt = 0;
+  private lastItemRoll = 0;
+  chance = () => Math.random();
   private nextSpecial = Infinity;
   private specials = 0;
-  private held?: number;
   private readonly pendingPoints: Vec3[] = [];
   private distances: number[] = [];
   private track?: RemoteGroundTrack;
@@ -237,7 +238,7 @@ export class StoryAiRace {
     this.lastPickup = this.config.battle ? this.lane * 430 - 1200 : -Infinity;
     this.nextSpecial = this.config.battle?.specialStart ?? Infinity;
     this.specials = 0;
-    this.held = undefined;
+    this.lastItemRoll = 0;
     this.motion = undefined;
     this.pendingPoints.length = 0;
     this.target.alive = true;
@@ -325,7 +326,7 @@ export class StoryAiRace {
     if (decision.by === "shield") this.shieldUntil = 0;
     if (decision.result === "hit" && behaviour.effect === "slow") {
       this.slowUntil = this.elapsed + behaviour.effectMs;
-    } else if (decision.result === "hit") {
+    } else if (decision.result === "hit" && (this.config.battle || (behaviour.effect !== "reverse" && behaviour.effect !== "cloud"))) {
       this.velocity = 0;
       this.stoppedUntil = this.elapsed + behaviour.effectMs;
       if (behaviour.effect === "trap") this.immuneUntil = this.stoppedUntil + (behaviour.escapeShieldMs ?? 0);
@@ -365,62 +366,58 @@ export class StoryAiRace {
     }
   }
   update(elapsedMs: number, now: number, player: Vec3, playerDistance: number, catalog: ItemCatalog,
-    cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
-    for (const racer of this.racers)
-      racer.tick(elapsedMs, now, player, playerDistance, catalog, cubes, authority, presenter);
-    if (this.config.battle) for (const r of this.racers)
-      r.teamItems(this, elapsedMs, player, catalog, authority);
+    authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
+    for (const racer of this.racers) racer.tick(elapsedMs, now, playerDistance, presenter);
+    if (this.config.battle) {
+      for (const r of this.racers) r.teamItems(this, elapsedMs, player, catalog, authority);
+      return;
+    }
+    // The stage attempts one use after more than 3000 ms, even if no
+    // item is drawn. Only the player takes boxes from the track.
+    if (!this.config.items.length || !this.config.level || elapsedMs - this.lastItemRoll <= 3000) return;
+    this.lastItemRoll = elapsedMs;
+    if (this.opponentFinished) return;
+    const turn = storyItemTurn(this.config, [0, ...this.racers.map(r => r.lead)], this.chance);
+    if (!turn) return;
+    const { actor, rival, item } = turn;
+    const racer = this.racers[actor - 1]!;
+    const from = racer.target.id;
+    const other = this.racers[rival - 1]?.target;
+    const me = authority.options.playerId;
+    const behaviour = catalog.get(item)!.behaviour;
+    switch (item) {
+      case ItemIdx.booster: case ItemIdx.shield:
+        if (item === ItemIdx.booster) racer.boostUntil = elapsedMs + 3000;
+        else racer.shieldUntil = elapsedMs + behaviour.effectMs;
+        authority.attack(item, from, 0, { targets: [from] });
+        break;
+      case ItemIdx.waterBomb: case ItemIdx.banana: case ItemIdx.mine: case ItemIdx.cloud2: {
+        const point = item === ItemIdx.waterBomb ? racer.bombLanding() : bananaPoint(racer.target.pose, behaviour);
+        authority.attack(item, from, 0, { targets: [], point: threeToClient(point) });
+        break;
+      }
+      case ItemIdx.devil:
+        authority.attack(item, from, 0, { targets: [me, ...this.racers.filter(r => r !== racer).map(r => r.target.id)] });
+        break;
+      default: {
+        const gap = distance(other?.pose.position ?? player, racer.target.pose.position);
+        const eta = behaviour.speed ? Math.min(behaviour.maxEtaMs!, Math.max(300, Math.round(gap * 1000 / behaviour.speed))) : 0;
+        authority.attack(item, from, eta, { targets: [other?.id ?? me] });
+      }
+    }
   }
-  private tick(elapsedMs: number, now: number, player: Vec3, playerDistance: number, catalog: ItemCatalog,
-    cubes: ItemCubeField | undefined, authority: LicenseItemAuthority<LicenseTarget>, presenter?: ItemRacePresenter): void {
+
+  private tick(elapsedMs: number, now: number, playerDistance: number, presenter?: ItemRacePresenter): void {
     if (!this.target.alive || this.finishIndex === 0) return;
     this.motion = presenter?.kartMotion?.(this.target.id, now);
     const dt = elapsedMs - Math.max(this.elapsed, this.stoppedUntil);
     this.elapsed = elapsedMs;
-    const previous = this.target.ground;
     if (dt > 0) this.advance(dt);
     if (!this.target.alive) return;
     const fromDistance = this.distances[this.segment]!;
     const toDistance = this.distances[this.segment + 1]!;
     const t = this.offset / this.path[this.segment]!.distanceTo(this.path[this.segment + 1]!);
     this.lead = fromDistance + (toDistance - fromDistance) * t - playerDistance;
-    if (dt <= 0 || !this.config.items.length || this.config.battle) return;
-    const radius = catalog.cube.states.get("Stay")?.size ?? 2;
-    // Each racer has its own boxes, as in multiplayer. Only take one per row.
-    const free = this.config.freeItems && elapsedMs > 1600 && elapsedMs-this.lastPickup>8500-this.config.level*600;
-    if (free || cubes && !this.config.freeItems && elapsedMs - this.lastPickup > 500 && cubes.cubes.some(c =>
-      sweptThrough(previous, this.target.ground, cubes.position(c.id) ?? c.position, radius))) {
-      this.lastPickup = elapsedMs;
-      this.held = this.draw();
-      this.useAt = elapsedMs + 1200 - 200 * this.config.level;
-    }
-    if (this.held === undefined || elapsedMs < this.useAt) return;
-    const item = this.held;
-    const behaviour = catalog.get(item)!.behaviour;
-    const from = this.target.id;
-    const point = this.target.pose.position;
-    const gap = distance(player, point);
-    const speed = behaviour.speed;
-    const etaMs = speed ? Math.min(behaviour.maxEtaMs!, Math.max(300, Math.round(gap * 1000 / speed))) : 0;
-    if (item === ItemIdx.magnet) {
-      if (this.lead >= 0 || gap > 180) return;
-      this.boostUntil = elapsedMs + behaviour.effectMs;
-      authority.attack(item, from, 0);
-    } else if (item === ItemIdx.booster || item === ItemIdx.shield || item === ItemIdx.angel) {
-      if (item === ItemIdx.booster) this.boostUntil = elapsedMs + behaviour.effectMs;
-      else if (item === ItemIdx.angel) this.angelUntil = elapsedMs + behaviour.effectMs;
-      else this.shieldUntil = elapsedMs + behaviour.effectMs;
-      authority.attack(item, from, 0, { targets: [from] });
-    } else if (item === ItemIdx.waterBomb) {
-      if (this.lead >= 0 || this.lead < -ITEM_RULES.waterBombForwardDistance) return;
-      const landing = this.bombLanding();
-      authority.attack(item, from, 0, { targets: [], point: threeToClient(landing) });
-    } else {
-      if (this.lead >= 0 || (item === ItemIdx.rocket &&
-        !chooseAimTarget(this.target.pose, [{ playerId: authority.options.playerId, position: player }]))) return;
-      authority.attack(item, from, etaMs);
-    }
-    this.held = undefined;
   }
 
   protect(team: number, item: number, behaviour: ItemBehaviour): string[] {

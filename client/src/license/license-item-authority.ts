@@ -10,7 +10,7 @@
  */
 import type { ItemRaceConnection, ItemRequestAction } from "../item/item-race-controller";
 import type { ItemCatalog, ItemDefinition } from "../item/item-catalog";
-import { clientToThreePoint, distance, threeToClient, type HitDecision, type Vec3 } from "../item/item-race-rules";
+import { clientToThreePoint, distance, effectStartOffsetMs, threeToClient, type HitDecision, type Vec3 } from "../item/item-race-rules";
 import type { ItemChangers, ItemServerEvent } from "../multiplayer/server-events";
 
 const EMPTY = -1;
@@ -249,19 +249,22 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
   }
 
   /**
-   * A scripted attack on the player (an event:* point of the course): the
-   * use of `itemId` by `from` (an NPC that is not drawn), arriving after `etaMs`.
+   * An event on the license course or a rival using an item. The local
+   * controller handles the player, while this authority resolves AI hits.
    */
   attack(itemId: number, from: string, etaMs: number, extra: Record<string, unknown> = {}): void {
     const useId = ++this.useId;
-    if (this.options.team && Array.isArray(extra.targets)) {
-      const ids = extra.targets.filter(id => this.opponents(id, from));
-      if (ids.length) this.hits.push({ from, at: this.options.now() + etaMs, useId, itemId, targetIds: ids });
-      if (extra.point) {
-        const b = this.definition(itemId).behaviour;
+    if ((this.options.team || this.options.resolveHit) && Array.isArray(extra.targets)) {
+      const b = this.definition(itemId).behaviour;
+      const ids = extra.targets.filter(id => id !== this.options.playerId && this.opponents(id, from));
+      if (ids.length && b.effect !== "pull") {
+        const delay = this.options.team ? etaMs : effectStartOffsetMs(b, etaMs);
+        this.hits.push({ from, at: this.options.now() + delay, useId, itemId, targetIds: ids });
+      }
+      if (extra.point && b.family !== "cloud" && b.radius) {
         const at = this.options.now() + b.delayMs;
         this.areas.push({ from, at, until: at + (b.lifetimeMs ?? 0), useId, itemId,
-          point: clientToThreePoint(extra.point as Vec3), radius: b.radius ?? 0 });
+          point: clientToThreePoint(extra.point as Vec3), radius: b.radius });
       }
     }
     this.emit({ action: "used", useId, itemId, playerId: from,
@@ -295,7 +298,7 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
   }
 
   private opponents(id: string, from = this.options.playerId): boolean {
-    return !this.options.team || this.options.team(id) !== this.options.team(from);
+    return id !== from && (!this.options.team || this.options.team(id) !== this.options.team(from));
   }
 
   private hitTarget(target: Target, useId: number, itemId: number, from = this.options.playerId): void {

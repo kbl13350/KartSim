@@ -442,7 +442,14 @@ export function storyGhostSources(bytes: Uint8Array, track: string, mission: Sto
     // Keep the recorded grid positions. The player takes the first free slot.
     if (!Number.isInteger(equipment.startSlot)) equipment.startSlot = index;
     const offset = mission.chase?.startOffsetMs ?? mission.knockout?.startOffsetMs;
-    return { equipment, record: raw.records[index], timeBase: "countdown",
+    // Some story files put a world-origin placeholder before the actual
+    // grid pose at the same timestamp. Visiting it can cross a route gate
+    // backwards (world_R04), putting the pursuer first before it moves.
+    const record = recording.records[index]!;
+    const [first, grid] = record.stamps;
+    if (mission.chase && first?.time === 0 && grid?.time === 0 &&
+      first.x === 0 && first.y === 0 && first.z === -29500) record.stamps.shift();
+    return { equipment, record, timeBase: "countdown",
       ...(offset ? { timeOffsetMs: offset } : {}) };
   });
   return { sources, timeMs: raw.bestTimeMs ?? 0 };
@@ -545,7 +552,7 @@ async function startStoryRace(controller: ReadyStoryController, chapter: StoryCh
           const success = cleared(outcome);
           if (success && !account)
             saveStoryProgress(clearStoryStep(loadStoryProgress(), chapter.name, step.id));
-          if (success && !settlement) settle(outcome.elapsedMs, mission.kind==="Tracing"?0:mission.laps);
+          if (success && !settlement) settle(outcome.elapsedMs, mission.chase && outcome.cleared ? 0 : mission.laps);
           void (async () => {
             const result = await settlement;
             if (account !== activeBrowserSession()) return;

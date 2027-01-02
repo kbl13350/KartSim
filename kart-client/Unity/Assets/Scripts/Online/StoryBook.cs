@@ -251,7 +251,7 @@ namespace KartClient
             {
                 track = track, mode = new SoloMode(mission.speed, false), mission = race,
                 // The server is told at the line, so nothing is lost when the game is closed there.
-                Line = (outcome, _) => { if (outcome.cleared) settled ??= Settle(new StoryFinish { key = run.key, track = run.track, laps = mission.kind == "Tracing" && race.Forced == true ? 0 : mission.laps, elapsedMs = outcome.ms }); },
+                Line = (outcome, _) => { if (outcome.cleared) settled ??= Settle(new StoryFinish { key = run.key, track = run.track, laps = race.CompletedLaps, elapsedMs = outcome.ms }); },
                 Back = async outcome => { string said = settled != null ? await settled : null; back(said, outcome.cleared && failure == null); },
             };
         }

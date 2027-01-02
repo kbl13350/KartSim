@@ -174,8 +174,8 @@ func (s *Store) FinishStory(ctx context.Context, id string, now int64, in StoryF
 		}
 		ch := season.Story.Chapter(run.Chapter)
 		step := ch.Step(run.Step)
-		if step == nil || !strings.EqualFold(step.Track, in.Track) || !step.ValidTime(in.Elapsed) ||
-			now-run.Start < in.Elapsed || in.Laps < 0 || in.Laps > step.Laps || step.Kind != "Tracing" && in.Laps != step.Laps {
+		if step == nil || !strings.EqualFold(step.Track, in.Track) || !step.ValidFinish(in.Elapsed, in.Laps) ||
+			now-run.Start < in.Elapsed {
 			return errStoryResult
 		}
 		if !v.available(ch, step) {

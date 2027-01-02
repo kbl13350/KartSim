@@ -156,7 +156,6 @@ namespace KartClient
 
         // ---- the track's own
 
-        internal bool LeadsThroughBox(Vector3 from, Vector3 to) => boxes?.Lead(from, to) == true;
         public void TakeBoxes(Vector3 from, Vector3 to, double raceMs, List<int> taken)
         {
             int before = taken.Count;

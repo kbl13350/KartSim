@@ -90,3 +90,21 @@ func (s *StoryStep) ValidTime(elapsed int64) bool {
 	}
 	return true
 }
+
+// ValidFinish keeps the full-course bound for finishes at the line. A chase
+// can end earlier when the player passes the rival or opens the required gap.
+func (s StoryStep) ValidFinish(elapsed int64, laps int) bool {
+	if laps < 0 || laps > s.Laps {
+		return false
+	}
+	if laps < s.Laps {
+		if s.Rival <= 0 || (s.Kind != "Tracing" && s.Kind != "Escape") {
+			return false
+		}
+		// Keep the 1 s floor from route-time.mjs and the proportion of the
+		// full-course minimum for the laps actually driven. Only this copy
+		// of the step changes, so old clients reporting all laps are unaffected.
+		s.Minimum = max(1000, s.Minimum*int64(laps)/int64(s.Laps))
+	}
+	return s.ValidTime(elapsed)
+}
