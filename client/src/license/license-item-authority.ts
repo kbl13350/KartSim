@@ -254,8 +254,14 @@ export class LicenseItemAuthority<Target extends LicenseItemTarget = LicenseItem
    */
   attack(itemId: number, from: string, etaMs: number, extra: Record<string, unknown> = {}): void {
     const useId = ++this.useId;
-    if (this.options.team && Array.isArray(extra.targets)) {
-      const ids = extra.targets.filter(id => this.opponents(id, from));
+    // Story AI attacks carry explicit targets. Team races settle them only
+    // against opponents; multi-AI item races are free-for-alls where every
+    // other racer (including other AI) is a valid target. The player is not in
+    // `targets` for story AI, so the controller keeps resolving hits on us.
+    if (this.options.resolveHit && Array.isArray(extra.targets)) {
+      // A magnet only pulls its user forward; it does not damage its target.
+      const pulls = this.options.catalog.get(itemId)?.behaviour.effect === "pull";
+      const ids = pulls ? [] : extra.targets.filter(id => id !== from && this.opponents(id, from));
       if (ids.length) this.hits.push({ from, at: this.options.now() + etaMs, useId, itemId, targetIds: ids });
       if (extra.point) {
         const b = this.definition(itemId).behaviour;

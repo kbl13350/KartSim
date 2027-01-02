@@ -224,6 +224,51 @@ test("the local kart eats a cube, which hides for Eaten.life and comes back", as
   assert.ok(log.sounds.every(sound => sound.stopped));
 });
 
+test("a story AI pickup hides the cube at that racer, shows its eaten burst, and it respawns", async () => {
+  const log: Log = { calls: [], scenes: [], sounds: [] };
+  const field = await loadItemCubeField("lib", source([cube(1, [10, 20, 3]), cube(2, [30, 20, 3])]),
+    "env", "stage", context, undefined, fakeOps(log));
+  const coordinator = world();
+  let player: ItemVec3 = { x: 0, y: 0, z: 0 };
+  const pickups: number[] = [];
+  field.attach(coordinator, () => player, () => true, id => pickups.push(id));
+  const [contact] = coordinator.objects;
+  const [cubeScene] = log.scenes;
+  const views = cubeScene!.rootObjects;
+  const ai = { x: 10, y: 3, z: -20 };
+  const aiKart = () => ai;
+
+  assert.equal(field.consume(1, 100, aiKart), true);
+  assert.equal(field.available(1), false, "the eaten cube disappears for everyone");
+  assert.equal(views[1]!.visible, false);
+  assert.equal(views[2]!.visible, true);
+  assert.deepEqual(pickups, [], "an AI pickup must not grant an item to the player");
+  assert.equal(log.sounds.length, 0, "an AI pickup must not play the local player's pickup sound");
+  const effects = (field.object as FakeObject).children.slice(1);
+  assert.equal(effects[0]!.visible, true);
+  assert.deepEqual(effects[0]!.at, ai, "the eaten burst is shown at the AI's kart");
+  // The effect follows that AI as it moves; it must never snap to the player.
+  ai.x = 18; ai.z = -12;
+  player = { x: 80, y: 3, z: 70 };
+  field.update(150);
+  assert.deepEqual(effects[0]!.at, ai, "the AI's eaten effect follows the AI, not the player");
+  assert.equal(field.consume(1, 110, aiKart), false, "an already eaten cube cannot be eaten twice");
+
+  // The local player crossing the hidden spot cannot take it either until respawn.
+  player = { x: 10, y: 3, z: -20 };
+  contact!.slot13(coordinator.kart, 120);
+  contact!.slot12(130);
+  assert.deepEqual(pickups, []);
+  assert.equal(field.available(1), false);
+  contact!.slot12(2099);
+  assert.equal(field.available(1), false);
+  assert.equal(views[1]!.visible, false);
+  contact!.slot12(2100);
+  assert.equal(field.available(1), true, "the cube returns after Eaten.life");
+  assert.equal(views[1]!.visible, true);
+  field.dispose();
+});
+
 test("a kart that crosses a cube between two frames still eats it; a jump does not", async () => {
   const log: Log = { calls: [], scenes: [], sounds: [] };
   const field = await loadItemCubeField("lib", source([cube(1, [0, 50, 0]), cube(2, [0, 300, 0])]),
