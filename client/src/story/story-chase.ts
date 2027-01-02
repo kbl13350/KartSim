@@ -3,25 +3,34 @@ import { storyRaceOf } from "./story-race";
 /**
  * Story Tracing (追击) and Escape (逃脱): the rival is a ghost that sets off
  * startOffset ms ahead of (Tracing) or behind (Escape) the player, and the gap
- * between them is measured along the route in metres (one world unit).
+ * between them is measured along the route and converted to displayed metres.
  *
  * Tracing: pass the rival before it finishes; once within `distance` metres,
  * falling more than that behind fails. (The release's own check is not in the
  * data: with a head start the rival begins further away than the limit on most
  * steps, so the limit applies from the first time the player closes in.)
- * Escape: stay ahead; being caught (gap 0) fails, reaching the finish clears.
+ * Escape: lead by the mission's distance to clear immediately; being caught
+ * (gap 0) once the rival has set off fails. Finishing ahead also clears.
  */
 
 export interface ChaseRule {
   kind: "Tracing" | "Escape";
   startOffsetMs: number;
-  /** Tracing limit in metres; Escape does not use it. */
+  /** Tracing maximum deficit / Escape target lead, in displayed metres. */
   distanceM: number;
   /** The rival recording's own race time (KSV bestTimeMs). */
   rivalTimeMs: number;
 }
 
 export type ChaseVerdict = "cleared" | "failed";
+
+/**
+ * Route coordinates are track units, not displayed metres. The original
+ * water-bomb ratio (211 raw units / 60 m = 3.52) gave 3.5 units per metre;
+ * at the player's request the chase HUD/tolerance is halved once more, so
+ * this story-only conversion is now 7 raw units per displayed metre.
+ */
+export const ROUTE_UNITS_PER_METRE = 7;
 
 /** Race ms at which the rival crosses the line. */
 export function rivalFinishRaceMs(rule: ChaseRule): number {
@@ -46,8 +55,8 @@ export class ChaseJudge {
   }
 
   /**
-   * One racing frame. `raceMs` is the time since GO, `leadM` the route metres
-   * the player is ahead of the rival (negative: behind).
+   * One racing frame. `raceMs` is the time since GO, `leadM` the displayed
+   * metres the player is ahead of the rival (negative: behind).
    */
   update(raceMs: number, leadM: number): ChaseVerdict | undefined {
     if (this.verdict || raceMs <= 0 || !Number.isFinite(leadM)) return this.verdict;
@@ -59,6 +68,7 @@ export class ChaseJudge {
       if (behind <= distanceM) this.armed = true;
       if (this.armed && behind > distanceM) return (this.verdict = "failed");
     } else {
+      if (leadM >= distanceM) return (this.verdict = "cleared");
       // The pursuit begins when the delayed rival sets off. Waiting at the
       // start until it has gone by must not bypass the catch check.
       if (raceMs >= Math.max(0, -startOffsetMs) && leadM <= 0) return (this.verdict = "failed");
@@ -110,13 +120,13 @@ export interface ChaseStage {
 
 const judges = new WeakMap<object, ChaseJudge>();
 
-/** Route metres the player is ahead of the first ghost (negative: behind). */
+/** Displayed metres the player is ahead of the first ghost (negative: behind). */
 export function chaseLeadMetres(stage: ChaseStage): number | undefined {
   const ghost = stage.host.session.ghosts[0];
   if (!ghost || !stage.ghostRouteProgress) return undefined;
   const player = stage.host.getTrack().getRouteState(stage.host.getPhysics())?.distance;
   if (player === undefined) return undefined;
-  return Math.fround(player - stage.ghostRouteProgress.distance(ghost));
+  return Math.fround((player - stage.ghostRouteProgress.distance(ghost)) / ROUTE_UNITS_PER_METRE);
 }
 
 /** Show the gap and end the race once the chase is decided. No-op outside story chases. */
