@@ -253,6 +253,13 @@
   </div>
 </footer>
 <script>
+if (location.origin === "https://kartweb.app") {
+  for (const link of document.querySelectorAll('a[href="/play/"]')) {
+    link.href = "https://kartweb.org/play/";
+  }
+}
+</script>
+<script>
 if (location.hostname === "kartweb.app" && ["/", "/index.html"].includes(location.pathname)) {
   const sdk = document.createElement("script");
   sdk.charset = "UTF-8";

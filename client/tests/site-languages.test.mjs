@@ -121,6 +121,27 @@ test("the device offer and unsigned IPA notice survive loading the four packages
   assert.equal(missing.ios.querySelector("[data-get]").textContent, "Unavailable");
 });
 
+test("all four play links open kartweb.org directly only on the official site", () => {
+  const html = read("index.html");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([, code]) => code.includes("kartweb.org/play"));
+  assert.ok(script);
+  for (const [address, expected] of [
+    ["https://kartweb.app/", "https://kartweb.org/play/"],
+    ["https://kartweb.app/?lang=ko&download=origin", "https://kartweb.org/play/"],
+    ["http://localhost:8780/", "/play/"],
+    ["https://kartweb.app.example.org/", "/play/"],
+  ]) {
+    const links = [...html.matchAll(/<a\b[^>]* href="(\/play\/)"/g)].map(([, href]) => ({ href }));
+    assert.equal(links.length, 4);
+    const document = { querySelectorAll(selector) {
+      assert.equal(selector, 'a[href="/play/"]');
+      return links;
+    } };
+    runInNewContext(script[1], { document, location: new URL(address) });
+    for (const link of links) assert.equal(link.href, expected, address);
+  }
+});
+
 test("the official site uses the resource host for installers and keeps an origin fallback", async () => {
   const packages = {
     macos: { file: "KartSim-1.1.0-macOS-arm64.zip" }, windows: { file: "KartSim-1.1.0-Windows-x64.zip" },
