@@ -36,6 +36,7 @@ TEST_GROUPS = [
         ["node", "test-live-hook.cjs", "nolink"],
         ["node", "test-live-hook.cjs", "plain"],
         ["node", "test-live-hook.cjs", "record"],
+        ["node", "test-live-hook.cjs", "replay-early-boost"],
         ["node", "test-live-clock.cjs"],
         ["node", "test-live-driver.cjs"],
         ["node", "test-live-appearance.cjs"],

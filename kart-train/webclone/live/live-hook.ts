@@ -113,6 +113,11 @@ interface Race {
   dualBoostAuto: boolean; restoreDualBoost?: () => void;
   /** The page time of the last frame the driver acted in. */
   nowMs?: number;
+  /*======
+   * 中文：录制示范上一次入拍的页时间；小于一拍的浏览器抖动帧不单独记一拍。
+   * EN: Page time of the last recorded demo tick; browser stutter frames shorter than one tick are not written as ticks.
+   *======*/
+  captureMs?: number;
   held: Record<string, boolean>;
   /** beforeTick() was called for a physics tick whose result has not been looked at yet. */
   pending: boolean;
@@ -788,6 +793,13 @@ function beginDemo(host: any, lifecycle: any, nowMs: number): Race {
   if (host.nitroSeamless && host.nitroSeamless.mode !== "off") { host.nitroSeamless.setMode("off"); notes.push("已关掉“氮气连喷”"); }
   // Keys held from the menu are let go: every press from here on is seen and written down.
   host.input.cancelGameplayInput();
+  /*======
+   * 中文：录制严格按 16 ms 整拍推进：屏蔽带时间戳输入的 1 ms replayBefore 循环，
+   *      否则一次按键会被拆到 15 ms + 1 ms 两拍，导出的指法无法在确定性 16 ms 重放中逐帧一致。
+   * EN: Keep demo recording on strict 16 ms whole ticks: hide timed input so the game's 1 ms replayBefore
+   *     loop cannot split one key press across 15 ms + 1 ms ticks, which would break deterministic 16 ms replay.
+   *======*/
+  Object.defineProperty(host.input, "hasTimedInput", { configurable: true, get: () => false });
   exportMessage = "";
   clock.hold(file.tickMs, () => { if (race && !race.host.paused && ++race.idle > 120) leave("比赛中断，示范录制已停止"); }, nowMs);
   return { host, lifecycle, startAtMs: lifecycle.startAtMs, file, driver: new DemoDriver(), demo: true,
@@ -802,15 +814,23 @@ function beginDemo(host: any, lifecycle: any, nowMs: number): Race {
 /** 录制示范: writes down what the player's keys do to the coming tick. Nothing is pressed and nothing is taken away. */
 function capture(current: Race, first: boolean): void {
   const input = current.host.input;
-  const edges = playerEdges(input, first);
-  // A file starts from nothing pressed, so a key held through the countdown is written as a press on the first tick.
-  // For the forward key that is not the same thing: a press right at the start can earn the start boost.
-  if (first && (input.keyboardActions?.has(DrivingAction.Forward) || input.touchActions?.has(DrivingAction.Forward)))
-    current.notes.push("发车前就按住了前进：指法里记成第 1 拍按下，重放时起步可能和这场不同");
-  for (const edge of edges) {
+  /*======
+   * 中文：文件从“无按键”起步，倒计时里一直按住的键在第 1 拍记为按下；起步喷完全由游戏原生的 GO±100 ms
+   *      窗口内 forward-up 时机决定，钩子不清理也不补发，保留起步 timing 技巧要素。浏览器抖动时同一条
+   *      待处理输入记录可能被多帧看到，只输出真正改变按住状态的边沿，否则重放会把同一次按下派发两次而偏离。
+   * EN: A file starts from nothing pressed, so a key held through the countdown is written as a press on tick 0;
+   *     the start boost is left entirely to the game's native GO±100 ms forward-up window, with no clearing or
+   *     granting by the hook, so the start-timing skill is preserved. Browser stutter can expose the same pending
+   *     input record on several frames: emit only edges that actually change a key's held state, otherwise replay
+   *     dispatches the same press twice and diverges.
+   *======*/
+  const edges = playerEdges(input, first).filter(edge => {
     const key = EDGE_KEY[edge.action];
-    if (key) current.held[key] = edge.down;
-  }
+    if (!key) return true;
+    if (!!current.held[key] === !!edge.down) return false;
+    current.held[key] = !!edge.down;
+    return true;
+  });
   current.pendingEdges = edges;
   recordKeyChange(current);
   showKeys(current.held);
@@ -872,6 +892,11 @@ function leave(why: string, ms = 0): void {
   const current = race;
   if (!current) return;
   race = undefined;
+  /*======
+   * 中文：录制结束后还原输入队列的 hasTimedInput getter，不影响后续自己开/ replay 的计时输入。
+   * EN: Restore the input queue's hasTimedInput getter when leaving a recorded demo, so later manual/replay races keep timed input.
+   *======*/
+  if (current.demo && current.host.input) delete current.host.input.hasTimedInput;
   current.host.drivingInput.mode = "player";
   // A driver's keys are let go; the player's own keys are theirs and stay as they are.
   if (!current.demo) try { press(current, undefined); } catch { /* the race is gone */ }
@@ -978,9 +1003,25 @@ function beforeInput(stage: any, nowMs: number): void {
   const current = race, v = host.getPhysics(), { driver, file } = current;
   current.idle = 0;
   if (!current.demo) dropPlayerKeys(host.input);
+  else if (host.input?.records) {
+    /*======
+     * 中文：录制示范按整拍 16 ms 推进：去掉按键记录的 DOM 时间戳，避免游戏进入 1 ms 的 replayBefore 循环
+     *      把一次按键拆到 15 ms + 1 ms 两拍里，导致导出的指法无法在确定性 16 ms 重放中逐帧一致。
+     * EN: Strip DOM timestamps from pending records during demo recording so the game cannot enter the 1 ms
+     *     replayBefore loop and split a press across 15 ms + 1 ms ticks, which would break deterministic replay.
+     *======*/
+    for (const record of host.input.records) if ("atMs" in record) delete (record as any).atMs;
+  }
   const head = current.demo ? `录制示范：${file.name} · ${kartName(file)}`
     : current.replay ? `按键重放：${file.name} · ${kartName(file)}` : `AI 司机：${file.name} · ${kartName(file)}（基准成绩 ${seconds((file as DriverFile).seconds * 1000)}）`, notes = current.notes.length ? `\n注意：${current.notes.join("；")}` : "";
   if (phase === COUNTDOWN) {
+    /*======
+     * 中文：倒计时不干预起步喷：GO 前 ±100 ms 内提前点燃并按原生规则烧掉时长是游戏本身的行为，
+     *      手动、重放、AI 与示范录制一视同仁，避免抹掉起步 timing 技巧。
+     * EN: Leave the start boost untouched during countdown: igniting inside the GO±100 ms window and burning
+     *     part of its duration is native game behavior for manual, replay, AI and demo recording alike, so the
+     *     start-timing skill is not erased.
+     *======*/
     current.nowMs = nowMs;
     // One step has to land exactly on the start instant: the 7 s countdown is not a whole number of steps.
     const rest = (lifecycle.startAtMs - nowMs) % file.tickMs;
@@ -999,6 +1040,12 @@ function beforeInput(stage: any, nowMs: number): void {
   // A frame in which the page clock stood still (the display refreshes faster than the steps): no physics step came
   // before it and none follows, so there is nothing to look at and nothing to press.
   if (phase === RACING && nowMs === current.nowMs) return;
+  /*======
+   * 中文：浏览器抖动产生的不足一拍的帧不单独记一拍：等到完整 16 ms 再入拍，避免录制出 1 ms 的幽灵拍。
+   * EN: Do not record browser stutter frames shorter than one tick; wait for a full 16 ms step so no 1 ms ghost
+   *     ticks are written into the exported trajectory.
+   *======*/
+  if (current.demo && current.captureMs !== undefined && nowMs - current.captureMs < file.tickMs) return;
   current.nowMs = nowMs;
   if (current.pending) {
     current.pending = false;
@@ -1032,6 +1079,32 @@ function beforeInput(stage: any, nowMs: number): void {
   if (host.shell.halted) return;
   const first = current.state === "countdown";
   if (first) {
+    /*======
+     * 中文：GO 前已点燃起步喷的录制（GO 快照 physicsState=1）在回放侧按记录还原剩余时长，
+     *      而不是抹掉快照或改动车辆参数：整拍 16 ms 递减下，从 ticks[].state[8] 最后一个 1 的拍号 n
+     *      反推剩余时长 rest = duration - (ceil(duration/tick) - 2 - n) * tick（即 GO 前提前烧掉的拍数）。
+     *      还原后仍逐项严格核对 GO 快照与逐拍轨迹，不豁免任何校验；手动、AI 与示范录制不受影响。
+     * EN: For a recording whose start boost was already lit before GO (GO snapshot physicsState=1), restore the
+     *     remaining boost duration on the replay side instead of erasing the snapshot or changing vehicle tuning.
+     *     With whole-tick 16 ms decrements, the last tick whose state[8] is 1 gives the burned whole ticks:
+     *     rest = duration - (ceil(duration/tick) - 2 - n) * tick. The GO snapshot and every tick are still checked
+     *     strictly afterwards; manual driving, AI and demo recording are untouched.
+     *======*/
+    if (current.replay?.start?.[8] === 1 && v.runtime.physicsState === 0) {
+      const duration = v.tuning?.startBoosterTimeSpeed, tick = file.tickMs;
+      if (typeof duration === "number" && duration > 0 && tick > 0) {
+        let last = -1;
+        for (let i = 0; i < current.replay.ticks.length; i++)
+          if (current.replay.ticks[i].state?.[8] === 1) last = i;
+        const burned = Math.ceil(duration / tick) - 2 - last;
+        const rest = duration - burned * tick;
+        if (last >= 0 && burned >= 0 && rest > 0 && rest <= duration) {
+          v.runtime.physicsState = 1;
+          v.runtime.stateRemainingMs = rest;
+          if (v.state) v.state.boostTime = rest * 0.001;
+        }
+      }
+    }
     current.state = "driving"; current.start = row(v, 0);
     if (current.replay?.start) {
       const difference = trajectoryDifference(current.start, current.replay.start);
@@ -1047,6 +1120,11 @@ function beforeInput(stage: any, nowMs: number): void {
     if (first) current.dualBoostAuto = !!v.dualBoostAuto;
     driver.beforeTick(v, 0);
     capture(current, first);
+    /*======
+     * 中文：记录本拍的页时间，供下一帧判断是否已满 16 ms 再入拍。
+     * EN: Remember this tick's page time so the next frame can check a full 16 ms has elapsed before recording again.
+     *======*/
+    current.captureMs = nowMs;
     current.pending = true;
     if (driver.ticks % 8 === 1) show(`${head}\n正在录制 · ${seconds((nowMs - lifecycle.startAtMs))}（按 F8 停止录制）${notes}`);
     return;
