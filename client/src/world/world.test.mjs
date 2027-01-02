@@ -229,7 +229,7 @@ test("碰撞表面优先级与场景重置调用顺序和发行版一致", () =>
   function collision(methods, fractions) {
     const log = [];
     const makeSurface = (name, fraction) => ({
-      queryBest: (...args) => { log.push([name, "query", ...args]); return fraction; },
+      queryBest: (o, d, walls) => { log.push([name, "query", o, d, walls]); return fraction; },
       buildHit: (...args) => { log.push([name, "hit", ...args]); return name; },
       queryObb: box => { log.push([name, "obb", box]); return [name]; },
     });

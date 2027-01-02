@@ -1,3 +1,4 @@
+import { parsePhysicsVersion, type PhysicsVersion } from "../world/physics-version";
 import type { DrivingInputEvent } from "../input/driving-input";
 
 /** The tick length of a recording that names 16 ms: every recording before the 8 ms one existed. */
@@ -14,7 +15,7 @@ export interface AIConfig {
   trackId: string; kartId: number; laps: number; speed: number; booster: number;
   startSlot: number; durationMs: number;
 }
-export interface AIInputRecording extends AIConfig { tickMs: number; ticks: DrivingInputEvent[][] }
+export interface AIInputRecording extends AIConfig { physicsVersion: PhysicsVersion; tickMs: number; ticks: DrivingInputEvent[][] }
 const actions = new Set([0, 1, 2, 3, 4, 5, 6, 8, 11]);
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("指法文件结构无效。");
@@ -35,6 +36,7 @@ export function parseAIInput(bytes: Uint8Array): AIInputRecording {
   const tickMs = object(file.timing).tickMs as number;
   if (file.format !== "kart-ai-live-trajectory-v1" || !AI_TICKS_MS.includes(tickMs))
     throw new Error("请选择 16 或 8 毫秒逐帧的 kart-ai-live-trajectory-v1 指法文件。");
+  const physicsVersion = parsePhysicsVersion(file.physicsVersion);
   const source = object(object(file.conversion).sourceConfiguration), race = object(file.race);
   if (source.region !== "国服" || source.resourceVersion !== "p3553") throw new Error("当前支持国服 p3553 指法。");
   const trackId = race.trackId;
@@ -60,7 +62,7 @@ export function parseAIInput(bytes: Uint8Array): AIInputRecording {
     });
   });
   return { trackId, kartId, laps, speed, booster: source.personalNitro ? 0 : 1, startSlot,
-    durationMs: ticks.length * tickMs, tickMs, ticks };
+    durationMs: ticks.length * tickMs, tickMs, physicsVersion, ticks };
 }
 
 /** A wall-clock budget schedules fixed steps of the recording's tick length. Slow rendering never discards inputs. */

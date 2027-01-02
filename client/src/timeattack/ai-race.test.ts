@@ -213,3 +213,14 @@ test("AI countdown can pause and resume without changing its simulation clock", 
   toggleRacePause(host,()=>99999,5);assert.equal(host.paused,true);assert.equal(h.lifecycle.phase,1);
   toggleRacePause(host,()=>111111,5);assert.equal(host.paused,false);assert.equal(h.ai.clock.now,before);
 });
+
+test("only untagged recordings default to legacy physics, independently of tick length", () => {
+  for (const source of [fixture(), fixture8()]) {
+    const file = JSON.parse(new TextDecoder().decode(source));
+    assert.equal(parseAIInput(source).physicsVersion, 1);
+    for (const physicsVersion of [1, 2])
+      assert.equal(parseAIInput(bytes({ ...file, physicsVersion })).physicsVersion, physicsVersion);
+    for (const physicsVersion of [0, 3, 1.5, "2", null, true, {}])
+      assert.throws(() => parseAIInput(bytes({ ...file, physicsVersion })), /physicsVersion/);
+  }
+});

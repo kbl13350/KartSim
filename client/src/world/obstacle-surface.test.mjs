@@ -89,7 +89,7 @@ test("real p3553 obstacle triangle ray hits match release", async () => {
           y: triangle.normal.y * 10 * direction,
           z: triangle.normal.z * 10 * direction,
         };
-        const now = current.queryBest(origin, movement, includeWalls);
+        const now = current.queryBest(origin, movement, includeWalls, 1);
         const before = released.queryBest(origin, movement, includeWalls);
         assert.equal(now, before);
         if (Number.isFinite(now)) {
@@ -141,7 +141,7 @@ test("obstacle hit surface motion and tie order match release", async () => {
     z: center.z - triangle.normal.z * 5 };
   const movement = { x: triangle.normal.x * 10,
     y: triangle.normal.y * 10, z: triangle.normal.z * 10 };
-  const now = current.queryBest(origin, movement, true);
+  const now = current.queryBest(origin, movement, true, 1);
   const before = released.queryBest(origin, movement, true);
   assert.equal(now, before);
   assert.equal(current.bestTriangle, triangles[0]);

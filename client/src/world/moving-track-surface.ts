@@ -1,3 +1,4 @@
+import { CURRENT_PHYSICS_VERSION, type PhysicsVersion } from "./physics-version";
 import type { Vec3 } from "./route";
 import {
   p3553TriangleCentroid, rayTriangleFraction,
@@ -142,12 +143,13 @@ export class MovingTrackSurface {
     }
   }
 
-  queryBest(origin: Vec3, movement: Vec3, includeWalls: boolean): number {
+  queryBest(origin: Vec3, movement: Vec3, includeWalls: boolean,
+    physicsVersion: PhysicsVersion = CURRENT_PHYSICS_VERSION): number {
     this.bestTriangle = undefined;
     let bestFraction = Number.POSITIVE_INFINITY;
     for (const triangle of this.triangles) {
       if (!includeWalls && Math.abs(triangle.normal.y) < 0.6499999761581421) continue;
-      const fraction = rayTriangleFraction(triangle, origin, movement);
+      const fraction = rayTriangleFraction(triangle, origin, movement, physicsVersion);
       if (fraction === undefined || fraction > bestFraction) continue;
       this.bestTriangle = triangle;
       bestFraction = fraction;

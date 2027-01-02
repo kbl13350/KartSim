@@ -163,3 +163,17 @@ test("missing runtime owner guard matches release after cleanup", () => {
     assert.deepEqual(run("rewrite", options), run("release", options));
   }
 });
+
+test("restart selects the recording's physics before placement and resets it for human play", () => {
+  const { stage, host, dependencies } = harness("rewrite");
+  const versions = [];
+  stage.placeAtStart = () => versions.push(host.session.track.physicsVersion);
+  for (const physicsVersion of [1, 1, 2, 1, undefined]) {
+    host.session.selection = physicsVersion === undefined ? {} : { aiRace: {
+      input: { physicsVersion, startSlot: 0, durationMs: 32, tickMs: 16 },
+      clock: { reset() {} },
+    } };
+    restartTimeAttackRace(stage, dependencies);
+  }
+  assert.deepEqual(versions, [1, 1, 2, 1, 2]);
+});

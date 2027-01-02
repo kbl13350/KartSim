@@ -1,7 +1,8 @@
+import type { PhysicsVersion } from "./physics-version";
 import type { Vec3 } from "./route";
 
 export interface RaySurface<Hit> {
-  queryBest(origin: Vec3, movement: Vec3, includeWalls: boolean): number;
+  queryBest(origin: Vec3, movement: Vec3, includeWalls: boolean, physicsVersion?: PhysicsVersion): number;
   buildHit(origin: Vec3, movement: Vec3, fraction: number): Hit;
 }
 
@@ -10,6 +11,7 @@ export interface ObbSurface<Hit> {
 }
 
 export interface TrackCollisionHost<RayHit = unknown, ObbHit = unknown> {
+  physicsVersion?: PhysicsVersion;
   surface: RaySurface<RayHit> & ObbSurface<ObbHit>;
   movingSurface?: RaySurface<RayHit> & ObbSurface<ObbHit>;
   obstacleSurface?: RaySurface<RayHit> & ObbSurface<ObbHit>;
@@ -22,13 +24,13 @@ export function queryTrackRay<RayHit>(
 ): RayHit | undefined {
   const moving = world.movingSurface;
   const movingFraction = moving === undefined ? Number.POSITIVE_INFINITY :
-    moving.queryBest(origin, movement, includeWalls);
-  const staticFraction = world.surface.queryBest(origin, movement, includeWalls);
+    moving.queryBest(origin, movement, includeWalls, world.physicsVersion);
+  const staticFraction = world.surface.queryBest(origin, movement, includeWalls, world.physicsVersion);
   const staticWins = moving === undefined || staticFraction < movingFraction;
   const roadFraction = staticWins ? staticFraction : movingFraction;
   const obstacle = world.obstacleSurface;
   const obstacleFraction = obstacle === undefined ? Number.POSITIVE_INFINITY :
-    obstacle.queryBest(origin, movement, includeWalls);
+    obstacle.queryBest(origin, movement, includeWalls, world.physicsVersion);
   if (roadFraction === Number.POSITIVE_INFINITY || obstacleFraction < roadFraction) {
     return obstacle === undefined || obstacleFraction === Number.POSITIVE_INFINITY ? undefined :
       obstacle.buildHit(origin, movement, obstacleFraction);

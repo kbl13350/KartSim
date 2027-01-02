@@ -1,3 +1,4 @@
+import { CURRENT_PHYSICS_VERSION, type PhysicsVersion } from "../world/physics-version";
 import { licenseItemsOf } from "../license/license-item-race";
 import { storyRaceOf } from "../story/story-race";
 import { resetStoryCourse } from "../story/story-course";
@@ -12,6 +13,7 @@ interface Resettable {
 }
 
 interface RaceTrack {
+  physicsVersion?: PhysicsVersion;
   data: {
     trackId: string;
     sections?: readonly { surface: string }[];
@@ -167,6 +169,9 @@ export function restartTimeAttackRace(
   host.session.warpCameraFrozen = false;
   host.warpNext.reset();
 
+  // Select before placement (including restarts). A subsequent human race must use current physics.
+  const input = aiRaceOf(host.session.selection)?.input;
+  if (host.session.track) host.session.track.physicsVersion = input?.physicsVersion ?? CURRENT_PHYSICS_VERSION;
   const weather = host.session.track?.data.weather;
   if (weather?.rainEnabled) host.session.rain?.reset(weather.rainOnStart);
   if (weather?.snowEnabled) host.session.snow?.reset();
@@ -177,7 +182,7 @@ export function restartTimeAttackRace(
   host.session.track?.resetRender(0, host.camera, dependencies.worldAxis, dependencies.depthAxis);
   const formula = formulaOf(host.session);
   formula?.reset();
-  host.currentPlayerSlot = aiRaceOf(host.session.selection)?.input.startSlot ?? (formula ? 0 : dependencies.selectPlayerSlot(
+  host.currentPlayerSlot = input?.startSlot ?? (formula ? 0 : dependencies.selectPlayerSlot(
     host.session.ghosts.map(ghost => ghost.startSlot),
   ));
   stage.placeAtStart();
@@ -196,8 +201,8 @@ export function restartTimeAttackRace(
       ),
       equipment,
       startSlot: host.currentPlayerSlot,
-      recordingDurationMs: competitive ? 607_100 : aiRaceOf(host.session.selection)?.input.durationMs !== undefined
-        ? aiRaceOf(host.session.selection)!.input.durationMs + 7100 : undefined,
+      recordingDurationMs: competitive ? 607_100 : input
+        ? input.durationMs + 7100 : undefined,
     });
   }
   host.ghostRecorder = recorder;

@@ -1,4 +1,5 @@
-import type { Vec3 } from "./route";
+import { CURRENT_PHYSICS_VERSION, type PhysicsVersion } from "./physics-version";
+import { routeDot, type Vec3 } from "./route";
 
 export interface ObstacleTriangle {
   a: Vec3;
@@ -32,9 +33,15 @@ const f32 = Math.fround;
 const PARALLEL_EPSILON = f32(0.0001);
 const LEGACY_CENTROID_SCALE = f32(0.3333300054);
 
-/** Released triangle ray test, including the float32 rounding at each stage. */
+function legacyDot(a: Vec3, b: Vec3): number {
+  return f32(f32(f32(a.x * b.x) + f32(a.y * b.y)) + f32(a.z * b.z));
+}
+
+/** Native X,Y,Z map to client x,-z,y. All four dot products round in native order (#27). */
 export function rayTriangleFraction(triangle: ObstacleTriangle,
-  origin: Vec3, movement: Vec3): number | undefined {
+  origin: Vec3, movement: Vec3, physicsVersion: PhysicsVersion = CURRENT_PHYSICS_VERSION,
+  staticSurface = false): number | undefined {
+  const dot = physicsVersion === 1 ? legacyDot : routeDot;
   const edgeAB = {
     x: f32(triangle.b.x - triangle.a.x),
     y: f32(triangle.b.y - triangle.a.y),
@@ -50,28 +57,26 @@ export function rayTriangleFraction(triangle: ObstacleTriangle,
     y: f32(f32(movement.z * edgeAC.x) - f32(movement.x * edgeAC.z)),
     z: f32(f32(movement.x * edgeAC.y) - f32(movement.y * edgeAC.x)),
   };
-  const determinant = f32(f32(f32(edgeAB.x * perpendicular.x) +
-    f32(edgeAB.y * perpendicular.y)) + f32(edgeAB.z * perpendicular.z));
-  if (determinant > -PARALLEL_EPSILON && determinant < PARALLEL_EPSILON) return undefined;
+  const determinant = dot(edgeAB, perpendicular);
+  // Only the native static-road branch compares the positive limit in double precision.
+  const positiveLimit = staticSurface && physicsVersion === 2 ? 0.0001 : PARALLEL_EPSILON;
+  if (determinant > -PARALLEL_EPSILON && determinant < positiveLimit) return undefined;
   const inverseDeterminant = f32(1 / determinant);
   const offset = {
     x: f32(origin.x - triangle.a.x),
     y: f32(origin.y - triangle.a.y),
     z: f32(origin.z - triangle.a.z),
   };
-  const barycentricU = f32(f32(f32(f32(offset.x * perpendicular.x) +
-    f32(offset.y * perpendicular.y)) + f32(offset.z * perpendicular.z)) * inverseDeterminant);
+  const barycentricU = f32(dot(offset, perpendicular) * inverseDeterminant);
   if (barycentricU < 0 || barycentricU > 1) return undefined;
   const cross = {
     x: f32(f32(offset.y * edgeAB.z) - f32(offset.z * edgeAB.y)),
     y: f32(f32(offset.z * edgeAB.x) - f32(offset.x * edgeAB.z)),
     z: f32(f32(offset.x * edgeAB.y) - f32(offset.y * edgeAB.x)),
   };
-  const barycentricV = f32(f32(f32(f32(movement.x * cross.x) +
-    f32(movement.y * cross.y)) + f32(movement.z * cross.z)) * inverseDeterminant);
+  const barycentricV = f32(dot(movement, cross) * inverseDeterminant);
   if (barycentricV < 0 || f32(barycentricU + barycentricV) > 1) return undefined;
-  const fraction = f32(f32(f32(f32(edgeAC.x * cross.x) +
-    f32(edgeAC.y * cross.y)) + f32(edgeAC.z * cross.z)) * inverseDeterminant);
+  const fraction = f32(dot(edgeAC, cross) * inverseDeterminant);
   return fraction >= 0 && fraction <= 1 ? fraction : undefined;
 }
 
@@ -116,12 +121,13 @@ export class ObstacleSurface {
       p3553Query : triangleObbQuery === p3553Query;
   }
 
-  queryBest(origin: Vec3, movement: Vec3, includeWalls: boolean): number {
+  queryBest(origin: Vec3, movement: Vec3, includeWalls: boolean,
+    physicsVersion: PhysicsVersion = CURRENT_PHYSICS_VERSION): number {
     this.bestTriangle = undefined;
     let bestFraction = Number.POSITIVE_INFINITY;
     for (const triangle of this.triangles) {
       if (!includeWalls && Math.abs(triangle.normal.y) < 0.6499999761581421) continue;
-      const fraction = rayTriangleFraction(triangle, origin, movement);
+      const fraction = rayTriangleFraction(triangle, origin, movement, physicsVersion);
       if (fraction === undefined || fraction >= bestFraction) continue;
       this.bestTriangle = triangle;
       bestFraction = fraction;

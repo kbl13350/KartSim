@@ -130,7 +130,7 @@ test("moving road ray, hit and both OBB projections match release", async () => 
     const movement = { x: triangle.normal.x * 10,
       y: triangle.normal.y * 10, z: triangle.normal.z * 10 };
     for (const includeWalls of [false, true]) {
-      const now = current.queryBest(origin, movement, includeWalls);
+      const now = current.queryBest(origin, movement, includeWalls, 1);
       const before = released.queryBest(origin, movement, includeWalls);
       assert.equal(now, before);
       if (Number.isFinite(now)) {
