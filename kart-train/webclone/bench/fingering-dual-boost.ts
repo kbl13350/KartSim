@@ -26,7 +26,8 @@ const trajectory = parseTrajectory(source);
 if (!trajectory.dualBoostAuto) fail("这份指法已经按 AI 榜的规则（关闭自动双喷）记录，不需要再补按键。");
 
 const recorded = new KartEnv({ track: trackPath, trackId: trajectory.track, param: "practiceV1-param.xml",
-  laps: trajectory.laps, tickMs: trajectory.tickMs, kartItemId: trajectory.kart, kartBuild: trajectory.build,
+  physicsVersion: trajectory.physicsVersion, laps: trajectory.laps, tickMs: trajectory.tickMs,
+  kartItemId: trajectory.kart, kartBuild: trajectory.build,
   speedGrade: trajectory.speed, version: trajectory.region, booster: trajectory.booster === 1, dualBoost: "auto" });
 const ranked = new KartEnv({ track: "", trackId: trajectory.track, param: "", laps: trajectory.laps, tickMs: trajectory.tickMs,
   share: recorded, dualBoost: "assist" });
@@ -59,7 +60,7 @@ for (let tick = 0; tick < trajectory.ticks.length && !recorded.done; tick++, pla
 
 const notes = Array.isArray(source.race.notes) ? source.race.notes.filter((note: unknown) => typeof note === "string") : [];
 notes.push(`自动双喷已换成按键：补了 ${taps.size} 次氮气键点按，按游戏 AI 榜的规则（关闭自动双喷）重放与原来逐帧相同`);
-const result = { ...source,
+const result = { ...source, physicsVersion: trajectory.physicsVersion,
   race: { ...source.race, dualBoostAuto: false, dualBoostTaps: taps.size, notes },
   ticks: source.ticks.map((tick: any, index: number) => taps.has(index)
     ? { ...tick, edges: [...taps.get(index)!.map(edge => ({ ...edge })), ...tick.edges] } : tick) };

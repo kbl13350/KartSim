@@ -3,7 +3,7 @@
 //
 //   kart-native-env <scene.kns> <track.1s> <param.xml> <numEnvs> <seed> <train|eval|bench> [repeat=2] [maxSteps=1000] ...
 //   kart-native-env --trace <trace.txt> <actions.bin> <scene.kns> <track.1s> ...   every tick as text, for tests/
-//   kart-native-env --replay <scene.kns> <edges.txt> <states.txt> [auto|keys|assist] a 指法 file's key events
+//   kart-native-env --replay <scene.kns> <edges.txt> <states.txt> [auto|keys|assist] [physicsVersion=1]
 //   kart-native-env --info <scene.kns>                                              what the scene holds
 //
 // Protocol: on start the server writes a header ("KRL1", int32 numEnvs, int32 obsDim, int32 nActions, float32 lapLength).
@@ -68,6 +68,12 @@ struct Args {
 [[noreturn]] void refuse(const char* message) {
   std::fprintf(stderr, "kart-native: %s\n", message);
   std::exit(1);
+}
+
+PhysicsVersion parsePhysicsVersion(const char* value) {
+  if (std::strcmp(value, "1") == 0) return PhysicsVersion::Legacy;
+  if (std::strcmp(value, "2") == 0) return PhysicsVersion::Current;
+  refuse("physicsVersion must be 1 or 2");
 }
 
 struct Server {
@@ -141,6 +147,7 @@ struct Server {
     options.weakStartProb = weakStartProb;
     options.weakSpots = hasWeakSpots ? &weakSpots : nullptr;
     options.noLink = a.is(38, "1");  // 禁止 Link（--no-link）
+    if (a.has(39)) options.physicsVersion = parsePhysicsVersion(a.values[39]);
     envs.resize(N);
     for (RlEnv& env : envs) env.attach(scene, options);
   }
@@ -359,7 +366,7 @@ int trace(const char* tracePath, const char* actionsPath, Server& server) {
  * Replays a 指法 file's key events on the scene's race and writes the kart state after every tick, in the layout
  * of the file's own `state` rows (live-hook.ts row()). tests/replay-check.mjs prepares the events and compares.
  */
-int replay(const char* scenePath, const char* edgesPath, const char* outPath, const char* modeText) {
+int replay(const char* scenePath, const char* edgesPath, const char* outPath, const char* modeText, PhysicsVersion physicsVersion) {
   static Scene scene;
   loadScene(scenePath, scene);
   if (!scene.supported) { std::fprintf(stderr, "kart-native: this race needs the JS engine (%s)\n", scene.unsupportedReason.c_str()); return 3; }
@@ -370,7 +377,7 @@ int replay(const char* scenePath, const char* edgesPath, const char* outPath, co
   std::FILE* out = std::fopen(outPath, "w");
   if (!out) refuse("cannot write the replay states file");
   static KartEnv env;
-  env.attach(scene, mode);
+  env.attach(scene, mode, physicsVersion);
   env.reset();
   int ticks = 0;
   if (std::fscanf(in, "%d", &ticks) != 1 || ticks < 0) refuse("the key events file has no tick count");
@@ -403,7 +410,7 @@ int replay(const char* scenePath, const char* edgesPath, const char* outPath, co
 
 // ---- obstacles: the track's moving obstacles animated without a kart, in the layout tools/trace-obstacles.ts writes
 
-int traceObstacles(const char* outPath, const char* ticksArg, const char* scenePath) {
+int traceObstacles(const char* outPath, const char* ticksArg, const char* scenePath, PhysicsVersion physicsVersion) {
   static Scene scene;
   loadScene(scenePath, scene);
   std::FILE* out = std::fopen(outPath, "w");
@@ -413,6 +420,7 @@ int traceObstacles(const char* outPath, const char* ticksArg, const char* sceneP
   manager.attach(scene);
   Track track;
   track.scene = &scene;
+  track.physicsVersion = physicsVersion;
   std::vector<const RouteFrame*> frames;
   for (const RouteSection& section : scene.sections) for (const RouteFrame& frame : section.frames) frames.push_back(&frame);
   if (frames.empty()) refuse("the route has no frames");
@@ -479,8 +487,10 @@ int main(int argc, char** argv) {
       scene.laps, scene.kartItemId, scene.supported ? "yes" : "no", scene.supported ? "" : " ", scene.unsupportedReason.c_str());
     return scene.supported ? 0 : 3;
   }
-  if (argc >= 5 && std::strcmp(argv[1], "--obstacles") == 0) return traceObstacles(argv[2], argv[3], argv[4]);
-  if (argc >= 5 && std::strcmp(argv[1], "--replay") == 0) return replay(argv[2], argv[3], argv[4], argc >= 6 ? argv[5] : "auto");
+  if (argc >= 5 && std::strcmp(argv[1], "--obstacles") == 0) return traceObstacles(argv[2], argv[3], argv[4],
+    argc >= 6 ? parsePhysicsVersion(argv[5]) : PhysicsVersion::Current);
+  if (argc >= 5 && std::strcmp(argv[1], "--replay") == 0) return replay(argv[2], argv[3], argv[4], argc >= 6 ? argv[5] : "auto",
+    argc >= 7 ? parsePhysicsVersion(argv[6]) : PhysicsVersion::Legacy);
   const bool tracing = argc >= 2 && std::strcmp(argv[1], "--trace") == 0;
   const int first = tracing ? 4 : 1;
   if (argc < first + 2) {

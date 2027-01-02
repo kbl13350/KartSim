@@ -41,7 +41,7 @@ DRIVERS = config.LIVE_DRIVERS
 PAGE = config.CLIENT / "dist-ai"
 PORT = config.LIVE_PORT
 # what a driver file holds besides the model; files of another version are made again (outdated_drivers)
-DRIVER_VERSION = 8
+DRIVER_VERSION = 9  # Recheck the driver and its reference time under physics v2.
 # copied next to the game client and bundled there, like the training environment (train.prepare)
 SOURCES = ["action-space.ts", "finish-context.ts", "route-shortcuts.ts", "stationary-roads.ts", "rail-config.ts",
            "live-policy.ts", "live-observe.ts", "live-driver.ts", "live-ref.ts", "obstacle-scene.ts", "no-link.ts",

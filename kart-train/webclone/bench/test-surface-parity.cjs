@@ -13,7 +13,7 @@ try {
   execFileSync(process.execPath, ["build-research.mjs", client, path.join(__dirname, "surface-parity.test.ts"), bundle],
     { cwd: __dirname, stdio: "pipe" });
   const result = execFileSync(process.execPath, [bundle], { encoding: "utf8" });
-  assert.match(result, /pass 3/);
+  assert.match(result, /pass 4/);
   console.log("PASS stacked-deck height culling matches exhaustive ray and OBB scans");
 } finally {
   // Check the absolute temporary target before recursive deletion on Windows.

@@ -62,10 +62,12 @@ const track = args[0], param = args[1], mode = args[4], lapsArg = args[8], kartA
   ksvReferenceArg = args[31], virtualWallsArg = args[34], kartBuildArg = args[35];
 if (!out || !track) throw new Error("usage: native-dump.mjs <out.kns> <track.1s> <param.xml> <numEnvs> <seed> <mode> ...");
 
+const physicsArg = args[39] ?? "2";
+if (physicsArg !== "1" && physicsArg !== "2") throw new Error("physicsVersion must be 1 or 2");
 const evalMode = mode === "eval", finishAware = true;
 const railConfig = await loadRailRegistry(track);
 const trackId = track.replace(/^.*[\\/]/, "").replace(/-track\.1s$/i, "");
-const shared = new KartEnv({ track, trackId,
+const shared = new KartEnv({ track, trackId, physicsVersion: physicsArg === "1" ? 1 : 2,
   param: param!, laps: evalMode || finishAware ? Number(lapsArg ?? 2) : 1_000_000,
   kartItemId: Number(kartArg ?? 0), kartBuild: kartBuildArg || undefined, shortcutWalls: shortcutWallsArg === "1" && mode !== "eval",
   booster: raceBoosterArg === "1", speedGrade: Number(raceSpeedArg ?? 7), version: raceVersionArg || "国服",

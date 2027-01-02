@@ -34,6 +34,19 @@ class SharedCasesTest(unittest.TestCase):
                 self.assertEqual(fingering.dual_boost_auto(file), auto)
                 self.assertEqual((report["dualBoostAuto"], any("自动双喷" in note for note in report["caveats"])), (auto, auto))
 
+    def test_physics_version_is_part_of_the_core(self):
+        data = case("core-only")
+        self.assertEqual(fingering.physics_version(data), 1)
+        for version in (1, 2):
+            file = dict(data, physicsVersion=version)
+            self.assertEqual(fingering.core(file)["physicsVersion"], version)
+            self.assertEqual(fingering.describe(file)["physicsVersion"], version)
+        for version in (None, 0, 3, 1.5, True, "2", []):
+            file = dict(data, physicsVersion=version)
+            self.assertRegex(" ".join(fingering.standard_problems(file)), "physicsVersion")
+            with self.assertRaisesRegex(ValueError, "physicsVersion"):
+                fingering.core(file)
+
     def test_standard_files_are_not_rewritten_and_slim_to_the_core(self):
         for item in CASES:
             if not item["standard"]:
@@ -207,7 +220,7 @@ class CommandLineTest(unittest.TestCase):
             tapped.write_text(json.dumps(file, ensure_ascii=False), "utf-8")
             self.assertEqual(fingering.main(["core", str(tapped), "--output", str(Path(folder) / "core.json")]), 0)
             core = json.loads((Path(folder) / "core.json").read_text("utf-8"))
-            self.assertEqual(list(core), ["format", "timing", "conversion", "race", "ticks"])
+            self.assertEqual(list(core), ["format", "physicsVersion", "timing", "conversion", "race", "ticks"])
             self.assertNotIn("keys", core["ticks"][0])
 
 

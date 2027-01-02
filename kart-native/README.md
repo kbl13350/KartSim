@@ -4,8 +4,14 @@
 这个目录是同一套物理的 C++ 实现，编译成一个程序 `kart-native-env`，命令行参数和对训练程序的应答与
 JS 版完全相同，只是快。训练面板“新建任务”里的 **物理引擎** 下拉框选 “C++ 原生” 就会用它。
 
-训练和 Unity 客户端（`../kart-client`，含多人竞速赛和道具赛）用它。网页游戏（`client/` 的 JS/WASM、Docker 部署、`server-go`）一个文件都没有动，照旧构建和部署；
-导出指法、回放、AI 榜仍然走 JS。
+训练和 Unity 客户端（`../kart-client`，含多人竞速赛和道具赛）共用这套 C++ 物理。网页游戏、指法导出和 AI 榜使用 JS 实现。
+
+## 射线物理版本
+
+- 新比赛和训练默认使用第 2 版。轮胎等射线求交的四处点积按国服坐标顺序累加，对应本项目的 x、z、y。仅静态路面的正行列式阈值用双精度。
+- `tests/replay-check.mjs` 读取指法顶层的数字 `physicsVersion`。未标记的文件与版本 1 按旧版 x、y、z 顺序计算，其他未知版本会报错。指法格式版本与物理版本相互独立。
+- 原生训练服务与 `tools/dump-scene.ts` 在 `noLink` 后接受 `physicsVersion`（训练参数下标 39）。`--replay <scene.kns> <edges.txt> <states.txt> [auto|keys|assist] [1|2]` 默认用旧版。既有按键和每拍时长保持不变。
+- `sh build.sh check` 检查 #27 的实测射线及两个方向的阈值。用 `tests/run-parity.py --physics-version 1` 或 `--physics-version 2` 可指定两端的物理版本。
 
 ## 结果和 JS 一样吗
 
@@ -168,7 +174,7 @@ python3.12 tests/tracks/run.py --web <网页的 client 文件夹> --site <它的
 
 C++ 是照着 JS 手工移植的，`client/src/driving/` 等源码一改，两边就可能不一样。为了不练出和游戏不一样的结果：
 
-- `ported-sources.json` 记着移植时每个 JS 源文件的指纹（65 个文件，清单在 `tools/stamp-sources.py`）。
+- `ported-sources.json` 记着移植时每个 JS 源文件的指纹（66 个文件，清单在 `tools/stamp-sources.py`）。
 - 每次训练前 `kart-train` 会核对；有文件变了就改用 JS 引擎，日志和面板的下拉框提示里会写出是哪个文件。
 - 只有客户端比赛才用到的源文件（多人赛、单人赛流程、活动路面、事件、传送、陷阱）另记在 `ported-races.json`，对照的是最新的网页客户端，改了不影响训练：
   `python3 tools/stamp-sources.py <网页的 client 文件夹> --races --check` 列出变过的；移植并且 `tests/multi/run.py`、`tests/tracks/run.py` 都一致以后，去掉 `--check` 重新登记。

@@ -599,7 +599,7 @@ void ObstacleManager::commitWorldObstacleSnapshot() {
 
 // ---------------------------------------------------------------- obstacle-surface.ts
 
-double ObstacleSurface::queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best) const {
+double ObstacleSurface::queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best, PhysicsVersion physicsVersion) const {
   *best = -1;
   double bestFraction = kInfinity;
   const int count = static_cast<int>(triangles.size());
@@ -607,7 +607,7 @@ double ObstacleSurface::queryBest(const Vec3& origin, const Vec3& movement, bool
     const ObstacleTriangle& triangle = triangles[index];
     if (!includeWalls && js::abs(triangle.normal.y) < 0.6499999761581421) continue;
     double fraction;
-    if (!rayTriangleFraction(triangle.a, triangle.ab, triangle.ac, origin, movement, &fraction) || fraction >= bestFraction) continue;
+    if (!rayTriangleFraction(triangle.a, triangle.ab, triangle.ac, origin, movement, &fraction, physicsVersion) || fraction >= bestFraction) continue;
     *best = index;
     bestFraction = fraction;
   }

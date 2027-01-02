@@ -229,3 +229,34 @@ func TestAIRunReplay(t *testing.T) {
 		}
 	}
 }
+
+func TestAIRunPhysicsVersion(t *testing.T) {
+	raw := fixture(t, "input.json")
+	fine := bytes.ReplaceAll(bytes.ReplaceAll(raw, []byte(`"tickMs":16`), []byte(`"tickMs":8`)), []byte(`"timeMs":16`), []byte(`"timeMs":8`))
+	for _, tc := range []struct {
+		raw        []byte
+		legacyHash string
+	}{
+		{raw, "35c75367b25beb36b4aebfb7575db154d046d55aaf34d44d29b2728177617cde"},
+		{fine, "008bae45f52d8a9aff069471d2ca5b8cfa92df50c57adde86aa731ace334c167"},
+	} {
+		tag := func(v string) []byte {
+			return bytes.Replace(tc.raw, []byte("{"), []byte(`{"physicsVersion":`+v+","), 1)
+		}
+		for _, input := range [][]byte{tc.raw, tag("1")} {
+			c, keys, err := ParseKeys(input)
+			if err != nil || InputHash(c, keys) != tc.legacyHash {
+				t.Fatalf("legacy hash changed: %s %v", InputHash(c, keys), err)
+			}
+		}
+		c, keys, err := ParseKeys(tag("2"))
+		if err != nil || InputHash(c, keys) == tc.legacyHash {
+			t.Fatalf("expected distinct V2 input: %v", err)
+		}
+		for _, bad := range []string{"0", "1.5", "3", `"2"`, "null", "true", "{}"} {
+			if _, err := Parse(tag(bad)); err == nil {
+				t.Errorf("accepted physicsVersion %s", bad)
+			}
+		}
+	}
+}

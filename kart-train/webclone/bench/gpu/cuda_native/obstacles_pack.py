@@ -3667,8 +3667,12 @@ def ray_triangle_fraction_0ulp(
     ac: Sequence[float],
     origin: Sequence[float],
     movement: Sequence[float],
+    physics_version: int = 2,
 ) -> float | None:
     """Bit-exact port of ``obstacles.h::rayTriangleFraction`` & ``obstacles.cuh::obs_ray_triangle_fraction``."""
+    def ray_sum(x, y, z):
+        return f32(f32(x + y) + z) if physics_version == 1 else f32(f32(x + z) + y)
+
     eps = f32(0.0001)
     mx, my, mz = float(movement[0]), float(movement[1]), float(movement[2])
     abx, aby, abz = float(ab[0]), float(ab[1]), float(ab[2])
@@ -3677,23 +3681,23 @@ def ray_triangle_fraction_0ulp(
     px = f32(f32(my * acz) - f32(mz * acy))
     py = f32(f32(mz * acx) - f32(mx * acz))
     pz = f32(f32(mx * acy) - f32(my * acx))
-    det = f32(f32(f32(abx * px) + f32(aby * py)) + f32(abz * pz))
+    det = ray_sum(f32(abx * px), f32(aby * py), f32(abz * pz))
     if det > -eps and det < eps:
         return None
     inv_det = f32(1.0 / det)
     ox = f32(float(origin[0]) - float(a[0]))
     oy = f32(float(origin[1]) - float(a[1]))
     oz = f32(float(origin[2]) - float(a[2]))
-    u = f32(f32(f32(f32(ox * px) + f32(oy * py)) + f32(oz * pz)) * inv_det)
+    u = f32(ray_sum(f32(ox * px), f32(oy * py), f32(oz * pz)) * inv_det)
     if u < 0.0 or u > 1.0:
         return None
     cx = f32(f32(oy * abz) - f32(oz * aby))
     cy = f32(f32(oz * abx) - f32(ox * abz))
     cz = f32(f32(ox * aby) - f32(oy * abx))
-    v = f32(f32(f32(f32(mx * cx) + f32(my * cy)) + f32(mz * cz)) * inv_det)
+    v = f32(ray_sum(f32(mx * cx), f32(my * cy), f32(mz * cz)) * inv_det)
     if v < 0.0 or f32(u + v) > 1.0:
         return None
-    frac = f32(f32(f32(f32(acx * cx) + f32(acy * cy)) + f32(acz * cz)) * inv_det)
+    frac = f32(ray_sum(f32(acx * cx), f32(acy * cy), f32(acz * cz)) * inv_det)
     if 0.0 <= frac <= 1.0:
         return frac
     return None
@@ -3817,7 +3821,8 @@ def make_default_kart_state() -> np.ndarray:
 class CpuObstacleSimulator:
     """Bit-exact ``0-ULP`` pure-CPU execution of ``kernels/obstacles.cuh`` over ``PackedObstaclesBundle``."""
 
-    def __init__(self, bundle: PackedObstaclesBundle, num_envs: int = 1) -> None:
+    def __init__(self, bundle: PackedObstaclesBundle, num_envs: int = 1, *, physics_version: int = 2) -> None:
+        self.physics_version = physics_version
         self.bundle = bundle
         self.state = bundle.allocate_env_state(num_envs)
 
@@ -4294,7 +4299,7 @@ class CpuObstacleSimulator:
             tri = tris[i]
             if not include_walls and abs(float(tri["normal"][1])) < 0.6499999761581421:
                 continue
-            frac = ray_triangle_fraction_0ulp(tri["a"], tri["ab"], tri["ac"], origin, movement)
+            frac = ray_triangle_fraction_0ulp(tri["a"], tri["ab"], tri["ac"], origin, movement, self.physics_version)
             if frac is None or frac >= obs_frac:
                 continue
             obs_best = i

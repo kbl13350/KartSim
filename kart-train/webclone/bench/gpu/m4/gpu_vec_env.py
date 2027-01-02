@@ -296,6 +296,12 @@ class GpuVecEnv:
             trace_doc = dict(trace_or_init)
         else:
             raise TypeError(f"Unsupported trace_or_init type: {type(trace_or_init)}")
+        if options is None:
+            self.options.physics_version = trace_doc.get("physicsVersion", 1)
+        self.physics_version = self.options.physics_version
+        template_version = trace_doc.get("physicsVersion", self.physics_version)
+        if isinstance(template_version, bool) or template_version not in (1, 2) or template_version != self.physics_version:
+            raise ValueError("GPU init template and environment physicsVersion differ")
         self.trace = trace_doc
 
         self.meta = meta
@@ -304,11 +310,12 @@ class GpuVecEnv:
 
         # Build LiveDevice (8-substep CUDA Graph physics engine, captured after state tensors allocate)
         eff_tris = str(tris_path) if tris_path else getattr(scene, "_tris_path", None)
-        self.live_device = LiveDevice(trace_doc, scene, self.envs, tris_path=eff_tris)
+        self.live_device = LiveDevice(trace_doc, scene, self.envs, tris_path=eff_tris,
+                                      physics_version=self.physics_version)
 
         # Build GPU RayGrid (prefer exact float64 vertices from tris/cells files when available)
         if isinstance(grid, GpuRayGrid):
-            self.gpu_grid = grid
+            self.gpu_grid = copy.copy(grid)  # Per-env version, shared geometry.
         elif eff_tris and cells_path and os.path.isfile(eff_tris) and os.path.isfile(str(cells_path)):
             self.gpu_grid = GpuRayGrid.from_files(eff_tris, cells_path, device=self.device)
         elif grid is not None:
@@ -317,6 +324,8 @@ class GpuVecEnv:
             raise ValueError("GpuVecEnv needs either a RayGrid/GpuRayGrid or both tris_path and cells_path")
         else:
             raise ValueError("GpuVecEnv requires grid or (tris_path, cells_path)")
+
+        self.gpu_grid.physics_version = self.physics_version
 
         # Build GPU TrackMeta & KSV reference tables (lapTarget always mirrors options.laps as in KartEnv)
         if self.options.laps is not None:
@@ -688,7 +697,7 @@ class GpuVecEnv:
             meta,
             scene,
             gpu_grid,
-            options=opts,
+            options=options,
             envs=envs,
             device=device,
             tris_path=str(tris_path),
@@ -1026,6 +1035,7 @@ class GpuVecEnv:
             FINISH_AWARE=bool(self.options.finish_aware),
             FLYING_START=bool(self.options.flying_start),
             REVERSE_START=bool(self.options.reverse_start),
+            PHYSICS_VERSION=self.physics_version,
             SLOTS=self.slot_cap,
             envs=B,
             BLOCK=env_blk,

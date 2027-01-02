@@ -54,7 +54,7 @@ struct MovingTrackSurface {
   void rebase(const double* matrices);
 
   /** The smallest hit fraction, +Infinity for none; `best` gets the triangle. A tie goes to the last triangle. */
-  double queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best) const;
+  double queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best, PhysicsVersion physicsVersion) const;
   void buildHit(RayHit& hit, int best, const Vec3& origin, const Vec3& movement, double fraction) const;
 
  private:

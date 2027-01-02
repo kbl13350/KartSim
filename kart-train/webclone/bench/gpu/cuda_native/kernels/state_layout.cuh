@@ -16,6 +16,21 @@ constexpr float RAY_WIDTH_F32 = 0.800000011920929f;
 constexpr float WIDTH_INSET_F32 = 0.800000011920929f;
 constexpr float ORIGIN_LIFT_F32 = 0.5f;
 constexpr float PARALLEL_EPSILON_F32 = 0.00010000000474974513f;
+// #27: the original client adds X, Z, Y in our Y-up coordinates. The
+// positive static cutoff is double 0.0001, just above its binary32 rounding.
+// Keep the previous GPU cutoff (0x38d1b718) for unversioned recordings.
+__device__ __forceinline__ bool static_ray_parallel(uint8_t version, float det) {
+    return version == 1
+        ? (det > -PARALLEL_EPSILON_F32 && det < PARALLEL_EPSILON_F32)
+        : (det > -0.0001f && det <= 0.0001f);
+}
+
+__device__ __forceinline__ float ray_dot(
+    uint8_t version, float x, float y, float z, float a, float b, float c
+) {
+    return version == 1 ? dot3_xyz(x, y, z, a, b, c) : dot3_xzy(x, y, z, a, b, c);
+}
+
 constexpr float WALL_NORMAL_Y_F32 = 0.6499999761581421f;
 constexpr float PHYSICS_SUBSTEP_F32 = 0.0020000000949949026f;
 

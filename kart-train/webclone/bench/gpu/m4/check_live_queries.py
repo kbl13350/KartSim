@@ -28,6 +28,7 @@ def main() -> int:
     trace = json.load(open(args.trace, encoding="utf-8"))
     vehicle, _ = load_vehicle(args.trace)
     scene = Scene(args.tris, args.cells)
+    scene.physics_version = trace.get("physicsVersion", 1)
     subs = trace["substeps"][: args.limit or None]
     bad = 0
     queries = 0

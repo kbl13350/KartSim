@@ -193,6 +193,13 @@ namespace KartClient
             kc_set_camera(race, axes);
         }
 
+        /// <summary>Choose the physics for recorded keys before Reset / Start. Live games use the engine default.</summary>
+        internal void ReplayPhysics(int version)
+        {
+            if (Native.Call("kc_set_physics_version", race, version) == 0)
+                throw new ArgumentOutOfRangeException(nameof(version), "physicsVersion must be 1 or 2");
+        }
+
         public void Reset() => kc_reset(race);
         /// <summary>双喷 by itself, as without this call, or by the boost key.</summary>
         public void AutoDualBoost(bool on) => kc_set_auto_dual_boost(race, on ? 1 : 0);

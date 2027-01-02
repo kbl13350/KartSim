@@ -96,7 +96,7 @@ python -B webclone/race-viewer/serve.py --resource-root D:/proj/kart-share
 
 ## 可以复用的上游能力
 
-项目使用同仓库的 `client/`（单独使用 `kart-train/` 时固定在提交 `6e76edd579ae7004d7cdaef8eb918183f0e1cb53`）。以下路径相对于安装后的构建副本 `webclone/KartSim-src/client/`：
+项目使用同仓库的 `client/`（单独使用 `kart-train/` 时固定在提交 `33aa6c3fb3a96d2ae0bf3c554a209c3b95df3ce8`）。以下路径相对于安装后的构建副本 `webclone/KartSim-src/client/`：
 
 - `src/vehicle/race-start-slots.ts`：真实起跑位和地面落点，普通房间是 0–7。
 - `src/vehicle/normal-race-coordinator.ts`：本车、道路、赛道物件和远端车的协调；`queueRemoteKart()` 提供远端碰撞入口。

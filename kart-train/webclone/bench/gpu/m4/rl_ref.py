@@ -846,6 +846,11 @@ class RlOptions:
     time_penalty: float = 0.0
     obs_v2: bool = False
     hist_frames: int = 1
+    physics_version: int = 2
+
+    def __post_init__(self):
+        if isinstance(self.physics_version, bool) or self.physics_version not in (1, 2):
+            raise ValueError(f"Invalid physicsVersion {self.physics_version!r}")
 
 
 class RlEnv:
@@ -856,9 +861,11 @@ class RlEnv:
         self.trace_path = trace_path
         self.meta = meta
         self.meta.lap_target = options.laps
-        self.scene = scene
         align_scene_with_js(scene)
-        self.grid = grid
+        # A shared geometry cache can serve old and current trajectories together.
+        self.scene = copy.copy(scene)
+        self.grid = copy.copy(grid)
+        self.scene.physics_version = self.grid.physics_version = options.physics_version
         self.options = options
         self._rng_fn: Callable[[], float] = (
             options.rng if options.rng is not None else Mulberry32(options.seed).random
@@ -869,7 +876,14 @@ class RlEnv:
         if dual_boost_auto is not None:
             self._ordered_dual_boost_auto = bool(dual_boost_auto)
         self._configure_vehicle_flags(self.vehicle)
-        self.official_reset_doc: dict | None = self.trace.get("officialReset")
+        # A caller-supplied KART_GPU_TRACE can be from another physics version.
+        # In that case, settle the fresh vehicle under this worker's rules.
+        template_version = self.trace.get("physicsVersion", 1)
+        if isinstance(template_version, bool) or template_version not in (1, 2):
+            raise ValueError(f"Invalid template physicsVersion {template_version!r}")
+        self.official_reset_doc: dict | None = (
+            self.trace.get("officialReset") if template_version == options.physics_version else None
+        )
         self.fresh_vehicle_doc: dict | None = self.trace.get("freshVehicle")
         self.template = self.trace["substeps"][0]["before"]
         self.template_state = self.template.get("state") or {}

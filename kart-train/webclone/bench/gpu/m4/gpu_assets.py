@@ -40,6 +40,14 @@ SITE_DIR = WEBCLONE_DIR / "site"
 DEFAULT_CACHE_ROOT = KART_TRAIN_DIR / ".cache" / "gpu-assets"
 
 
+def worker_physics_version(argv: Sequence[str]) -> int:
+    """Worker argv matches env-server.ts. Fresh runs omit the final slot."""
+    version = argv[39] if len(argv) > 39 else "2"
+    if version not in ("1", "2"):
+        raise ValueError("physicsVersion must be 1 or 2")
+    return int(version)
+
+
 def _client_has_esbuild(client_dir: Path) -> bool:
     if not (client_dir / "package.json").is_file():
         return False
@@ -84,6 +92,11 @@ _BENCH_DEPS = (
     DUMP_INIT_TS,
     BUILD_RESEARCH_MJS,
     BENCH_DIR / "kartenv.ts",
+    CLIENT_DIR / "src/world/physics-version.ts",
+    CLIENT_DIR / "src/world/obstacle-surface.ts",
+    CLIENT_DIR / "src/world/collision-routing.ts",
+    CLIENT_DIR / "src/world/static-track-surface.ts",
+    CLIENT_DIR / "src/world/moving-track-surface.ts",
     BENCH_DIR / "kartrl.ts",
     BENCH_DIR / "kart-profile.ts",
     BENCH_DIR / "kart-build.ts",
@@ -350,6 +363,7 @@ def _trace_matches_request(
     track_id: str = "",
     laps: int | None = None,
     tick_ms: int = 16,
+    physics_version: int = 2,
     kart: int,
     kart_explicit: bool,
     kart_build: str,
@@ -361,6 +375,8 @@ def _trace_matches_request(
         with open(trace_path, encoding="utf-8") as fh:
             data = json.load(fh)
     except OSError:
+        return False
+    if isinstance(data.get("physicsVersion"), bool) or data.get("physicsVersion", 1) != physics_version:
         return False
     if int(data.get("tickMs", 16)) != int(tick_ms):
         return False
@@ -394,6 +410,7 @@ def ensure_gpu_assets(
     *,
     param: str = "practiceV1-param.xml",
     tick_ms: int = 16,
+    physics_version: int = 2,
     kart: int = 0,
     kart_explicit: bool = False,
     kart_build: str = "",
@@ -437,6 +454,7 @@ def ensure_gpu_assets(
             track_id=base_id,
             laps=int(laps),
             tick_ms=int(tick_ms),
+            physics_version=physics_version,
             kart=int(kart),
             kart_explicit=kart_explicit,
             kart_build=kart_build,
@@ -448,7 +466,8 @@ def ensure_gpu_assets(
         else:
             print(
                 f"WARNING: KART_GPU_TRACE ({env_trace}) does not match requested kart={kart} "
-                f"build={kart_build!r} speed={race_speed} version={race_version!r} booster={int(bool(race_booster))}; "
+                f"build={kart_build!r} speed={race_speed} version={race_version!r} physicsVersion={physics_version} "
+                f"booster={int(bool(race_booster))}; "
                 "exporting matching vehicle init template.",
                 file=sys.stderr,
                 flush=True,
@@ -471,6 +490,7 @@ def ensure_gpu_assets(
     src_ver = _source_digest()
     key_payload = {
         "schema": "kart-gpu-assets-v2",
+        "physicsVersion": physics_version,
         "src": src_ver,
         "track": base_id.lower(),
         "param": param,
@@ -561,6 +581,7 @@ def ensure_gpu_assets(
                     "param": param,
                     "laps": int(laps),
                     "tickMs": int(tick_ms),
+                    "physicsVersion": physics_version,
                     "kartItemId": int(kart),
                     "kartBuild": kart_build or "",
                     "booster": bool(race_booster),

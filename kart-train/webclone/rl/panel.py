@@ -209,8 +209,10 @@ def live_export():
             if response.status != 200:
                 return None
             payload = json.loads(response.read(32 * 1024 * 1024 + 1))
-            return payload if isinstance(payload, dict) and payload.get("format") == "kart-ai-live-trajectory-v1" \
-                and isinstance(payload.get("ticks"), list) and len(payload["ticks"]) > 0 else None
+            if not fingering.is_fingering(payload):
+                return None
+            fingering.physics_version(payload)
+            return payload
     except (OSError, ValueError, urllib.error.URLError):
         return None
 

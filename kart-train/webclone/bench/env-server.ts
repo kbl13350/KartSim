@@ -1,6 +1,6 @@
 // Vectorised race server for training: hosts N races on one loaded track and talks to the
 // trainer over stdin/stdout (binary). Run from webclone/KartSim-src/client:
-//   node env-server.mjs <track.1s> <param.xml> <numEnvs> <seed> <train|eval|bench> [repeat=2] [maxSteps=1000] [officialProb=0.25] [laps=2] [gaugeReward=0] [flyingStart=0] [wallPenalty=0.4] [startSection=-1] [kart=0] [localWallPenalty=0] [localSectionStart=-1] [localSectionEnd=-1] [equalBranches=0] [wallSpeedPenalty=0] [finishAware=0] [miniBoostReward=0] [lowSpeedExceedReward=0] [reverseStart=0] [shortcutReward=0] [shortcutPenalty=0] [shortcutPractice=0] [shortcutWalls=0] [raceBooster=0] [raceSpeed=7] [raceVersion=国服] [ksvReference=] [ksvTimeReward=0] [ksvRouteReward=0] [virtualWalls=] [kartBuild=] [ksvStart=0] [weakStart=0]
+//   node env-server.mjs <track.1s> <param.xml> <numEnvs> <seed> <train|eval|bench> [repeat=2] [maxSteps=1000] [officialProb=0.25] [laps=2] [gaugeReward=0] [flyingStart=0] [wallPenalty=0.4] [startSection=-1] [kart=0] [localWallPenalty=0] [localSectionStart=-1] [localSectionEnd=-1] [equalBranches=0] [wallSpeedPenalty=0] [finishAware=0] [miniBoostReward=0] [lowSpeedExceedReward=0] [reverseStart=0] [shortcutReward=0] [shortcutPenalty=0] [shortcutPractice=0] [shortcutWalls=0] [raceBooster=0] [raceSpeed=7] [raceVersion=国服] [ksvReference=] [ksvTimeReward=0] [ksvRouteReward=0] [virtualWalls=] [kartBuild=] [ksvStart=0] [weakStart=0] [noLink=0] [physicsVersion=2]
 // Protocol: on start the server writes a header ("KRL1", int32 numEnvs, int32 obsDim, int32 nActions, float32 lapLength).
 //   'R'               -> float32[numEnvs*obsDim]                      (reset all)
 //   'S' + numEnvs u8  -> float32[numEnvs*(2*obsDim + 6)]              (step all)
@@ -20,7 +20,7 @@ import { KsvReference } from "./ksv-reference";
 import { WeakSpots } from "./weak-spots";
 
 // kartArg: 0/absent = practice kart (original path); positive = ordinary kart's itemId from the CSV catalog.
-const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, finishArg, driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg, noLinkArg] = process.argv.slice(2);
+const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, finishArg, driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg, noLinkArg, physicsVersionArg] = process.argv.slice(2);
 const finishAware = true, obsDim = FINISH_OBS_DIM;
 const N = Number(nArg ?? 8), repeat = Number(repeatArg ?? 2), maxSteps = Number(maxArg ?? 1000);
 const evalMode = mode === "eval";
@@ -29,7 +29,9 @@ const rng = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imu
 
 const railConfig = await loadRailRegistry(track!);
 const trackId = track!.replace(/^.*[\\/]/, "").replace(/-track\.1s$/i, "");
-const shared = new KartEnv({ track: track!, trackId,
+if (physicsVersionArg !== undefined && physicsVersionArg !== "1" && physicsVersionArg !== "2")
+  throw new Error("physicsVersion must be 1 or 2");
+const shared = new KartEnv({ track: track!, trackId, physicsVersion: physicsVersionArg === "1" ? 1 : 2,
   param: param!, laps: evalMode || finishAware ? Number(lapsArg ?? 2) : 1_000_000,
   kartItemId: Number(kartArg ?? 0), kartBuild: kartBuildArg || undefined, shortcutWalls: shortcutWallsArg === "1" && mode !== "eval",
   booster: raceBoosterArg === "1", speedGrade: Number(raceSpeedArg ?? 7), version: raceVersionArg || "国服",

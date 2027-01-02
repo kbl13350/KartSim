@@ -63,6 +63,7 @@ def summary(data) -> dict:
     return {"track": str(race.get("trackId") or ""), "trackName": str(race.get("trackName") or race.get("trackId") or ""),
             "kart": int(kart.get("itemId") or 0), "kartName": str(kart.get("name") or ""),
             "laps": race.get("laps"), "seconds": round(float(race.get("raceMs") or 0) / 1000, 3),
+            "physicsVersion": fingering.physics_version(data),
             "ticks": len(data["ticks"]), "tickMs": fingering.tick_ms(data), "presses": presses,
             "player": race.get("drivenBy") == "player", "region": source.get("region"), "speed": source.get("speed"),
             "personalNitro": source.get("personalNitro"), "build": race.get("build") or "",

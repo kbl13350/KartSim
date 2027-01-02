@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the native env server into kart-native/build/. Needs a C++17 compiler (clang++ or g++).
 #   sh build.sh            optimized build
-#   sh build.sh check      also builds and runs the math parity test against this machine's Node
+#   sh build.sh check      checks the ray tests and math parity against this machine's Node
 # The floating-point flags are part of the engine: no contraction of a*b+c into a fused multiply-add and no
 # fast-math, so every operation rounds the way the JS engine's does.
 set -e
@@ -18,6 +18,8 @@ $CXX $FLAGS -o build/kart-native-env.tmp src/driving_core.cpp src/driving_tires.
 mv build/kart-native-env.tmp build/kart-native-env
 echo "built build/kart-native-env with $CXX"
 if [ "$1" = "check" ]; then
+  $CXX $FLAGS -o build/ray-physics tests/ray-physics.cpp
+  ./build/ray-physics
   $CXX $FLAGS -o build/mathcheck tests/mathcheck.cpp
   node tests/mathcheck.mjs 400000 | ./build/mathcheck
 fi

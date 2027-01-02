@@ -1653,13 +1653,18 @@ KART_OBS_HD KART_OBS_INLINE void obs_digest_current_triangles(
 // Section 4: ObstacleSurface Ray & OBB Queries (`obstacles.h:73`, `obstacles.cpp:441-480`)
 // ============================================================================
 
+KART_OBS_HD KART_OBS_INLINE float obs_ray_sum(float x, float y, float z, int physics_version) {
+  return physics_version == 1 ? obs_fadd_rn(obs_fadd_rn(x, y), z)
+                              : obs_fadd_rn(obs_fadd_rn(x, z), y);
+}
+
 KART_OBS_HD KART_OBS_INLINE bool obs_ray_triangle_fraction(
     const float a[3],
     const float ab[3],
     const float ac[3],
     const ObsVec3& origin,
     const ObsVec3& movement,
-    double* out_fraction) {
+    double* out_fraction, int physics_version = 2) {
   const float eps = obs_to_f32(0.0001);
   const float mx = obs_to_f32(movement.x);
   const float my = obs_to_f32(movement.y);
@@ -1668,7 +1673,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_ray_triangle_fraction(
   const float px = obs_fsub_rn(obs_fmul_rn(my, ac[2]), obs_fmul_rn(mz, ac[1]));
   const float py = obs_fsub_rn(obs_fmul_rn(mz, ac[0]), obs_fmul_rn(mx, ac[2]));
   const float pz = obs_fsub_rn(obs_fmul_rn(mx, ac[1]), obs_fmul_rn(my, ac[0]));
-  const float det = obs_fadd_rn(obs_fadd_rn(obs_fmul_rn(ab[0], px), obs_fmul_rn(ab[1], py)), obs_fmul_rn(ab[2], pz));
+  const float det = obs_ray_sum(obs_fmul_rn(ab[0], px), obs_fmul_rn(ab[1], py), obs_fmul_rn(ab[2], pz), physics_version);
   if (static_cast<double>(det) > -static_cast<double>(eps) &&
       static_cast<double>(det) < static_cast<double>(eps)) {
     return false;
@@ -1679,7 +1684,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_ray_triangle_fraction(
   const float oz = obs_fsub_rn(obs_to_f32(origin.z), a[2]);
 
   const float u = obs_fmul_rn(
-      obs_fadd_rn(obs_fadd_rn(obs_fmul_rn(ox, px), obs_fmul_rn(oy, py)), obs_fmul_rn(oz, pz)), inv_det);
+      obs_ray_sum(obs_fmul_rn(ox, px), obs_fmul_rn(oy, py), obs_fmul_rn(oz, pz), physics_version), inv_det);
   if (u < 0.0f || u > 1.0f) return false;
 
   const float cx = obs_fsub_rn(obs_fmul_rn(oy, ab[2]), obs_fmul_rn(oz, ab[1]));
@@ -1687,11 +1692,11 @@ KART_OBS_HD KART_OBS_INLINE bool obs_ray_triangle_fraction(
   const float cz = obs_fsub_rn(obs_fmul_rn(ox, ab[1]), obs_fmul_rn(oy, ab[0]));
 
   const float v = obs_fmul_rn(
-      obs_fadd_rn(obs_fadd_rn(obs_fmul_rn(mx, cx), obs_fmul_rn(my, cy)), obs_fmul_rn(mz, cz)), inv_det);
+      obs_ray_sum(obs_fmul_rn(mx, cx), obs_fmul_rn(my, cy), obs_fmul_rn(mz, cz), physics_version), inv_det);
   if (v < 0.0f || obs_fadd_rn(u, v) > 1.0f) return false;
 
   const float frac = obs_fmul_rn(
-      obs_fadd_rn(obs_fadd_rn(obs_fmul_rn(ac[0], cx), obs_fmul_rn(ac[1], cy)), obs_fmul_rn(ac[2], cz)), inv_det);
+      obs_ray_sum(obs_fmul_rn(ac[0], cx), obs_fmul_rn(ac[1], cy), obs_fmul_rn(ac[2], cz), physics_version), inv_det);
   if (frac >= 0.0f && frac <= 1.0f) {
     *out_fraction = static_cast<double>(frac);
     return true;
@@ -1705,7 +1710,7 @@ KART_OBS_HD KART_OBS_INLINE double obs_surface_query_best(
     const ObsVec3& origin,
     const ObsVec3& movement,
     bool include_walls,
-    int32_t* out_best_idx) {
+    int32_t* out_best_idx, int physics_version = 2) {
   *out_best_idx = -1;
   if (!env.committed_tri_count || !env.committed_tris) return obs_infinity();
   const int32_t count = env.committed_tri_count[env_id];
@@ -1717,7 +1722,7 @@ KART_OBS_HD KART_OBS_INLINE double obs_surface_query_best(
     const ObstacleTriangleABI& tri = tris[i];
     if (!include_walls && obs_abs(static_cast<double>(tri.normal[1])) < 0.6499999761581421) continue;
     double frac = 0.0;
-    if (!obs_ray_triangle_fraction(tri.a, tri.ab, tri.ac, origin, movement, &frac) || frac >= best_fraction) {
+    if (!obs_ray_triangle_fraction(tri.a, tri.ab, tri.ac, origin, movement, &frac, physics_version) || frac >= best_fraction) {
       continue;
     }
     *out_best_idx = i;
@@ -1874,7 +1879,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_moving_road_bounds_overlap_obb(
 KART_OBS_HD KART_OBS_NOINLINE bool obs_hook_moving_road_ray(
     int32_t env_id, const ObstaclesSceneView& scene, const ObstaclesEnvView& env,
     float ox, float oy, float oz, float mx, float my, float mz, bool include_walls,
-    float* best_fraction, int32_t* best_index) {
+    float* best_fraction, int32_t* best_index, int physics_version = 2) {
   if (scene.num_moving_road_triangles <= 0 || !env.moving_road_tris ||
       !env.moving_road_bind_states || !best_fraction || !best_index)
     return false;
@@ -1900,7 +1905,7 @@ KART_OBS_HD KART_OBS_NOINLINE bool obs_hook_moving_road_ray(
     const ObstacleTriangleABI& tri = tris[i];
     if (!include_walls && obs_abs(static_cast<double>(tri.normal[1])) < 0.6499999761581421) continue;
     double fraction = 0.0;
-    if (!obs_ray_triangle_fraction(tri.a, tri.ab, tri.ac, origin, movement, &fraction) || fraction > best)
+    if (!obs_ray_triangle_fraction(tri.a, tri.ab, tri.ac, origin, movement, &fraction, physics_version) || fraction > best)
       continue;
     best = fraction;
     best_road = i;
@@ -3649,12 +3654,12 @@ KART_OBS_HD KART_OBS_NOINLINE bool obs_hook_ray_query_idx_f32(
     float mx, float my, float mz,
     bool allow_walls,
     float* inout_best_frac,
-    int32_t* inout_best_idx) {
+    int32_t* inout_best_idx, int physics_version = 2) {
   if (!scene || !env || scene->num_models <= 0 || !env->committed_tri_count) return false;
   if (env->committed_tri_count[env_id] <= 0) return false;
   int32_t obs_best = -1;
   const double obs_frac = obs_surface_query_best(
-      env_id, *env, obs_vec(ox, oy, oz), obs_vec(mx, my, mz), allow_walls, &obs_best);
+      env_id, *env, obs_vec(ox, oy, oz), obs_vec(mx, my, mz), allow_walls, &obs_best, physics_version);
   if (obs_best < 0 || !obs_isfinite(obs_frac)) return false;
   const double static_frac = obs_isfinite(static_cast<double>(*inout_best_frac))
       ? static_cast<double>(*inout_best_frac)
@@ -3677,7 +3682,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_hook_ray_override_f32(
     float* inout_best_t,
     float* out_nx, float* out_ny, float* out_nz,
     float* out_svx, float* out_svy, float* out_svz,
-    int32_t* out_is_obstacle_hit) {
+    int32_t* out_is_obstacle_hit, int physics_version = 2) {
   if (out_is_obstacle_hit) *out_is_obstacle_hit = 0;
   if (!scene || !env || scene->num_models <= 0 || !env->committed_tri_count) return false;
   if (env->committed_tri_count[env_id] <= 0) return false;
@@ -3685,7 +3690,7 @@ KART_OBS_HD KART_OBS_INLINE bool obs_hook_ray_override_f32(
   int32_t obs_best = -1;
   const ObsVec3 origin = obs_vec(ox, oy, oz);
   const ObsVec3 movement = obs_vec(dx, dy, dz);
-  const double obs_frac = obs_surface_query_best(env_id, *env, origin, movement, include_walls, &obs_best);
+  const double obs_frac = obs_surface_query_best(env_id, *env, origin, movement, include_walls, &obs_best, physics_version);
   if (obs_best < 0 || !obs_isfinite(obs_frac)) return false;
 
   const double static_frac = obs_isfinite(static_cast<double>(*inout_best_t))

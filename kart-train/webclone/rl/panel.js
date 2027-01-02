@@ -219,12 +219,13 @@ function fingeringText(report) {
   if (!report) return "";
   if (report.error) return report.error;
   if (!report.fingering) return "这不是指法 JSON。";
+  const version = report.physicsVersion === 1 ? "旧版物理 v1" : "物理 v2";
   const size = report.coreBytes ? `；精简版约 ${(report.coreBytes / 1024).toFixed(0)} KB` : "";
   const caveats = (report.caveats || []).map(note => ` 注意：${note}。`).join("");
   // Recorded with 自动双喷: the AI 榜 turns it off. The two download buttons write the booster-key taps into the file.
   if (report.dualBoostAuto && (report.standard || report.upgradable))
-    return `这份指法是开着“自动双喷”跑出来的，游戏的 AI 榜会关掉自动双喷，直接上传会少掉这些双喷，走偏、撞墙。点“下载标准指法”或“下载精简版”，面板会先把双喷补成按键再给你文件（${report.ticks} 拍，${report.events} 个按键事件${size}）。${(report.caveats || []).slice(1).map(note => ` 注意：${note}。`).join("")}`;
-  if (report.ranked) return `符合指法标准，可直接上传游戏的 AI 榜（${report.ticks} 拍，${report.events} 个按键事件${size}）。${caveats}`;
+    return `这份指法是开着“自动双喷”跑出来的，游戏的 AI 榜会关掉自动双喷，直接上传会少掉这些双喷，走偏、撞墙。点“下载标准指法”或“下载精简版”，面板会先把双喷补成按键再给你文件（${version}，${report.ticks} 拍，${report.events} 个按键事件${size}）。${(report.caveats || []).slice(1).map(note => ` 注意：${note}。`).join("")}`;
+  if (report.ranked) return `符合指法标准，可直接上传游戏的 AI 榜（${version}，${report.ticks} 拍，${report.events} 个按键事件${size}）。${caveats}`;
   if (report.standard) return `符合指法标准；AI 榜目前不收：${report.ranking.join("；")}。${caveats}`;
   return report.upgradable ? `这是指法标准之前导出的旧指法（${report.problems[0]}）。点“下载标准指法”补齐后即可上传 AI 榜。`
     : `不符合指法标准，也补不出缺的内容：${report.problems.join("；")}。`;

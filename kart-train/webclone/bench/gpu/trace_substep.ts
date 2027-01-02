@@ -257,7 +257,7 @@ proto.syncPresentationFields = originalSync;
 const tuning = snap(vehicle.tuning);
 const vehicleArgs = shared["vehicleArgs"];
 writeFileSync(out, JSON.stringify({
-  trackId, decisions, actions, tuning,
+  trackId, physicsVersion: shared.physicsVersion, decisions, actions, tuning,
   race: { used, ended, outcome: env.outcome, progress: env.progress,
     steps: env.steps, raceMs: env.raceMs },
   profile: snap(shared.profile ?? null),

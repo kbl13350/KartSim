@@ -557,6 +557,27 @@ class TestObstaclesAbiAndStaticContracts(unittest.TestCase):
 #include <cassert>
 using namespace kart_gpu::obstacles;
 int main() {
+  // #27, village_R01 triangle 1716. Test the actual dual host/device implementation.
+  const float a[] = {320.05035f, 26.849836f, -1116.332f};
+  const float ab[] = {320.03f - a[0], 0, -1086.332f - a[2]};
+  const float ac[] = {400.0489f - a[0], 46.84984f - a[1], -1116.2775f - a[2]};
+  for (int v = 1; v <= 2; ++v) {
+    double t;
+    assert(obs_ray_triangle_fraction(a, ab, ac,
+        obs_vec(328.1436f, 29.667374f, -1108.2222f),
+        obs_vec(-.095013484f, -.98609227f, .13636135f), &t, v));
+    const float f = static_cast<float>(t);
+    uint32_t word;
+    std::memcpy(&word, &f, sizeof(word));
+    assert(word == (v == 1 ? 0x3f52e633u : 0x3f52e631u));
+    const float zero[] = {0, 0, 0}, z[] = {0, 0, 1}, x[] = {1, 0, 0};
+    for (int sign = -1; sign <= 1; sign += 2) {
+      const float d = sign * 0.0001f;
+      assert(obs_ray_triangle_fraction(zero, z, x, obs_vec(.25, d/2, .25), obs_vec(0, -d, 0), &t, v));
+      assert(t == 0.5);
+    }
+  }
+
   double pool[8] = {0, 100, 0, 0, 0, 1, 0, 0};
   PrsTrackABI prs{}; prs.phase_word = 0; prs.frequency = 1; prs.cycle_mode = 2;
   prs.position.present = 1; prs.position.type = 1; prs.position.width = 3;
@@ -1020,7 +1041,7 @@ class MiniObstacleWorld {}
 installWorldOverrides(MiniObstacleWorld as any);
 
 const F: any = formats, D: any = driving;
-const [siteDir, trackId, tickMsStr, ticksStr, outPath] = process.argv.slice(2);
+const [siteDir, trackId, tickMsStr, ticksStr, outPath, physicsVersion] = process.argv.slice(2);
 const tickMs = Number(tickMsStr);
 const ticks = Number(ticksStr);
 const mirror = siteDir!.replace(/\\/g, "/").replace(/\/?$/, "/");
@@ -1074,6 +1095,7 @@ const world: any = createTrackWorld(MiniObstacleWorld as any, {
   makeMovingSurface: () => { throw new Error("moving road not wired"); },
   makeObstacleSurface: () => { throw new Error("obstacle not wired"); },
 } as any);
+world.physicsVersion = Number(physicsVersion);
 
 const f32 = Math.fround;
 const cell = new Float64Array(1), words = new Uint32Array(cell.buffer), bits = new BigUint64Array(cell.buffer);
@@ -1142,30 +1164,17 @@ class TestZeroUlpUpstreamJsParity(unittest.TestCase):
         has_esbuild = bool(cls.client_dir and (cls.client_dir / "node_modules" / "esbuild" / "package.json").is_file())
         has_packs = bool(cls.site_dir and (cls.site_dir / "p3553").is_dir())
         if cls.client_dir and cls.site_dir and cls.node_exe and has_esbuild and has_packs:
-            cache_dir = Path(tempfile.gettempdir()) / "kartsim-gpu-obstacles-v1"
-            cache_dir.mkdir(parents=True, exist_ok=True)
-            ts_src = _JS_ORACLE_TRACE_TS.replace("__BENCH_DIR__", BENCH_DIR.as_posix())
-            h = op.fnv1a_u32(ts_src)
-            tmp_ts = cache_dir / f"_oracle_{os.getpid()}_{h:08x}.ts"
-            out_mjs = cache_dir / f"oracle_trace_{h:08x}.mjs"
-            if not out_mjs.is_file():
-                tmp_ts.write_text(ts_src, "utf-8")
-                try:
-                    subprocess.run(
-                        [
-                            cls.node_exe,
-                            str(BENCH_DIR / "build-research.mjs"),
-                            str(cls.client_dir),
-                            str(tmp_ts),
-                            str(out_mjs),
-                        ],
-                        cwd=str(BENCH_DIR),
-                        check=True,
-                        capture_output=True,
-                        text=True,
-                    )
-                finally:
-                    tmp_ts.unlink(missing_ok=True)
+            # The imported JS physics can change even when this probe is unchanged.
+            cache = tempfile.TemporaryDirectory()
+            cls.addClassCleanup(cache.cleanup)
+            tmp_ts = Path(cache.name) / "oracle.ts"
+            out_mjs = Path(cache.name) / "oracle.mjs"
+            tmp_ts.write_text(_JS_ORACLE_TRACE_TS.replace("__BENCH_DIR__", BENCH_DIR.as_posix()), "utf-8")
+            subprocess.run(
+                [cls.node_exe, str(BENCH_DIR / "build-research.mjs"), str(cls.client_dir),
+                 str(tmp_ts), str(out_mjs)],
+                cwd=str(BENCH_DIR), check=True, capture_output=True, text=True,
+            )
             cls.oracle_mjs = out_mjs
 
     def test_v8_fdlibm_sin_cos_zero_ulp_vs_node_v8(self) -> None:
@@ -1215,7 +1224,7 @@ class TestZeroUlpUpstreamJsParity(unittest.TestCase):
             self.assertEqual(op.f64_hex(op.js_sin(ang)), sin_hex, f"sin mismatch at {ang}")
             self.assertEqual(op.f64_hex(op.js_cos(ang)), cos_hex, f"cos mismatch at {ang}")
 
-    def _assert_zero_ulp_track_trace(self, track_id: str, tick_ms: int, ticks: int) -> None:
+    def _assert_zero_ulp_track_trace(self, track_id: str, tick_ms: int, ticks: int, physics_version: int = 2) -> None:
         if self.oracle_mjs is None:
             self.skipTest(
                 "缺少 Node.js / esbuild / site/p3553 游戏资源包；请先运行 python kart-train/webclone/setup_env.py 准备游戏资源"
@@ -1233,6 +1242,7 @@ class TestZeroUlpUpstreamJsParity(unittest.TestCase):
                     str(tick_ms),
                     str(ticks),
                     str(out_txt),
+                    str(physics_version),
                 ],
                 check=True,
                 capture_output=True,
@@ -1241,7 +1251,7 @@ class TestZeroUlpUpstreamJsParity(unittest.TestCase):
             js_lines = [ln.strip().split(" ") for ln in out_txt.read_text("utf-8").splitlines() if ln.strip()]
 
         bundle = op.pack_track_obstacles(track_id)
-        sim = op.CpuObstacleSimulator(bundle, num_envs=1)
+        sim = op.CpuObstacleSimulator(bundle, num_envs=1, physics_version=physics_version)
         frames = bundle.rail_frames
         self.assertGreater(len(frames), 0)
 
@@ -1309,6 +1319,7 @@ class TestZeroUlpUpstreamJsParity(unittest.TestCase):
         # `factory_I07`: 21 obstacles + composite Euler type-4 cubic Hermite & quaternion tracks
         self._assert_zero_ulp_track_trace("brodi_R02", tick_ms=16, ticks=160)
         self._assert_zero_ulp_track_trace("brodi_R02", tick_ms=8, ticks=160)
+        self._assert_zero_ulp_track_trace("brodi_R02", tick_ms=8, ticks=80, physics_version=1)
         self._assert_zero_ulp_track_trace("beach_R01", tick_ms=16, ticks=160)
         self._assert_zero_ulp_track_trace("factory_I07", tick_ms=8, ticks=160)
 

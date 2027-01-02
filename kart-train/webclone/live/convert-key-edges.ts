@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { KartEnv } from "./kartenv";
 import { encodeAction } from "./action-space";
-import { parseTrajectory, driveByEdges, standardProblems, EDGE_KEY, type ReplayEdge } from "./live-trajectory";
+import { parseTrajectory, physicsVersionOf, driveByEdges, standardProblems, EDGE_KEY, type ReplayEdge } from "./live-trajectory";
 
 const [input, output, durationArg, lapsArg, sourceName, revision] = process.argv.slice(2);
 const source = JSON.parse(readFileSync(input!, "utf8").replace(/^\uFEFF/, ""));
@@ -40,7 +40,7 @@ for (const event of source.edges) {
 }
 const duration = Number(durationArg) || previous + tickMs;
 requireThat(Number.isSafeInteger(duration) && duration >= previous && duration % tickMs === 0 && duration <= 3200000, "结束时间无效或早于最后一次按键");
-const env = new KartEnv({track:`${c.track}-track.1s`,trackId:c.track,param:"practiceV1-param.xml",laps,tickMs,kartItemId:c.kart,speedGrade:c.speed});
+const env = new KartEnv({physicsVersion:physicsVersionOf(source),track:`${c.track}-track.1s`,trackId:c.track,param:"practiceV1-param.xml",laps,tickMs,kartItemId:c.kart,speedGrade:c.speed});
 requireThat(env.profile.internalId === c.assetName && env.profile.engineGrade === c.engineGrade, "车型资源或引擎等级不匹配");
 const row = (action: number) => {
   const v = env.v, p = v.body.position, u = v.body.linearVelocity;
@@ -69,7 +69,7 @@ requireThat(consumed === edgeCount, "本地比赛在全部事件播放前结束�
 const measuredMs = env.raceMs ? env.raceMs - tickMs : 0;
 const notes = ["车辆状态由本地物理环境按原始有序事件生成，并非来源文件实测轨迹"];
 if (measuredMs !== duration) notes.push(`来源结束时间 ${duration} ms，本地完赛 ${measuredMs || "未完赛"} ms`);
-const converted = {format:"kart-ai-live-trajectory-v1",source:"converted-key-edges",exportedAt:new Date().toISOString(),
+const converted = {format:"kart-ai-live-trajectory-v1",physicsVersion:env.physicsVersion,source:"converted-key-edges",exportedAt:new Date().toISOString(),
   conversion:{inputFile:sourceName,sourceConfiguration:c,sourceDurationMs:duration,edgeCount,pulseCount,consumedEdges:consumed,
     stateProvenance:"local-physics-simulation",measuredRaceMs:measuredMs,finished:env.done === "finished"},
   environment,race:{trackId:c.track,trackName:about.name,kart:{itemId:c.kart,name:`车型 ${c.kart}`},flyingPet:{equipped:false,itemId:null},

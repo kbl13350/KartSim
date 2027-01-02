@@ -62,6 +62,8 @@ def cell_coord(values):
 class Scene:
     """Static triangles plus the game's 4 m XZ cell grid."""
 
+    physics_version = 2
+
     def __init__(self, tris_path: str, cells_path: str, device="cuda"):
         tris = json.load(open(tris_path, encoding="utf-8"))
         self._raw_tris = tris["triangles"]
@@ -220,7 +222,7 @@ class Scene:
                 torch.tensor(origin, device=self.dev),
                 torch.tensor(move, device=self.dev),
                 torch.tensor(walls, device=self.dev, dtype=torch.int32),
-                frac, best, q, S=s, BLOCK=128,
+                frac, best, q, S=s, BLOCK=128, PHYSICS_VERSION=self.physics_version,
             )
         packed = torch.stack((frac, best.to(torch.float32))).cpu().numpy()
         return origin, move, packed[0], packed[1].astype(np.int32)

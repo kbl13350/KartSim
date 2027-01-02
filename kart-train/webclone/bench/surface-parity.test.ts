@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { StaticTrackSurface } from "./src/world/static-track-surface";
 import { rayTriangleFraction } from "./src/world/obstacle-surface";
-import { RayGrid } from "./ray-grid";
+import { RayGrid, rayGridFor } from "./ray-grid";
 import {
   orientedBoxBounds, triangleIntersectsOrientedBox,
 } from "./src/driving/collision-geometry";
@@ -74,7 +74,7 @@ function referenceBest(origin: any, movement: any, includeWalls: boolean): numbe
   for (const index of candidates) {
     const candidate = (surface as any).triangles[index];
     if (!includeWalls && Math.abs(candidate.normal.y) < 0.6499999761581421) continue;
-    const fraction = rayTriangleFraction(candidate, origin, movement);
+    const fraction = rayTriangleFraction(candidate, origin, movement, 2, true);
     if (fraction === undefined || fraction > best) continue;
     best = fraction;
   }
@@ -141,6 +141,29 @@ test("a downward ray stops on the upper deck, not the one below it", () => {
   const fraction = surface.queryBest({ x: 2, y: 6, z: -19 }, { x: 0, y: -6, z: 0 }, false);
   assert.equal(fraction, 0.3333333432674408);
   assert.equal((surface as any).bestTriangle.a.y, 4);
+});
+
+test("#27: the observation grid and the optimized static surface both match the client", () => {
+  const point = (x: number, y: number, z: number) => ({ x: Math.fround(x), y: Math.fround(y), z: Math.fround(z) });
+  const make = (shape: ReturnType<typeof triangle>) => new StaticTrackSurface([shape] as never,
+    triangleIntersectsOrientedBox as never, dependencies as never);
+  // village_R01, triangle 1716. These are the float32 results of the original and legacy axis orders.
+  const slope = make(triangle(...[320.05035, 26.849836, -1116.332, 320.03, 26.849836, -1086.332,
+    400.0489, 46.84984, -1116.2775].map(Math.fround) as Parameters<typeof triangle>));
+  const origin = point(328.1436, 29.667374, -1108.2222);
+  const movement = point(-0.095013484, -0.98609227, 0.13636135);
+  const flat = make(triangle(0, 0, 0, 0, 0, 1, 1, 0, 0));
+  for (const version of [undefined, 1, 2, 1, undefined] as const) {
+    const expected = new Float32Array(Uint32Array.of(version === 1 ? 0x3f52e633 : 0x3f52e631).buffer)[0];
+    assert.equal(slope.queryBest(origin, movement, false, version), expected);
+    assert.equal(rayGridFor(slope, version).queryBest(origin, movement, false), expected);
+    for (const d of [Math.fround(0.0001), Math.fround(-0.0001)]) {
+      const a = point(0.25, d / 2, 0.25), b = point(0, -d, 0);
+      const fraction = version !== 1 && d > 0 ? Infinity : 0.5;
+      assert.equal(flat.queryBest(a, b, true, version), fraction);
+      assert.equal(rayGridFor(flat, version).queryBest(a, b, true), fraction);
+    }
+  }
 });
 
 test("height-culled OBB queries equal the original cell walk", () => {

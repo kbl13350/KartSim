@@ -312,7 +312,8 @@ class LiveMaps:
 
 
 class LiveDevice(Device):
-    def __init__(self, trace, scene: Scene, envs: int, *, tris_path: str | None = None):
+    def __init__(self, trace, scene: Scene, envs: int, *, tris_path: str | None = None,
+                 physics_version: int | None = None):
         if isinstance(trace, (str, os.PathLike)):
             trace_path = str(trace)
             trace = json.load(open(trace_path, encoding="utf-8"))
@@ -329,6 +330,9 @@ class LiveDevice(Device):
         _ensure_scene_obb(scene, tris_path=tris_path)
         super().__init__({**trace, "frames": []}, 0, envs)
         self.trace = trace
+        self.physics_version = trace.get("physicsVersion", 1) if physics_version is None else physics_version
+        if isinstance(self.physics_version, bool) or self.physics_version not in (1, 2):
+            raise ValueError(f"Invalid physicsVersion {self.physics_version!r}")
         self.ends = [fr for fr in trace.get("frames", []) if fr.get("kind") == "end"]
         first_b = self.subs[0]["before"]["body"]
         p64 = np.array([float(first_b["position"][k]) for k in "xyz"], dtype=np.float64)
@@ -532,7 +536,7 @@ class LiveDevice(Device):
             self.live_scene.gx0, self.live_scene.gy0,
             self.live_scene.gw, self.live_scene.gh,
             K=self.KMAX, MAX_CELLS=self.MAX_CELLS,
-            NTRI=self.live_scene.count, BLOCK=LIVE_BLOCK,
+            NTRI=self.live_scene.count, BLOCK=LIVE_BLOCK, PHYSICS_VERSION=self.physics_version,
         )
 
     def _query_obb(self, pos, pos_lo, right, fwd, up, env_active=None):

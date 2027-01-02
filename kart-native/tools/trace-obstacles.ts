@@ -18,7 +18,7 @@ const track = args[0]!, param = args[1], mode = args[4], lapsArg = args[8], kart
   virtualWallsArg = args[34], kartBuildArg = args[35];
 const railConfig = await loadRailRegistry(track);
 const trackId = track.replace(/^.*[\\/]/, "").replace(/-track\.1s$/i, "");
-const shared = new KartEnv({ track, trackId, param: param!, laps: Number(lapsArg ?? 2),
+const shared = new KartEnv({ track, trackId, physicsVersion: args[39] === "1" ? 1 : 2, param: param!, laps: Number(lapsArg ?? 2),
   kartItemId: Number(kartArg ?? 0), kartBuild: kartBuildArg || undefined, shortcutWalls: shortcutWallsArg === "1" && mode !== "eval",
   booster: raceBoosterArg === "1", speedGrade: Number(raceSpeedArg ?? 7), version: raceVersionArg || "国服",
   allowRouteSurfaces: (process.env.KART_EXPERIMENTAL_ROUTE_SURFACES ?? "").split(",").filter(Boolean), railConfig,

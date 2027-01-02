@@ -53,6 +53,11 @@ namespace KartClient
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>Development only: keys for each tick instead of the player's (see DevReplay).</summary>
         internal Func<int, KartKeys> DevKeys;
+        internal (Func<int, KartKeys> keys, int version) DevRecording;
+        void UseRecordedPhysics()
+        {
+            if (DevKeys != null && DevKeys == DevRecording.keys) physics.ReplayPhysics(DevRecording.version);
+        }
         /// <summary>Development only: forward is pressed so many ms before GO, and held.</summary>
         internal int? DevEarly;
         /// <summary>Development only: the small boost button is pressed so many ms before GO, while the kart drives by itself.</summary>
@@ -476,6 +481,7 @@ namespace KartClient
             while (Array.Exists(RaceHud.Ghosts, ghost => ghost.Slot == slot)) slot++;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (DevKeys != null && task?.mission == null) slot = 0;
+            UseRecordedPhysics();
 #endif
             physics.StartAt(slot);
             FormulaRace.Take(physics, task?.formula, hud);
@@ -748,6 +754,9 @@ namespace KartClient
             // As in the web client the keys of the countdown count, too: forward pressed within 0.1 s of GO is the start boost, and forward over a held drift key takes it away.
             if (early.Count > 0)
             {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                UseRecordedPhysics();
+#endif
                 physics.Start(early);
                 task?.mission?.Gone();
             }

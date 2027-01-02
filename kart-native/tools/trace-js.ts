@@ -12,7 +12,7 @@ import { KsvReference } from "./ksv-reference";
 import { WeakSpots } from "./weak-spots";
 
 const tracePath = process.argv[2]!, actionsPath = process.argv[3]!;
-const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, , driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg, noLinkArg] = process.argv.slice(4);
+const [track, param, nArg, seedArg, mode, repeatArg, maxArg, officialArg, lapsArg, gaugeArg, flyingArg, wallArg, startSectionArg, kartArg, localWallArg, localStartArg, localEndArg, equalBranchesArg, wallSpeedArg, , driftGuardArg, miniBoostRewardArg, lowSpeedExceedRewardArg, reverseStartArg, shortcutRewardArg, shortcutPenaltyArg, shortcutPracticeArg, shortcutWallsArg, raceBoosterArg, raceSpeedArg, raceVersionArg, ksvReferenceArg, ksvTimeRewardArg, ksvRouteRewardArg, virtualWallsArg, kartBuildArg, ksvStartArg, weakStartArg, noLinkArg, physicsVersionArg] = process.argv.slice(4);
 const finishAware = true;
 const N = Number(nArg ?? 8), repeat = Number(repeatArg ?? 2), maxSteps = Number(maxArg ?? 1000);
 const evalMode = mode === "eval";
@@ -21,7 +21,7 @@ const rng = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imu
 
 const railConfig = await loadRailRegistry(track!);
 const trackId = track!.replace(/^.*[\\/]/, "").replace(/-track\.1s$/i, "");
-const shared = new KartEnv({ track: track!, trackId,
+const shared = new KartEnv({ track: track!, trackId, physicsVersion: physicsVersionArg === "1" ? 1 : 2,
   param: param!, laps: evalMode || finishAware ? Number(lapsArg ?? 2) : 1_000_000,
   kartItemId: Number(kartArg ?? 0), kartBuild: kartBuildArg || undefined, shortcutWalls: shortcutWallsArg === "1" && mode !== "eval",
   booster: raceBoosterArg === "1", speedGrade: Number(raceSpeedArg ?? 7), version: raceVersionArg || "国服",

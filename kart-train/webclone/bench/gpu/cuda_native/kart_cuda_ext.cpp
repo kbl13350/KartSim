@@ -223,6 +223,9 @@ public:
         scene_.gh = dict_val<int32_t>(scene_d, "gh");
         scene_.ntri = dict_val<int32_t>(scene_d, "ntri");
         scene_.cell_max = dict_val<int32_t>(scene_d, "cell_max");
+        const auto physics_version = dict_val<int32_t>(scene_d, "physics_version");
+        TORCH_CHECK(physics_version == 1 || physics_version == 2, "unsupported physicsVersion");
+        scene_.physics_version = static_cast<uint8_t>(physics_version);
         scene_.has_special = dict_val<bool>(scene_d, "has_special") ? 1u : 0u;
         scene_.has_consumers = dict_val<bool>(scene_d, "has_consumers") ? 1u : 0u;
         // Optional dynamic-obstacle ABI.  Absence is the legacy static-track

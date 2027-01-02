@@ -135,7 +135,7 @@ function recordTrajectory(solo: FaithfulSolo) {
     const tuning = Object.fromEntries(Object.entries(env.v.tuning)
       .filter(([, value]) => typeof value === "boolean" || typeof value === "number" && Number.isFinite(value)));
     const profile = shared.profile;
-    const trajectory = { format: "kart-ai-live-trajectory-v1", source: "training-model", exportedAt: new Date().toISOString(),
+    const trajectory = { format: "kart-ai-live-trajectory-v1", physicsVersion: env.physicsVersion, source: "training-model", exportedAt: new Date().toISOString(),
       // The race these keys were made for, as the game's AI 榜 reads it. The trainer starts in the middle of the grid (slot 0).
       conversion: { sourceConfiguration: standardConfiguration({ trackId: baseTrackId, kart: file.kart ?? 0,
         region: raceSettings.version, speed: raceSettings.speed, booster: raceSettings.booster, startSlot: 0 }) },

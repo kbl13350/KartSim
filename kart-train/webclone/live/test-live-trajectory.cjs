@@ -2,10 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { transformSync } = require(path.resolve(__dirname, '../KartSim-src/client/node_modules/esbuild'));
+const { buildSync } = require(path.resolve(__dirname, '../KartSim-src/client/node_modules/esbuild'));
 const load = file => {
   const mod = {exports:{}};
-  vm.runInNewContext(transformSync(fs.readFileSync(file,'utf8'), {loader:'ts',format:'cjs',target:'es2022'}).code,
+  vm.runInNewContext(buildSync({entryPoints:[file],bundle:true,write:false,format:'cjs',target:'es2022'}).outputFiles[0].text,
     {module:mod,exports:mod.exports,TextDecoder});
   return mod.exports;
 };
@@ -19,6 +19,17 @@ const fixture=()=>({format:'kart-ai-live-trajectory-v1',race:{trackId:'village_R
   ticks:2,flyingPet:{equipped:false,itemId:null}}, timing:{tickMs:16,repeat:2,actionGranularity:'per-physics-tick'},start:[...state],
   ticks:[0,1].map(i=>({tick:i,timeMs:i*16,keys:{...keys,left:i===1},action:i,state:[...state]}))});
 const parsed=parseTrajectory(fixture());
+assert.equal(parsed.physicsVersion,1);
+for (const physicsVersion of [1,2]) {
+  const replay = {...fixture(),physicsVersion};
+  assert.equal(parseTrajectory(standardCore(replay)).physicsVersion,physicsVersion);
+}
+for (const physicsVersion of [null,0,3,1.5,true,"2",[]]) {
+  const replay = {...fixture(),physicsVersion};
+  assert.throws(()=>parseTrajectory(replay),/physicsVersion/);
+  assert.throws(()=>standardCore(replay),/physicsVersion/);
+  assert.match(standardProblems(replay).join(),/physicsVersion/);
+}
 const driver=new TrajectoryDriver(parsed);
 assert.equal(driver.beforeTick().left,false);
 assert.equal(driver.beforeTick().left,true);
@@ -79,6 +90,15 @@ const {cases}=JSON.parse(fs.readFileSync(path.join(__dirname,'fingering-cases.js
 const gameParser=[path.resolve(__dirname,'../../../client/src/timeattack/ai-input-file.ts'),
   path.resolve(__dirname,'../KartSim-src/client/src/timeattack/ai-input-file.ts')].find(file=>fs.existsSync(file));
 const parseAIInput=gameParser?load(gameParser).parseAIInput:undefined;
+if (parseAIInput) {
+  const sample = cases.find(item => item.name === "core-only").file;
+  for (const physicsVersion of [undefined,1,2,null,false,"2",3]) {
+    const doc = {...sample,physicsVersion}, read = () => parseAIInput(new TextEncoder().encode(JSON.stringify(doc)));
+    if (physicsVersion === undefined || physicsVersion === 1 || physicsVersion === 2)
+      assert.equal(read().physicsVersion,parseTrajectory(doc).physicsVersion);
+    else assert.throws(read,/physicsVersion/);
+  }
+}
 const gameAccepts=file=>{ try { parseAIInput(new TextEncoder().encode(JSON.stringify(file))); return true; } catch { return false; } };
 for(const item of cases) {
   const problems=standardProblems(copy(item.file));

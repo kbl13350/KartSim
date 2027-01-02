@@ -226,7 +226,7 @@ class FingeringFileTest(unittest.TestCase):
         self.assertEqual(upgraded["ticks"][0]["edges"], [{"action": 2, "down": True}])
         self.assertEqual(upgraded["start"], trajectory()["start"], "the diagnostic extensions stay")
         self.assertEqual(core_name, "village_R01_k1587_NoFly_95.616-精简.json")
-        self.assertEqual(list(json.loads(core)), ["format", "timing", "conversion", "race", "ticks"])
+        self.assertEqual(list(json.loads(core)), ["format", "physicsVersion", "timing", "conversion", "race", "ticks"])
         self.assertEqual(json.loads(core)["ticks"][1]["edges"], upgraded["ticks"][1]["edges"], "the slimmed file has the taps too")
 
     def taps(self, data):

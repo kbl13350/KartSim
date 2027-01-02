@@ -89,7 +89,7 @@ void MovingTrackSurface::rebase(const double* matrices) {
   });
 }
 
-double MovingTrackSurface::queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best) const {
+double MovingTrackSurface::queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best, PhysicsVersion physicsVersion) const {
   *best = -1;
   double bestFraction = std::numeric_limits<double>::infinity();
   const int count = static_cast<int>(triangles.size());
@@ -97,7 +97,7 @@ double MovingTrackSurface::queryBest(const Vec3& origin, const Vec3& movement, b
     const Triangle& triangle = triangles[static_cast<size_t>(index)];
     if (!includeWalls && js::abs(triangle.normal.y) < 0.6499999761581421) continue;
     double fraction;
-    if (!rayTriangleFraction(triangle.a, triangle.ab, triangle.ac, origin, movement, &fraction) || fraction > bestFraction) continue;
+    if (!rayTriangleFraction(triangle.a, triangle.ab, triangle.ac, origin, movement, &fraction, physicsVersion) || fraction > bestFraction) continue;
     *best = index;
     bestFraction = fraction;
   }

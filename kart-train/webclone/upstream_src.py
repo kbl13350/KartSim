@@ -26,10 +26,10 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-# The stand-alone package's pin: the commit upstream/*.patch and the tests were last brought up to (the state of
-# client/ this project was moved into the KartSim repository on). Inside the repository the pin is not used.
-COMMIT = "6e76edd579ae7004d7cdaef8eb918183f0e1cb53"
-CLIENT_TREE = "6d00fc497b4a88e959f768d8ab9a2cf5bc9020c3"
+# The stand-alone package's pin: the commit upstream/*.patch and the tests were last brought up to (#27).
+# Inside the repository the pin is not used.
+COMMIT = "33aa6c3fb3a96d2ae0bf3c554a209c3b95df3ce8"
+CLIENT_TREE = "5ee12563fe4e206de4a2ad1528c4aa4d70ce3595"
 ARCHIVE = f"https://github.com/kbl13350/KartSim/archive/{COMMIT}.zip"
 SOURCES = [ARCHIVE] + [proxy + ARCHIVE for proxy in ("https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/")]
 MARK = ".kartshare-upstream"

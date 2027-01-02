@@ -31,12 +31,14 @@ sys.path[:0] = [str(GPU), str(GPU / "m2"), str(GPU / "m3")]
 
 try:
     from .blocklist import assert_supported
+    from .gpu_assets import worker_physics_version
     from .live_queries import Scene
     from .ray_grid import RayGrid
     from .rl_ref import OBS_DIM, RlEnv, RlOptions
     from .track_meta import TrackMeta
 except ImportError:  # direct execution: python m4/rl_server.py ...
     from blocklist import assert_supported  # type: ignore
+    from gpu_assets import worker_physics_version  # type: ignore
     from live_queries import Scene  # type: ignore
     from ray_grid import RayGrid  # type: ignore
     from rl_ref import OBS_DIM, RlEnv, RlOptions  # type: ignore
@@ -65,6 +67,7 @@ def _paths():
 class Server:
     def __init__(self, argv):
         self.track = _arg(argv, 0, "village_I04")
+        self.physics_version = worker_physics_version(argv)
         assert_supported(self.track)
         self.n = int(_arg(argv, 2, 1))
         self.seed = int(_arg(argv, 3, 1))
@@ -80,10 +83,12 @@ class Server:
         self.trace, self.meta_path, self.tris, self.cells = _paths()
         self.meta = TrackMeta(self.meta_path)
         self.scene = Scene(self.tris, self.cells)
-        self.grid = RayGrid(self.tris, self.cells)
+        self.scene.physics_version = self.physics_version
+        self.grid = RayGrid(self.tris, self.cells, physics_version=self.physics_version)
         self.envs = [
             RlEnv(self.trace, self.meta, self.scene, self.grid,
                   RlOptions(repeat=self.repeat, max_steps=self.max_steps,
+                            physics_version=self.physics_version,
                             official_prob=self.official, laps=self.laps,
                             seed=self.seed * 100 + i,
                             wall_penalty=self.wall_penalty,

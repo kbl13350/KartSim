@@ -54,9 +54,8 @@ type Config struct {
 	DurationMs int    `json:"durationMs"`
 }
 
-// Keys is a digest of a file's key timeline alone: which keys go down and up
-// on which tick, in the file's order, and the tick length when it is not
-// 16 ms. Nothing else of the file is in it.
+// Keys digests the ordered key timeline, its tick length and its physics version.
+// The latter two are implicit for legacy 16 ms recordings.
 type Keys [sha256.Size]byte
 
 // InputHash names what drives a run: the key timeline and the race it is run
@@ -71,7 +70,7 @@ func InputHash(c Config, keys Keys) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// Parse ignores supplied physics, positions, display names and claimed results.
+// Parse ignores supplied vehicle tuning, positions, display names and claimed results.
 func Parse(raw []byte) (Config, error) {
 	c, _, err := ParseKeys(raw)
 	return c, err
@@ -80,8 +79,9 @@ func Parse(raw []byte) (Config, error) {
 // ParseKeys is Parse that also digests the key timeline, for InputHash.
 func ParseKeys(raw []byte) (Config, Keys, error) {
 	var file struct {
-		Format string `json:"format"`
-		Timing struct {
+		Format         string          `json:"format"`
+		PhysicsVersion json.RawMessage `json:"physicsVersion"`
+		Timing         struct {
 			TickMs int `json:"tickMs"`
 		} `json:"timing"`
 		Conversion struct {
@@ -125,7 +125,18 @@ func ParseKeys(raw []byte) (Config, Keys, error) {
 		file.Race.Laps < 1 || file.Race.Laps > 9 || len(file.Ticks) < 1 || len(file.Ticks)*tickMs > MaxDurationMs {
 		return Config{}, Keys{}, ErrInput
 	}
+	// Missing means V1. In particular an explicit null is not a valid version.
+	var version float64
+	if file.PhysicsVersion != nil {
+		if json.Unmarshal(file.PhysicsVersion, &version) != nil || (version != 1 && version != 2) {
+			return Config{}, Keys{}, ErrInput
+		}
+	}
 	digest := sha256.New()
+	// Preserve both existing V1 hashes (including 8 ms) when backfilling old rows.
+	if version == 2 {
+		digest.Write([]byte("physicsVersion 2\n"))
+	}
 	// The same events in 8 ms ticks are another timeline than in 16 ms ticks.
 	// A 16 ms file's digest is what it was before a file could name 8: it
 	// starts with an edge count, at most 64, never with this text.

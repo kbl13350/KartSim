@@ -10,13 +10,13 @@ import triton.language as tl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "m2"))
 
-from ops import add, div, mul, sub  # noqa: E402
+from ops import add, div, mul, ray_sum, static_ray_parallel, sub  # noqa: E402
 
 
 @triton.jit
 def ray_kernel(
     a, ab, ac, normal_y, idx, origin, move, allow_walls, out_fraction, out_index,
-    count, S: tl.constexpr, BLOCK: tl.constexpr,
+    count, S: tl.constexpr, BLOCK: tl.constexpr, PHYSICS_VERSION: tl.constexpr = 2,
 ):
     pid = tl.program_id(0)
     offs = pid * BLOCK + tl.arange(0, BLOCK)
@@ -44,20 +44,20 @@ def ray_kernel(
         px = sub(mul(my, acz), mul(mz, acy))
         py = sub(mul(mz, acx), mul(mx, acz))
         pz = sub(mul(mx, acy), mul(my, acx))
-        det = add(add(mul(abx, px), mul(aby, py)), mul(abz, pz))
-        bad = (det > -0.00010000000474974513) & (det < 0.00010000000474974513)
+        det = ray_sum(mul(abx, px), mul(aby, py), mul(abz, pz), PHYSICS_VERSION)
+        bad = static_ray_parallel(det, PHYSICS_VERSION)
         inv = div(1.0, det)
         dx = sub(ox, ax)
         dy = sub(oy, ay)
         dz = sub(oz, az)
-        u = mul(add(add(mul(dx, px), mul(dy, py)), mul(dz, pz)), inv)
+        u = mul(ray_sum(mul(dx, px), mul(dy, py), mul(dz, pz), PHYSICS_VERSION), inv)
         bad = bad | (u < 0.0) | (u > 1.0)
         cx = sub(mul(dy, abz), mul(dz, aby))
         cy = sub(mul(dz, abx), mul(dx, abz))
         cz = sub(mul(dx, aby), mul(dy, abx))
-        v = mul(add(add(mul(mx, cx), mul(my, cy)), mul(mz, cz)), inv)
+        v = mul(ray_sum(mul(mx, cx), mul(my, cy), mul(mz, cz), PHYSICS_VERSION), inv)
         bad = bad | (v < 0.0) | (add(u, v) > 1.0)
-        t = mul(add(add(mul(acx, cx), mul(acy, cy)), mul(acz, cz)), inv)
+        t = mul(ray_sum(mul(acx, cx), mul(acy, cy), mul(acz, cz), PHYSICS_VERSION), inv)
         bad = bad | (t < 0.0) | (t > 1.0)
         bad = bad | ((~allow)
                      & (tl.load(normal_y + i, mask=mask, other=0.0)

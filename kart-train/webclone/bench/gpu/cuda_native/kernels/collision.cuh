@@ -33,12 +33,12 @@ __device__ __forceinline__ void obstacle_ray_query_hook(
                 env_id, &scene.obstacles_scene,
                 const_cast<kart_gpu::obstacles::ObstaclesEnvView*>(&env.obstacles_env),
                 ox, oy, oz, mx, my, mz, ALLOW_WALLS,
-                &best_frac, &best_tri_or_obs_idx);
+                &best_frac, &best_tri_or_obs_idx, scene.physics_version);
             if (scene.obstacles_scene.num_moving_road_triangles > 0)
                 (void)kart_gpu::obstacles::obs_hook_moving_road_ray(
                     env_id, scene.obstacles_scene, env.obstacles_env,
                     ox, oy, oz, mx, my, mz, ALLOW_WALLS,
-                    &best_frac, &best_tri_or_obs_idx);
+                    &best_frac, &best_tri_or_obs_idx, scene.physics_version);
         }
     } else {
         (void)env_id; (void)scene; (void)env; (void)ox; (void)oy; (void)oz;
@@ -105,24 +105,24 @@ __device__ __forceinline__ void query_ray_grid_t(
                 const float px = fsub(fmul(my, acz), fmul(mz, acy));
                 const float py = fsub(fmul(mz, acx), fmul(mx, acz));
                 const float pz = fsub(fmul(mx, acy), fmul(my, acx));
-                const float det = fadd(fadd(fmul(abx, px), fmul(aby, py)), fmul(abz, pz));
-                if ((det > -PARALLEL_EPSILON_F32) && (det < PARALLEL_EPSILON_F32)) continue;
+                const float det = ray_dot(scene.physics_version, abx, aby, abz, px, py, pz);
+                if (static_ray_parallel(scene.physics_version, det)) continue;
 
                 const float inv = fdiv(1.0f, det);
                 const float4 f0 = __ldg(&scene.tri_f4_0[tri]);  // {ax, ay, az, ny}
                 const float dx = fsub(ox, f0.x);
                 const float dy = fsub(oy, f0.y);
                 const float dz = fsub(oz, f0.z);
-                const float u = fmul(fadd(fadd(fmul(dx, px), fmul(dy, py)), fmul(dz, pz)), inv);
+                const float u = fmul(ray_dot(scene.physics_version, dx, dy, dz, px, py, pz), inv);
                 if ((u < 0.0f) || (u > 1.0f)) continue;
 
                 const float cx2 = fsub(fmul(dy, abz), fmul(dz, aby));
                 const float cy2 = fsub(fmul(dz, abx), fmul(dx, abz));
                 const float cz2 = fsub(fmul(dx, aby), fmul(dy, abx));
-                const float v = fmul(fadd(fadd(fmul(mx, cx2), fmul(my, cy2)), fmul(mz, cz2)), inv);
+                const float v = fmul(ray_dot(scene.physics_version, mx, my, mz, cx2, cy2, cz2), inv);
                 if ((v < 0.0f) || (fadd(u, v) > 1.0f)) continue;
 
-                const float t = fmul(fadd(fadd(fmul(acx, cx2), fmul(acy, cy2)), fmul(acz, cz2)), inv);
+                const float t = fmul(ray_dot(scene.physics_version, acx, acy, acz, cx2, cy2, cz2), inv);
                 if ((t < 0.0f) || (t > 1.0f)) continue;
 
                 // CPU Track::queryBest replaces on equal fraction while scanning grid cells;

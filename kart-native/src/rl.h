@@ -84,6 +84,7 @@ struct RaceTelemetry {
 };
 
 struct RlOptions {
+  PhysicsVersion physicsVersion = PhysicsVersion::Current;
   bool reverseStart = false, finishAware = true, finishDriftGuard = true;
   /** 禁止 Link: the drift key of a Link start is not pressed (no-link.ts). */
   bool noLink = false;

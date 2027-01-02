@@ -154,17 +154,35 @@ static class PhysicsUpdate
             if (solo.TickSeconds != 0.016f) throw new Exception("bad tick length");
             if (recording != null)
             {
+                var version = recording["physicsVersion"];
+                if (version != null && (!(version.Type is JTokenType.Integer or JTokenType.Float) || (double)version is not (1 or 2)))
+                    throw new InvalidDataException("physicsVersion must be 1 or 2");
+                // Interleave the old 98.288 s run with a live driver on identical input. Both use the same loaded module.
+                bool fixture = (int)recording["race"]["raceMs"] == 98288 && ((JArray)recording["ticks"]).Count == 6144;
+                using var live = fixture ? new KartPhysics(Copy(scene)) : null;
+                live?.AutoDualBoost(false);
+                live?.Reset();
+                solo.ReplayPhysics((int?)version ?? 1);
+                if (Native.Call("kc_set_physics_version", solo.Handle, 3) != 0) throw new Exception("unknown physics accepted");
                 solo.AutoDualBoost((bool?)recording["race"]["dualBoostAuto"] ?? true);
                 solo.Reset();
                 var pairs = new List<int>();
-                double* xyz = stackalloc double[3];
-                int n = 0;
-                foreach (var tick in recording["ticks"])
+                void Step(KartPhysics driver, JToken tick)
                 {
                     pairs.Clear();
                     foreach (var edge in tick["edges"]) { pairs.Add((int)edge["action"]); pairs.Add((bool)edge["down"] ? 1 : 0); }
                     fixed (int* keys = pairs.ToArray())
-                        Native.Call("kc_step_events", solo.Handle, Cell.In(keys, 4 * pairs.Count), pairs.Count / 2);
+                        Native.Call("kc_step_events", driver.Handle, Cell.In(keys, 4 * pairs.Count), pairs.Count / 2);
+                }
+                // First position difference in the reference JS run with original axis order (13.232 s).
+                const int firstPosition = 827;
+                const float currentY = 29.92308807373047f;
+                double* xyz = stackalloc double[3];
+                int n = 0;
+                foreach (var tick in recording["ticks"])
+                {
+                    Step(solo, tick);
+                    if (live != null && n <= firstPosition) Step(live, tick);
                     Native.Call("kc_get_position64", solo.Handle, Cell.Out(xyz, 24));
                     for (int i = 0; i < 3; i++)
                         if (xyz[i] != (double)tick["state"][i]) throw new Exception($"position differs at tick {n}");
@@ -175,7 +193,14 @@ static class PhysicsUpdate
                 if (!end.Finished || end.rescues != 0 || end.finishMs != (int)recording["race"]["raceMs"])
                     throw new Exception($"unexpected result {end.finishMs}, rescues {end.rescues}");
                 Console.WriteLine($"{n} matching ticks, {end.finishMs} ms, zero rescues");
-                if (n == 6144 && end.finishMs == 98288) CheckTaps(solo, recording["ticks"], Keep);
+                if (fixture)
+                {
+                    if (live.State.position.y != currentY) throw new Exception("replay changed another driver's physics");
+                    solo.Reset();
+                    for (int i = 0; i <= firstPosition; ++i) Step(solo, recording["ticks"][i]);
+                    if (solo.State.position.y != currentY) throw new Exception("legacy physics survived reset");
+                    CheckTaps(solo, recording["ticks"], Keep);
+                }
             }
             const KartKeys gas = KartKeys.Forward, shift = KartKeys.Drift;
             solo.Reset();

@@ -93,24 +93,24 @@ static __device__ __forceinline__ float trace_v22_ray_fp32_inline(
                     const float px = my * f2.z - mz * f2.y;
                     const float py = mz * f2.x - mx * f2.z;
                     const float pz = mx * f2.y - my * f2.x;
-                    const float det = f1.x * px + f1.y * py + f1.z * pz;
-                    if (fabsf(det) < PARALLEL_EPSILON_F32) continue;
+                    const float det = ray_dot(scene.physics_version, f1.x, f1.y, f1.z, px, py, pz);
+                    if (static_ray_parallel(scene.physics_version, det)) continue;
 
                     const float inv = 1.0f / det;
                     const float4 f0 = __ldg(&scene.tri_f4_0[tri]);  // {ax, ay, az, ny}
                     const float sx = ox - f0.x;
                     const float sy = oy - f0.y;
                     const float sz = oz - f0.z;
-                    const float u = (sx * px + sy * py + sz * pz) * inv;
+                    const float u = ray_dot(scene.physics_version, sx, sy, sz, px, py, pz) * inv;
                     if ((u < 0.0f) || (u > 1.0f)) continue;
 
                     const float cx2 = sy * f1.z - sz * f1.y;
                     const float cy2 = sz * f1.x - sx * f1.z;
                     const float cz2 = sx * f1.y - sy * f1.x;
-                    const float v = (mx * cx2 + my * cy2 + mz * cz2) * inv;
+                    const float v = ray_dot(scene.physics_version, mx, my, mz, cx2, cy2, cz2) * inv;
                     if ((v < 0.0f) || (u + v > 1.0f)) continue;
 
-                    const float t = (f2.x * cx2 + f2.y * cy2 + f2.z * cz2) * inv;
+                    const float t = ray_dot(scene.physics_version, f2.x, f2.y, f2.z, cx2, cy2, cz2) * inv;
                     if ((t >= 0.0f) && (t < best)) {
                         best = t;
                     }

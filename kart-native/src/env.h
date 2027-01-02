@@ -99,7 +99,7 @@ struct KartEnv : CommandSink {
   int traceIndex = 0;
   const void* traceOwner = nullptr;
 
-  void attach(const Scene& scene, DualBoost dualBoost = DualBoost::Auto);
+  void attach(const Scene& scene, DualBoost dualBoost = DualBoost::Auto, PhysicsVersion physicsVersion = PhysicsVersion::Current);
   /** Official start: countdown with motion locked, then GO. `startSlot` < 0 is the single start place. */
   void reset(int startSlot = -1);
   /** Standing start at an arbitrary pose inside a route section: no countdown, no start boost. */

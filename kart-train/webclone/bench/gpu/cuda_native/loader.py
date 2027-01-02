@@ -715,6 +715,7 @@ class CudaNativeEngine:
             "gh": int(sc.gh),
             "ntri": int(sc.count),
             "cell_max": int(ld.KMAX),
+            "physics_version": int(env.physics_version),
             "has_special": bool(ld.has_special),
             "has_consumers": bool(ld.has_consumers),
         }

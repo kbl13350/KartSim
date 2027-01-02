@@ -46,6 +46,14 @@ def _integer(value, low, high):
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
 
 
+def physics_version(data: dict) -> int:
+    """Unversioned recordings use the original KartSim math. Reject unknown versions, including booleans."""
+    version = data.get("physicsVersion", 1)
+    if isinstance(version, bool) or version not in (1, 2):
+        raise ValueError("physicsVersion 应为 1 或 2")
+    return int(version)
+
+
 def tick_ms(data) -> int:
     """A file's tick length; 16 ms when the file names none of the standard's."""
     timing = data.get("timing") if isinstance(data, dict) else None
@@ -71,6 +79,10 @@ def standard_problems(data) -> list[str]:
     if data.get("format") != FORMAT:
         problems.append(f"format 应为 {FORMAT}")
     timing = data.get("timing")
+    try:
+        physics_version(data)
+    except ValueError as error:
+        problems.append(str(error))
     declared = timing.get("tickMs") if isinstance(timing, dict) else None
     if not isinstance(declared, int) or isinstance(declared, bool) or declared not in TICKS_MS:
         problems.append("timing.tickMs 应为 " + " 或 ".join(str(value) for value in TICKS_MS))
@@ -185,7 +197,7 @@ def upgrade(data) -> dict:
     race = data.get("race")
     if not isinstance(race, dict) or not isinstance(race.get("kart"), dict):
         raise ValueError("指法缺少比赛信息（race），无法升级。")
-    result = dict(data)
+    result = dict(data, physicsVersion=physics_version(data))
     race = dict(race)
     virtual = VIRTUAL.fullmatch(str(race.get("trackId", "")))
     if virtual:
@@ -229,7 +241,9 @@ def core(data) -> dict:
         raise ValueError(AUTO_DUAL_BOOST_TEXT)
     data = upgrade(data)
     source = data["conversion"]["sourceConfiguration"]
-    return {"format": FORMAT, "timing": {"tickMs": tick_ms(data)},
+    # Preserve omission in a legacy core: slimming a minimal file must not grow it.
+    version = {"physicsVersion": physics_version(data)} if "physicsVersion" in data else {}
+    return {"format": FORMAT, **version, "timing": {"tickMs": tick_ms(data)},
             "conversion": {"sourceConfiguration": {key: source[key] for key in
                                                    ("track", "kart", "region", "speed", "resourceVersion", "personalNitro", "startSlot")}},
             "race": {"trackId": data["race"]["trackId"], "kart": {"itemId": data["race"]["kart"]["itemId"]}, "laps": data["race"]["laps"]},
@@ -257,6 +271,7 @@ def describe(data, size: int | None = None) -> dict:
     return {"fingering": True, "standard": not problems, "ranked": not problems and not ranking, "problems": problems,
             "ranking": ranking, "upgradable": upgradable, "track": race.get("trackId"),
             "kart": race.get("kart", {}).get("itemId") if isinstance(race.get("kart"), dict) else None,
+            "physicsVersion": data.get("physicsVersion", 1),
             "laps": race.get("laps"), "ticks": len(ticks), "tickMs": tick_ms(data), "seconds": len(ticks) * tick_ms(data) / 1000,
             "events": events,
             "source": data.get("source"), "dualBoostAuto": dual_boost_auto(data), "caveats": caveats(data)}

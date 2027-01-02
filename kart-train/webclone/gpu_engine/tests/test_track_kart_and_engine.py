@@ -707,6 +707,21 @@ class TestHygieneAndTrackKartResolver(unittest.TestCase):
             self.assertEqual(inferred_res.kart.kart_id, 1587)
             self.assertEqual(inferred_res.track.laps, 2)
             self.assertEqual(inferred_res.tick_ms, 8)
+            self.assertEqual(inferred_res.physics_version, 2)
+            doc = json.loads(seed_p.read_text(encoding="utf-8"))
+            self.assertEqual(doc.pop("physicsVersion"), 2)
+            seed_p.write_text(json.dumps(doc), encoding="utf-8")
+            legacy = resolve_track_and_kart(seed_json=seed_p, webclone=WEBCLONE_DIR)
+            self.assertEqual(legacy.physics_version, 1)
+            saved = export_8ms_fingering_json(Path(td) / "saved.json", wk, resolved=legacy)
+            self.assertEqual(load_seed_want_keys(saved)[1]["physicsVersion"], 1)
+            for invalid in (0, 3, True, "2", None):
+                doc["physicsVersion"] = invalid
+                seed_p.write_text(json.dumps(doc), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "physicsVersion"):
+                    load_seed_want_keys(seed_p)
+                with self.assertRaisesRegex(ValueError, "physicsVersion"):
+                    resolve_track_and_kart(seed_json=seed_p, webclone=WEBCLONE_DIR)
 
 
 class TestLosslessCodecGuardsAndEngine(unittest.TestCase):

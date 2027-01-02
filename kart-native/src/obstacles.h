@@ -85,31 +85,33 @@ struct ObstacleModel {
   std::vector<char> faces;
 };
 
+enum class PhysicsVersion { Legacy = 1, Current = 2 };
+
 /**
  * world/obstacle-surface.ts rayTriangleFraction, the released triangle ray test with its float32 rounding at each
  * stage. `ab` and `ac` are f32(b - a) and f32(c - a), which the callers keep per triangle. false for `undefined`.
  */
-inline bool rayTriangleFraction(const Vec3& a, const Vec3& ab, const Vec3& ac, const Vec3& origin, const Vec3& movement, double* out) {
-  static const double PARALLEL_EPSILON = f32(0.0001);
-  const double abx = ab.x, aby = ab.y, abz = ab.z;
-  const double acx = ac.x, acy = ac.y, acz = ac.z;
-  const double px = f32(f32(movement.y * acz) - f32(movement.z * acy));
-  const double py = f32(f32(movement.z * acx) - f32(movement.x * acz));
-  const double pz = f32(f32(movement.x * acy) - f32(movement.y * acx));
-  const double determinant = f32(f32(f32(abx * px) + f32(aby * py)) + f32(abz * pz));
-  if (determinant > -PARALLEL_EPSILON && determinant < PARALLEL_EPSILON) return false;
+inline bool rayTriangleFraction(const Vec3& a, const Vec3& ab, const Vec3& ac, const Vec3& origin, const Vec3& movement,
+    double* out, PhysicsVersion physicsVersion, bool staticRoad = false) {
+  // The original adds components in its own axes (x, -z, y). Keep the old Y-up addition order for recordings.
+  const bool legacy = physicsVersion == PhysicsVersion::Legacy;
+  const auto dot = [legacy](const Vec3& left, const Vec3& right) {
+    return legacy ? dotXyz(left, right) : roadDot(left, right);
+  };
+  // Only the static road's positive cutoff is a double in the original.
+  const double epsilon = f32(0.0001);
+  const double positive = staticRoad && !legacy ? 0.0001 : epsilon;
+  const Vec3 p = crossed(movement, ac);
+  const double determinant = dot(ab, p);
+  if (determinant > -epsilon && determinant < positive) return false;
   const double inverseDeterminant = f32(1 / determinant);
-  const double ox = f32(origin.x - a.x);
-  const double oy = f32(origin.y - a.y);
-  const double oz = f32(origin.z - a.z);
-  const double barycentricU = f32(f32(f32(f32(ox * px) + f32(oy * py)) + f32(oz * pz)) * inverseDeterminant);
+  const Vec3 offset = subtracted(origin, a);
+  const double barycentricU = f32(dot(offset, p) * inverseDeterminant);
   if (barycentricU < 0 || barycentricU > 1) return false;
-  const double cx = f32(f32(oy * abz) - f32(oz * aby));
-  const double cy = f32(f32(oz * abx) - f32(ox * abz));
-  const double cz = f32(f32(ox * aby) - f32(oy * abx));
-  const double barycentricV = f32(f32(f32(f32(movement.x * cx) + f32(movement.y * cy)) + f32(movement.z * cz)) * inverseDeterminant);
+  const Vec3 c = crossed(offset, ab);
+  const double barycentricV = f32(dot(movement, c) * inverseDeterminant);
   if (barycentricV < 0 || f32(barycentricU + barycentricV) > 1) return false;
-  const double fraction = f32(f32(f32(f32(acx * cx) + f32(acy * cy)) + f32(acz * cz)) * inverseDeterminant);
+  const double fraction = f32(dot(ac, c) * inverseDeterminant);
   if (fraction >= 0 && fraction <= 1) { *out = fraction; return true; }
   return false;
 }
@@ -141,7 +143,7 @@ struct ObstacleSurface {
   std::vector<ObstacleTriangle> triangles;
 
   /** The smallest hit fraction, +Infinity for none; `best` gets the triangle. A tie keeps the first triangle. */
-  double queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best) const;
+  double queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best, PhysicsVersion physicsVersion) const;
   void buildHit(RayHit& hit, int best, const Vec3& origin, const Vec3& movement, double fraction) const;
   void queryObb(const ObbBox& box, std::vector<ObstacleHit>& matches) const;
 };

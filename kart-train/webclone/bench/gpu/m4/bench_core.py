@@ -305,7 +305,8 @@ def main() -> int:
             ray_kernel[(triton.cdiv(len(rays) * n, 128),)](
                 ray_a_t, ray_ab_t, ray_ac_t, ray_ny_t, ray_idx_t,
                 ray_origin_t, ray_move_t, ray_walls_t,
-                ray_fraction, ray_index, len(rays) * n, S=ray_width, BLOCK=128)
+                ray_fraction, ray_index, len(rays) * n, S=ray_width, BLOCK=128,
+                PHYSICS_VERSION=trace.get("physicsVersion", 1))
             obb_kernel[(triton.cdiv(n * tri_count, 128),)](
                 obb_a_t, obb_b_t, obb_c_t, obb_idx_t, obb_valid_t,
                 obb_box_t, obb_out, n * tri_count, S=tri_count, BLOCK=128)

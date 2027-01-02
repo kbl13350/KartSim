@@ -66,7 +66,7 @@
 +  host.session.track?.resetRender(dependencies.nowMs(), host.camera, dependencies.worldAxis, dependencies.depthAxis);
    const formula = formulaOf(host.session);
    formula?.reset();
-   host.currentPlayerSlot = aiRaceOf(host.session.selection)?.input.startSlot ?? (formula ? 0 : dependencies.selectPlayerSlot(
+   host.currentPlayerSlot = input?.startSlot ?? (formula ? 0 : dependencies.selectPlayerSlot(
 --- a/client/src/world/install.ts
 +++ b/client/src/world/install.ts
 @@ -167,6 +167,13 @@

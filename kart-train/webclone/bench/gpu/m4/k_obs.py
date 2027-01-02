@@ -675,6 +675,11 @@ def v22_prep_12_rays_kernel(
 
 
 @triton.jit
+def _v22_ray_sum(x, y, z, PHYSICS_VERSION: tl.constexpr):
+    return (x + y) + z if PHYSICS_VERSION == 1 else (x + z) + y
+
+
+@triton.jit
 def query_v22_rays_fp32_triton(
     origin_ptr, dir_ptr, range_ptr, out_frac_ptr, count,
     tri_ax, tri_ay, tri_az,
@@ -684,7 +689,7 @@ def query_v22_rays_fp32_triton(
     cell_min_y, cell_max_y,
     all_start, all_items,
     x0, y0, width, height, ntri,
-    env_mask_ptr, HAS_MASK: tl.constexpr,
+    env_mask_ptr, HAS_MASK: tl.constexpr, PHYSICS_VERSION: tl.constexpr = 2,
 ):
     """Pure-FP32 2D Amanatides-Woo DDA ray kernel for V22 12-ray lidar (1 program = 1 ray).
 
@@ -791,20 +796,21 @@ def query_v22_rays_fp32_triton(
                                         px = my * acz - mz * acy
                                         py = mz * acx - mx * acz
                                         pz = mx * acy - my * acx
-                                        det = abx * px + aby * py + abz * pz
-                                        if (det <= -1e-4) | (det >= 1e-4):
+                                        det = _v22_ray_sum(abx * px, aby * py, abz * pz, PHYSICS_VERSION)
+                                        positive = det >= 1e-4 if PHYSICS_VERSION == 1 else det > 1e-4
+                                        if (det <= -1e-4) | positive:
                                             inv = 1.0 / det
                                             sx = ox - ax
                                             sy = oy - ay
                                             sz = oz - az
-                                            u = (sx * px + sy * py + sz * pz) * inv
+                                            u = _v22_ray_sum(sx * px, sy * py, sz * pz, PHYSICS_VERSION) * inv
                                             if (u >= 0.0) & (u <= 1.0):
                                                 cx2 = sy * abz - sz * aby
                                                 cy2 = sz * abx - sx * abz
                                                 cz2 = sx * aby - sy * abx
-                                                v = (mx * cx2 + my * cy2 + mz * cz2) * inv
+                                                v = _v22_ray_sum(mx * cx2, my * cy2, mz * cz2, PHYSICS_VERSION) * inv
                                                 if (v >= 0.0) & (u + v <= 1.0):
-                                                    frac = (acx * cx2 + acy * cy2 + acz * cz2) * inv
+                                                    frac = _v22_ray_sum(acx * cx2, acy * cy2, acz * cz2, PHYSICS_VERSION) * inv
                                                     if (frac >= 0.0) & (frac < best):
                                                         best = frac
                                 j += 1
@@ -1376,6 +1382,11 @@ def query_v22_rays_fp32_cpu_ref(
     ``(12,)`` (or ``(Q,)``). Handles the 4m ``Math.trunc(u * 0.25)`` seam at 0, pre-MT
     ``cell_min_y/max_y`` and ``tri_min_y/max_y`` Y-interval culling, and per-ray early exit.
     """
+    legacy = getattr(grid, "physics_version", 2) == 1
+
+    def ray_sum(x, y, z):
+        return f32(f32(x + y) + z) if legacy else f32(f32(x + z) + y)
+
     orig_np = _to_np_f32(origins)
     dir_np = _to_np_f32(dirs)
     rng_np = _to_np_f32(ranges).reshape(-1)
@@ -1506,20 +1517,20 @@ def query_v22_rays_fp32_cpu_ref(
                         px = f32(f32(my * acz) - f32(mz * acy))
                         py = f32(f32(mz * acx) - f32(mx * acz))
                         pz = f32(f32(mx * acy) - f32(my * acx))
-                        det = f32(f32(f32(abx * px) + f32(aby * py)) + f32(abz * pz))
-                        if float(det) <= -1e-4 or float(det) >= 1e-4:
+                        det = ray_sum(f32(abx * px), f32(aby * py), f32(abz * pz))
+                        if float(det) <= (-1e-4 if legacy else -f32(1e-4)) or float(det) >= 1e-4:
                             inv = f32(f32(1.0) / det)
                             sx = f32(ox - ax)
                             sy = f32(oy - ay)
                             sz = f32(oz - az)
-                            u = f32(f32(f32(f32(sx * px) + f32(sy * py)) + f32(sz * pz)) * inv)
+                            u = f32(ray_sum(f32(sx * px), f32(sy * py), f32(sz * pz)) * inv)
                             if 0.0 <= float(u) <= 1.0:
                                 cx2 = f32(f32(sy * abz) - f32(sz * aby))
                                 cy2 = f32(f32(sz * abx) - f32(sx * abz))
                                 cz2 = f32(f32(sx * aby) - f32(sy * abx))
-                                v = f32(f32(f32(f32(mx * cx2) + f32(my * cy2)) + f32(mz * cz2)) * inv)
+                                v = f32(ray_sum(f32(mx * cx2), f32(my * cy2), f32(mz * cz2)) * inv)
                                 if float(v) >= 0.0 and float(f32(u + v)) <= 1.0:
-                                    frac = f32(f32(f32(f32(acx * cx2) + f32(acy * cy2)) + f32(acz * cz2)) * inv)
+                                    frac = f32(ray_sum(f32(acx * cx2), f32(acy * cy2), f32(acz * cz2)) * inv)
                                     if float(frac) >= 0.0 and float(frac) < float(best):
                                         best = frac
 
@@ -1912,8 +1923,8 @@ class V22ObsAssembler:
                 self._cell_min_y_f32, self._cell_max_y_f32,
                 g.start, g.items,
                 int(g.x0), int(g.y0), int(g.width), int(g.height), int(g.ntri),
-                mask_arg, has_mask,
-                num_warps=1,
+                mask_arg, has_mask, PHYSICS_VERSION=g.physics_version,
+                enable_fp_fusion=(g.physics_version == 1), num_warps=1,
             )
 
         # 3. Single-pass 122-d assembly

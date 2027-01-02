@@ -109,7 +109,7 @@ def build(trace, tris, cells):
         tensor(a_pad), tensor(ab_pad), tensor(ac_pad), tensor(ny_pad),
         tensor(idx_np, torch.int32), tensor(origin), tensor(move),
         tensor(walls, torch.int32), fraction, best_index,
-        len(rays), S=ray_width, BLOCK=128,
+        len(rays), S=ray_width, BLOCK=128, PHYSICS_VERSION=trace.get("physicsVersion", 1),
     )
 
     box_values = []

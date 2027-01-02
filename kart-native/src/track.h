@@ -204,7 +204,7 @@ struct Scene {
   KsvReference ksv;
 
   /** StaticTrackSurface.queryBest: the smallest hit fraction, +Infinity for none; `best` gets the triangle. */
-  double queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best) const;
+  double queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best, PhysicsVersion physicsVersion) const;
 };
 
 /** Reads a scene file; throws std::exception when it cannot. */
@@ -229,6 +229,8 @@ struct RouteListener {
 /** One race on a scene: the kart's route state and the scratch space of its queries. */
 struct Track {
   const Scene* scene = nullptr;
+  // Replays and live drivers may query the same scene with different rules.
+  PhysicsVersion physicsVersion = PhysicsVersion::Current;
   RouteListener* listener = nullptr;
   bool hasRouteState = false;
   RouteState route;

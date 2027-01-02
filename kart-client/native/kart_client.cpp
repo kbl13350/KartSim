@@ -34,6 +34,7 @@ struct HeardSoloRace : SoloRace {
 struct Race {
   Scene scene;
   std::unique_ptr<HeardSoloRace> solo;
+  PhysicsVersion nextSoloPhysics = PhysicsVersion::Current;
   // Taken by the next kc_reset or kc_race_begin.
   bool autoDualBoost = true;
   double scenePhaseMs = SCENE_AT_GO_MS;
@@ -183,7 +184,10 @@ static void beginSolo(Race& r, const int32_t* held, int32_t count) {
   options.itemBoosterFactor = r.mission.itemBoosterFactor;
   options.itemBoosterBonusMs = r.mission.itemBoosterBonusMs;
   options.failsOffCourse = r.mission.failsOffCourse != 0;
+  const auto version = r.nextSoloPhysics;
+  r.nextSoloPhysics = PhysicsVersion::Current;
   r.solo.reset(new HeardSoloRace(r.scene, options));
+  r.solo->track.physicsVersion = version;
   if (r.hasCamera) r.solo->motion.setCamera(r.camera);
   r.soloKeys = 0;
   std::vector<SoloRace::EarlyKey> keys;
@@ -231,6 +235,13 @@ KC_API void* kc_create_from(const uint8_t* bytes, int32_t size) {
 KC_API void kc_destroy(void* race) { delete static_cast<Race*>(race); }
 
 KC_API const char* kc_fault(void* race) { return of(race).fault.empty() ? nullptr : of(race).fault.c_str(); }
+
+KC_API int32_t kc_set_physics_version(void* race, int32_t version) {
+  const auto physics = static_cast<PhysicsVersion>(version);
+  if (!race || (physics != PhysicsVersion::Legacy && physics != PhysicsVersion::Current)) return 0;
+  of(race).nextSoloPhysics = physics;
+  return 1;
+}
 
 KC_API void kc_reset(void* race) { kc_start(race, nullptr, 0); }
 KC_API void kc_start(void* race, const int32_t* held, int32_t count) {

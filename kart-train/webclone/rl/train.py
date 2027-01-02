@@ -52,7 +52,7 @@ SOURCES = ["action-space.ts", "finish-context.ts", "kart-profile.ts", "kart-buil
 TICK_S = 0.016
 EVAL_WALL_SECONDS = 30
 OUTCOMES = ["running", "finished", "fell", "stuck", "noProgress", "truncated"]
-RULES = 5
+RULES = 6  # Native-axis wheel and lidar ray tests (#27).
 SIM_MAGIC = b"KSIM"
 SIM_HELLO = b"KSIMHELO"
 
@@ -243,7 +243,7 @@ class Worker:
                  mini_boost_reward=0.0, low_speed_exceed_reward=0.0, reverse_start=False, shortcut_reward=0.0,
                  shortcut_penalty=0.0, shortcut_practice=0.0, shortcut_walls=False,
                  race=race_options.DEFAULT, ksv_reference="", ksv_time_reward=0.0, ksv_route_reward=0.0,
-                 virtual_wall_file="", remote=None, ksv_start=0.0, weak_start=0.0, no_link=False):
+                 virtual_wall_file="", remote=None, ksv_start=0.0, weak_start=0.0, no_link=False, physics_version=2):
         # kart=0 is the practice kart (original path); a positive itemId selects an ordinary kart from the CSV catalog.
         # Position 14 of the argv is read by env-server.ts as kartArg; 0/absent keeps byte-for-byte old behaviour.
         argv = [track, "practiceV1-param.xml", str(n), str(seed), mode,
@@ -278,6 +278,12 @@ class Worker:
         if no_link:
             # noLink is the slot after weakStart; the empty slots before it read as "not set".
             argv += [""] * (fixed + 4 - len(argv))
+            argv.append("1")
+        # New training defaults to v2. Imitation replays each demonstration under its own physics.
+        if type(physics_version) is not int or physics_version not in (1, 2):
+            raise ValueError("physicsVersion 应为 1 或 2")
+        if physics_version == 1:
+            argv += [""] * (fixed + 5 - len(argv))
             argv.append("1")
         # A remote env process is the same env-server, started by `--sim-for` on another computer and reached over TCP.
         self.sock = remote

@@ -11,6 +11,7 @@ import { buildObstacleManager, type ObstacleManager } from "./obstacle-scene";
 import { START_OBSTACLE_PHASE_MS } from "./src/timeattack/lifecycle.ts";
 import { createTrackWorld } from "./src/world/create-track-world.ts";
 import { installWorldOverrides } from "./src/world/install.ts";
+import { CURRENT_PHYSICS_VERSION, parsePhysicsVersion, type PhysicsVersion } from "./src/world/physics-version.ts";
 import { StaticTrackSurface } from "./src/world/static-track-surface.ts";
 import { NormalRaceCoordinator } from "./src/vehicle/normal-race-coordinator.ts";
 import { DrivingInputAccumulator, DrivingAction } from "./src/input/driving-input.ts";
@@ -271,6 +272,7 @@ export class KartEnv {
   readonly trackId: string;
   readonly laps: number;
   readonly tickMs: number;
+  readonly physicsVersion: PhysicsVersion;
   readonly preStartTicks: number;
   booster = false; speedGrade = 7; speedVersion = "国服";
   readonly stationaryRoads: boolean;
@@ -303,19 +305,23 @@ export class KartEnv {
   constructor(options: { track: string; trackId?: string; param: string; laps: number; tickMs?: number; speedGrade?: number;
     engineGrade?: number; kartItemId?: number; kartBuild?: string; shortcutWalls?: boolean; booster?: boolean;
     version?: string; stationaryRoads?: boolean; allowRouteSurfaces?: readonly string[]; railConfig?: RailRegistry;
-    virtualWalls?: string; share?: KartEnv; dualBoost?: DualBoost }) {
+    virtualWalls?: string; share?: KartEnv; dualBoost?: DualBoost; physicsVersion?: PhysicsVersion }) {
     this.laps = options.laps;
     this.dualBoost = options.dualBoost ?? options.share?.dualBoost ?? "auto";
     this.kartItemId = options.kartItemId ?? options.share?.kartItemId ?? 0;
     this.trackId = options.trackId ?? "";
     // A race on a shared track runs at that track's tick length unless it names its own (16 ms, or the 8 ms of an 8 ms 指法).
     this.tickMs = options.tickMs ?? options.share?.tickMs ?? 16;
+    this.physicsVersion = options.physicsVersion === undefined
+      ? options.share?.physicsVersion ?? CURRENT_PHYSICS_VERSION : parsePhysicsVersion(options.physicsVersion);
     this.booster = options.booster ?? false;
     this.speedGrade = options.speedGrade ?? 7;
     this.speedVersion = options.version ?? "国服";
     this.stationaryRoads = options.stationaryRoads ?? options.share?.stationaryRoads ?? true;
     this.allowedRouteSurfaces = new Set(options.allowRouteSurfaces ?? options.share?.allowedRouteSurfaces);
     if (options.share) {
+      if (this.physicsVersion !== options.share.physicsVersion)
+        throw new Error("shared environments must use the same physicsVersion");
       if (this.stationaryRoads !== options.share.stationaryRoads)
         throw new Error("shared environments must use the same stationary-road admission");
       if (this.allowedRouteSurfaces.size !== options.share.allowedRouteSurfaces.size
@@ -372,6 +378,8 @@ export class KartEnv {
       makeMovingSurface: () => { throw new Error("moving road not wired"); },
       makeObstacleSurface: () => { throw new Error("obstacle not wired"); },
     } as any);
+
+    this.world.physicsVersion = this.physicsVersion;
 
     const kartItemId = options.kartItemId ?? 0;
     const profile = this.profile = kartProfile(kartItemId);

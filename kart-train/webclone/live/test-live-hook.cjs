@@ -24,7 +24,7 @@ const mode = process.argv[2] || 'keys';
 let keyStyle = 'current';
 const shape = { rawHalfWidth: 0.75, rawHalfLength: 0.95, scaleX: 1, scaleY: 1, rawHeight: 1 };
 const visual = { autoChargeLowSpeed: 110, transformTime: 700, isTransformAutoCharge: true };
-const file = { track: 'test', name: 'test', kart: 0, kartName: '练习车', seconds: 1, laps: 1, tickMs: 16, repeat: 2, driverVersion: 8,
+const file = { track: 'test', name: 'test', kart: 0, kartName: '练习车', seconds: 1, laps: 1, tickMs: 16, repeat: 2, driverVersion: 9,
  tuning: { chargerEnabled: true }, rules: { shape: { ...shape }, clipMs: {}, visual: { ...visual } }, profileDigest: 'verified' };
 if(mode==='tuning') file.tuning.chargerEnabled=false;
 if(mode==='shape') file.rules.shape.rawHalfLength=0.8;
@@ -180,7 +180,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     // Only the built driver exists: it is still offered, and its mismatch names the build to set in the garage.
     physics.tuning = { forwardAccel: 2300 };
     host.session.selection = { vehicleItemId: 7 };
-    vm.runInContext(`drivers.delete('test-k7'); Object.assign(drivers.get('test-k7-kbc132393'), {laps:1,tickMs:16,driverVersion:8})`, context);
+    vm.runInContext(`drivers.delete('test-k7'); Object.assign(drivers.get('test-k7-kbc132393'), {laps:1,tickMs:16,driverVersion:9})`, context);
     hook.aiBeforePlacement(host); hook.aiBeforeInput({host},0);
     assert.equal(window.__aiLive.race, undefined);
     assert.match(window.__aiLive.text, /带改装训练的（魔方 最高速度3），请先在车库把这辆车改成同样的改装/);
@@ -420,6 +420,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     assert.match(saved.state, /示范录制完成/);
     assert.deepEqual(plain(trajectoryModule.exports.standardProblems(plain(saved))), [], 'the recording is a standard 指法 file');
     assert.equal(trajectoryModule.exports.parseTrajectory(plain(saved)).ticks.length, 3);
+    assert.equal(saved.physicsVersion, 2, 'a new demonstration uses current physics');
     for (let i = 0; i < 6; i++) await Promise.resolve();
     assert.equal(posts.at(-1).race.drivenBy, 'player', 'handed to the live server, which keeps finished demonstrations');
     assert.equal(hook.aiKeepsRecord(host), true);
@@ -442,6 +443,9 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
       timing:{tickMs:16,repeat:2,actionGranularity:'per-physics-tick'},start:initial,
       ticks:[{tick:0,timeMs:0,keys:{...keys,up:true},action:10,state:[...initial.slice(0,10),10]},
              {tick:1,timeMs:16,keys:{...keys,left:true},action:20,state:[...initial.slice(0,10),20]}]};
+    const track = host.getTrack();
+    host.getTrack = () => track;
+    if(mode==='replay-edges') recording.physicsVersion=2;
     if(mode==='replay-track') recording.race.trackId='other';
     if(mode==='replay-pet') recording.race.flyingPet.itemId=123;
     if(mode==='replay-start') recording.start=[10,...initial.slice(1)];
@@ -472,7 +476,10 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
       console.log('PASS imported recording is retained across modes and never overrides the AI policy'); return;
     }
     hook.aiBeforePlacement(host);
-    if(mode!=='replay-track') assert.equal(host.currentPlayerSlot,0);
+    if(mode!=='replay-track') {
+      assert.equal(host.currentPlayerSlot,0);
+      assert.equal(track.physicsVersion, recording.physicsVersion ?? 1, 'the start grid must use the recorded physics');
+    }
     hook.aiBeforeInput({host},0);
     if(['replay-track','replay-pet','replay-tuning','replay-laps'].includes(mode)) {
       assert.equal(host.drivingInput.mode, 'player');
@@ -507,6 +514,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     assert.equal(window.__aiLive.last.ticks.length,2);
     assert.equal(hook.aiKeepsRecord(host),false,'replays cannot become player records');
     assert.ok(window.__aiLive.last.environment.rules.visual);
+    assert.equal(window.__aiLive.last.physicsVersion, recording.physicsVersion ?? 1);
     trajectoryModule.exports.parseTrajectory(window.__aiLive.last);
     if(mode==='replay-edges') assert.equal(JSON.stringify(window.__aiLive.last.ticks.map(t=>t.edges)),JSON.stringify(recording.ticks.map(t=>t.edges)),'export preserves ordered pulses');
     if(mode==='replay-finish') assert.match(window.__aiLive.last.state,/按键重放跑完.*用时与原记录一致/);
@@ -534,6 +542,7 @@ vm.runInContext(transformSync(source, { loader: 'ts', format: 'cjs', target: 'es
     lifecycle.phase=2; hook.aiBeforeInput({host},116);
     hook.aiReadyShown();
     const exported=window.__aiLive.last;
+    assert.equal(exported.physicsVersion,2);
     assert.equal(exported.race.repeat,2);
     assert.equal(exported.timing.repeat,2);
     assert.equal(exported.timing.decisionMs,32);

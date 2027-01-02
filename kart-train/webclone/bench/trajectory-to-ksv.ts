@@ -17,7 +17,8 @@ for (let i = 0; i < trajectory.ticks.length; i++) {
 // The dual booster follows the file too: the AI 榜's rule (only the file's own taps arm it), or the automatic one
 // for a file that was recorded with it and has not been through fingering-dual-boost.ts.
 const env = new KartEnv({ track: trackPath, trackId: trajectory.track, param: "practiceV1-param.xml",
-  laps: trajectory.laps, tickMs: trajectory.tickMs, kartItemId: trajectory.kart, kartBuild: trajectory.build,
+  physicsVersion: trajectory.physicsVersion, laps: trajectory.laps, tickMs: trajectory.tickMs,
+  kartItemId: trajectory.kart, kartBuild: trajectory.build,
   speedGrade: trajectory.speed, version: trajectory.region, booster: trajectory.booster === 1,
   dualBoost: trajectory.dualBoostAuto ? "auto" : "keys" });
 const recorder = new GhostRecorder(trajectory.track);

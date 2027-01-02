@@ -11,6 +11,7 @@ import {
   driveByEdges,
   edgesBetween,
   parseTrajectory,
+  physicsVersionOf,
   type ReplayEdge,
 } from '../live/live-trajectory';
 import {
@@ -295,6 +296,7 @@ async function main() {
     booster: fingering.booster,
     startSlot: fingering.startSlot,
     tickMs: fingering.tickMs,
+    physicsVersion: physicsVersionOf(rawDoc),
     railConfig,
     dualBoost: fingering.dualBoost,
   });

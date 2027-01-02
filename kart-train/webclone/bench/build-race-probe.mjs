@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const [clientArg, outputArg] = process.argv.slice(2);
 if (!clientArg || !outputArg) throw Error("usage: build-race-probe.mjs <client-directory> <output-directory>");
 const client = path.resolve(clientArg), output = path.resolve(outputArg);
-const pinned = "6e76edd579ae7004d7cdaef8eb918183f0e1cb53"; // webclone/upstream_src.py COMMIT
+const pinned = "33aa6c3fb3a96d2ae0bf3c554a209c3b95df3ce8"; // webclone/upstream_src.py COMMIT
 const revisionFiles = [path.join(client, "../.kartshare-upstream"), path.join(client, "../.git/HEAD")];
 // Either the pinned commit of the stand-alone package, or (inside a KartSim checkout) the build copy that
 // webclone/upstream_src.py keeps in step with that checkout's own client folder. The symbol checks below

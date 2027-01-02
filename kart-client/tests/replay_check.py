@@ -17,15 +17,21 @@ lib.kc_create.argtypes = [c.c_char_p]
 lib.kc_last_error.restype = c.c_char_p
 for name in ("kc_reset", "kc_destroy"):
     getattr(lib, name).argtypes = [c.c_void_p]
+lib.kc_set_physics_version.argtypes = [c.c_void_p, c.c_int32]
 lib.kc_set_auto_dual_boost.argtypes = [c.c_void_p, c.c_int32]
 lib.kc_step_events.argtypes = [c.c_void_p, c.POINTER(c.c_int32), c.c_int32]
 lib.kc_get_position64.argtypes = [c.c_void_p, c.POINTER(c.c_double)]
 lib.kc_get_state.argtypes = [c.c_void_p, c.c_void_p]
 
 file = json.loads(Path(sys.argv[1]).read_text("utf-8-sig"))
+version = file.get("physicsVersion", 1)
+if type(version) not in (int, float) or version not in (1, 2):
+    raise SystemExit("physicsVersion must be 1 or 2")
 race = lib.kc_create(sys.argv[2].encode())
 if not race:
     raise SystemExit(lib.kc_last_error().decode())
+if not lib.kc_set_physics_version(race, int(version)):
+    raise SystemExit("unsupported physicsVersion")
 lib.kc_set_auto_dual_boost(race, 1 if file["race"].get("dualBoostAuto", True) else 0)
 lib.kc_reset(race)
 xyz = (c.c_double * 3)()

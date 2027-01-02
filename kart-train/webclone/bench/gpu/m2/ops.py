@@ -54,5 +54,22 @@ def dot3(x0, y0, z0, x1, y1, z1):
 
 
 @triton.jit
+def ray_sum(x, y, z, PHYSICS_VERSION: tl.constexpr):
+    # #27: X + Z + Y in KartSim coordinates. Keep each add separately rounded.
+    if PHYSICS_VERSION == 1:
+        return add(add(x, y), z)
+    return add(add(x, z), y)
+
+
+@triton.jit
+def static_ray_parallel(det, PHYSICS_VERSION: tl.constexpr):
+    if PHYSICS_VERSION == 1:
+        # The previous GPU cutoff was one float above f32(1e-4).
+        return (det > -0.00010000000474974513) & (det < 0.00010000000474974513)
+    # det is float32. The original positive double cutoff includes f32(1e-4).
+    return (det > -0.0001) & (det <= 0.0001)
+
+
+@triton.jit
 def length3(x, y, z):
     return sqrt(dot3(x, y, z, x, y, z))

@@ -21,10 +21,14 @@ assert.throws(() => standardCore(file), /自动双喷/, "its slimmed file would 
 const trajectory = parseTrajectory(file);
 assert.equal(trajectory.dualBoostAuto, true);
 
-const shared = new KartEnv({ track: join(client, `${trajectory.track}-track.1s`), trackId: trajectory.track, param: "",
+const shared = new KartEnv({ physicsVersion: trajectory.physicsVersion, track: join(client, `${trajectory.track}-track.1s`), trackId: trajectory.track, param: "",
   laps: trajectory.laps, kartItemId: trajectory.kart, speedGrade: trajectory.speed, version: trajectory.region });
+assert.equal(shared.physicsVersion, 1, "unversioned recordings use legacy physics");
+assert.equal(shared.world.physicsVersion, shared.physicsVersion);
+assert.throws(() => new KartEnv({track: "", param: "", laps: 1, share: shared, physicsVersion: 2}), /physicsVersion/);
 function replay(dualBoost: DualBoost, ticks: readonly ReplayEdge[][]) {
   const env: any = new KartEnv({ track: "", trackId: trajectory.track, param: "", laps: trajectory.laps, share: shared, dualBoost });
+  assert.equal(env.physicsVersion, shared.physicsVersion);
   const drive = driveByEdges(env);
   env.reset();
   assert.equal(env.v.dualBoostAuto, dualBoost === "auto");

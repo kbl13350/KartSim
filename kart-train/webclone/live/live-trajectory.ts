@@ -3,7 +3,7 @@ import type { DriverKeys } from "./live-driver";
 // 指法 JSON, as every tool of this repository reads and writes it: FINGERING_STANDARD.md at the repository root.
 // The game's AI 榜 (client/src/timeattack/ai-input-file.ts, server-go/internal/data/airuns/input.go), this page,
 // and the panel's exports all use the one file. What makes a file a standard file is its core:
-//   format, timing.tickMs, conversion.sourceConfiguration, race.{trackId, kart.itemId, laps} and, for every
+//   format, physicsVersion (omitted in legacy files), timing.tickMs, conversion.sourceConfiguration, race.{trackId, kart.itemId, laps} and, for every
 //   physics tick (16 ms, or 8 ms in a file that says so), the ordered key events `edges` ({action: the game's
 //   DrivingAction id, down}).
 // Everything else (held keys, the trainer's action id, the kart's state, tuning) is a diagnostic extension:
@@ -15,6 +15,13 @@ export const EDGE_KEY: Record<number, keyof DriverKeys> = { 0: "left", 1: "right
 /** The order one tick's key changes are dispatched in when only held states are known (KartEnv KEY_ORDER, the page's KEYS). */
 export const EDGE_ORDER = [["up", 2], ["down", 3], ["left", 0], ["right", 1], ["drift", 4], ["boost", 5], ["exceed", 8]] as const;
 export const STANDARD_FORMAT = "kart-ai-live-trajectory-v1";
+/** A missing version is an old recording. Never silently reinterpret an unknown physics engine. */
+export function physicsVersionOf(value: unknown): 1 | 2 {
+  const version = (value as { physicsVersion?: unknown })?.physicsVersion;
+  if (version === undefined) return 1;
+  if (version !== 1 && version !== 2) throw new Error("physicsVersion 应为 1 或 2");
+  return version;
+}
 /** The tick length of a file that every export so far has been written in. */
 export const STANDARD_TICK_MS = 16;
 /**
@@ -60,6 +67,7 @@ export interface StandardConfiguration {
 }
 export interface Trajectory {
   mode: "replay";
+  physicsVersion: 1 | 2;
   track: string; name: string; kart: number; kartName: string;
   laps: number; tickMs: number; repeat: number; seconds: number;
   /** The recorded race time; the file's length when it does not say (`timed` false). */
@@ -110,6 +118,7 @@ export function standardProblems(value: unknown): string[] {
   const problems: string[] = [];
   if (!isObject(value)) return ["文件不是 JSON 对象"];
   if (value.format !== STANDARD_FORMAT) problems.push(`format 应为 ${STANDARD_FORMAT}`);
+  try { physicsVersionOf(value); } catch (error) { problems.push((error as Error).message); }
   const tickOk = isObject(value.timing) && isStandardTick(value.timing.tickMs);
   if (!tickOk) problems.push(`timing.tickMs 应为 ${STANDARD_TICKS_MS.join(" 或 ")}`);
   // A file with another tick length is read as 16 ms ticks for the rest of the check; it is not a standard file either way.
@@ -180,6 +189,7 @@ export function parseTrajectory(value: unknown): Trajectory {
   const fail = (message: string): never => { throw new Error(message); };
   const warnings: string[] = [];
   if (!data || data.format !== STANDARD_FORMAT) fail("请选择指法 JSON（kart-ai-live-trajectory-v1）。");
+  const physicsVersion = physicsVersionOf(data);
   const r = data.race, t = data.timing;
   if (!r || !/^[A-Za-z0-9_-]+$/.test(r.trackId ?? "") || !Number.isSafeInteger(r.kart?.itemId) || r.kart.itemId < 0 ||
       !Number.isSafeInteger(r.laps) || r.laps < 1)
@@ -260,7 +270,7 @@ export function parseTrajectory(value: unknown): Trajectory {
   // The race fields of exports older than the standard: the trainer's own (speed, booster), else the solo 国服 standard race.
   const speed = source?.speed ?? (isInteger(r.speed, 0, 9) ? r.speed : 7);
   const booster = source ? +!source.personalNitro : r.booster === 1 || r.mode === "组队" ? 1 : 0;
-  return { mode: "replay", track: r.trackId, name: String(r.trackName || r.trackId), kart: r.kart.itemId,
+  return { mode: "replay", physicsVersion, track: r.trackId, name: String(r.trackName || r.trackId), kart: r.kart.itemId,
     kartName: String(r.kart.name || `车型 ${r.kart.itemId}`), laps: r.laps, tickMs: t.tickMs, repeat,
     seconds: (raceMs + t.tickMs) / 1000, raceMs, timed, flyingPet: { ...pet },
     region: source?.region ?? String(r.speedVersion ?? "国服"), speed, booster, startSlot: source?.startSlot ?? 0, build,
@@ -287,7 +297,7 @@ export function upgradeTrajectory(value: unknown): any {
   const trackId = virtual ? virtual[1]! : parsed.track;
   const race = virtual ? { ...data.race, trackId, trainingMap: data.race.trainingMap ?? parsed.track } : data.race;
   const source = data.conversion?.sourceConfiguration;
-  const upgraded = { ...data, race, conversion: { ...data.conversion, sourceConfiguration: source ? { ...source, track: trackId } :
+  const upgraded = { ...data, physicsVersion: parsed.physicsVersion, race, conversion: { ...data.conversion, sourceConfiguration: source ? { ...source, track: trackId } :
     standardConfiguration({ trackId, kart: parsed.kart, region: parsed.region, speed: parsed.speed,
       booster: parsed.booster, startSlot: parsed.startSlot }) }, ticks };
   const left = standardProblems(upgraded);
@@ -303,7 +313,9 @@ export function upgradeTrajectory(value: unknown): any {
 export function standardCore(value: unknown): any {
   if (dualBoostAuto(value)) throw new Error(AUTO_DUAL_BOOST_TEXT);
   const data = upgradeTrajectory(value), source = data.conversion.sourceConfiguration;
-  return { format: STANDARD_FORMAT, timing: { tickMs: data.timing.tickMs },
+  // Preserve omission in a legacy core: slimming a minimal file must not grow it.
+  const version = data.physicsVersion === undefined ? {} : { physicsVersion: physicsVersionOf(data) };
+  return { format: STANDARD_FORMAT, ...version, timing: { tickMs: data.timing.tickMs },
     conversion: { sourceConfiguration: { track: source.track, kart: source.kart, region: source.region, speed: source.speed,
       resourceVersion: source.resourceVersion, personalNitro: source.personalNitro, startSlot: source.startSlot } },
     race: { trackId: data.race.trackId, kart: { itemId: data.race.kart.itemId }, laps: data.race.laps },

@@ -25,9 +25,9 @@ BINARY = "kart-native-env.exe" if os.name == "nt" else "kart-native-env"
 DUMPER = "native-dump.mjs"
 SETTING = HERE.parent / "local" / "engine.json"
 # The env-server arguments a scene depends on, by position (bench/env-server.ts): track, laps, kart, equal
-# branches, shortcut walls, team booster, speed, speed version, KSV reference, virtual walls, kart build.
+# branches, shortcut walls, team booster, speed, speed version, KSV reference, virtual walls, kart build, physics version.
 # The number of races, the seed and the rewards are not in a scene. Mode only matters as "eval or not".
-SCENE_ARGS = (0, 8, 13, 17, 27, 28, 29, 30, 31, 34, 35)
+SCENE_ARGS = (0, 8, 13, 17, 27, 28, 29, 30, 31, 34, 35, 39)
 SCENE_FILES = (0, 31, 34)
 KEEP_SCENES = 48
 _told = set()

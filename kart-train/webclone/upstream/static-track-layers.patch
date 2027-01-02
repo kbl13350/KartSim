@@ -41,13 +41,31 @@ index ef5994a..54eea94 100644
      f32(box.halfExtents[2]),
    );
 diff --git a/client/src/world/obstacle-surface.ts b/client/src/world/obstacle-surface.ts
-index a2ea073..900bf3d 100644
 --- a/client/src/world/obstacle-surface.ts
 +++ b/client/src/world/obstacle-surface.ts
-@@ -35,43 +35,33 @@ const LEGACY_CENTROID_SCALE = f32(0.3333300054);
- /** Released triangle ray test, including the float32 rounding at each stage. */
+@@ -1,5 +1,5 @@
+ import { CURRENT_PHYSICS_VERSION, type PhysicsVersion } from "./physics-version";
+-import { routeDot, type Vec3 } from "./route";
++import type { Vec3 } from "./route";
+
+ export interface ObstacleTriangle {
+   a: Vec3;
+@@ -33,50 +33,43 @@
+ const PARALLEL_EPSILON = f32(0.0001);
+ const LEGACY_CENTROID_SCALE = f32(0.3333300054);
+
+-function legacyDot(a: Vec3, b: Vec3): number {
+-  return f32(f32(f32(a.x * b.x) + f32(a.y * b.y)) + f32(a.z * b.z));
++// The same float32 products and sums as legacyDot / routeDot, without temporary vectors.
++function rayDot(legacy: boolean, x: number, y: number, z: number): number {
++  return legacy ? f32(f32(f32(x) + f32(y)) + f32(z)) : f32(f32(f32(x) + f32(z)) + f32(y));
+ }
+
+ /** Native X,Y,Z map to client x,-z,y. All four dot products round in native order (#27). */
  export function rayTriangleFraction(triangle: ObstacleTriangle,
-   origin: Vec3, movement: Vec3): number | undefined {
+   origin: Vec3, movement: Vec3, physicsVersion: PhysicsVersion = CURRENT_PHYSICS_VERSION,
+   staticSurface = false): number | undefined {
+-  const dot = physicsVersion === 1 ? legacyDot : routeDot;
 -  const edgeAB = {
 -    x: f32(triangle.b.x - triangle.a.x),
 -    y: f32(triangle.b.y - triangle.a.y),
@@ -63,10 +81,8 @@ index a2ea073..900bf3d 100644
 -    y: f32(f32(movement.z * edgeAC.x) - f32(movement.x * edgeAC.z)),
 -    z: f32(f32(movement.x * edgeAC.y) - f32(movement.y * edgeAC.x)),
 -  };
--  const determinant = f32(f32(f32(edgeAB.x * perpendicular.x) +
--    f32(edgeAB.y * perpendicular.y)) + f32(edgeAB.z * perpendicular.z));
-+  // Scalar locals keep the released float32 operation order but allocate nothing: this runs
-+  // millions of times per second, and five short-lived objects per call dominated GC.
+-  const determinant = dot(edgeAB, perpendicular);
++  const legacy = physicsVersion === 1;
 +  const abx = f32(triangle.b.x - triangle.a.x);
 +  const aby = f32(triangle.b.y - triangle.a.y);
 +  const abz = f32(triangle.b.z - triangle.a.z);
@@ -76,38 +92,37 @@ index a2ea073..900bf3d 100644
 +  const px = f32(f32(movement.y * acz) - f32(movement.z * acy));
 +  const py = f32(f32(movement.z * acx) - f32(movement.x * acz));
 +  const pz = f32(f32(movement.x * acy) - f32(movement.y * acx));
-+  const determinant = f32(f32(f32(abx * px) + f32(aby * py)) + f32(abz * pz));
-   if (determinant > -PARALLEL_EPSILON && determinant < PARALLEL_EPSILON) return undefined;
++  const determinant = rayDot(legacy, abx * px, aby * py, abz * pz);
+   // Only the native static-road branch compares the positive limit in double precision.
+   const positiveLimit = staticSurface && physicsVersion === 2 ? 0.0001 : PARALLEL_EPSILON;
+   if (determinant > -PARALLEL_EPSILON && determinant < positiveLimit) return undefined;
    const inverseDeterminant = f32(1 / determinant);
 -  const offset = {
 -    x: f32(origin.x - triangle.a.x),
 -    y: f32(origin.y - triangle.a.y),
 -    z: f32(origin.z - triangle.a.z),
 -  };
--  const barycentricU = f32(f32(f32(f32(offset.x * perpendicular.x) +
--    f32(offset.y * perpendicular.y)) + f32(offset.z * perpendicular.z)) * inverseDeterminant);
+-  const barycentricU = f32(dot(offset, perpendicular) * inverseDeterminant);
 +  const ox = f32(origin.x - triangle.a.x);
 +  const oy = f32(origin.y - triangle.a.y);
 +  const oz = f32(origin.z - triangle.a.z);
-+  const barycentricU = f32(f32(f32(f32(ox * px) + f32(oy * py)) + f32(oz * pz)) * inverseDeterminant);
++  const barycentricU = f32(rayDot(legacy, ox * px, oy * py, oz * pz) * inverseDeterminant);
    if (barycentricU < 0 || barycentricU > 1) return undefined;
 -  const cross = {
 -    x: f32(f32(offset.y * edgeAB.z) - f32(offset.z * edgeAB.y)),
 -    y: f32(f32(offset.z * edgeAB.x) - f32(offset.x * edgeAB.z)),
 -    z: f32(f32(offset.x * edgeAB.y) - f32(offset.y * edgeAB.x)),
 -  };
--  const barycentricV = f32(f32(f32(f32(movement.x * cross.x) +
--    f32(movement.y * cross.y)) + f32(movement.z * cross.z)) * inverseDeterminant);
+-  const barycentricV = f32(dot(movement, cross) * inverseDeterminant);
 +  const cx = f32(f32(oy * abz) - f32(oz * aby));
 +  const cy = f32(f32(oz * abx) - f32(ox * abz));
 +  const cz = f32(f32(ox * aby) - f32(oy * abx));
-+  const barycentricV = f32(f32(f32(f32(movement.x * cx) +
-+    f32(movement.y * cy)) + f32(movement.z * cz)) * inverseDeterminant);
++  // routeDot rounds the Z operands before the product. Only movement.z may still be a double.
++  const mz = legacy ? movement.z : f32(movement.z);
++  const barycentricV = f32(rayDot(legacy, movement.x * cx, movement.y * cy, mz * cz) * inverseDeterminant);
    if (barycentricV < 0 || f32(barycentricU + barycentricV) > 1) return undefined;
--  const fraction = f32(f32(f32(f32(edgeAC.x * cross.x) +
--    f32(edgeAC.y * cross.y)) + f32(edgeAC.z * cross.z)) * inverseDeterminant);
-+  const fraction = f32(f32(f32(f32(acx * cx) +
-+    f32(acy * cy)) + f32(acz * cz)) * inverseDeterminant);
+-  const fraction = f32(dot(edgeAC, cross) * inverseDeterminant);
++  const fraction = f32(rayDot(legacy, acx * cx, acy * cy, acz * cz) * inverseDeterminant);
    return fraction >= 0 && fraction <= 1 ? fraction : undefined;
  }
  
@@ -221,7 +236,7 @@ index 16cb8d2..91c8b2c 100644
 +          const triangle = this.triangles[index]!;
 +          if (!includeWalls && Math.abs(triangle.normal.y) < 0.6499999761581421) continue;
 +          if (triangle.maxY < rayMinY || rayMaxY < triangle.minY) continue;
-+          const fraction = rayTriangleFraction(triangle, origin, movement);
++          const fraction = rayTriangleFraction(triangle, origin, movement, physicsVersion, true);
 +          if (fraction === undefined || fraction > bestFraction) continue;
 +          this.bestTriangle = triangle;
 +          bestFraction = fraction;
@@ -232,7 +247,7 @@ index 16cb8d2..91c8b2c 100644
 -    for (const index of candidates) {
 -      const triangle = this.triangles[index]!;
 -      if (!includeWalls && Math.abs(triangle.normal.y) < 0.6499999761581421) continue;
--      const fraction = rayTriangleFraction(triangle, origin, movement);
+-      const fraction = rayTriangleFraction(triangle, origin, movement, physicsVersion, true);
 -      if (fraction === undefined || fraction > bestFraction) continue;
 -      this.bestTriangle = triangle;
 -      bestFraction = fraction;

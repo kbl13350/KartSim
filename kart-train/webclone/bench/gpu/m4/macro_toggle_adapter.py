@@ -262,6 +262,7 @@ def export_8ms_replay_json(
     speed: int = 7,
     region: str = "国服",
     resource_version: str = "p3553",
+    physics_version: int = 2,
     personal_nitro: bool = True,
     start_slot: int = 0,
     strict: bool = True,
@@ -275,6 +276,9 @@ def export_8ms_replay_json(
     and official JS ``0-ULP`` verification out of the box.
     """
     from gpu_vec_env import edges_to_want_keys, want_keys_to_edges
+
+    if isinstance(physics_version, bool) or physics_version not in (1, 2):
+        raise ValueError(f"Invalid physicsVersion {physics_version!r}")
 
     wk = want_keys_8ms.detach().cpu().numpy() if isinstance(want_keys_8ms, torch.Tensor) else np.asarray(want_keys_8ms)
     wk = np.asarray(wk, dtype=np.int32)
@@ -299,6 +303,7 @@ def export_8ms_replay_json(
 
     doc: dict[str, Any] = {
         "format": "kart-ai-live-trajectory-v1",
+        "physicsVersion": physics_version,
         "timing": {"tickMs": tms, "decisionMs": int(V22_DECISION_MS if decision_ms is None else decision_ms)},
         "race": {
             "trackId": str(track),
@@ -913,6 +918,7 @@ class V22ToggleEnvAdapter:
             kart=int(self._kart_id if kart is None else kart),
             laps=int(getattr(self.vec_env, "env_laps", 2)),
             tick_ms=V22_TICK_MS,
+            physics_version=getattr(self.vec_env, "physics_version", 2),
             decision_ms=self.decision_ms,
             dual_boost_auto=self.dual_boost_auto,
             strict=strict,

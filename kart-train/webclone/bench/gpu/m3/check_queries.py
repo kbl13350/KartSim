@@ -96,6 +96,7 @@ def main() -> int:
     move = np.array(rays["moves"], dtype=np.float32).reshape(-1, 3)
     walls = np.array(rays["walls"], dtype=np.int32)
     expect = np.array(rays["results"], dtype=np.float64)
+    physics_version = rays.get("physicsVersion", 1)
     limit = args.ray_limit or origin.shape[0]
     origin, move, walls, expect = origin[:limit], move[:limit], walls[:limit], expect[:limit]
 
@@ -120,12 +121,12 @@ def main() -> int:
     grid = (triton.cdiv(q, 128),)
     for _ in range(2):
         ray_kernel[grid](ta, tb, tc, tny, tidx, to, tm, tw, out_f, out_i, q,
-                         S=s, BLOCK=128)
+                         S=s, BLOCK=128, PHYSICS_VERSION=physics_version)
     torch.cuda.synchronize()
     t0 = time.perf_counter()
     for _ in range(5):
         ray_kernel[grid](ta, tb, tc, tny, tidx, to, tm, tw, out_f, out_i, q,
-                         S=s, BLOCK=128)
+                         S=s, BLOCK=128, PHYSICS_VERSION=physics_version)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - t0) / 5
     got = out_f.cpu().numpy()

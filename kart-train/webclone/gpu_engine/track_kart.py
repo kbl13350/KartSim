@@ -21,6 +21,12 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 import torch
 
+# Both the package import from kart-train and the CLI from webclone are supported.
+if __package__ == "webclone.gpu_engine":
+    from ..rl.fingering import physics_version as read_physics_version
+else:
+    from rl.fingering import physics_version as read_physics_version
+
 _THIS_FILE = Path(__file__).resolve()
 GPU_ENGINE_DIR = _THIS_FILE.parent
 WEBCLONE_DIR = GPU_ENGINE_DIR.parent
@@ -106,6 +112,7 @@ def assert_scheme_a_json_doc(doc: Mapping[str, Any], *, source_path: str | Path 
     """Verify both ``source_path`` and embedded trajectory JSON metadata satisfy STRICT Scheme A."""
     if source_path is not None:
         assert_scheme_a_clean(source_path)
+    read_physics_version(doc)
     race = doc.get("race") if isinstance(doc.get("race"), Mapping) else {}
     model = doc.get("model") if isinstance(doc.get("model"), Mapping) else {}
     notes = race.get("notes") if isinstance(race.get("notes"), Sequence) and not isinstance(race.get("notes"), str) else ()
@@ -235,6 +242,7 @@ class ResolvedTrackKart:
     obstacles: ObstaclePackBundle | None = None
     assets: Any = None
     track_meta: Any = None
+    physics_version: int = 2
 
 
 def _coerce_obstacle_bundle(track_spec: TrackSpec, raw: Any) -> ObstaclePackBundle:
@@ -772,6 +780,7 @@ class TrackKartCatalog:
             "tick_ms": int(tick_ms_val) if tick_ms_val is not None else 8,
             "race_speed": int(speed_val) if speed_val is not None else 7,
             "race_version": ver_val,
+            "physics_version": read_physics_version(doc),
             "race_booster": booster_val,
             "dual_boost_auto": dual_auto,
         }
@@ -797,6 +806,7 @@ class TrackKartCatalog:
         strict_blocklist: bool = True,
         load_assets: bool = False,
         cache_root: str | Path | None = None,
+        physics_version: int | None = None,
     ) -> ResolvedTrackKart:
         """Resolve a complete ``ResolvedTrackKart`` from explicit args and/or a Scheme-A seed JSON."""
         inferred: dict[str, Any] = {}
@@ -810,6 +820,12 @@ class TrackKartCatalog:
         if eff_kart is None:
             raise ValueError("Kart must be specified explicitly via kart= or inferred from seed_json=.")
 
+        seed_version = inferred.get("physics_version")
+        version = seed_version or 2
+        if physics_version is not None:
+            version = read_physics_version({"physicsVersion": physics_version})
+        if seed_version is not None and version != seed_version:
+            raise ValueError(f"Requested physicsVersion {version} differs from the seed version {seed_version}")
         eff_build = kart_build if kart_build else str(inferred.get("kart_build") or "")
         eff_laps = laps if (laps is not None and int(laps) > 0) else inferred.get("laps")
         eff_tick_ms = int(tick_ms if tick_ms is not None else (inferred.get("tick_ms") or 8))
@@ -853,6 +869,7 @@ class TrackKartCatalog:
                 track_spec.track_id,
                 param=param,
                 tick_ms=eff_tick_ms,
+                physics_version=version,
                 kart=kart_spec.kart_id,
                 kart_explicit=True,
                 kart_build=kart_spec.kart_build,
@@ -886,6 +903,7 @@ class TrackKartCatalog:
             obstacles=obs_bundle,
             assets=assets_obj,
             track_meta=meta_obj,
+            physics_version=version,
         )
 
 

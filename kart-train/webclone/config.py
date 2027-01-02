@@ -17,7 +17,7 @@ TOOLS = ROOT / ".tools"
 LOGS = ROOT / "logs"
 VENV = ROOT / ".venv"
 PANEL_APPLICATION = "kart-customer-panel"
-PANEL_CONTRACT = 18  # 18: serves panel-coach.js, /api/coach and the coach-* actions (AI 教练)
+PANEL_CONTRACT = 19  # Versioned 指法 import, replay and export; new training uses rules 6.
 
 API = WEBCLONE / "api"
 BENCH = WEBCLONE / "bench"

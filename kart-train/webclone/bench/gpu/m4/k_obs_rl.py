@@ -26,7 +26,7 @@ import triton
 import triton.language as tl
 from triton.language.extra import libdevice
 
-from ops import add, div, mul, sqrt, sub
+from ops import add, div, mul, ray_sum, sqrt, static_ray_parallel, sub
 
 OBS_DIM = 160
 OBS_V2_DIM = 176
@@ -176,6 +176,14 @@ def _reset_basis_from_forward(ffx, ffy, ffz):
 # ============================================================================
 
 @triton.jit
+def _ray_v_z(mz, cz, PHYSICS_VERSION: tl.constexpr):
+    # Web routeDot rounds Z before the product, even for double-precision lidar.
+    if PHYSICS_VERSION == 1:
+        return (mz * cz.to(tl.float64)).to(tl.float32)
+    return mul(mz.to(tl.float32), cz)
+
+
+@triton.jit
 def _query_cell_box(
     ox, oy, oz, mx, my, mz, active,
     tri_ax, tri_ay, tri_az,
@@ -187,6 +195,7 @@ def _query_cell_box(
     x0, y0, width, height, ntri,
     BLOCK: tl.constexpr,
     FP32: tl.constexpr = False,
+    PHYSICS_VERSION: tl.constexpr = 2,
 ):
     """Exact port of RayGrid.queryBest (ray-grid.ts) with runtime cell/tri loops."""
     finite = (
@@ -265,25 +274,28 @@ def _query_cell_box(
                 px = sub((my * acz.to(tl.float64)).to(tl.float32), (mz * acy.to(tl.float64)).to(tl.float32))
                 py = sub((mz * acx.to(tl.float64)).to(tl.float32), (mx * acz.to(tl.float64)).to(tl.float32))
                 pz = sub((mx * acy.to(tl.float64)).to(tl.float32), (my * acx.to(tl.float64)).to(tl.float32))
-            det = add(add(mul(abx, px), mul(aby, py)), mul(abz, pz))
-            det_ok = tok & (~((det > -PARALLEL_EPSILON) & (det < PARALLEL_EPSILON)))
+            det = ray_sum(mul(abx, px), mul(aby, py), mul(abz, pz), PHYSICS_VERSION)
+            det_ok = tok & (~static_ray_parallel(det, PHYSICS_VERSION))
             inv = tl.where(det_ok, (1.0 / det) if FP32 else (1.0 / det.to(tl.float64)).to(tl.float32), 0.0)
 
             sx = (ox - ax).to(tl.float32)
             sy = (oy - ay).to(tl.float32)
             sz = (oz - az).to(tl.float32)
-            u = mul(add(add(mul(sx, px), mul(sy, py)), mul(sz, pz)), inv)
+            u = mul(ray_sum(mul(sx, px), mul(sy, py), mul(sz, pz), PHYSICS_VERSION), inv)
             u_ok = det_ok & (u >= 0.0) & (u <= 1.0)
 
             cx2 = sub(mul(sy, abz), mul(sz, aby))
             cy2 = sub(mul(sz, abx), mul(sx, abz))
             cz2 = sub(mul(sx, aby), mul(sy, abx))
             if FP32:
-                v = mul(add(add(mx * cx2, my * cy2), mz * cz2), inv)
+                v = mul(ray_sum(mx * cx2, my * cy2, mz * cz2, PHYSICS_VERSION), inv)
             else:
-                v = mul(add(add((mx * cx2.to(tl.float64)).to(tl.float32), (my * cy2.to(tl.float64)).to(tl.float32)), (mz * cz2.to(tl.float64)).to(tl.float32)), inv)
+                v = mul(ray_sum(
+                    (mx * cx2.to(tl.float64)).to(tl.float32),
+                    (my * cy2.to(tl.float64)).to(tl.float32),
+                    _ray_v_z(mz, cz2, PHYSICS_VERSION), PHYSICS_VERSION), inv)
             v_ok = u_ok & (v >= 0.0) & (add(u, v) <= 1.0)
-            frac = mul(add(add(mul(acx, cx2), mul(acy, cy2)), mul(acz, cz2)), inv)
+            frac = mul(ray_sum(mul(acx, cx2), mul(acy, cy2), mul(acz, cz2), PHYSICS_VERSION), inv)
             hit_ok = v_ok & (frac >= 0.0) & (frac <= 1.0) & (~(frac > best))
             best = tl.where(hit_ok, frac, best)
             s += 1
@@ -304,6 +316,7 @@ def query_rays_dda_kernel(
     x0, y0, width, height, ntri,
     BLOCK: tl.constexpr,
     FP32: tl.constexpr = False,
+    PHYSICS_VERSION: tl.constexpr = 2,
 ):
     """O(ray_length) slab-DDA ray query supporting arbitrary long rays (60-500m+).
 
@@ -408,31 +421,29 @@ def query_rays_dda_kernel(
                              (mx * acz.to(tl.float64)).to(tl.float32))
                     pz = sub((mx * acy.to(tl.float64)).to(tl.float32),
                              (my * acx.to(tl.float64)).to(tl.float32))
-                    det = add(add(mul(abx, px), mul(aby, py)), mul(abz, pz))
-                    det_ok = cand & (~((det > -PARALLEL_EPSILON) & (det < PARALLEL_EPSILON)))
+                    det = ray_sum(mul(abx, px), mul(aby, py), mul(abz, pz), PHYSICS_VERSION)
+                    det_ok = cand & (~static_ray_parallel(det, PHYSICS_VERSION))
                     inv = tl.where(det_ok, (1.0 / det.to(tl.float64)).to(tl.float32), 0.0)
 
                     sx = (ox - ax).to(tl.float32)
                     sy = (oy - ay).to(tl.float32)
                     sz = (oz - az).to(tl.float32)
-                    u = mul(add(add(mul(sx, px), mul(sy, py)), mul(sz, pz)), inv)
+                    u = mul(ray_sum(mul(sx, px), mul(sy, py), mul(sz, pz), PHYSICS_VERSION), inv)
                     u_ok = det_ok & (u >= 0.0) & (u <= 1.0)
 
                     cx2 = sub(mul(sy, abz), mul(sz, aby))
                     cy2 = sub(mul(sz, abx), mul(sx, abz))
                     cz2 = sub(mul(sx, aby), mul(sy, abx))
                     v = mul(
-                        add(
-                            add(
-                                (mx * cx2.to(tl.float64)).to(tl.float32),
-                                (my * cy2.to(tl.float64)).to(tl.float32),
-                            ),
-                            (mz * cz2.to(tl.float64)).to(tl.float32),
+                        ray_sum(
+                            (mx * cx2.to(tl.float64)).to(tl.float32),
+                            (my * cy2.to(tl.float64)).to(tl.float32),
+                            _ray_v_z(mz, cz2, PHYSICS_VERSION), PHYSICS_VERSION,
                         ),
                         inv,
                     )
                     v_ok = u_ok & (v >= 0.0) & (add(u, v) <= 1.0)
-                    frac = mul(add(add(mul(acx, cx2), mul(acy, cy2)), mul(acz, cz2)), inv)
+                    frac = mul(ray_sum(mul(acx, cx2), mul(acy, cy2), mul(acz, cz2), PHYSICS_VERSION), inv)
                     hit_ok = v_ok & (frac >= 0.0) & (frac <= 1.0) & (~(frac > best))
                     best = tl.where(hit_ok, frac, best)
                     s += 1
@@ -455,6 +466,7 @@ def ground_probe_kernel(
     x0, y0, width, height, ntri,
     BLOCK: tl.constexpr,
     FP32: tl.constexpr = False,
+    PHYSICS_VERSION: tl.constexpr = 2,
 ):
     pid = tl.program_id(0)
     e = pid * BLOCK + tl.arange(0, BLOCK)
@@ -480,7 +492,7 @@ def ground_probe_kernel(
         cell_min_y, cell_max_y,
         floor_start, floor_items,
         x0, y0, width, height, ntri,
-        FP32=FP32, BLOCK=BLOCK,
+        FP32=FP32, BLOCK=BLOCK, PHYSICS_VERSION=PHYSICS_VERSION,
     )
     ground = tl.where(below <= 1.0, py + 1.0 - 30.0 * below.to(F), py)
     tl.store(out_below_ptr + e, below, mask=mask)
@@ -502,6 +514,7 @@ def lidar_march_kernel(
     x0, y0, width, height, ntri,
     BLOCK: tl.constexpr,
     FP32: tl.constexpr = False,
+    PHYSICS_VERSION: tl.constexpr = 2,
 ):
     """Fused 11-ray x 15-step terrain-following lidar + drop probe -> obs[:, 58:80]."""
     pid = tl.program_id(0)
@@ -568,7 +581,7 @@ def lidar_march_kernel(
                 cell_min_y, cell_max_y,
                 floor_start, floor_items,
                 x0, y0, width, height, ntri,
-                FP32=FP32, BLOCK=BLOCK,
+                FP32=FP32, BLOCK=BLOCK, PHYSICS_VERSION=PHYSICS_VERSION,
             )
             floor_ok = f_floor <= 1.0
 
@@ -584,7 +597,7 @@ def lidar_march_kernel(
                     cell_min_y, cell_max_y,
                     all_start, all_items,
                     x0, y0, width, height, ntri,
-                    FP32=FP32, BLOCK=BLOCK,
+                    FP32=FP32, BLOCK=BLOCK, PHYSICS_VERSION=PHYSICS_VERSION,
                 )
                 w_hit = miss & (w_miss <= 1.0)
                 hit = tl.where(w_hit, dist + step * w_miss.to(F), hit)
@@ -605,7 +618,7 @@ def lidar_march_kernel(
                             cell_min_y, cell_max_y,
                             floor_start, floor_items,
                             x0, y0, width, height, ntri,
-                            FP32=FP32, BLOCK=BLOCK,
+                            FP32=FP32, BLOCK=BLOCK, PHYSICS_VERSION=PHYSICS_VERSION,
                         )
                         ok_e = p_edge <= 1.0
                         lo = tl.where(edge & ok_e, mid, lo)
@@ -627,7 +640,7 @@ def lidar_march_kernel(
                     cell_min_y, cell_max_y,
                     all_start, all_items,
                     x0, y0, width, height, ntri,
-                    FP32=FP32, BLOCK=BLOCK,
+                    FP32=FP32, BLOCK=BLOCK, PHYSICS_VERSION=PHYSICS_VERSION,
                 )
                 wall_hit = ok_branch & (w_ok <= 1.0)
                 hit = tl.where(wall_hit, dist + step * w_ok.to(F), hit)
@@ -648,6 +661,8 @@ def lidar_march_kernel(
 
 class GpuRayGrid:
     """GPU-resident 4m XZ spatial grid mirroring ``ray-grid.ts``."""
+
+    physics_version = 2
 
     def __init__(self, tris_data: list, cells_data: list, device: str | torch.device = "cuda"):
         self.dev = torch.device(device)
@@ -802,6 +817,7 @@ class GpuRayGrid:
     def from_ray_grid(cls, grid, device: str | torch.device = "cuda") -> "GpuRayGrid":
         """Build from an in-memory CPU ``RayGrid`` without re-reading JSON."""
         obj = cls.__new__(cls)
+        obj.physics_version = grid.physics_version
         obj.dev = torch.device(device)
         n = int(grid.np_tri.shape[0])
         obj.ntri = n
@@ -912,7 +928,7 @@ class GpuRayGrid:
             cell_min_y, cell_max_y,
             self.floor_start, self.floor_items,
             self.x0, self.y0, self.width, self.height, self.ntri,
-            BLOCK=128, FP32=fp32,
+            BLOCK=128, FP32=fp32, PHYSICS_VERSION=self.physics_version,
         )
 
     def march_lidar(self, pos: torch.Tensor, fwd: torch.Tensor, right: torch.Tensor,
@@ -949,7 +965,7 @@ class GpuRayGrid:
             cell_min_y, cell_max_y,
             self.start, self.items, self.floor_start, self.floor_items,
             self.x0, self.y0, self.width, self.height, self.ntri,
-            BLOCK=128, FP32=fp32,
+            BLOCK=128, FP32=fp32, PHYSICS_VERSION=self.physics_version,
         )
 
     def query_many_gpu(self, origin: torch.Tensor, move: torch.Tensor,
@@ -973,7 +989,7 @@ class GpuRayGrid:
             self.cell_min_y, self.cell_max_y,
             self.start, self.items, self.floor_start, self.floor_items,
             self.x0, self.y0, self.width, self.height, self.ntri,
-            BLOCK=128,
+            BLOCK=128, PHYSICS_VERSION=self.physics_version,
         )
         return out
 
@@ -4259,7 +4275,7 @@ def reset_envs_kernel(
     # Flags
     FINISH_AWARE: tl.constexpr, FLYING_START: tl.constexpr, REVERSE_START: tl.constexpr,
     SLOTS: tl.constexpr,
-    envs, BLOCK: tl.constexpr,
+    envs, BLOCK: tl.constexpr, PHYSICS_VERSION: tl.constexpr = 2,
 ):
     pid = tl.program_id(0)
     e = pid * BLOCK + tl.arange(0, BLOCK)
@@ -4380,7 +4396,7 @@ def reset_envs_kernel(
             cell_min_y, cell_max_y,
             floor_start, floor_items,
             x0, y0, width, height, ntri,
-            BLOCK=BLOCK,
+            BLOCK=BLOCK, PHYSICS_VERSION=PHYSICS_VERSION,
         )
         snap_ok = f_snap <= 1.0
         px64 = tl.where(snap_ok, cand_x, sx0)

@@ -87,6 +87,7 @@ class SceneKeyTest(unittest.TestCase):
             self.assertNotEqual(self.key(self.changed(index, value)), base, f"argument {index}")
         self.assertNotEqual(self.key(self.changed(4, "eval")), base)
         self.assertNotEqual(self.key([*ARGV, "", "e1080"]), base, "kart build")
+        self.assertNotEqual(self.key([*ARGV, "", "", "", "", "", "1"]), base, "legacy surface probes")
 
     def test_a_changed_track_file_program_or_dumper_makes_a_new_scene(self):
         base = self.key(ARGV)

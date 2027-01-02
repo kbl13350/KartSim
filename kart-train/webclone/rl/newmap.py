@@ -64,7 +64,7 @@ GAUGE_REWARD = 100
 # transform clips are the page's (2026-11-18); 1: before that (a bigger box, shorter clips). A model only repeats its
 # lap times under the rules it was trained in, so a map's best model is looked for among the jobs of the current
 # rules first. Raise this number whenever the environment's physics changes.
-RULES = 5  # every kart reads its own localized resources, bounds, engine grade and animation clips
+RULES = 6  # Native-axis wheel and lidar ray tests (#27).
 # What a custom run (cmd_custom, the panel's 自己配一个训练) may set besides where it starts and how long it runs:
 # (train.py option, its name on the panel, type, train.py's default, lowest, highest, what it does). The two standard
 # steps leave every one of them at that default, except the gauge reward: GAUGE_REWARD from scratch, 0 when continuing.

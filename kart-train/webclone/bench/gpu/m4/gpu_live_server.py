@@ -1,6 +1,6 @@
 """KRL1 server backed by the batched single-context GPU live device.
 
-Accepts the full 36-positional-argument CLI of ``bench/env-server.ts`` and
+Accepts the positional CLI of ``bench/env-server.ts`` and
 automatically exports & caches GPU track/kart assets when ``KART_GPU_*``
 environment variables are not set.
 """
@@ -20,13 +20,13 @@ GPU = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(GPU), str(GPU / "m2"), str(GPU / "m3")]
 
 try:
-    from .gpu_assets import CLIENT_DIR, check_track_supported, ensure_gpu_assets, strip_track_id
+    from .gpu_assets import CLIENT_DIR, check_track_supported, ensure_gpu_assets, strip_track_id, worker_physics_version
     from .live_queries import Scene
     from .ray_grid import RayGrid
     from .rl_ref import KsvReference, Mulberry32, OBS_DIM, RlOptions, WALL_PENALTY_M, encode_action
     from .track_meta import TrackMeta
 except ImportError:  # direct execution
-    from gpu_assets import CLIENT_DIR, check_track_supported, ensure_gpu_assets, strip_track_id  # type: ignore
+    from gpu_assets import CLIENT_DIR, check_track_supported, ensure_gpu_assets, strip_track_id, worker_physics_version  # type: ignore
     from live_queries import Scene  # type: ignore
     from ray_grid import RayGrid  # type: ignore
     from rl_ref import KsvReference, Mulberry32, OBS_DIM, RlOptions, WALL_PENALTY_M, encode_action  # type: ignore
@@ -65,10 +65,10 @@ def _resolve_ksv_path(raw: str) -> Path:
 
 
 class Server:
-    """Full 36-argument CLI parity with bench/env-server.ts."""
+    """Batched server for the positional arguments of bench/env-server.ts."""
 
     def __init__(self, argv: list[str], *, init_batch: bool = True):
-        # Positional arguments 0..35 matching bench/env-server.ts line 20:
+        # Positional arguments from the training worker:
         # [0:track, 1:param, 2:nArg, 3:seedArg, 4:mode, 5:repeatArg, 6:maxArg,
         #  7:officialArg, 8:lapsArg, 9:gaugeArg, 10:flyingArg, 11:wallArg,
         #  12:startSectionArg, 13:kartArg, 14:localWallArg, 15:localStartArg,
@@ -78,8 +78,9 @@ class Server:
         #  26:shortcutPracticeArg, 27:shortcutWallsArg, 28:raceBoosterArg,
         #  29:raceSpeedArg, 30:raceVersionArg, 31:ksvReferenceArg,
         #  32:ksvTimeRewardArg, 33:ksvRouteRewardArg, 34:virtualWallsArg,
-        #  35:kartBuildArg]
+        #  35:kartBuildArg, 36..38:training options, 39:physicsVersion]
         self.track = _arg(argv, 0, "village_I04") or "village_I04"
+        self.physics_version = worker_physics_version(argv)
         self.track_id = strip_track_id(self.track)
         self.base_track_id = check_track_supported(self.track)
 
@@ -154,6 +155,7 @@ class Server:
             self.assets = ensure_gpu_assets(
                 self.track,
                 param=self.param,
+                physics_version=self.physics_version,
                 kart=self.kart,
                 kart_explicit=kart_explicit,
                 kart_build=self.kart_build,
@@ -173,8 +175,10 @@ class Server:
         self.meta = TrackMeta(self.assets.meta)
         self.meta.lap_target = self.laps
         self.scene = Scene(self.assets.tris, self.assets.cells)
-        self.grid = RayGrid(self.assets.tris, self.assets.cells)
+        self.scene.physics_version = self.physics_version
+        self.grid = RayGrid(self.assets.tris, self.assets.cells, physics_version=self.physics_version)
         self.options = RlOptions(
+            physics_version=self.physics_version,
             repeat=self.repeat,
             max_steps=self.max_steps,
             official_prob=self.official,

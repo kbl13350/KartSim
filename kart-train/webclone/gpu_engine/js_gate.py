@@ -104,6 +104,7 @@ const [fp, trackFile] = process.argv.slice(2);
 const raw = JSON.parse(readFileSync(fp, "utf8").replace(/^\\uFEFF/, ""));
 const tr = parseTrajectory(raw);
 const env = new KartEnv({
+  physicsVersion: tr.physicsVersion,
   track: trackFile, trackId: tr.track, param: "practiceV1-param.xml",
   laps: tr.laps, tickMs: tr.tickMs, kartItemId: tr.kart, kartBuild: tr.build,
   speedGrade: tr.speed, version: tr.region, booster: tr.booster === 1, dualBoost: "keys",
@@ -126,6 +127,7 @@ for (let i = 0; i < tr.ticks.length && !env.done; i++, played++) {
 }
 console.log(JSON.stringify({
   done: env.done || "unfinished",
+  physicsVersion: env.physicsVersion,
   raceMs: env.raceMs,
   ticks: played,
   rescues: env.rescues,

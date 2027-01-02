@@ -324,9 +324,9 @@ static const double RESCUE_GRACE_STEPS = 3;
 /** Decisions that cover `ticks` physics ticks when each decision holds its keys for `repeat` ticks. */
 static double decisionsFor(double ticks, double repeat) { return js::ceil(ticks / js::max(1, repeat)); }
 
-static double floorY(const Scene& scene, double x, double yTop, double z, double depth) {
+static double floorY(const Track& track, double x, double yTop, double z, double depth) {
   int best;
-  const double f = scene.queryBest(vec(x, yTop, z), vec(0, -depth, 0), false, &best);
+  const double f = track.scene->queryBest(vec(x, yTop, z), vec(0, -depth, 0), false, &best, track.physicsVersion);
   return f <= 1 ? yTop - depth * f : kNaN;
 }
 
@@ -334,7 +334,7 @@ void RlEnv::attach(const Scene& s, const RlOptions& o) {
   (void)rayTablesReady;
   scene = &s;
   options = o;
-  env.attach(s);
+  env.attach(s, DualBoost::Auto, options.physicsVersion);
   for (float& value : obs) value = 0;
   shortcutPreferred.clear();
   for (const BranchFork& fork : s.info.shortcutForks) shortcutPreferred[fork.section] = fork.preferred;
@@ -370,7 +370,7 @@ void RlEnv::reset(int forceOfficial) {
     const double side = (rng.next() * 2 - 1) * 2.5, turn = (rng.next() * 2 - 1) * 0.15;
     const double rx = s.forward.z, rz = -s.forward.x;
     double x = s.position.x + rx * side, z = s.position.z + rz * side;
-    double y = floorY(*scene, x, s.position.y + 3, z, 7);
+    double y = floorY(env.track, x, s.position.y + 3, z, 7);
     if (js::isNaN(y)) { x = s.position.x; z = s.position.z; y = s.position.y; }
     const double c = js::cos(turn), sn = js::sin(turn);
     const double direction = options.reverseStart ? -1 : 1;
@@ -446,8 +446,8 @@ bool RlEnv::resetOnReference() {
   if (s.section >= static_cast<int>(scene->info.gateIn.size())) return false;
   const double rx = s.fz, rz = -s.fx;
   double x = s.x + rx * side, z = s.z + rz * side;
-  double y = floorY(*scene, x, s.y + 3, z, 8);
-  if (js::isNaN(y)) { x = s.x; z = s.z; y = floorY(*scene, x, s.y + 3, z, 8); }
+  double y = floorY(env.track, x, s.y + 3, z, 8);
+  if (js::isNaN(y)) { x = s.x; z = s.z; y = floorY(env.track, x, s.y + 3, z, 8); }
   if (js::isNaN(y)) return false;
   const double c = js::cos(turn), sn = js::sin(turn);
   const Vec3 forward = vec(s.fx * c + rx * sn, 0, s.fz * c + rz * sn);
@@ -714,7 +714,7 @@ double RlEnv::observe() {
   Vec3 a = vec(p.x, p.y + 1, p.z), b;
   const Vec3 down7 = vec(0, -7, 0), downFall = vec(0, -FALL_PROBE_M, 0);
   int bestTriangle;
-  const double below = scene->queryBest(a, downFall, false, &bestTriangle);
+  const double below = scene->queryBest(a, downFall, false, &bestTriangle, env.track.physicsVersion);
   const double ground = below <= 1 ? p.y + 1 - FALL_PROBE_M * below : p.y;
   speedKmh = env.displaySpeedKmh();
   int i = 0;
@@ -763,23 +763,23 @@ double RlEnv::observe() {
       if (dist >= range) break;
       const double nx = x + dx * step, nz = z + dz * step;
       a.x = nx; a.y = y + 3; a.z = nz;
-      const double f = scene->queryBest(a, down7, false, &bestTriangle);
+      const double f = scene->queryBest(a, down7, false, &bestTriangle, env.track.physicsVersion);
       if (!(f <= 1)) {
         // Road ends inside this step: a wall in between counts as a wall, otherwise locate the edge.
         a.x = x; a.y = y + 0.6; a.z = z; b.x = nx - x; b.y = 0; b.z = nz - z;
-        const double w = scene->queryBest(a, b, true, &bestTriangle);
+        const double w = scene->queryBest(a, b, true, &bestTriangle, env.track.physicsVersion);
         if (w <= 1) { hit = dist + step * w; break; }
         double lo = 0, hiEdge = 1;
         for (int r = 0; r < 3; r++) {
           const double mid = (lo + hiEdge) / 2;
           a.x = x + dx * step * mid; a.y = y + 3; a.z = z + dz * step * mid;
-          if (scene->queryBest(a, down7, false, &bestTriangle) <= 1) lo = mid; else hiEdge = mid;
+          if (scene->queryBest(a, down7, false, &bestTriangle, env.track.physicsVersion) <= 1) lo = mid; else hiEdge = mid;
         }
         hit = dist + step * lo; drop = 1; break;
       }
       const double ny = y + 3 - 7 * f;
       a.x = x; a.y = y + 0.6; a.z = z; b.x = nx - x; b.y = ny - y; b.z = nz - z;
-      const double w = scene->queryBest(a, b, true, &bestTriangle);
+      const double w = scene->queryBest(a, b, true, &bestTriangle, env.track.physicsVersion);
       if (w <= 1) { hit = dist + step * w; break; }
       x = nx; z = nz; y = ny; dist += step;
     }

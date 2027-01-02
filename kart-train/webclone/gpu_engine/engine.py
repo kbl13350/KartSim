@@ -339,6 +339,7 @@ def export_8ms_fingering_json(
 
     doc: dict[str, Any] = {
         "format": "kart-ai-live-trajectory-v1",
+        "physicsVersion": resolved.physics_version,
         "source": str(source),
         "timing": {"tickMs": tick_ms, "repeat": 1},
         "race": {
@@ -1484,6 +1485,7 @@ class KartCudaEngine:
                 kart=self.resolved.kart.kart_id,
                 laps=self.resolved.track.laps,
                 tick_ms=self.resolved.tick_ms,
+                physics_version=self.resolved.physics_version,
                 kart_build=self.resolved.kart.kart_build,
                 race_speed=self.resolved.race_speed,
                 race_version=self.resolved.race_version,
@@ -1503,6 +1505,7 @@ class KartCudaEngine:
         opts = RlOptions(
             repeat=1,
             tick_ms=self.tick_ms,
+            physics_version=self.resolved.physics_version,
             max_steps=max(16000, 300_000 // max(1, self.tick_ms)),
             official_prob=1.0,
             laps=int(self.resolved.track.laps),

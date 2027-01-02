@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { queryTrackRay, type TrackCollisionHost } from "./collision-routing";
 import { MovingTrackSurface } from "./moving-track-surface";
-import { ObstacleSurface, type ObstacleTriangle } from "./obstacle-surface";
+import { ObstacleSurface, rayTriangleFraction, type ObstacleTriangle } from "./obstacle-surface";
 import { StaticTrackSurface } from "./static-track-surface";
 
 const point = (x: number, y: number, z: number) => ({ x: Math.fround(x), y: Math.fround(y), z: Math.fround(z) });
@@ -49,5 +49,26 @@ test("only V2 static roads reject a positive determinant equal to float32(0.0001
         assert.equal(hit?.fraction, index === 0 && physicsVersion === 2 && d > 0 ? undefined : 0.5);
       }
     }
+  }
+});
+
+// The village_R01 ray distinguishes only the final dot product. Each of these
+// rays isolates one of the other three. V2 words were checked on all CN branches.
+test("native rounding of the determinant and both barycentric tests, including edge hits", () => {
+  const a = point(0, 0, 0), normal = point(0, 1, 0);
+  const cases = [
+    { name: "det", b: point(-8, 7, -7), c: point(11, 14, 13),
+      origin: point(-1.7, 7.5, -0.7), movement: point(0.9, -1, 0.9), legacy: 0.5, native: 0x3efffffe },
+    { name: "u", b: point(5, -4, -6), c: point(-4, -11, -2),
+      origin: point(-0.95, -2.15, -1.1), movement: point(-0.1, -1.2, 1.2), legacy: undefined, native: 0x3effffff },
+    { name: "v", b: point(2, 1, 8), c: point(-10, 11, 14),
+      origin: point(0.6, 0.375, 4.25), movement: point(1.3, 0.5, 1.5), legacy: undefined, native: 0x3effffff },
+  ];
+  for (const { name, b, c, origin, movement, legacy, native } of cases) {
+    const triangle = { a, b, c, normal };
+    assert.equal(rayTriangleFraction(triangle, origin, movement, 1), legacy, name);
+    const hit = rayTriangleFraction(triangle, origin, movement);
+    assert.ok(hit !== undefined, name);
+    assert.equal(word(hit), native, name);
   }
 });

@@ -14,6 +14,7 @@ import { extractTrackRoute, itemGameOnly } from "./src/resources/track-model-adm
 import { isMovableRoad, movingRoadIssue } from "./src/resources/track-road-descriptor";
 import { createTrackWorld } from "./src/world/create-track-world.ts";
 import { installWorldOverrides } from "./src/world/install.ts";
+import { CURRENT_PHYSICS_VERSION, type PhysicsVersion } from "./src/world/physics-version.ts";
 import { StaticTrackSurface } from "./src/world/static-track-surface.ts";
 import { bundledVehicleSpecCatalog } from "./src/physics/bundled";
 import { vehiclePhysicsParameters } from "./src/driving/physics-parameters";
@@ -66,7 +67,7 @@ function shortcutBarrierTriangles(road: any): any[] {
 
 function createEnvAllowingNativeMovingRoads(
   baseOpts: {
-    track: string; trackId: string; param: string; laps: number; tickMs: number;
+    track: string; trackId: string; param: string; laps: number; tickMs: number; physicsVersion: PhysicsVersion;
     kartItemId: number; kartBuild?: string; shortcutWalls: boolean; booster: boolean;
     speedGrade: number; version: string; allowRouteSurfaces: string[];
     railConfig: RailRegistry; virtualWalls?: string;
@@ -115,6 +116,7 @@ function createEnvAllowingNativeMovingRoads(
     makeMovingSurface: () => { throw new Error("moving road not wired"); },
     makeObstacleSurface: () => { throw new Error("obstacle not wired"); },
   } as any);
+  world.physicsVersion = baseOpts.physicsVersion;
   const profile = kartProfile(baseOpts.kartItemId);
   const identity = { itemId: baseOpts.kartItemId, systemKey: profile.systemKey };
   const spec = bundledVehicleSpecCatalog().createVehicleParameters(
@@ -131,6 +133,7 @@ function createEnvAllowingNativeMovingRoads(
     dualBoost: "auto",
     kartItemId: baseOpts.kartItemId,
     tickMs: baseOpts.tickMs,
+    physicsVersion: baseOpts.physicsVersion,
     stationaryRoads: true,
     allowedRouteSurfaces: new Set(baseOpts.allowRouteSurfaces),
     stationaryRoadAdmission: admission.admitted,
@@ -151,6 +154,7 @@ interface DumpConfig {
   param: string;
   laps: number;
   tickMs?: number;
+  physicsVersion?: PhysicsVersion;
   kartItemId: number;
   kartBuild?: string;
   booster?: boolean;
@@ -360,6 +364,7 @@ const baseEnvOpts = {
   param: cfg.param,
   laps: cfg.laps,
   tickMs: cfg.tickMs ?? 16,
+  physicsVersion: cfg.physicsVersion === undefined ? CURRENT_PHYSICS_VERSION : cfg.physicsVersion,
   kartItemId: cfg.kartItemId,
   kartBuild: cfg.kartBuild || undefined,
   shortcutWalls: !!cfg.shortcutWalls,
@@ -388,6 +393,7 @@ if (cfg.outInit) {
     format: "kart-gpu-init-v1",
     trackId: cfg.trackId,
     tickMs: env.tickMs,
+    physicsVersion: env.physicsVersion,
     kartItemId: env.kartItemId,
     kartBuild: cfg.kartBuild || "",
     speedGrade: env.speedGrade,

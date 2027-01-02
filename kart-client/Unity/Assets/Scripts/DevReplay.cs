@@ -12,6 +12,7 @@ namespace KartClient
     /// Development builds only: drives the race with recorded keys and takes pictures, then quits.
     /// KartClient -dev-keys keys.txt -dev-out folder -dev-shots 1,5,20.   keys.txt holds one key mask per tick.
     /// Add -dev-ai-v1 for masks exported from an AI v1 run. -dev-keyboard always drives as a player.
+    /// -dev-physics-version 1|2 selects physics for the key masks. Untagged masks default to 1.
     /// -dev-early ms presses forward so long before GO; the log tells the first two seconds.
     /// -dev-small ms (with -dev-touch) lets the kart drive by itself and presses the small boost button so long before GO; 0: never.
     /// -dev-worn slot:item,… is worn besides, the pet in the race too.
@@ -45,6 +46,7 @@ namespace KartClient
                 const KartKeys aiV1 = (KartKeys)(1u << 31); // KC_AI_V1 in kart_client.h
                 var mode = Array.IndexOf(arguments, "-dev-ai-v1") >= 0 ? aiV1 : KartKeys.None;
                 game.DevKeys = tick => (tick < keys.Length ? keys[tick] : KartKeys.None) | mode;
+                game.DevRecording = (game.DevKeys, int.Parse(Value("-dev-physics-version") ?? "1"));
             }
             else InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             float limit = float.Parse(Value("-dev-seconds") ?? "200");
@@ -141,6 +143,7 @@ namespace KartClient
                 + $"frames={frames} msPerFrame={(Time.realtimeSinceStartup - wall) * 1000 / frames:0.00}\n");
             if (Value("-dev-ghost") is { } moments)
             {
+                game.DevRecording = default;
                 game.DevKeys = _ => KartKeys.None;
                 SoloGhost.Keep(game.DevTrack, SoloGhost.Driven(game.DevTrack, SoloMode.Standard, last.finishMs,
                     Value("-dev-ghost-kart") is { } other ? game.DevOnlinePages.Outfit.With(Server.KartSlot, int.Parse(other)) : game.DevOnlinePages.Outfit, "Ghost", 0));

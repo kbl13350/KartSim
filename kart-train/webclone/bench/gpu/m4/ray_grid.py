@@ -46,8 +46,10 @@ def _cell_neg_max(value, end):
 
 
 class RayGrid:
-    def __init__(self, tris_path: str, cells_path: str):
-        tris = json.load(open(tris_path, encoding="utf-8"))["triangles"]
+    def __init__(self, tris_path: str, cells_path: str, *, physics_version: int = 2):
+        self.physics_version = physics_version
+        with open(tris_path, encoding="utf-8") as src:
+            tris = json.load(src)["triangles"]
         self.tri = []
         self.wall = []
         for triangle in tris:
@@ -72,7 +74,9 @@ class RayGrid:
 
         keys = []
         occupants = []
-        for key, members in json.load(open(cells_path, encoding="utf-8"))["cells"]:
+        with open(cells_path, encoding="utf-8") as src:
+            cells = json.load(src)["cells"]
+        for key, members in cells:
             keys.append(int(key))
             occupants.append(list(map(int, members)))
         order = sorted(range(len(keys)), key=lambda i: keys[i])
@@ -195,7 +199,14 @@ class RayGrid:
         # ``np.unique`` sort is needed on the hot lidar path.
         return rid[allow], tri[allow].astype(np.int64)
 
+    def _ray_sum(self, x, y, z):
+        # Scalar products were already rounded. Arrays use NumPy float32 adds.
+        if self.physics_version == 1:
+            return np.float32(np.float32(x + y) + z)
+        return np.float32(np.float32(x + z) + y)
+
     def query_best(self, origin, movement, include_walls: bool) -> float:
+        positive_epsilon = PARALLEL_EPSILON if self.physics_version == 1 else 0.0001
         ox, oy, oz = (f(x) for x in origin)
         mx, my, mz = (f(x) for x in movement)
         end_x = f(ox + mx)
@@ -229,23 +240,23 @@ class RayGrid:
                     px = f(f(my * acz) - f(mz * acy))
                     py = f(f(mz * acx) - f(mx * acz))
                     pz = f(f(mx * acy) - f(my * acx))
-                    det = f(f(f(abx * px) + f(aby * py)) + f(abz * pz))
-                    if det > -PARALLEL_EPSILON and det < PARALLEL_EPSILON:
+                    det = float(self._ray_sum(f(abx * px), f(aby * py), f(abz * pz)))
+                    if det > -PARALLEL_EPSILON and det < positive_epsilon:
                         continue
                     inv = f(1 / det)
                     sx = f(ox - self.tri[o])
                     sy = f(oy - self.tri[o + 1])
                     sz = f(oz - self.tri[o + 2])
-                    u = f(f(f(f(sx * px) + f(sy * py)) + f(sz * pz)) * inv)
+                    u = f(float(self._ray_sum(f(sx * px), f(sy * py), f(sz * pz))) * inv)
                     if u < 0 or u > 1:
                         continue
                     cx = f(f(sy * abz) - f(sz * aby))
                     cy = f(f(sz * abx) - f(sx * abz))
                     cz = f(f(sx * aby) - f(sy * abx))
-                    v = f(f(f(f(mx * cx) + f(my * cy)) + f(mz * cz)) * inv)
+                    v = f(float(self._ray_sum(f(mx * cx), f(my * cy), f(mz * cz))) * inv)
                     if v < 0 or f(u + v) > 1:
                         continue
-                    fraction = f(f(f(f(acx * cx) + f(acy * cy)) + f(acz * cz)) * inv)
+                    fraction = f(float(self._ray_sum(f(acx * cx), f(acy * cy), f(acz * cz))) * inv)
                     if 0 <= fraction <= 1 and not fraction > best:
                         best = fraction
         return best
@@ -281,25 +292,22 @@ class RayGrid:
         px = (np.float32(my * ac[:, 2]) - np.float32(mz * ac[:, 1])).astype(np.float32)
         py = (np.float32(mz * ac[:, 0]) - np.float32(mx * ac[:, 2])).astype(np.float32)
         pz = (np.float32(mx * ac[:, 1]) - np.float32(my * ac[:, 0])).astype(np.float32)
-        det = ((np.float32(ab[:, 0] * px) + np.float32(ab[:, 1] * py)).astype(np.float32)
-               + np.float32(ab[:, 2] * pz)).astype(np.float32)
-        ok = (det <= -PARALLEL_EPSILON) | (det >= PARALLEL_EPSILON)
+        det = self._ray_sum(ab[:, 0] * px, ab[:, 1] * py, ab[:, 2] * pz)
+        positive = det >= PARALLEL_EPSILON if self.physics_version == 1 else det > PARALLEL_EPSILON
+        ok = (det <= -PARALLEL_EPSILON) | positive
         inv = np.zeros_like(det)
         np.divide(np.float32(1.0), det, out=inv, where=ok)
         sx = (ox - a[:, 0]).astype(np.float32)
         sy = (oy - a[:, 1]).astype(np.float32)
         sz = (oz - a[:, 2]).astype(np.float32)
-        u = ((np.float32(sx * px) + np.float32(sy * py)).astype(np.float32)
-             + np.float32(sz * pz)).astype(np.float32) * inv
+        u = self._ray_sum(sx * px, sy * py, sz * pz) * inv
         ok &= (u >= 0) & (u <= 1)
         cx = (np.float32(sy * ab[:, 2]) - np.float32(sz * ab[:, 1])).astype(np.float32)
         cy = (np.float32(sz * ab[:, 0]) - np.float32(sx * ab[:, 2])).astype(np.float32)
         cz = (np.float32(sx * ab[:, 1]) - np.float32(sy * ab[:, 0])).astype(np.float32)
-        v = ((np.float32(mx * cx) + np.float32(my * cy)).astype(np.float32)
-             + np.float32(mz * cz)).astype(np.float32) * inv
+        v = self._ray_sum(mx * cx, my * cy, mz * cz) * inv
         ok &= (v >= 0) & ((u + v) <= 1)
-        frac = ((np.float32(ac[:, 0] * cx) + np.float32(ac[:, 1] * cy)).astype(np.float32)
-                + np.float32(ac[:, 2] * cz)).astype(np.float32) * inv
+        frac = self._ray_sum(ac[:, 0] * cx, ac[:, 1] * cy, ac[:, 2] * cz) * inv
         ok &= (frac >= 0) & (frac <= 1)
         if ok.any():
             np.minimum.at(best, rid[ok], frac[ok])

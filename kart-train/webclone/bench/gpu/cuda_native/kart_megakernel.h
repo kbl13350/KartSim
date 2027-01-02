@@ -42,6 +42,7 @@ struct SceneView {
     int32_t gh;
     int32_t ntri;
     int32_t cell_max;
+    uint8_t physics_version;
     uint8_t has_special;
     uint8_t has_consumers;
     // Dynamic obstacle descriptors are embedded by value so all pointed-to

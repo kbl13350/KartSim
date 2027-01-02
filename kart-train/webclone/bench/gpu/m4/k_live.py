@@ -13,14 +13,13 @@ from __future__ import annotations
 import triton
 import triton.language as tl
 
-from ops import add, div, exp64, length3, mul, sqrt, sub
+from ops import add, div, exp64, length3, mul, ray_sum, sqrt, static_ray_parallel, sub
 
 WHEEL_HEIGHT = tl.constexpr(0.5)
 BODY_HALF_HEIGHT = tl.constexpr(0.5)
 RAY_WIDTH = tl.constexpr(0.800000011920929)
 WIDTH_INSET = tl.constexpr(0.800000011920929)
 ORIGIN_LIFT = tl.constexpr(0.5)
-PARALLEL_EPSILON = tl.constexpr(0.00010000000474974513)
 WALL_NORMAL_Y = tl.constexpr(0.6499999761581421)
 OBB_HALF_Z_SCALE = tl.constexpr(0.699999988079071)
 SURFACE_MR = tl.constexpr(1)
@@ -492,7 +491,7 @@ def query_rays_kernel(
     out_frac, out_idx, overflow,
     count, gx0, gy0, gw, gh,
     K: tl.constexpr, MAX_CELLS: tl.constexpr, NTRI: tl.constexpr,
-    BLOCK: tl.constexpr,
+    BLOCK: tl.constexpr, PHYSICS_VERSION: tl.constexpr = 2,
 ):
     pid = tl.program_id(0)
     offs = pid * BLOCK + tl.arange(0, BLOCK)
@@ -566,20 +565,20 @@ def query_rays_kernel(
                     px = sub(mul(my, acz), mul(mz, acy))
                     py = sub(mul(mz, acx), mul(mx, acz))
                     pz = sub(mul(mx, acy), mul(my, acx))
-                    det = add(add(mul(abx, px), mul(aby, py)), mul(abz, pz))
-                    bad = (~cand) | ((det > -PARALLEL_EPSILON) & (det < PARALLEL_EPSILON))
+                    det = ray_sum(mul(abx, px), mul(aby, py), mul(abz, pz), PHYSICS_VERSION)
+                    bad = (~cand) | static_ray_parallel(det, PHYSICS_VERSION)
                     inv = div(1.0, det)
                     dx = sub(ox, ax)
                     dy = sub(oy, ay)
                     dz = sub(oz, az)
-                    u = mul(add(add(mul(dx, px), mul(dy, py)), mul(dz, pz)), inv)
+                    u = mul(ray_sum(mul(dx, px), mul(dy, py), mul(dz, pz), PHYSICS_VERSION), inv)
                     bad = bad | (u < 0.0) | (u > 1.0)
                     cx2 = sub(mul(dy, abz), mul(dz, aby))
                     cy2 = sub(mul(dz, abx), mul(dx, abz))
                     cz2 = sub(mul(dx, aby), mul(dy, abx))
-                    v = mul(add(add(mul(mx, cx2), mul(my, cy2)), mul(mz, cz2)), inv)
+                    v = mul(ray_sum(mul(mx, cx2), mul(my, cy2), mul(mz, cz2), PHYSICS_VERSION), inv)
                     bad = bad | (v < 0.0) | (add(u, v) > 1.0)
-                    t = mul(add(add(mul(acx, cx2), mul(acy, cy2)), mul(acz, cz2)), inv)
+                    t = mul(ray_sum(mul(acx, cx2), mul(acy, cy2), mul(acz, cz2), PHYSICS_VERSION), inv)
                     bad = bad | (t < 0.0) | (t > 1.0)
                     bad = bad | ((~allow)
                                  & (tl.load(tri_ny + i, mask=cand, other=0.0)

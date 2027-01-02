@@ -26,7 +26,7 @@ static inline bool clampRange(double low, double high, int origin, int size, int
   return *first <= *last;
 }
 
-double Scene::queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best) const {
+double Scene::queryBest(const Vec3& origin, const Vec3& movement, bool includeWalls, int* best, PhysicsVersion physicsVersion) const {
   *best = -1;
   const double endX = f32(origin.x + movement.x);
   const double endZ = f32(origin.z + movement.z);
@@ -56,7 +56,7 @@ double Scene::queryBest(const Vec3& origin, const Vec3& movement, bool includeWa
         const Triangle& triangle = triangles[index];
         if (triangle.maxY < rayMinY || rayMaxY < triangle.minY) continue;
         double fraction;
-        if (!rayTriangleFraction(triangle.a, triangle.ab, triangle.ac, origin, movement, &fraction) || fraction > bestFraction) continue;
+        if (!rayTriangleFraction(triangle.a, triangle.ab, triangle.ac, origin, movement, &fraction, physicsVersion, true) || fraction > bestFraction) continue;
         *best = index;
         bestFraction = fraction;
       }
@@ -70,12 +70,12 @@ double Scene::queryBest(const Vec3& origin, const Vec3& movement, bool includeWa
 /** queryTrackRay: a moving road wins a tie with a static one, an obstacle must be strictly nearer than both. */
 const RayHit* Track::rayQuery(const Vec3& origin, const Vec3& movement, bool includeWalls) {
   int movingBest = -1;
-  const double movingFraction = movingRoads ? movingRoads->queryBest(origin, movement, includeWalls, &movingBest) : kInfinity;
+  const double movingFraction = movingRoads ? movingRoads->queryBest(origin, movement, includeWalls, &movingBest, physicsVersion) : kInfinity;
   int best = -1;
-  const double staticFraction = scene->queryBest(origin, movement, includeWalls, &best);
+  const double staticFraction = scene->queryBest(origin, movement, includeWalls, &best, physicsVersion);
   const ObstacleSurface* obstacle = scene->obstacleSurface.get();
   int obstacleBest = -1;
-  const double obstacleFraction = obstacle ? obstacle->queryBest(origin, movement, includeWalls, &obstacleBest) : kInfinity;
+  const double obstacleFraction = obstacle ? obstacle->queryBest(origin, movement, includeWalls, &obstacleBest, physicsVersion) : kInfinity;
   const bool staticWins = !movingRoads || staticFraction < movingFraction;
   const double roadFraction = staticWins ? staticFraction : movingFraction;
   if (roadFraction == kInfinity || obstacleFraction < roadFraction) {

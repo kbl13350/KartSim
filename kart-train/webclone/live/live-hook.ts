@@ -393,7 +393,7 @@ function idleText(): string {
     `跑完后自动存进训练面板的“玩家示范”，成绩照常记入你的个人记录。${last ? `\n上一场：${last.state}` : ""}\n按 F8 停止录制。`;
   if (driveMode === "replay" && !imported) return "指法重放：先选择 JSON 文件，再点击“一键开始重放”。";
   if (driveMode === "replay" && imported) return `按键重放：${imported.name} · ${kartName(imported)} · #${imported.kart}\n` +
-    `${imported.ticks.length} 拍 · ${imported.laps} 圈 · 飞宠 ${imported.flyingPet.equipped ? imported.flyingPet.itemId : "无"}` +
+    `${imported.ticks.length} 拍 · 物理 v${imported.physicsVersion} · ${imported.laps} 圈 · 飞宠 ${imported.flyingPet.equipped ? imported.flyingPet.itemId : "无"}` +
     ` · ${imported.problems.length ? "旧版指法（按按住状态重放）" : "标准指法"}${imported.warnings.length ? `\n注意：${imported.warnings.join("；")}` : ""}\n` +
     `${launchMessage || "点击“一键开始重放”，自动选择记录中的地图、车型和飞宠并发车。"}\n${last ? `上一场：${last.state}\n` : ""}按 F8 松手。`;
   if (loading) return `AI 司机：${loading}`;
@@ -721,7 +721,7 @@ function begin(host: any, lifecycle: any, file: DriverFile | Trajectory, nowMs: 
     if (!replay.environment) notes.push("旧记录没有车辆参数，重放将监测轨迹偏差");
   }
   const model = replay ? undefined : file as DriverFile;
-  if (model && model.driverVersion !== 8) throw new Error("AI 司机使用旧版训练环境，请在训练面板点“更新所有未更新司机”后刷新本页面");
+  if (model && model.driverVersion !== 9) throw new Error("AI 司机使用旧版训练环境，请在训练面板点“更新所有未更新司机”后刷新本页面");
   const differing = tuningDifferences(replay?.environment ?? model ?? {}, v);
   if (differing.length) throw new Error(replay
     ? `车辆参数和按键记录不一致（${differing.slice(0, 3).join("、")}），请使用录制时的车辆配置`
@@ -750,6 +750,8 @@ function begin(host: any, lifecycle: any, file: DriverFile | Trajectory, nowMs: 
     restoreDualBoost = () => v.setDualBoostAuto(playerDualBoost, selectedKart(host));
     notes.push(replay.dualBoostAuto ? "这份指法依赖自动双喷，本场按开着自动双喷重放" : "这份指法按 AI 榜的规则记录，本场关闭自动双喷重放");
   }
+  // Placement already selected the replay version. Repeat on takeover in case the grid was skipped.
+  track.physicsVersion = replay?.physicsVersion ?? 2;
   // Keys the player was holding are let go, so the driver starts from nothing pressed like in training.
   host.input.cancelGameplayInput();
   exportMessage = "";
@@ -892,7 +894,7 @@ function leave(why: string, ms = 0): void {
   // the core; held keys, the trainer's action id and the kart's state are diagnostic extensions.
   const raced = current.metadata, built = (raced as { build?: string }).build;
   // 录制示范: race.drivenBy says the player drove; the live server keeps a finished one in the panel's 玩家示范.
-  last = { format: "kart-ai-live-trajectory-v1", source: "web-live", exportedAt: new Date().toISOString(),
+  last = { format: "kart-ai-live-trajectory-v1", physicsVersion: current.replay?.physicsVersion ?? 2, source: "web-live", exportedAt: new Date().toISOString(),
     conversion: { sourceConfiguration: standardConfiguration({ trackId: raced.trackId, kart: raced.kart.itemId,
       region: raced.speedVersion, speed: raced.speed, booster: raced.booster, startSlot: 0 }) },
     environment: current.environment, playback: current.replay ? { firstDifference: current.firstDifference ?? null, expectedTicks: current.replay.ticks.length } : undefined,
@@ -1066,9 +1068,15 @@ function beforeInput(stage: any, nowMs: number): void {
 /** Called by the game where a race puts the kart on the start grid, before it works out the slot's place. */
 export function aiBeforePlacement(host: any): void {
   try {
-    if (enabled && (driveMode === "record" ? true : driveMode === "replay" ? !!imported && String(host.getTrack().data.trackId).toLowerCase() === imported.track.toLowerCase() && selectedKart(host) === imported.kart
-      : [...drivers.values()].some(file => file.track.toLowerCase() === String(host.getTrack().data.trackId ?? "").toLowerCase()
-        && (file.kart ?? 0) === selectedKart(host) && raceMatches(file, host.getReadyOptions?.())))) host.currentPlayerSlot = 0;
+    if (!enabled) return;
+    const track = host.getTrack(), id = String(track.data.trackId ?? "").toLowerCase();
+    if (driveMode === "replay") {
+      if (!imported || id !== imported.track.toLowerCase() || selectedKart(host) !== imported.kart) return;
+      // This is before snapStartToGround. The game resets the track to current physics on each new race.
+      track.physicsVersion = imported.physicsVersion;
+    } else if (driveMode !== "record" && ![...drivers.values()].some(file => file.track.toLowerCase() === id
+      && (file.kart ?? 0) === selectedKart(host) && raceMatches(file, host.getReadyOptions?.()))) return;
+    host.currentPlayerSlot = 0;
   } catch (error) { console.error("AI driver, start grid:", error); }
 }
 

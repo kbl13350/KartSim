@@ -42,6 +42,9 @@ def race_args(track, options):
         # 禁止 Link is the slot after weakStart; the two before it are filled so that it lands in its own place.
         args += [""] * (38 - len(args))
         args.append(1)
+    if options.physics_version:
+        args += [""] * (39 - len(args))
+        args.append(options.physics_version)
     return [str(arg) for arg in args]
 
 
@@ -51,7 +54,7 @@ def obstacle_check(work, map_id, scene, args, options, client):
     traced = run(["node", work / "native-obstacles.mjs", js_out, options.obstacle_ticks, *args], cwd=client, check=False)
     if traced.returncode != 0:
         return f"JS FAILED: {traced.stderr.strip().splitlines()[-1][:300] if traced.stderr.strip() else '?'}"
-    native = run([options.binary, "--obstacles", native_out, options.obstacle_ticks, scene], cwd=client, check=False)
+    native = run([options.binary, "--obstacles", native_out, options.obstacle_ticks, scene, options.physics_version or 2], cwd=client, check=False)
     if native.returncode != 0:
         return f"NATIVE ENGINE STOPPED: {native.stderr.strip()[:300]}"
     names = ["now", "down.fraction", "down.obstacle", "down.point.y", "down.normal.y", "down.velocity.x", "down.velocity.y",
@@ -116,6 +119,7 @@ def main():
     parser.add_argument("--ksv-route-reward", type=float, default=0)
     parser.add_argument("--ksv-start", type=float, default=0)
     parser.add_argument("--weak-start", type=float, default=0)
+    parser.add_argument("--physics-version", choices=(1, 2), type=int, help="force legacy or current ray tests in both engines")
     parser.add_argument("--no-link", action="store_true", help="禁止 Link: the drift key of a Link start is not pressed")
     parser.add_argument("--coverage", action="store_true", help="also print what the races exercised")
     parser.add_argument("--obstacle-ticks", type=int, default=0,

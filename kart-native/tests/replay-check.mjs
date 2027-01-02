@@ -14,6 +14,8 @@ const binary = binaryArg ?? path.join(path.dirname(fileURLToPath(import.meta.url
 const file = JSON.parse(readFileSync(filePath, "utf8").replace(/^﻿/, ""));
 if (file.format !== "kart-ai-live-trajectory-v1" || !Array.isArray(file.ticks)) throw new Error("not a 指法 file of the standard format");
 if (file.ticks.some(tick => !Array.isArray(tick.edges))) throw new Error("this 指法 file has no key events (edges); export it again");
+const { physicsVersion = 1 } = file;
+if (physicsVersion !== 1 && physicsVersion !== 2) throw new Error("physicsVersion must be 1 or 2");
 // A file without the flag from one of these sources was recorded with the automatic dual booster on.
 const auto = file.race?.dualBoostAuto ?? ["training-model", "web-live", "converted-key-edges"].includes(file.source);
 const mode = auto ? "auto" : "keys";
@@ -21,7 +23,7 @@ const work = mkdtempSync(path.join(tmpdir(), "kart-replay-"));
 const edgesPath = path.join(work, "edges.txt"), statesPath = path.join(work, "states.txt");
 writeFileSync(edgesPath, `${file.ticks.length}\n` + file.ticks.map(tick =>
   [tick.edges.length, ...tick.edges.flatMap(edge => [edge.action, edge.down ? 1 : 0])].join(" ")).join("\n") + "\n");
-execFileSync(binary, ["--replay", scenePath, edgesPath, statesPath, mode], { stdio: "inherit" });
+execFileSync(binary, ["--replay", scenePath, edgesPath, statesPath, mode, String(physicsVersion)], { stdio: "inherit" });
 
 const cell = new Float64Array(1), bits = new BigUint64Array(cell.buffer);
 const number = token => { bits[0] = BigInt("0x" + token); return cell[0]; };

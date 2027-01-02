@@ -219,10 +219,11 @@ static bool isGlitchedRouteRewind(double beforeDistance, double afterDistance, d
   return lost > ROUTE_REWIND_M && lost > moved + 5 && along > 0;
 }
 
-void KartEnv::attach(const Scene& s, DualBoost mode) {
+void KartEnv::attach(const Scene& s, DualBoost mode, PhysicsVersion physicsVersion) {
   scene = &s;
   track = Track();
   track.scene = &s;
+  track.physicsVersion = physicsVersion;
   laps = s.laps;
   tickMs = s.tickMs;
   dualBoost = mode;

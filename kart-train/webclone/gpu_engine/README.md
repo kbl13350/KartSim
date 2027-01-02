@@ -20,6 +20,8 @@
 
 ## 核心设计原则
 
+指法顶层的 `physicsVersion` 决定射线求交的运算顺序。新训练默认写入 `2`，按 X、Z、Y 顺序逐步舍入。传入 `--seed` 后，回放、继续优化、JS 验收和再次导出都沿用该文件的版本。缺失字段按 `1` 处理，其他未知值会报错。用 Python API 回放时，请用 `KartCudaEngine.from_track_kart(seed_json=path)` 创建引擎，以便按版本选择初始状态缓存。
+
 1. **严格 0-ULP 物理一致性**
    所有 GPU 仿真步进（原生 CUDA C++ 与 Triton）均与官方 JavaScript `KartEnv` 保持逐拍、逐字段 IEEE-754 比特级对齐（禁用 FMA 融合与快速数学近似），任何晋级成绩均可经 `gpu_engine/js_gate.py` 调用官方 Node.js 引擎复验。
 2. **地图无关与车型无关**

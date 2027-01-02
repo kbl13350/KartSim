@@ -33,6 +33,7 @@ sys.path.insert(0, str(WEBCLONE / "rl"))
 import config
 import appearance
 import demos
+import fingering
 import frequency
 import race_options
 _spec = importlib.util.spec_from_file_location("serve_ai", WEBCLONE / "rl" / "serve-ai.py")
@@ -157,6 +158,7 @@ class Handler(serve_ai.Handler):
             if (not isinstance(body, dict) or body.get("format") != "kart-ai-live-trajectory-v1"
                     or not isinstance(body.get("ticks"), list) or not body["ticks"]):
                 raise ValueError("invalid export")
+            fingering.physics_version(body)
             payload = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             if len(payload) > MAX_EXPORT_BYTES:
                 raise ValueError("export too large")

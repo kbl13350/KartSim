@@ -104,13 +104,13 @@ export function equalizeBranchProgress(exits: number[][], chord: number[], loop:
 
 const dot = (a: Vec, b: Vec) => a.x * b.x + a.y * b.y + a.z * b.z;
 
-function floorY(surface: any, x: number, yTop: number, z: number, depth: number): number {
-  const f = surface.queryBest({ x, y: yTop, z }, { x: 0, y: -depth, z: 0 }, false);
+function floorY(env: KartEnv, x: number, yTop: number, z: number, depth: number): number {
+  const f = env.world.surface.queryBest({ x, y: yTop, z }, { x: 0, y: -depth, z: 0 }, false, env.physicsVersion);
   return f <= 1 ? yTop - depth * f : NaN;
 }
 
 export function buildTrackInfo(env: KartEnv, equalBranches = false): TrackInfo {
-  const sections: any[] = env.road.sections, surface = env.world.surface;
+  const sections: any[] = env.road.sections;
   const cache = new Map<any, Gate>();
   const gate = (g: any): Gate => {
     let known = cache.get(g);
@@ -119,7 +119,7 @@ export function buildTrackInfo(env: KartEnv, equalBranches = false): TrackInfo {
     const xs = pts.map(p => p.x), ys = pts.map(p => p.y), zs = pts.map(p => p.z);
     const x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
     const low = Math.min(...ys);
-    const road = floorY(surface, x, low + 12, z, 30);
+    const road = floorY(env, x, low + 12, z, 30);
     const len = Math.hypot(g.normal.x, g.normal.y, g.normal.z) || 1;
     known = { c: { x, y: Number.isNaN(road) ? low : road, z }, n: { x: g.normal.x / len, y: g.normal.y / len, z: g.normal.z / len } };
     cache.set(g, known);
@@ -176,8 +176,8 @@ export function buildTrackInfo(env: KartEnv, equalBranches = false): TrackInfo {
     if (h < 0.5) continue;
     const forward = { x: g.n.x / h, y: 0, z: g.n.z / h };
     const x = g.c.x + forward.x * 4, z = g.c.z + forward.z * 4;
-    const y = floorY(surface, x, g.c.y + 4, z, 10);
-    const ahead = floorY(surface, x + forward.x * 10, g.c.y + 5, z + forward.z * 10, 12);
+    const y = floorY(env, x, g.c.y + 4, z, 10);
+    const ahead = floorY(env, x + forward.x * 10, g.c.y + 5, z + forward.z * 10, 12);
     if (Number.isNaN(y) || Number.isNaN(ahead)) continue;
     starts.push({ section: s, position: { x, y, z }, forward });
   }
@@ -297,7 +297,6 @@ export class RlEnv {
   readonly telemetry = new RaceTelemetry();
   /** The drift keys of this episode as no-link.ts sees them: it counts Link starts, and with noLink keeps them out. */
   readonly link = new LinkGuard();
-  private readonly surface: any;
   private readonly rays: Pick<RayGrid, "queryBest">;
   private base = 0; private section = 0; private potential = 0; private start = 0;
   private best = 0; private bestStep = 0; private official = false; private wall = false;
@@ -323,8 +322,7 @@ export class RlEnv {
   constructor(shared: KartEnv, readonly info: TrackInfo, readonly options: RlOptions) {
     this.obs = new Float32Array(FINISH_OBS_DIM);
     this.env = new KartEnv({ track: "", param: "", laps: shared.laps, share: shared });
-    this.surface = shared.world.surface;
-    this.rays = rayGridFor(this.surface);
+    this.rays = rayGridFor(shared.world.surface, shared.physicsVersion);
     for (const fork of info.shortcutForks ?? []) this.shortcutPreferred.set(fork.section, fork.preferred);
   }
 
@@ -351,7 +349,7 @@ export class RlEnv {
       const side = (rng() * 2 - 1) * 2.5, turn = (rng() * 2 - 1) * 0.15;
       const rx = s.forward.z, rz = -s.forward.x;
       let x = s.position.x + rx * side, z = s.position.z + rz * side;
-      let y = floorY(this.surface, x, s.position.y + 3, z, 7);
+      let y = floorY(this.env, x, s.position.y + 3, z, 7);
       if (Number.isNaN(y)) { x = s.position.x; z = s.position.z; y = s.position.y; }
       const c = Math.cos(turn), sn = Math.sin(turn);
       const direction = this.options.reverseStart ? -1 : 1;
@@ -422,8 +420,8 @@ export class RlEnv {
     if (s.section >= this.info.gateIn.length) return false;
     const rx = s.fz, rz = -s.fx;
     let x = s.x + rx * side, z = s.z + rz * side;
-    let y = floorY(this.surface, x, s.y + 3, z, 8);
-    if (Number.isNaN(y)) { x = s.x; z = s.z; y = floorY(this.surface, x, s.y + 3, z, 8); }
+    let y = floorY(this.env, x, s.y + 3, z, 8);
+    if (Number.isNaN(y)) { x = s.x; z = s.z; y = floorY(this.env, x, s.y + 3, z, 8); }
     if (Number.isNaN(y)) return false;
     const c = Math.cos(turn), sn = Math.sin(turn);
     const forward = { x: s.fx * c + rx * sn, y: 0, z: s.fz * c + rz * sn };

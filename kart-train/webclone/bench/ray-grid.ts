@@ -2,9 +2,14 @@
 // float32 steps of rayTriangleFraction and the same minimum, so every fraction matches bit for bit.
 // It keeps the cells in a dense array and the triangles in typed arrays instead of a Map, a Set and
 // a fresh object per triangle test. It never touches the surface, so physics queries are unaffected.
+import type { PhysicsVersion } from "./src/world/physics-version";
+
 interface Vec { x: number; y: number; z: number }
 
 const f32 = Math.fround;
+// Products and each sum are rounded, in original client axis order (x,-z,y) or legacy KartSim order.
+const dot = (legacy: boolean, x: number, y: number, z: number) => legacy
+  ? f32(f32(f32(x) + f32(y)) + f32(z)) : f32(f32(f32(x) + f32(z)) + f32(y));
 const CELL_FACTOR = 67108864;
 const PARALLEL_EPSILON = f32(0.0001);
 const FLOOR_NORMAL_Y = 0.6499999761581421;
@@ -27,7 +32,7 @@ export class RayGrid {
   private readonly width: number; private readonly height: number;
   private mark = 0;
 
-  constructor(surface: { triangles: readonly any[]; cells: Map<number, number[]> }) {
+  constructor(surface: { triangles: readonly any[]; cells: Map<number, number[]> }, private readonly physicsVersion: PhysicsVersion = 2) {
     const triangles = surface.triangles, n = triangles.length;
     this.tri = new Float64Array(n * 9);
     this.triMinY = new Float64Array(n);
@@ -99,6 +104,9 @@ export class RayGrid {
     const maxX = Math.min(cellCoordinate(Math.max(ox, endX)), this.x0 + this.width - 1) - this.x0;
     const minY = Math.max(cellCoordinate(-Math.max(oz, endZ)), this.y0) - this.y0;
     const maxY = Math.min(cellCoordinate(-Math.min(oz, endZ)), this.y0 + this.height - 1) - this.y0;
+    const legacy = this.physicsVersion === 1;
+    const dotZ = legacy ? mz : f32(mz); // routeDot rounds Z before multiplying
+    const positiveLimit = legacy ? PARALLEL_EPSILON : 0.0001;
     const tri = this.tri, stamp = this.stamp;
     const start = includeWalls ? this.start : this.floorStart;
     const items = includeWalls ? this.items : this.floorItems;
@@ -122,18 +130,18 @@ export class RayGrid {
           const px = f32(f32(my * acz) - f32(mz * acy));
           const py = f32(f32(mz * acx) - f32(mx * acz));
           const pz = f32(f32(mx * acy) - f32(my * acx));
-          const det = f32(f32(f32(abx * px) + f32(aby * py)) + f32(abz * pz));
-          if (det > -PARALLEL_EPSILON && det < PARALLEL_EPSILON) continue;
+          const det = dot(legacy, abx * px, aby * py, abz * pz);
+          if (det > -PARALLEL_EPSILON && det < positiveLimit) continue;
           const inv = f32(1 / det);
           const sx = f32(ox - tri[o]!), sy = f32(oy - tri[o + 1]!), sz = f32(oz - tri[o + 2]!);
-          const u = f32(f32(f32(f32(sx * px) + f32(sy * py)) + f32(sz * pz)) * inv);
+          const u = f32(dot(legacy, sx * px, sy * py, sz * pz) * inv);
           if (u < 0 || u > 1) continue;
           const cx = f32(f32(sy * abz) - f32(sz * aby));
           const cy = f32(f32(sz * abx) - f32(sx * abz));
           const cz = f32(f32(sx * aby) - f32(sy * abx));
-          const v = f32(f32(f32(f32(mx * cx) + f32(my * cy)) + f32(mz * cz)) * inv);
+          const v = f32(dot(legacy, mx * cx, my * cy, dotZ * cz) * inv);
           if (v < 0 || f32(u + v) > 1) continue;
-          const fraction = f32(f32(f32(f32(acx * cx) + f32(acy * cy)) + f32(acz * cz)) * inv);
+          const fraction = f32(dot(legacy, acx * cx, acy * cy, acz * cz) * inv);
           if (fraction >= 0 && fraction <= 1 && !(fraction > best)) best = fraction;
         }
       }
@@ -142,11 +150,12 @@ export class RayGrid {
   }
 }
 
-const grids = new WeakMap<object, RayGrid>();
+const grids = { 1: new WeakMap<object, RayGrid>(), 2: new WeakMap<object, RayGrid>() };
 
-/** One grid per loaded surface, shared by every race on it. */
-export function rayGridFor(surface: any): RayGrid {
-  let grid = grids.get(surface);
-  if (!grid) { grid = new RayGrid(surface); grids.set(surface, grid); }
+/** One grid per loaded surface and physics version, shared by every race on it. */
+export function rayGridFor(surface: any, physicsVersion: PhysicsVersion = 2): RayGrid {
+  const cache = grids[physicsVersion];
+  let grid = cache.get(surface);
+  if (!grid) { grid = new RayGrid(surface, physicsVersion); cache.set(surface, grid); }
   return grid;
 }

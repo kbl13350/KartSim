@@ -304,6 +304,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "kart": resolved.kart.kart_id,
             "kart_build": resolved.kart.kart_build,
             "tick_ms": resolved.tick_ms,
+            "physics_version": resolved.physics_version,
             "backend": args.backend,
             "envs": int(args.envs),
             "obstacles_available": bool(resolved.obstacles and resolved.obstacles.available),
@@ -419,6 +420,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             out_doc = {
                 "done": prof.done,
+                "physics_version": engine.resolved.physics_version,
                 "race_ms": prof.race_ms,
                 "ticks": prof.ticks,
                 "airborne_starts": prof.airborne_starts,

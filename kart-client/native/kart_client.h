@@ -70,6 +70,9 @@ KC_API const char* kc_last_error();
 KC_API const char* kc_fault(void* race);
 /** A new solo race: the countdown has run (the kart stands on its wheels), the race clock is at GO. */
 KC_API void kc_reset(void* race);
+/** For the next solo start only (kc_reset / kc_start). 1: legacy key recordings, 2: current (default).
+    Returns 0 for unknown versions, leaving the previous choice intact. Multiplayer always uses current physics. */
+KC_API int32_t kc_set_physics_version(void* race, int32_t version);
 /** Where the track's scene stands at GO, in ms; 7000 (default) is the web client's. For the next kc_reset or kc_race_begin. */
 KC_API void kc_set_scene_phase(void* race, int32_t ms);
 /**

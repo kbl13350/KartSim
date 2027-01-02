@@ -117,7 +117,8 @@ def replay(data, say=print):
     actions = actions_of(data)
     # finish_drift_guard off: the environment must not take a drift away that the player made near the finish
     env = train.VecEnv([train.Worker(track, 1, 999, "eval", 1, int(300 / train.TICK_S), 1, laps, kart=kart,
-                                     steer_choices=HEADS[0], finish_aware=True, finish_drift_guard=False, race=setting)])
+                                     steer_choices=HEADS[0], finish_aware=True, finish_drift_guard=False, race=setting,
+                                     physics_version=fingering.physics_version(data))])
     try:
         obs, seen, outcome, seconds = env.reset(), [], "running", 0.0
         for action in actions:
